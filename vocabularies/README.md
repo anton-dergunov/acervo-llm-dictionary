@@ -14,26 +14,26 @@ Wiktionary, and a model from a second family reviews the serious corrections
 <!-- starters: written by web/scripts/starter-bundle.ts -->
 | Vocabulary | Defined in | Words | With a picture | Read | Download |
 | --- | --- | ---: | ---: | --- | --- |
-| 🇲🇽 Spanish (Mexico) | English | 510 | 484 | [words](es-MX/) | 124 MB, not published yet |
-| 🇺🇸 English (US) | Spanish | 511 | 490 | [words](en-US/) | 125 MB, not published yet |
-| 🇷🇺 Russian | English | 508 | 483 | [words](ru/) | 126 MB, not published yet |
-| 🇪🇸 Spanish (Spain) | English | 508 | 482 | [words](es-ES/) | 125 MB, not published yet |
-| 🇩🇪 German | English | 507 | 483 | [words](de-DE/) | 126 MB, not published yet |
-| 🇨🇳 Chinese (Mandarin) | English | 520 | 496 | [words](zh-CN/) | 128 MB, not published yet |
-| 🇫🇷 French | English | 501 | 477 | [words](fr-FR/) | 125 MB, not published yet |
-| 🇮🇹 Italian | English | 509 | 486 | [words](it-IT/) | 127 MB, not published yet |
-| 🇧🇷 Portuguese (Brazil) | English | 512 | 487 | [words](pt-BR/) | 130 MB, not published yet |
-| 🇯🇵 Japanese | English | 517 | 491 | [words](ja-JP/) | 130 MB, not published yet |
-| 🇰🇷 Korean | English | 510 | 486 | [words](ko-KR/) | 127 MB, not published yet |
-| 🌍 Arabic | English | 507 | 484 | [words](ar/) | 125 MB, not published yet |
-| 🇮🇳 Hindi | English | 499 | 475 | [words](hi-IN/) | 124 MB, not published yet |
-| 🇹🇷 Turkish | English | 512 | 482 | [words](tr-TR/) | 125 MB, not published yet |
-| 🇻🇳 Vietnamese | English | 511 | 487 | [words](vi-VN/) | 128 MB, not published yet |
-| 🇮🇩 Indonesian | English | 502 | 475 | [words](id-ID/) | 125 MB, not published yet |
-| 🇵🇱 Polish | English | 510 | 485 | [words](pl-PL/) | 124 MB, not published yet |
-| 🇳🇱 Dutch | English | 506 | 483 | [words](nl-NL/) | 126 MB, not published yet |
-| 🇬🇷 Greek | English | 503 | 479 | [words](el-GR/) | 126 MB, not published yet |
-| 🇹🇭 Thai | English | 514 | 490 | [words](th-TH/) | 126 MB, not published yet |
+| 🇲🇽 Spanish (Mexico) · Everyday words | English | 510 | 484 | [words](es-MX/) | 124 MB, not published yet |
+| 🇺🇸 English (US) · Everyday words | Spanish | 511 | 490 | [words](en-US/) | 125 MB, not published yet |
+| 🇷🇺 Russian · Everyday words | English | 508 | 483 | [words](ru/) | 126 MB, not published yet |
+| 🇪🇸 Spanish (Spain) · Everyday words | English | 508 | 482 | [words](es-ES/) | 125 MB, not published yet |
+| 🇩🇪 German · Everyday words | English | 507 | 483 | [words](de-DE/) | 126 MB, not published yet |
+| 🇨🇳 Chinese (Mandarin) · Everyday words | English | 520 | 496 | [words](zh-CN/) | 128 MB, not published yet |
+| 🇫🇷 French · Everyday words | English | 501 | 477 | [words](fr-FR/) | 125 MB, not published yet |
+| 🇮🇹 Italian · Everyday words | English | 509 | 486 | [words](it-IT/) | 127 MB, not published yet |
+| 🇧🇷 Portuguese (Brazil) · Everyday words | English | 512 | 487 | [words](pt-BR/) | 130 MB, not published yet |
+| 🇯🇵 Japanese · Everyday words | English | 517 | 491 | [words](ja-JP/) | 130 MB, not published yet |
+| 🇰🇷 Korean · Everyday words | English | 510 | 486 | [words](ko-KR/) | 127 MB, not published yet |
+| 🌍 Arabic · Everyday words | English | 507 | 484 | [words](ar/) | 125 MB, not published yet |
+| 🇮🇳 Hindi · Everyday words | English | 499 | 475 | [words](hi-IN/) | 124 MB, not published yet |
+| 🇹🇷 Turkish · Everyday words | English | 512 | 482 | [words](tr-TR/) | 125 MB, not published yet |
+| 🇻🇳 Vietnamese · Everyday words | English | 511 | 487 | [words](vi-VN/) | 128 MB, not published yet |
+| 🇮🇩 Indonesian · Everyday words | English | 502 | 475 | [words](id-ID/) | 125 MB, not published yet |
+| 🇵🇱 Polish · Everyday words | English | 510 | 485 | [words](pl-PL/) | 124 MB, not published yet |
+| 🇳🇱 Dutch · Everyday words | English | 506 | 483 | [words](nl-NL/) | 126 MB, not published yet |
+| 🇬🇷 Greek · Everyday words | English | 503 | 479 | [words](el-GR/) | 126 MB, not published yet |
+| 🇹🇭 Thai · Everyday words | English | 514 | 490 | [words](th-TH/) | 126 MB, not published yet |
 <!-- /starters -->
 
 ## Installing one
@@ -41,8 +41,9 @@ Wiktionary, and a model from a second family reviews the serious corrections
 1. Download its zip from the table above.
 2. In Acervo, open **Settings ▸ Data ▸ Import**, choose the zip, and confirm.
 
-The words, their topics and their pictures arrive in a few minutes. If you already study that
-language, the new words join your vocabulary, and any word you already have is left as it is.
+The words, their topics and their pictures arrive in a few minutes, as a vocabulary of their own beside
+any you already keep of that language. To add them to one of yours instead, choose it before confirming;
+any word it already has is left as it is.
 
 Importing costs nothing. Acervo makes no model calls for imported words, and doesn't fill in what
 they lack. About half the senses have no picture, and they stay that way unless you draw one

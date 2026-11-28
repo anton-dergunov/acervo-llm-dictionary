@@ -19,8 +19,9 @@ What is left:
    `guide_voices`), and the page draws each language in the accent of the first of its vocabularies that has one, so the owner
    cannot pick a Castilian voice for one and an Argentine voice for the other. Keying the choice by
    locale (`es-AR`, `es-ES`) rather than by language, with the bare language as the fallback, would do
-   it without naming a vocabulary in the settings. Wanted once two varieties of one language can be
-   kept ([`../several-vocabularies.md`](../several-vocabularies.md)).
+   it without naming a vocabulary in the settings. Wanted now that two varieties of one language can be
+   kept ([`../../architecture/data-model.md`](../../architecture/data-model.md), "Vocabulary: a set of
+   words, not a language").
 
 Two questions to answer before building more:
 

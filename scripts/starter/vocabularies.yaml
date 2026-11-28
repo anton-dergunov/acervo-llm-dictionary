@@ -5,7 +5,8 @@
 #   id       the folder under data/starter/, and what --only names
 #   variety  said to the headword writer in words, because `region` is a country and some
 #            varieties are not one (Standard Arabic, the Vietnamese of Hanoi)
-#   flag, displayName   for the bundle's vocabularies.yaml (a flag only where it differs from the automatic one)
+#   flag, displayName   for the bundle's vocabularies.yaml (a flag only where it differs from the automatic one;
+#            `set` is added to the name, which is all that tells a starter from its owner's own words)
 # The list is in compose order: the vocabularies the owner can check first.
 
 vocabularies:
@@ -30,6 +31,9 @@ vocabularies:
   - {id: nl-NL, language: nl, region: NL, variety: "the Dutch of the Netherlands", displayName: "Dutch", flag: "🇳🇱"}
   - {id: el-GR, language: el, region: GR, variety: "standard Modern Greek", displayName: "Greek", flag: "🇬🇷"}
   - {id: th-TH, language: th, region: TH, variety: "standard (central) Thai", displayName: "Thai", flag: "🇹🇭"}
+
+# What each is called after its language: `Spanish (Mexico) · Everyday words`.
+set: Everyday words
 
 # Unless a record says otherwise.
 defaults: {level: A2, definitionLang: en, glossLangs: [en], notesLang: en}

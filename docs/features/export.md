@@ -11,9 +11,10 @@ owns only the browser's file handling.
 
 **The starter vocabularies are bundles too** ([`../../vocabularies/README.md`](../../vocabularies/README.md)).
 Their writer (`web/scripts/starter-bundle.ts`) fills the same `bundleFiles` that export fills from the
-replica, so a starter is byte for byte what exporting the same words would write; and the laptop's
-installer for testing accounts (`web/scripts/install-bundle.ts`) reads it with `bundleZip.ts` and runs
-`importRun.ts`, so there is one writer of the layout and one import.
+replica, so each file is byte for byte what exporting the same words would write; only the words'
+directory is the language's code (`es/`) rather than the vocabulary's name, since a starter holds one
+vocabulary. The laptop's installer (`web/scripts/install-bundle.ts`) reads it with `bundleZip.ts` and
+runs `importRun.ts`, so there is one writer of the layout and one import.
 
 > **DECISION: the database is the source of truth. Obsidian receives a generated, read-only mirror,
 > and nothing reads Markdown back.** Reconciling free-form Markdown against a structured store is the

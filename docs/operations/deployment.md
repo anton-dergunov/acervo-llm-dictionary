@@ -452,19 +452,25 @@ from the terminal and never placed on a command line:
 Without a terminal it reads the two lines, address then password, from stdin, which is how scripts
 call it.
 
-**Testing accounts with every starter vocabulary**, run on the laptop once the zips are built
-(`vocabularies/README.md`):
+### Installing the starter vocabularies
+
+A starter is an ordinary vocabulary, installed into your own account beside your words: Settings ▸ Data
+▸ Import, choose a zip from `vocabularies/out/` or the release (`vocabularies/README.md`), and leave it
+as a new vocabulary. Several at once, from the laptop, with the app's own import:
 
 ```bash
-scripts/starter/test_accounts.sh [--fresh] [--server URL]
+cd web
+read -rs PASSWORD      # typed, not echoed, and not in the shell's history
+printf '%s\n' "$PASSWORD" | npx tsx scripts/install-bundle.ts \
+  --server https://acervo.example.com --email learner@account.example.com \
+  ../vocabularies/out/acervo-starter-es-MX.zip ../vocabularies/out/acervo-starter-fr-FR.zip
+unset PASSWORD
 ```
 
-It makes `starters@account.example.com` and `starters-es@account.example.com` if they are missing
-(password `starters1`) and installs the starters into them with the app's own import, which queues
-nothing and spends nothing. Before the first word, each account is also set to run nothing else by
-itself: no pictures drawn on their own, no Anki, no nightly steps. `--fresh` deletes the accounts'
-words first, so rebuilt starters replace the old ones. The address is the one a deploy prints, unless
-`--server` names it.
+Each uploads ~125 MB, a few minutes over a tailnet. It queues no job and makes no model call. A name the
+account already has is refused and nothing of that zip is imported, so running it twice is safe;
+`--name NAME` imports it under another name, and `--into NAME` adds its words to a vocabulary you have.
+An installed starter is like any other vocabulary: where Anki is on, its words and pictures are pushed too.
 
 ## Companion services
 

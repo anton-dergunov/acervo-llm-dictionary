@@ -2,7 +2,7 @@
 
 **Status:** all twenty vocabularies are composed, judged and corrected (steps 1–5, all but 5a and 5b), their 497 shared
 pictures are chosen (step 6), and each is written as a bundle (step 7, [`vocabularies/`](../../../vocabularies/README.md)).
-Next: a preview pre-release and the owner's testing accounts; then 5a and 5b before the final
+Next: a preview pre-release; then 5a and 5b before the final
 release; then the in-app install ("What the app needs").
 
 A new user opens an empty Acervo, and every word costs model calls, pictures and recordings before it
@@ -112,9 +112,9 @@ come later, as translations (step 8).
   *wear*) and one word may serve two concepts (Russian рука, *arm* and *hand*). Each word is filed
   under its concepts' topics.
 - **Senses matched to concepts**, so a matched sense takes the concept's shared picture.
-- **Recordings**, made once in the starter account with clear voices for every headword and example in
-  the target language, and carried in the bundle (step 9); an import never records anything. They come
-  free under WaveNet's 4M characters a month.
+- **Recordings**, made once in an account with the starters installed, with clear voices for every
+  headword and example in the target language, and carried in the bundle (step 9); an import never
+  records anything. They come free under WaveNet's 4M characters a month.
 - **Pictures**, as separate steps: shared ones first, then possibly a language's own senses.
 - **Not carried:** spoken clips from the corpus (other people's audio), and anything from the owner's
   own vocabulary or standing rules. Stories and loops come later (step 9).
@@ -224,21 +224,20 @@ whatever the default quota gives: about one picture a minute.
      transcriptions are folded in (5a).
    - **Placement is by bundle path**: `media/<lang>/<slug>-<n>.webp` is the nth sense of
      `<lang>/<slug>.yaml`, as for any exported picture, so nothing is matched again after import.
-   - **Testing accounts.** `scripts/starter/test_accounts.sh [--fresh]` creates
-     `starters@account.example.com` (every starter but es-ES) and `starters-es@account.example.com` (es-ES,
-     so it is not imported into the first's Spanish) on the deployed server, and installs the zips with
-     the app's own import, run headless (`web/scripts/install-bundle.ts`). Each account is set first to
-     run nothing else by itself (picture drawing, Anki and the nightly steps off); the import itself
-     queues nothing in any account. Importing into these accounts is the end-to-end test, and the first
-     of them is where the recordings, stories and loops are made later (step 9). They are an interim:
-     an account now keeps several vocabularies of a language, so
-     [`../several-vocabularies.md`](../several-vocabularies.md) moves the starters into the owner's own
-     account and retires them.
+   - **Named for what they hold.** Each is `<Language (Variety)> · Everyday words`, and installs into the
+     owner's own account as a vocabulary beside their words of that language: from Settings ▸ Data ▸
+     Import, or several at once from the laptop with the app's own import, run headless
+     (`web/scripts/install-bundle.ts`; [`../../operations/deployment.md`](../../operations/deployment.md),
+     "Installing the starter vocabularies"). The import queues nothing.
+   - **Replacing an installed starter** with a rebuilt one, which 5a and 5b will call for, is not built.
+     An import leaves a word already held as it is, and a vocabulary's words cannot be deleted together,
+     so today the corrected one installs only under another name. Whatever does it must leave alone any
+     word the owner added to that vocabulary.
 8. **Support-language variants:** translate definitions, glosses and notes. The translation sees the
    target word and its sense, never the English alone: *conocer* glossed *know* would become
    Russian знать, which is wrong.
 9. **Later:** recordings, three stories and three loops per vocabulary, once bundles carry stories and
-   loops. The release zip then becomes an export of the starter account, with recordings of the
+   loops. The release zip then becomes an export of those vocabularies, with recordings of the
    target language only (headwords and examples). Audio lives in the release, never in Git: it is per
    language (twenty copies, where a picture is one), regenerable, and ~20–50 MB a vocabulary, so
    ~0.4–1 GB for twenty. Measured rates give per vocabulary: headwords ~3 MB (5.7 KB each), examples

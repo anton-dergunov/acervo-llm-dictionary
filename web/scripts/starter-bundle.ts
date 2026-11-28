@@ -9,7 +9,7 @@
  *
  * - `vocabularies/<id>/`: the bundle's text, unzipped and tracked, so a word can be read on GitHub
  *   and `git log` of its file is its history. Written by `bundleFiles`, the function export uses, so
- *   a starter is byte for byte what exporting the same words writes;
+ *   each file is byte for byte what exporting the same words writes, but for the directory's name;
  * - `vocabularies/<id>/placement.json`: which shared picture each bundle picture path takes;
  * - `vocabularies/out/acervo-starter-<id>.zip` (ignored): the text and the placed pictures, for a
  *   GitHub release. Deterministic: rebuilt from the same inputs it has the same digest;
@@ -28,7 +28,7 @@ import { zipSync, type Zippable } from "fflate";
 import { parse } from "yaml";
 import type { VocabularyInput, TopicInput } from "../src/domain";
 import { automaticFlag, languageOf } from "../src/languages";
-import { bundleFiles, directoriesFor, namedWords, picturePath, readBundle, type BundleFile } from "../src/transfer";
+import { bundleFiles, namedWords, picturePath, readBundle, type BundleFile } from "../src/transfer";
 import type { ArticleDraft, ImagePromptDraft } from "../src/yaml";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -46,6 +46,8 @@ const DRAWN_BY = "google-cloud:gemini-nano-banana-2.1";
 interface Config {
   vocabularies: Array<Record<string, unknown> & { id: string; language: string }>;
   defaults: Record<string, unknown>;
+  /** What every starter is called after its language. */
+  set: string;
   topics: Record<string, string>;
   topicIcons: Record<string, string>;
 }
@@ -102,7 +104,7 @@ function options(argv: string[]): { only: string[] | null; tag: string | null } 
   return { only: only ? only.split(",").map((id) => id.trim()).filter(Boolean) : null, tag: value("--tag") };
 }
 
-function vocabularyRecord(entry: Record<string, unknown>, defaults: Record<string, unknown>): VocabularyInput {
+function vocabularyRecord(entry: Record<string, unknown>, defaults: Record<string, unknown>, set: string): VocabularyInput {
   const merged = { ...defaults, ...entry } as Record<string, unknown>;
   const language = merged.language as string;
   const region = (merged.region as string | undefined) ?? null;
@@ -113,7 +115,7 @@ function vocabularyRecord(entry: Record<string, unknown>, defaults: Record<strin
     definitionLang: merged.definitionLang as string,
     glossLangs,
     notesLang: (merged.notesLang as string | undefined) ?? glossLangs[0],
-    displayName: (merged.displayName as string | undefined) ?? null,
+    displayName: `${(merged.displayName as string | undefined) ?? languageOf(language).name} · ${set}`,
     // A stored flag that restated the automatic one would stop following the variety
     // (`docs/architecture/data-model.md`), so only a different one is kept.
     flag: flag && flag !== automaticFlag(language, region) ? flag : null,
@@ -156,9 +158,10 @@ function build(entry: Config["vocabularies"][number], config: Config, pictures: 
                tag: string | null): Starter {
   const id = entry.id;
   const folder = join(BUILDER, id);
-  const record = vocabularyRecord(entry, config.defaults);
-  // The words sit under the vocabulary's own directory, named as an export would name it.
-  const [directory] = directoriesFor([record]);
+  const record = vocabularyRecord(entry, config.defaults, config.set);
+  // A starter holds one vocabulary, so its words sit under the short name of their language; an export
+  // names the directory after the vocabulary (`directoriesFor`), and import reads either.
+  const directory = record.language;
   const vocabulary = { ...record, directory };
   const language = vocabulary.language;
   const { byId: conceptOf, at: matchedAt } = concepts(folder);
