@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automaticFlag, flagFor, flagOf, languageName, mainRegion, varietyOptions } from "./languages";
+import { automaticFlag, defaultGlossLanguage, flagFor, flagOf, glossLanguagesFor, languageName, mainRegion, newGlossLanguage, varietyOptions } from "./languages";
 
 describe("languages", () => {
   it("draws a region's flag, and a globe for a region wider than a country", () => {
@@ -20,6 +20,18 @@ describe("languages", () => {
     expect(flagFor({ language: "es", flag: null, region: "AR" })).toBe("🇦🇷");
     expect(flagFor({ language: "es", flag: null, region: null })).toBe("🇪🇸");
     expect(automaticFlag("fr", null)).toBe("🇫🇷");
+  });
+
+  it("translates into English by default, and English into Spanish, for any language", () => {
+    expect(["es", "fr", "ru", "zh-Hans", "gsw"].map(defaultGlossLanguage)).toEqual(["en", "en", "en", "en", "en"]);
+    expect(["en", "en-GB"].map(defaultGlossLanguage)).toEqual(["es", "es"]);
+    expect(glossLanguagesFor(null, "fr")).toEqual(["en"]);
+  });
+
+  it("lets a new English vocabulary follow the browser, and no other", () => {
+    expect(newGlossLanguage("en", ["en-GB", "pt-BR", "en"])).toBe("pt");
+    expect(newGlossLanguage("en", ["en-US", "en"])).toBe("es");
+    expect(newGlossLanguage("fr", ["de-DE"])).toBe("en");
   });
 
   it("offers the server's varieties first, then a voice's, then the one already chosen", () => {

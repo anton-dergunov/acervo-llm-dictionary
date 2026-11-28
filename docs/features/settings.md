@@ -101,8 +101,9 @@ lacks is offered as typed, if the platform can name it, so a smaller language ca
 defined, translated and annotated in.
 
 **Add a vocabulary…** finds a language and opens its page **unsaved**, filled in: named in English,
-defined in itself, translated into what the owner's other vocabularies translate into most (or the
-browser's language for the first), notes in the first of those. Nothing is written until *Add
+defined in itself, translated and annotated in English. An English one is translated and annotated in
+the browser's language where that is not English, else in Spanish. What the owner's other vocabularies
+use decides nothing: it is the owner's choice on the page. Nothing is written until *Add
 vocabulary*; Cancel leaves nothing behind. A language already kept is offered again, saying how many
 of it the owner has: a second vocabulary of a language is told apart from the first by nothing but its
 name, so a name another vocabulary already shows is refused on the page, with a notice, and *Add
@@ -110,13 +111,17 @@ vocabulary* waits for another.
 
 A vocabulary's page has three groups:
 
-- **Name, Flag, Variety.** The **variety** (`region`) is the regional form learned — Argentina's
+- **Language, Name, Flag, Variety.** The **language** is shown and cannot be changed, since the words
+  are in it: "🇪🇸 Spanish · español". It is apart from the name, which is the owner's and need not say
+  it, and a new vocabulary's page is titled *New vocabulary* rather than with either. The **variety** (`region`) is the regional form learned — Argentina's
   Spanish — offered as CLDR's varieties for the language with their flags. *Variety* is the linguist's
   word, and the right one: it now changes the words and grammar the writers prefer, not only how the
   voices sound. The **flag follows the variety**, or the language's main region without one, and is
   derived on the device; a flag pasted in is the owner's own, and choosing another variety returns it
   to automatic.
-- **Written in**: the three languages, each a sub-page with the search.
+- **Written in**: the three languages, each a sub-page with the search. The vocabulary's own language
+  shows this vocabulary's flag and any other its main region's, never the flag another vocabulary of
+  that language happens to have.
 - **You**: a CEFR **level** and **About you**, a paragraph in the owner's own words — goals, what they
   know well and what they don't. Both reach the writers ([`standing-rules.md`](standing-rules.md),
   "The reader"), the level firmly and the paragraph lightly.

@@ -45,9 +45,9 @@ def test_every_seeded_word_has_a_vocabulary_behind_it():
     configured = {r["language"]: r for r in by_collection("vocabularies")}
     assert {r["language"] for r in by_collection("lexemes")} <= set(configured)
     assert all(r["gloss_langs"] for r in configured.values())
-    assert configured["zh-Hans"]["gloss_langs"] == ["ru", "en"]
+    assert configured["zh-Hans"]["gloss_langs"] == ["en"]
     assert all(r["notes_lang"] for r in configured.values())
-    assert configured["zh-Hans"]["notes_lang"] == "ru"
+    assert configured["zh-Hans"]["notes_lang"] == "en"
 
 
 def test_starter_topics_carry_an_explicit_rail_order():

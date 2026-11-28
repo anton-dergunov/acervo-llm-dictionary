@@ -576,14 +576,15 @@ const SUBPAGES = {
   ] },
   vocabulary: { parent: "vocabularies", title: "Spanish", render: () => [
     group("", [
+      row("Language", "", `<span class="pref-value">🇦🇷 Spanish · español</span>`),
       field("Name", "Spanish"),
       field("Flag", "", "🇦🇷"),
       select("Variety", "", ["None", "🇲🇽 Mexico", "🇦🇷 Argentina", "🇪🇸 Spain", "🇨🇴 Colombia", "🇺🇸 United States", "🌐 Latin America"], "🇦🇷 Argentina")
     ], "", "", true),
     group("Written in", [
-      link("Senses defined in", "🇪🇸 Spanish", "definitionLanguage"),
-      link("Translated into", "🇬🇧 English, 🇷🇺 Russian", "glossLanguages"),
-      link("Notes written in", "🇬🇧 English", "definitionLanguage")
+      link("Senses defined in", "🇦🇷 Spanish", "definitionLanguage"),
+      link("Translated into", "🇺🇸 English, 🇷🇺 Russian", "glossLanguages"),
+      link("Notes written in", "🇺🇸 English", "definitionLanguage")
     ]),
     group("You", [
       select("Level", "", ["Not set", "A1 · Beginner", "A2 · Elementary", "B1 · Intermediate", "B2 · Upper intermediate", "C1 · Advanced", "C2 · Proficient"], "B1 · Intermediate"),
@@ -606,17 +607,18 @@ const SUBPAGES = {
   ] },
   /* A second vocabulary of a language already kept: nothing tells them apart but the name, so the
      name another one already shows is refused before anything is written. */
-  newVocabulary: { parent: "addLanguage", title: "Spanish", render: () => [
+  newVocabulary: { parent: "vocabularies", title: "New vocabulary", render: () => [
     group("", [
+      row("Language", "", `<span class="pref-value">🇪🇸 Spanish · español</span>`),
       field("Name", "Spanish"),
       field("Flag", "", "🇪🇸"),
       select("Variety", "", ["None", "🇲🇽 Mexico", "🇦🇷 Argentina", "🇪🇸 Spain", "🇨🇴 Colombia", "🇺🇸 United States", "🌐 Latin America"], "🇪🇸 Spain")
-    ].map((one, i) => i === 0 ? one.replace('class="pref-input"', 'class="pref-input clash" aria-invalid="true"') : one), "", "", true),
+    ].map((one, i) => i === 1 ? one.replace('class="pref-input"', 'class="pref-input clash" aria-invalid="true"') : one), "", "", true),
     notice("You already have a vocabulary called Spanish. Give this one a name of its own."),
     group("Written in", [
       link("Senses defined in", "🇪🇸 Spanish", "definitionLanguage"),
-      link("Translated into", "🇬🇧 English", "glossLanguages"),
-      link("Notes written in", "🇬🇧 English", "definitionLanguage")
+      link("Translated into", "🇺🇸 English", "glossLanguages"),
+      link("Notes written in", "🇺🇸 English", "definitionLanguage")
     ]),
     `<div class="pref-buttons">${button("Cancel")}${button("Add vocabulary", true, true)}</div>`
   ] },
@@ -644,7 +646,7 @@ const SUBPAGES = {
   ] },
   glossLanguages: { parent: "vocabulary", title: "Translated into", render: () => [
     group("", [
-      row("🇬🇧 English", "", `<span class="pref-reorder"><button class="icon-btn" aria-label="Move up" disabled>${ICON.up}</button><button class="icon-btn" aria-label="Move down">${ICON.down}</button></span><button class="icon-btn" aria-label="Remove English">${ICON.close}</button>`),
+      row("🇺🇸 English", "", `<span class="pref-reorder"><button class="icon-btn" aria-label="Move up" disabled>${ICON.up}</button><button class="icon-btn" aria-label="Move down">${ICON.down}</button></span><button class="icon-btn" aria-label="Remove English">${ICON.close}</button>`),
       row("🇷🇺 Russian", "", `<span class="pref-reorder"><button class="icon-btn" aria-label="Move up">${ICON.up}</button><button class="icon-btn" aria-label="Move down" disabled>${ICON.down}</button></span><button class="icon-btn" aria-label="Remove Russian">${ICON.close}</button>`)
     ], "The first is the one a word's one-line gloss is written in."),
     search("Search by name, such as Spanish or español", "ger"),

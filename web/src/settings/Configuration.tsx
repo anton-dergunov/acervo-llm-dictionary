@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { LanguageEntry } from "../api";
-import { Action, Group, Link, Notice, Reorder, Row, Select, TextArea, TextField, useSubPage, type SubPage } from "./kit";
+import { Action, Group, Link, Notice, Reorder, Row, Select, TextArea, TextField, Value, useSubPage, type SubPage } from "./kit";
 import { CEFR_LEVELS, LEARNER_NOTE_LIMIT, type CefrLevel, type Topic, type Vocabulary, type VocabularyInput } from "../domain";
-import { automaticFlag, flagFor, flagOf, languageName, mainRegion, regionName, varietyOptions } from "../languages";
+import { automaticFlag, flagFor, flagOf, languageName, mainRegion, newGlossLanguage, regionName, varietyOptions } from "../languages";
 import { CloseIcon } from "../icons";
 import { SETTINGS, useServerSetting } from "./cache";
 import { LanguageSearch } from "./LanguageSearch";
@@ -57,21 +57,14 @@ function draftOf(vocabulary: Vocabulary): VocabularyDraft {
 }
 
 /**
- * A new vocabulary, filled in the way the owner's others are: translated into the languages they
- * already translate into most, and defined in the language itself, as every vocabulary starts.
+ * A new vocabulary, filled in: defined in the language itself, as every vocabulary starts, and
+ * translated and annotated in one language that owes nothing to the owner's other vocabularies.
  */
-function newDraft(language: LanguageEntry, others: Vocabulary[]): VocabularyDraft {
-  const used = new Map<string, number>();
-  others.forEach((entry) => entry.glossLangs.forEach((code, index) =>
-    used.set(code, (used.get(code) ?? 0) + (entry.glossLangs.length - index))));
-  const preferred = [...used.entries()].sort((a, b) => b[1] - a[1]).map(([code]) => code)
-    .filter((code) => code !== language.tag);
-  const fallback = [...(typeof navigator === "undefined" ? [] : navigator.languages ?? []), "en", "es"]
-    .map((code) => code.split("-")[0]).find((code) => code !== language.tag) ?? "en";
-  const glossLangs = preferred.length ? preferred : [fallback];
+function newDraft(language: LanguageEntry): VocabularyDraft {
+  const gloss = newGlossLanguage(language.tag, navigator.languages ?? []);
   return {
     id: null, language: language.tag, displayName: language.name, flag: "", region: "",
-    definitionLang: language.tag, glossLangs, notesLang: glossLangs[0], level: "", learnerNote: ""
+    definitionLang: language.tag, glossLangs: [gloss], notesLang: gloss, level: "", learnerNote: ""
   };
 }
 
@@ -81,10 +74,16 @@ function newDraft(language: LanguageEntry, others: Vocabulary[]): VocabularyDraf
  */
 let editing: VocabularyDraft | null = null;
 
-/** A language as it reads in a row: the owner's own flag where they keep it, else its country's. */
-function presented(code: string, kept: Vocabulary[]): string {
-  const vocabulary = kept.find((entry) => entry.language === code);
-  return `${vocabulary ? flagFor(vocabulary) : flagOf(mainRegion(code))} ${languageName(code)}`;
+/**
+ * A language as it reads in a row of `draft`'s pages. Its own language wears the draft's flag, so a
+ * Mexican vocabulary is 🇲🇽 throughout; any other wears its main region's. Never the flag of another
+ * vocabulary of that language, which says nothing about this one.
+ */
+function presented(code: string, draft: VocabularyDraft): string {
+  const flag = code === draft.language
+    ? flagFor({ language: code, flag: draft.flag.trim() || null, region: draft.region || null })
+    : flagOf(mainRegion(code));
+  return `${flag} ${languageName(code)}`;
 }
 
 /** What a vocabulary is called where it is shown: its own name, else its language's. */
@@ -122,7 +121,9 @@ function VocabularyForm({ draft, kept, busy, page, onChange, onSave, onCancel, o
   const declared = Object.values(voices?.orders ?? {}).flat()
     .flatMap((model) => model.voices[draft.language] ?? [])
     .flatMap((voice) => voice.locale ? [voice.locale] : []);
-  const choices = catalogue?.languages.find((entry) => entry.tag === draft.language)?.varieties ?? [];
+  const listed = catalogue?.languages.find((entry) => entry.tag === draft.language);
+  const choices = listed?.varieties ?? [];
+  const autonym = listed?.autonym && listed.autonym !== languageName(draft.language) ? ` · ${listed.autonym}` : "";
   const varieties = varietyOptions(choices, declared, draft.region || null);
   const choose = (field: "definition" | "gloss" | "notes", title: string) =>
     open({ id: `${page.id}:${field}`, title, parent: page });
@@ -130,6 +131,8 @@ function VocabularyForm({ draft, kept, busy, page, onChange, onSave, onCancel, o
 
   return <>
     <Group aligned>
+      {/* Shown, never offered: its words are in it. The name under it is the owner's to change. */}
+      <Row label="Language"><Value>{presented(draft.language, draft)}{autonym}</Value></Row>
       <TextField label="Name" value={draft.displayName} clash={Boolean(taken)}
         onChange={(displayName) => onChange({ displayName })} />
       <TextField
@@ -148,11 +151,11 @@ function VocabularyForm({ draft, kept, busy, page, onChange, onSave, onCancel, o
       You already have a vocabulary called {shownName(draft.displayName, draft.language)}. Give this one a name of its own.
     </Notice>}
     <Group title="Written in">
-      <Link label="Senses defined in" value={presented(draft.definitionLang, kept)}
+      <Link label="Senses defined in" value={presented(draft.definitionLang, draft)}
         onOpen={() => choose("definition", "Senses defined in")} />
-      <Link label="Translated into" value={draft.glossLangs.map((code) => presented(code, kept)).join(", ")}
+      <Link label="Translated into" value={draft.glossLangs.map((code) => presented(code, draft)).join(", ")}
         onOpen={() => choose("gloss", "Translated into")} />
-      <Link label="Notes written in" value={presented(draft.notesLang, kept)}
+      <Link label="Notes written in" value={presented(draft.notesLang, draft)}
         onOpen={() => choose("notes", "Notes written in")} />
     </Group>
     <Group title="You" aligned>
@@ -180,9 +183,8 @@ function VocabularyForm({ draft, kept, busy, page, onChange, onSave, onCancel, o
 }
 
 /** A vocabulary ▸ Translated into: the gloss languages, most preferred first, and a way to add one. */
-function GlossLanguages({ draft, kept, onChange }: {
+function GlossLanguages({ draft, onChange }: {
   draft: VocabularyDraft;
-  kept: Vocabulary[];
   onChange(glossLangs: string[]): void;
 }) {
   const list = draft.glossLangs;
@@ -193,7 +195,7 @@ function GlossLanguages({ draft, kept, onChange }: {
   };
   return <>
     <Group foot="The first is the one a word's one-line gloss is written in.">
-      {list.map((code, index) => <Row key={code} label={presented(code, kept)}>
+      {list.map((code, index) => <Row key={code} label={presented(code, draft)}>
         <Reorder name={languageName(code)} first={index === 0} last={index === list.length - 1}
           onMove={(direction) => move(index, direction)} />
         <button type="button" className="icon-btn" aria-label={`Remove ${languageName(code)}`}
@@ -287,8 +289,8 @@ export function VocabularyEditor({ snapshot, onNotify, onChanged }: {
     label="Find a language"
     noted={Object.fromEntries([...ofLanguage].map(([language, count]) => [language, `You have ${count}`]))}
     onChoose={(language) => {
-      setDraft(newDraft(language, entries));
-      open({ id: "vocabulary:new", title: language.name });
+      setDraft(newDraft(language));
+      open({ id: "vocabulary:new", title: "New vocabulary" });
     }}
   />;
 
@@ -298,7 +300,7 @@ export function VocabularyEditor({ snapshot, onNotify, onChanged }: {
   if (key && current) {
     const page: SubPage = sub?.parent ?? sub!;
     const change = (changes: Partial<VocabularyDraft>) => setDraft({ ...current, ...changes });
-    if (field === "gloss") return <GlossLanguages draft={current} kept={entries}
+    if (field === "gloss") return <GlossLanguages draft={current}
       onChange={(glossLangs) => change({ glossLangs })} />;
     if (field === "definition" || field === "notes") return <LanguageSearch
       label={field === "definition" ? "Find the language senses are defined in" : "Find the language notes are written in"}

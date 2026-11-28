@@ -62,7 +62,7 @@ describe("Settings ▸ Vocabularies", () => {
     fireEvent.change(variety, { target: { value: "AR" } });
     expect(screen.getByRole("textbox", { name: "Flag" })).toHaveAttribute("placeholder", "🇦🇷");
     // Names, never tags, for the languages it is written in.
-    expect(screen.getByRole("button", { name: /Senses defined in/ })).toHaveTextContent("🇪🇸 Spanish");
+    expect(screen.getByRole("button", { name: /Senses defined in/ })).toHaveTextContent("🇦🇷 Spanish");
     expect(screen.getByRole("button", { name: /Translated into/ })).toHaveTextContent("🇺🇸 English");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saved).toHaveBeenCalledWith(
@@ -110,17 +110,53 @@ describe("Settings ▸ Vocabularies", () => {
     const box = await screen.findByRole("searchbox", { name: "Find a language" });
     fireEvent.change(box, { target: { value: "fran" } });
     fireEvent.click(await screen.findByRole("button", { name: /French/ }));
-    expect(await screen.findByRole("heading", { name: "French" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "New vocabulary" })).toBeInTheDocument();
+    expect(screen.getByText("🇫🇷 French · français")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Flag" })).toHaveAttribute("placeholder", "🇫🇷");
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("French");
     expect(saved).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Add vocabulary" }));
-    // Translated into what the owner's other vocabularies are, and defined in the language itself.
+    // Translated into English whatever the owner's others are, and defined in the language itself.
     await waitFor(() => expect(saved).toHaveBeenCalledWith(expect.objectContaining({
-      language: "fr", definitionLang: "fr", glossLangs: ["en", "ru"], notesLang: "en", flag: null,
+      language: "fr", definitionLang: "fr", glossLangs: ["en"], notesLang: "en", flag: null,
       region: null, level: null, learnerNote: null, displayName: "French", order: 2
     }), undefined));
+  });
+
+  it("translates a new English vocabulary into the browser's language", async () => {
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-GB", "fr-FR"]);
+    editor();
+    fireEvent.click(screen.getByRole("button", { name: "Add a vocabulary…" }));
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "engl" } });
+    fireEvent.click(await screen.findByRole("button", { name: /English/ }));
+    // Its own name for itself is the same word, so it is said once.
+    expect((await screen.findByText("Language")).closest(".pref-row")).toHaveTextContent(/^Language🇺🇸 English$/);
+    expect(screen.getByRole("button", { name: /Translated into/ })).toHaveTextContent("🇫🇷 French");
+    expect(screen.getByRole("button", { name: /Notes written in/ })).toHaveTextContent("🇫🇷 French");
+  });
+
+  it("names the language apart from the name, under the flag of the vocabulary being edited", async () => {
+    // The one already kept is Argentina's, which says nothing about a Mexican one beside it.
+    editor(withSpanish({ region: "AR" }) as never);
+    fireEvent.click(screen.getByRole("button", { name: "Add a vocabulary…" }));
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "span" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Spanish/ }));
+    const defined = () => screen.getByRole("button", { name: /Senses defined in/ });
+    expect(await screen.findByText("🇪🇸 Spanish · español")).toBeInTheDocument();
+    expect(defined()).toHaveTextContent("🇪🇸 Spanish");
+    fireEvent.change(screen.getByRole("combobox", { name: "Variety" }), { target: { value: "MX" } });
+    expect(screen.getByText("🇲🇽 Spanish · español")).toBeInTheDocument();
+    expect(defined()).toHaveTextContent("🇲🇽 Spanish");
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Class words" } });
+    expect(screen.getByText("🇲🇽 Spanish · español")).toBeInTheDocument();
+  });
+
+  it("names the language on a kept vocabulary's page too", async () => {
+    editor(withSpanish({ displayName: "Class words", region: "AR" }) as never);
+    fireEvent.click(screen.getByRole("button", { name: /Class words/ }));
+    expect(await screen.findByRole("heading", { name: "Class words" })).toBeInTheDocument();
+    expect(await screen.findByText("🇦🇷 Spanish · español")).toBeInTheDocument();
   });
 
   it("finds a language by a word of either of its names, and takes a tag it does not list", () => {
@@ -166,7 +202,7 @@ describe("Settings ▸ Vocabularies", () => {
     }), undefined));
   });
 
-  it("names the window's page after the language while it is being added", async () => {
+  it("finds one language for the start of its name", async () => {
     editor();
     fireEvent.click(screen.getByRole("button", { name: "Add a vocabulary…" }));
     fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "russ" } });

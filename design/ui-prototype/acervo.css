@@ -3561,7 +3561,9 @@ body.framed .map-tool.pointer-only { display: none; }
 
 .prefs-side, .prefs-main { min-height: 0; display: flex; flex-direction: column; }
 .prefs-head {
-  flex: none; display: flex; align-items: center; gap: 4px; min-height: 60px;
+  flex: none; display: grid; grid-auto-flow: column; justify-content: start; gap: 4px; min-height: 60px;
+  /* One line, centred, on which the back link and the larger title share a baseline. */
+  align-content: center; align-items: baseline;
   padding: max(12px, env(safe-area-inset-top)) 60px 8px 20px;
 }
 .prefs-head h2, .prefs-head h3 {
@@ -3571,12 +3573,14 @@ body.framed .map-tool.pointer-only { display: none; }
 .prefs-head h2 { font-size: 24px; }
 .prefs-head h3 { font-size: 22px; }
 .prefs-back {
-  flex: none; display: inline-flex; align-items: center; gap: 2px; height: 36px; margin-left: -10px;
-  padding: 0 10px 0 4px; border: 0; border-radius: 8px; background: none;
-  font-size: 15px; color: var(--core); cursor: pointer;
+  flex: none; display: inline-flex; align-items: baseline; gap: 2px; margin: -4px 0 -4px -10px;
+  padding: 4px 10px 4px 4px; border: 0; border-radius: 8px; background: none;
+  font-size: 15px; line-height: 28px; white-space: nowrap; color: var(--core); cursor: pointer;
 }
 .prefs-back:hover { background: var(--core-soft); }
-.prefs-back svg { width: 20px; height: 20px; }
+/* The link's line is shorter than the title's, so a title sits in one place with a link or without;
+   and its icon is kept out of its baseline, which is its text's. */
+.prefs-back svg { width: 20px; height: 20px; align-self: center; }
 .prefs-scroll {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   padding: 4px 16px max(24px, env(safe-area-inset-bottom));
@@ -3706,6 +3710,7 @@ button.pref-action:disabled { color: var(--ink-3); cursor: default; }
 /* A form's fields share one column: the label takes what is left of a fixed share, so a field starts
    in the same place whatever its own label's length. */
 .pref-card.aligned .pref-text { flex: 1 1 0; }
+.pref-card.aligned > .pref-row > .pref-value:last-child { flex: 0 0 55%; padding-left: 11px; text-align: left; }
 .pref-card.aligned .pref-input, .pref-card.aligned .pref-select { flex: 0 0 55%; max-width: 55%; min-width: 0; }
 /* The browser's own arrow sits against the edge and differs per platform; this one is drawn, in the
    hint colour of the theme, with the same inset as the text. */

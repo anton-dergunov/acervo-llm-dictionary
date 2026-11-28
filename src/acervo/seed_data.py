@@ -44,9 +44,9 @@ STARTER_TOPICS = (
 # usable rather than merely populated.
 STARTER_VOCABULARIES = (
     ("es", "es", ["en"], "en", "Spanish"),
-    ("en", "en", ["ru"], "ru", "English"),
+    ("en", "en", ["es"], "es", "English"),
     ("ru", "ru", ["en"], "en", "Russian"),
-    ("zh-Hans", "en", ["ru", "en"], "ru", "Chinese (Simplified)"),
+    ("zh-Hans", "en", ["en"], "en", "Chinese (Simplified)"),
 )
 
 # Disposable demonstration vocabulary. Content is illustrative, not curated learning material.

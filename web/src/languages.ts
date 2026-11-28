@@ -16,13 +16,23 @@ export interface LanguagePresentation {
   glossLangs: string[];
 }
 
+/** Whether a tag is the language `of`, whatever its script or region: `en-GB` is `en`. */
+const isOf = (code: string, of: string) => code.split("-")[0].toLowerCase() === of;
+
 /**
- * The gloss languages to assume for a lexeme whose language has no vocabulary record at all — one
- * the owner has since removed. A new vocabulary takes its defaults from the owner's others instead.
+ * The language a vocabulary of `code` is translated into until its owner says otherwise, and the one
+ * to assume for a word in no vocabulary: English, and Spanish for English itself. What the owner's
+ * other vocabularies use is theirs, so it decides nothing here.
  */
-const GLOSS_DEFAULTS: Record<string, string[]> = {
-  es: ["en"], en: ["ru"], ru: ["en"], "zh-Hans": ["ru", "en"], "zh-Hant": ["ru", "en"]
-};
+export function defaultGlossLanguage(code: string): string {
+  return isOf(code, "en") ? "es" : "en";
+}
+
+/** The same for a new vocabulary, where an English one can follow what the browser is read in. */
+export function newGlossLanguage(code: string, browser: readonly string[]): string {
+  const other = isOf(code, "en") ? browser.find((tag) => !isOf(tag, "en")) : undefined;
+  return other ? other.split("-")[0] : defaultGlossLanguage(code);
+}
 
 /** A language's name in English: "Spanish", "Chinese (Traditional)". The tag where none is known. */
 export function languageName(code: string): string {
@@ -60,7 +70,7 @@ export function automaticFlag(language: string, region: string | null): string {
 }
 
 export function languageOf(code: string): LanguagePresentation {
-  return { code, flag: flagOf(mainRegion(code)), name: languageName(code), glossLangs: GLOSS_DEFAULTS[code] ?? [] };
+  return { code, flag: flagOf(mainRegion(code)), name: languageName(code), glossLangs: [defaultGlossLanguage(code)] };
 }
 
 /** What a configured vocabulary looks like in the switcher: its own labels, defaults behind them. */
@@ -75,7 +85,7 @@ export function presentationOf(vocabulary: Vocabulary): LanguagePresentation {
 
 /**
  * Which languages to reach for when reducing a sense to one line: the vocabulary's own, most
- * preferred first, else the defaults for `code`, for something in no vocabulary of the owner's.
+ * preferred first, else the default for `code`, for something in no vocabulary of the owner's.
  */
 export function glossLanguagesFor(vocabulary: Vocabulary | null | undefined, code: string): string[] {
   return vocabulary?.glossLangs ?? languageOf(code).glossLangs;
