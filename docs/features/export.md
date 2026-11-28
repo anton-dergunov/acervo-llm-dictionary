@@ -109,7 +109,9 @@ diffing, validation and atomicity every other save gets.
   itself also refuses, so the laptop's installer is held to it too: there `--name NAME` renames and
   `--into NAME` adds to the account's vocabulary of that name).
 - **A word already held in the vocabulary it goes into is skipped**, never merged or overwritten: an import must not cost curation done
-  after the export. The report lists the skipped words with that vocabulary's name, and counts the
+  after the export. A headword is not a word: *watch* the noun and *watch* the verb, or two verbs written
+  是, are homographs, and each word held accounts for one in the bundle — one of its part of speech
+  first, else any of that headword, since the owner may have corrected it. The report lists the skipped words with that vocabulary's name, and counts the
   new vocabularies it added. "Held" is asked of the replica at each word, not of a list taken when the run
   started, and **one import runs at a time in a window**: a run outlives the Settings window that
   started it, and the replicated collections carry no uniqueness constraint

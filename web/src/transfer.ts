@@ -914,6 +914,23 @@ export function filed(draft: ArticleDraft): ArticleDraft {
 const key = (vocabularyId: string, headword: string) => `${vocabularyId}\n${headword.trim().toLowerCase()}`;
 
 /**
+ * Which of a bundle's words of one headword the vocabulary already holds. Homographs are words of
+ * their own — *watch* the noun and *watch* the verb, or two verbs written 是 — so each word held
+ * accounts for one in the bundle: one of its part of speech first, else whichever is left, since the
+ * owner may have corrected the part of speech of a word they imported. What nothing accounts for is new.
+ */
+function accountedFor<T extends { pos: string | null }>(wanted: readonly T[], held: readonly { pos: string | null }[]): Set<T> {
+  const left = [...held];
+  const found = new Set<T>();
+  for (const word of wanted) {
+    const same = left.findIndex((lexeme) => lexeme.pos === word.pos);
+    if (same >= 0) { left.splice(same, 1); found.add(word); }
+  }
+  for (const word of wanted) if (!found.has(word) && left.pop()) found.add(word);
+  return found;
+}
+
+/**
  * Applies a bundle, one word at a time, through the one write path.
  *
  * A word already in the vocabulary it goes into is skipped rather than merged or duplicated: an import must
@@ -970,7 +987,7 @@ async function importOnce(
   /* Asked of the replica as it is now, never of the snapshot above: this run's own saves and
      whatever a pull brought in since it started both count. */
   const held = (identity: string) => repository.snapshot().lexemes
-    .some((lexeme) => !lexeme.deleted && key(lexeme.vocabularyId, lexeme.headword) === identity);
+    .filter((lexeme) => !lexeme.deleted && key(lexeme.vocabularyId, lexeme.headword) === identity);
 
   const total = plan.vocabularies.length + plan.topics.length + plan.articles.length;
   let done = 0;
@@ -1017,6 +1034,13 @@ async function importOnce(
     step();
   }
 
+  /** The bundle's words by headword and the vocabulary they go into: more than one where they are homographs. */
+  const homographs = new Map<string, ArticleDraft[]>();
+  for (const { directory, draft } of plan.articles) {
+    const identity = key(into.get(directory) ?? "", draft.headword);
+    homographs.set(identity, [...(homographs.get(identity) ?? []), draft]);
+  }
+
   for (const { path, directory, draft } of plan.articles) {
     if (signal.cancelled) return { ...report, aborted: true };
     const vocabularyId = into.get(directory);
@@ -1026,7 +1050,7 @@ async function importOnce(
       continue;
     }
     const identity = key(vocabularyId, draft.headword);
-    if (held(identity)) {
+    if (accountedFor(homographs.get(identity) ?? [draft], held(identity)).has(draft)) {
       const holder = repository.snapshot().vocabularies.find((one) => one.id === vocabularyId);
       report.skipped.push({ vocabulary: holder ? presentationOf(holder).name : languageName(draft.language), headword: draft.headword });
       step();

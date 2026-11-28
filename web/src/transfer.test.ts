@@ -704,6 +704,45 @@ describe("importing a bundle", () => {
     expect(repository.snapshot().lexemes.filter((lexeme) => !lexeme.deleted)).toHaveLength(4);
   });
 
+  /** `picar` again as other words of the same headword, beside the bundle's own three. */
+  const withHomographs = (...pos: ("noun" | "verb")[]) => {
+    const plan = readBundle(bundle());
+    const word = plan.articles.find((article) => article.draft.headword === "picar")!;
+    const others = pos.map((one, index) =>
+      ({ ...word, path: `spanish/picar-${index + 2}.yaml`, draft: { ...structuredClone(word.draft), pos: one } }));
+    return { ...plan, articles: [...plan.articles, ...others] };
+  };
+  const posOf = (repository: LocalAcervoRepository) => repository.snapshot().lexemes
+    .filter((lexeme) => !lexeme.deleted && lexeme.headword === "picar").map((lexeme) => lexeme.pos).sort();
+
+  it("brings in every word of one headword, and none of them again", async () => {
+    // The bundle's own is a verb; the others are a noun, and a second verb written the same.
+    const repository = await emptyReplica();
+    expect((await importInto(repository, withHomographs("noun", "verb"))).added).toBe(6);
+    expect(posOf(repository)).toEqual(["noun", "verb", "verb"]);
+    const again = await importInto(repository, withHomographs("noun", "verb"));
+    expect(again).toMatchObject({ added: 0, failed: [] });
+    expect(again.skipped).toHaveLength(6);
+  });
+
+  it("adds only the homograph not held, whichever of them that is", async () => {
+    const repository = await emptyReplica();
+    await importInto(repository, withHomographs("noun"));
+    const verb = repository.snapshot().lexemes.find((lexeme) => lexeme.headword === "picar" && lexeme.pos === "verb")!;
+    await repository.delete("lexemes", verb.id);
+    expect((await importInto(repository, withHomographs("noun"))).added).toBe(1);
+    expect(posOf(repository)).toEqual(["noun", "verb"]);
+  });
+
+  it("skips a word held under a part of speech the owner corrected", async () => {
+    const repository = await emptyReplica();
+    const plan = withHomographs();
+    plan.articles.forEach(({ draft }) => { if (draft.headword === "picar") draft.pos = "noun"; });
+    await importInto(repository, plan);
+    expect((await importInto(repository, readBundle(bundle()))).added).toBe(0);
+    expect(posOf(repository)).toEqual(["noun"]);
+  });
+
   it("brings each vocabulary in as a new one by default, under the bundle's name", () => {
     const plan = readBundle(bundle());
     expect([...defaultTargets(plan).values()]).toEqual(plan.vocabularies.map((entry) => ({
