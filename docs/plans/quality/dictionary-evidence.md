@@ -1,6 +1,7 @@
 # Wiktionary as evidence for compose's IPA
 
-**Status:** agreed by the owner, next to run. Not started.
+**Status:** measured 29 Nov 2026 ([`experiments/dictionary-evidence/`](../../../experiments/dictionary-evidence/README.md)); the owner decides
+whether compose takes arm 3. The human read of the 22 traps whose right value is not listed comes first.
 
 ## What exists already
 
