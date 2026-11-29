@@ -57,13 +57,9 @@ def test_no_transcription_no_block(found) -> None:
     assert block(found, "es") == ""
 
 
-@pytest.mark.parametrize("language", ["zh", "zh-Hans", "cmn"])
-def test_mandarin_is_shown_nothing(language) -> None:
+@pytest.mark.parametrize("language", ["zh", "zh-Hans", "cmn", "zh-yue", "yue"])
+def test_chinese_is_shown_nothing(language) -> None:
     assert block([Found("d", "银行", [entry(ipa="/in˧˥ xaŋ˧˥/")])], language) == ""
-
-
-def test_a_cantonese_word_is_shown_its_entries() -> None:
-    assert block([Found("d", "银行", [entry(ipa="/ŋan⁴ hɔŋ⁴/")])], "zh-yue").startswith(HEADING)
 
 
 def test_the_request_ends_with_the_block_and_is_otherwise_unchanged(monkeypatch, tmp_path) -> None:
@@ -78,11 +74,12 @@ def test_without_a_dictionary_the_request_is_the_plain_one(tmp_path) -> None:
     assert user == build_user_message(RESOLUTION, {}, VOCABULARY, [])
 
 
-def test_the_block_is_sent_with_checks_off_and_the_check_still_passes_a_plain_answer(monkeypatch, tmp_path) -> None:
-    found = [Found("kaikki-es-en", "banda", [entry(ipa="/ˈbanda/")])]
-    monkeypatch.setattr(compose_module, "articles_for", lambda directory, language, words: found)
+def test_with_checks_off_nothing_is_looked_up_and_no_block_is_sent(monkeypatch, tmp_path) -> None:
+    def refused(*args):
+        raise AssertionError("the dictionaries were read with checks off")
+    monkeypatch.setattr(compose_module, "articles_for", refused)
     _, user, check = compose_parts(PROMPTS, tmp_path, RESOLUTION, {}, VOCABULARY, [], checking=False)
-    assert user.endswith(block(found, "es"))
+    assert user == build_user_message(RESOLUTION, {}, VOCABULARY, [])
     answer = {"headword": "la banda", "ipa": "/zzz/", "senses": [{"definition": "x", "glosses": []}]}
     assert check(answer).answer == answer
 

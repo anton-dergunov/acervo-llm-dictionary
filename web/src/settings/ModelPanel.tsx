@@ -285,7 +285,7 @@ export default function ModelPanel({ onNotify }: { onNotify(message: string): vo
       entry.id === "text" && catalogue.providers.length > 0 && <Group key="checks">
         <Toggle
           label="Check what models write"
-          hint="Passes a word to the next model when its glosses are in the wrong language, or its reading, IPA or gender disagree with an installed dictionary."
+          hint="Shows models what your dictionaries say about a word, and passes it to the next model when its answer is in the wrong language or disagrees with them."
           checked={catalogue.checkAnswers} disabled={working}
           onChange={(on) => void saveChecks(on)}
         />

@@ -116,9 +116,10 @@ def compose_parts(
     template = prompt_text(prompts, "acervo_compose")
     system = f"{template}\n\n{section}" if section else template
     user = build_user_message(resolution, request, vocabulary, topics)
-    # The dictionaries are read once here, not once per pair. They are read with checks off too: the
-    # model is shown what they list (`evidence.py`) whether or not its answer is judged against it.
-    found = articles_for(dictionaries, resolution["language"], keys_for(resolution["headword"], resolution["lemma"]))
+    # The dictionaries are read once here, not once per pair, and only with checks on: what they list is
+    # shown to the model (`evidence.py`) and judged against its answer, and both follow the owner's switch.
+    found = articles_for(dictionaries, resolution["language"],
+                         keys_for(resolution["headword"], resolution["lemma"])) if checking else []
     listed = evidence_block(found, resolution["language"])
     if listed:
         user = f"{user}\n\n{listed}"

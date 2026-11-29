@@ -22,6 +22,10 @@ GLOSS_CHARS = 60
 HEADING = "Transcriptions a dictionary lists for this spelling, one line per entry:"
 
 
+def _chinese(language: str) -> bool:
+    return is_mandarin(language) or language.lower().startswith(("zh", "yue"))
+
+
 def entries(found: Iterable[Found]) -> list[dict]:
     """One per distinct (word, part of speech, transcriptions): what a line of the block shows."""
     out: list[dict] = []
@@ -46,10 +50,10 @@ def entries(found: Iterable[Found]) -> list[dict]:
 def block(found: Iterable[Found], language: str) -> str:
     """The block for the request, or `""` when there is nothing to show.
 
-    Nothing for Mandarin: its `ipa` is `null`, derived from the reading, and a Chinese entry mixes Mandarin,
-    Cantonese, Hokkien and Wu transcriptions with no variety tag. The measurement left Mandarin out.
+    Nothing for Chinese. Mandarin's `ipa` is `null`, derived from the reading; a Chinese entry mixes Mandarin,
+    Cantonese, Hokkien and Wu transcriptions with no variety tag; the measurement left Chinese out.
     """
-    if is_mandarin(language):
+    if _chinese(language):
         return ""
     shown = entries(found)
     if not shown:
