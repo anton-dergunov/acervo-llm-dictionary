@@ -19,7 +19,9 @@ The Wiktionary pass (3) comes first; then:
 
 ## Before the final release
 
-3. **The Wiktionary pass, mechanical and free**, before the preview, since a preview would put the
+3. **The Wiktionary pass, mechanical and free** (measured; the rules wait for the owner:
+   [`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md), "Decisions"),
+   before the preview, since a preview would put the
    worst transcriptions in people's hands and nothing can replace an installed starter yet (5). Two
    sessions, **measure** and **apply**, with the owner's decision on the rules between them.
 

@@ -1,0 +1,151 @@
+# The starters against Wiktionary
+
+**Question.** After the corrections, how often does a starter's IPA, gender or reading disagree with
+Wiktionary, and when it does, who is right? Which of those disagreements may be replaced mechanically,
+and what does compose's own check make of the languages it was never measured on?
+
+**Status:** measured 29 Nov 2026 (the "Measure" half of
+[`docs/plans/first-use/starter-vocabularies.md`](../../docs/plans/first-use/starter-vocabularies.md), 3).
+Nothing has been applied: the decisions at the end are the owner's, and "Apply" follows them.
+
+## Method
+
+Free: no model was called in the measurement. Six subagents read a blind sample of 652 items; labels are by Claude, a different family from the composer (Gemini) and the judge
+(Argon), and the labellers saw only A and B, never which was the draft's.
+
+- `extract.py` streams each cached English-Wiktionary file once and keeps the records of every key a
+  starter word is looked up under, with sounds, tags, vowelled forms and etymologies.
+- `measure.py` compares each of the 10,177 drafts four ways. **A**: compose's own check
+  (`dictionary_check`), over the served artifacts and the ten compiled for the judge; `disagreement()` is
+  asserted to agree with it on every draft. **B**: A's articles of the same part of speech. **C**: the raw
+  records of that part of speech and the vocabulary's variety (`varieties.json`; an Arabic record only
+  when its vowelled spelling is the word's; gender narrows homographs). **D**: C with notation evened out
+  by generic steps. **E**: C with the vocabulary's own regular correspondences learnt and taken out
+  (`residual.py`; tr `a`/`ɑ`, pl `ɨ`/`ɘ`), leaving the words that are unusual for that language.
+- `tones.py`: vi's tone from the spelling (exact), th's from Wiktionary; `side.py`: kana, Chinese
+  readings, Dutch gender, fill potential, the judge's effect.
+- `sample.py` draws up to 30 disagreements a vocabulary (E's mismatch, close, stress), 8 controls, and
+  every tone and gender disagreement, blind. `score.py` joins the labels; `signatures.py` groups them by
+  kind of edit. `labelling.md` is the protocol; `reread.json` holds my one override (44 "both" labels
+  re-read at random, all 8 English draft/Wiktionary labels checked by hand).
+
+Results are in [`results/`](results/): [`report.md`](results/report.md) (every arm),
+[`scores.md`](results/scores.md) (labels joined, estimates, compose's precision),
+[`signatures.md`](results/signatures.md), `confirmed-errors.jsonl`, and the blind sample, key and labels.
+`results/records/` and `rows.jsonl` are rebuilt, not committed. Wiktionary's text is CC BY-SA 4.0.
+
+## What was found
+
+**1. Most disagreements are notation.** Arm C compares 8,392 of the 9,582 words with an IPA (zh is not compared), and 987 of them have an edit left
+after correspondences and notation. Of 472 read, Wiktionary alone was right in 64, the draft alone in 22,
+381 were both acceptable (notation, narrow or broad, free variants) and 5 unsure. Scaled by stratum
+that is roughly **108 wrong transcriptions of 8,392 (1.3%)**, spread as below. The "8 controls" check the
+other direction: 2 of 152 words that matched Wiktionary were still judged wrong by the labeller (ar
+*بَنَى* stress, th *ห้องนั่งเล่น* vowel length), so the disagreement-based figure is a floor.
+
+| vocabulary | disagreements | read | draft wrong (read) | draft wrong, scaled | what the errors are |
+| --- | --- | --- | --- | --- | --- |
+| ru | 65 | 31 | 10 | ~21 | pretonic `ə` for `ɐ` (5 of 5 read); hard т (бутерброд, отвечать); сл. voicing |
+| ko-KR | 60 | 30 | 8 | ~16 | `n`→`ŋ` place assimilation; geminate ㄹㄹ; 스웨터 without ɯ |
+| pt-BR | 79 | 31 | 5 | ~11 | open/closed e, o (abelha, jaqueta, pobre); ruim stress |
+| vi-VN | 166 | 30 | 2 | ~11 | ʔ-onset narrow notation is not an error; muối and kẹp have the wrong tone |
+| it-IT | 23 | 23 | 9 | 9 | open/closed e, o (stella, bicicletta, corto…); gemination |
+| nl-NL | 30 | 30 | 8 | 8 | -ig is əx, not ɪx; tot ziens, grootvader devoicing; verpleegkundige stress |
+| pl-PL | 58 | 32 | 4 | ~6 | penultimate stress (ponieważ, posiłek); pieniądze transcribed as singular |
+| tr-TR | 83 | 30 | 2 | ~5 | stress: teyze, üniversite (*belki*, *yumurta*, *burada* are Wiktionary's) |
+| id-ID, th-TH | 82, 11 | 31, 11 | 2, 4 | ~4, ~4 | telepon (é, not ə); th e/ɛ, tone |
+| de, hi, el, es-MX, fr, en | 91, 49, 18, 20, 6, 36 | | 1, 2, 3, 2, 1, 1 | ~3, ~3, ~3, ~2, ~1, ~1 | Geburtstag uː; el synizesis; es-MX *pantalones* transcribed as singular |
+| ar, es-ES, ja | 10, 19, 81 | 10, 19, 30 | 0 | 0 | — |
+
+**2. Wiktionary is often the one that is wrong, or only narrower.** The draft alone was right in 22 read items: Wiktionary gave the other vowelling (ar *خُبْز*), a fragment (`[ˈɡaː.-]`), a homograph (*medo* "Median"),
+Indian-English *photo*, or a wrong stress. **Taking Wiktionary wherever the two disagree would change about
+987 words to fix about 108**, and would replace broad transcriptions with narrow ones in ja, ko, vi.
+
+**3. The corrections already did most of the work.** Of the IPAs the judge changed, far more moved closer
+to Wiktionary than away: vi 152 against 8, ru 75/3, pt 106/0, it 65/2, nl 75/1, tr 77/10, pl 69/6
+(`report.md`, last table). The judge's fault rates in the plan (vi 43%, th 17%) describe the drafts
+*before* correction. Today vi has **7 tone problems in 492 words** (5 wrong, 2 missing, 19 with no IPA) and
+th 9 (5 wrong, 4 missing, 14 weak syllables unmarked by convention, 34 with no IPA).
+
+**4. Compose's own check, where it was never measured.** Share of compared words it flags (PER over 0.2,
+any variant): ru 2.2%, de 0.4%, fr 0.2%, it 0.2%, pt 0%, es 0%, en 0.4%, el 1.3%, nl 4.3%, hi 4.3%, ko
+4.6%, id 3.5%, pl 2.6%, th 1.1%, vi 2.3%, **ja 18.5%, tr 16.5%** (narrow `[inɯ̟]`, `a`/`ɑ`). Among the 64
+flagged items that were read, 10 were real errors and 54 were not (ja 13, tr 11, ko 6, hi 6 of them).
+Most real errors are *below* the
+threshold: 56 of the 66 wrong drafts read (two of them controls) were not flagged. So the check is a
+weak filter for these languages. This covers the question of
+[`dictionary-checks-languages.md`](../../docs/plans/quality/dictionary-checks-languages.md) for ru, de, fr, it, pt, ja.
+
+**5. Compose's lookup has gaps**, found on the way; the fixes belong to compose, not the starters:
+
+- French and Italian `l'…`: 57 and 50 words are never compared (`l'abeille` is one word, `keys_for` finds
+  the lemma, and the shipped code treats it as another form).
+- Keys are case-folded, so `de baan` finds the hamlet *De Baan* (neuter) before `baan`: 16 Dutch, 9 Spanish
+  each, 25 French, 4 Italian words found under a proper name; only Dutch is flagged by it.
+- A Dutch noun of common gender (what compose coerces to) is flagged against `masculine` / `feminine`:
+  179 of 304 nouns flag, 169 of them for this reason. The fix is one clause (`common` answers for m or f).
+- Dropping a phrase's first word finds unrelated entries (*com medo* → *medo* "Median").
+- `pinyin_syllables` reads `kěnéng` as kěn+éng and `gāngà` as gāng+à: 2 of 520 right readings are flagged.
+
+**6. Defects to fix in the starters whatever is decided**: ru *отель* holds the judge's reasoning as its
+IPA (`/ɐˈtɛlʲ/ -> wait, hard t…`, the only transcription like it of 9,582; the original was right); zh *安全* is
+`ānguán` and *蛋糕* `dànygāo`; es-MX *los pantalones* is transcribed in the singular.
+
+**7. Other tables.** Coverage: Wiktionary has nothing usable for 2–24% of words a vocabulary (el 103 have
+no transcription, tr 77, ar 92 of 507, en 30 only of another variety); es-ES and es-MX are complete but
+for ~10. Missing IPA that Wiktionary could fill: th 31 and id 5 and hi 3 broad, vi 15 (Hanoi, narrow), ko
+200 and ja 274 (narrow only). Japanese readings: all 394 JMdict holds match; 81 are not in JMdict (loans,
+kana words, phrases) and 42 have no draft reading because they are written in kana. Chinese readings: 509
+match, 4 neutral-tone, 3 others (one a real typo, two the parser), 1 unparsed, 2 not held. Gender: de, el, fr, es, it, pt, pl, ru
+disagree with nothing; ar 3, hi 10, nl 10 real (above). In Hindi the labellers judged the draft right in 6
+of 10, but Hindi is a language they read poorly.
+
+## Decisions for the owner
+
+Each is a recommendation; the number is how many starter words it changes. Rules 1–3 cover every real error
+read, and everything not in them is left as it is.
+
+1. **Replace the 77 read-and-confirmed cases** (`results/confirmed-errors.jsonl`, 74 distinct words, the
+   Wiktionary value or, where it is a narrow form, the broad equivalent). Small, checked, no rule to get wrong.
+2. **Class rules, for words of the same kind not read:** (a) it: the edit is only `e`/`ɛ`, `o`/`ɔ` or a
+   missing `t` (11 words, all read; 9 were real, 1 draft right, 1 both); (b) ru: the edit is only `ə`/`ɐ`
+   (6 words, 4 read, 4 real; a 5th real one has it with another edit); (c) ko: the edit is only `n`/`ŋ` (4 words, 3 read, 3 real). **Recommended: yes for (b) and (c)**: they add only the few
+   words not read (2 in ru, 1 in ko), since (a)'s are all read and stand under rule 1.
+3. **Everything else: leave.** Not worth a rule: de, el, en, es, fr, hi, id, ja, pl, pt, tr, vi differences are
+   notation in 80–100% of reads, and pt's e/ɛ is mixed (2 right, 1 wrong). Do not take Wiktionary where
+   it merely differs.
+4. **Tones.** vi: require the spelling's tone on every syllable (5 wrong, 2 missing, 19 no IPA to fill); th:
+   take Wiktionary's tone for the 9 wrong or missing, and leave the 14 weak syllables. **Recommended: yes.**
+   ~14 words, plus the fills in 5.
+5. **Fill missing IPA** for th (31), id (5), hi (3), vi (15): Wiktionary has a broad or Hanoi form.
+   **Recommended: yes**, these are missing rather than wrong. For ja (274) and ko (200) Wiktionary has only
+   a narrow form: **recommended: no**, leave them empty, unless you want narrow IPA in those two.
+6. **Variety:** es-ES takes the θ form, es-MX the seseo form (both drop ʎ, ʃ, ʒ); pt-BR `Brazil` (Rio, São
+   Paulo and regional tags excluded); en-US `General-American` or `US` (30 words Wiktionary gives only in another
+   variety, left alone); ko Seoul, vi `Hà-Nội`. Broad over narrow where both exist. See `varieties.json`.
+7. **Hindi gender, Arabic gender:** no change; a Hindi-speaking check is the language audit's (6).
+8. **Compose, proposals only, each a separate change with its measurement here:** the `l'…` lookup, the
+   `common` gender clause, the case-fold order, and the Pinyin split (all false alarms, 4 causes); the
+   `marks` step in `phones` (advanced, retracted and similar diacritics: mismatches fall hi 18→13, ja 33→13,
+   id 16→13, ko 15→10, about nothing elsewhere). **Not recommended:** comparing within the part of speech (arm A to B changes 8 words outside zh) and lowering the 0.2 threshold (the misses are phone-level, not distance).
+   Japanese: either the `marks` step or no IPA check, since 18.5% of words flag.
+
+## What the labels are worth
+
+Labels are one model's, in 19 languages, with no human second reading. Weakest: **ar, hi, th, vi, ko** and
+the fine points of pt-BR e/o, nl vowel length, pl ŋ. The owner can check es, en and ru (132 items, controls included). Sample
+size is ≤ 30 per vocabulary: "~21 in ru" is 10 of 31 read, scaled; read it as tens, not a count. The
+estimates scale each stratum by its population. Not covered: zh IPA (derived), de/en/fr disagreement in
+stress-only classes beyond the sampled words, and the 671 words with an IPA that Wiktionary has no usable transcription for (nothing here checked them), and
+the 594 with no IPA (zh left out of both). Because the drafts were corrected, these rates say how the
+*starters* are today, not how good the composer is.
+
+## Run
+
+```
+nice -n 15 .venv/bin/python experiments/starter-wiktionary/extract.py    # ~1 min, from data/dictionaries/src
+.venv/bin/python experiments/starter-wiktionary/measure.py               # ~1 min
+.venv/bin/python experiments/starter-wiktionary/side.py
+.venv/bin/python experiments/starter-wiktionary/sample.py                # rewrites the blind sample: relabel if you run it
+.venv/bin/python experiments/starter-wiktionary/score.py && .venv/bin/python experiments/starter-wiktionary/signatures.py
+```
