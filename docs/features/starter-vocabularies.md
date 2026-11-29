@@ -1,0 +1,163 @@
+# Starter vocabularies · words already there
+
+A new user opens an empty Acervo, and every word costs model calls, pictures and recordings before it
+is pleasant to study. Twenty **starter vocabularies**, each about 500 everyday words with their full
+articles and pictures, let someone try the app the day they install it. They are demos first, and
+useful second: a learner should be able to study one for real.
+
+The files people read and download are in [`../../vocabularies/`](../../vocabularies/README.md). What
+is still to do, up to the first release and after it, is
+[`../plans/first-use/starter-vocabularies.md`](../plans/first-use/starter-vocabularies.md).
+
+**A starter is an ordinary bundle and becomes an ordinary vocabulary.** It is an `acervo-export/1`
+bundle ([`export.md`](export.md)) with no format of its own, it comes in through the one import, and
+there is no kind of vocabulary that marks it ([`../architecture/data-model.md`](../architecture/data-model.md)).
+Only its name tells it apart: `<Language (Variety)> · Everyday words`, a vocabulary beside the owner's
+own words of that language. It is installed from Settings ▸ Data ▸ Import, or several at once from the
+laptop with the same import run headless
+([`../operations/deployment.md`](../operations/deployment.md), "Installing the starter vocabularies").
+The import queues nothing and spends nothing.
+
+---
+
+## What decides the shape
+
+**Pictures are shared, voices are per language, text is cheap.** A picture shows a meaning, not a
+sentence ([`sense-images.md`](sense-images.md) §01), so one picture serves that meaning in every
+language. A recording is per target language. Text costs least.
+
+**The concept list is the shared core** (`scripts/starter/concepts.yaml`, 521 concepts in 16 topics).
+A concept is one meaning, labelled in English. Where languages cut a meaning differently, the concepts
+are cut finer (`fish-animal` / `fish-food` for Spanish *pez* / *pescado*; `know-fact` / `know-person`
+for *saber* / *conocer*). A word in any language then has senses, each matched to a concept or to
+none, and a matched sense takes the concept's picture. A concept may need two words (Japanese 着る
+and 履く for *wear*), and one word may serve two concepts (Russian рука, *arm* and *hand*). Each word
+is filed under its concepts' topics. Concept ids are frozen: the pictures and every stored match are
+keyed by them.
+
+**The target language is the master.** A vocabulary "Spanish for English speakers" is made once, in
+Spanish. The same vocabulary for another support language is a translation of its definitions, glosses
+and notes: the same words and senses, with no new compose. Recordings belong to the target language
+only, and anything in the support language is spoken on demand. Loops are the exception: a loop is
+audio, so it would ship rendered.
+
+**Starters are defined in the support language**, because a beginner cannot read a definition in the
+language they are beginning.
+
+**A2 is the core level, with a little B1.** A2 is "survival plus everyday life", where a shared
+picture works in every language. The few B1 abstract words show what the pictures do for an
+abstraction (sense-images §01, the *venom* example). Above A2, vocabulary diverges between languages
+and fewer pictures can be shared. The demand behind the level and the languages is in
+[`../research/starter-vocabularies.md`](../research/starter-vocabularies.md).
+
+**Never carried:** spoken clips from the corpus (other people's audio), and anything from the owner's
+own vocabulary or standing rules.
+
+## The vocabularies
+
+Twenty, each built from the whole concept list. Each is for English speakers, with definitions,
+glosses and notes in English, except English, which is for Spanish speakers.
+
+| Learn | Variety (`region`) | What building it tests in Acervo |
+| --- | --- | --- |
+| Spanish | Mexico (MX) | the baseline the owner can check |
+| Spanish | Spain (ES) | a variety pair with Mexico: *coche* / *carro*, *vosotros* |
+| English | US (US) | the reversed direction: definitions in Spanish |
+| French | France (FR) | gender, liaison, nasal vowels in IPA |
+| German | Germany (DE) | three genders, cases, capitalised nouns; the owner's own test as a learner |
+| Italian | Italy (IT) | double consonants, gender |
+| Portuguese | Brazil (BR) | nasal vowels; close to Spanish, so Spanish must not leak in |
+| Russian | — | stress, aspect pairs, cases; the owner can check it |
+| Mandarin, simplified | mainland (CN) | tones and Pinyin; no spaces between words |
+| Japanese | Tokyo (JP) | furigana, segmentation, Rare refused until MeCab ([`../plans/languages/cjk.md`](../plans/languages/cjk.md)) |
+| Korean | Seoul (KR) | pronunciation that differs from spelling; MeCab |
+| Arabic | Modern Standard (none) | right-to-left in every view; vowels unwritten; root morphology |
+| Hindi | standard (IN) | Devanagari conjuncts in fonts; gender, postpositions |
+| Turkish | Istanbul (TR) | stacked suffixes for search; the dotless ı / İ in case conversion |
+| Vietnamese | Hanoi (VN) | tones as stacked accents; Unicode normalisation; spaces between syllables, not words |
+| Indonesian | — (ID) | the simple case: no inflection, reduplication (*anak-anak*) |
+| Polish | — (PL) | seven cases, a Slavic language in Latin script |
+| Dutch | Netherlands (NL) | close to German and English, so mix-ups show; *de* / *het* |
+| Greek | — (GR) | its own alphabet, written stress, final ς |
+| Thai | — (TH) | no spaces between words at all; five tones; vowels above and below |
+
+- **Standard Arabic**, not Egyptian: courses teach it first, everything written is in it, and a
+  dictionary can check it. The variety is a preference, so notes can still name the Egyptian word.
+- **`region` is a country**, so it cannot say Hanoi or Standard Arabic. The word-list writer is told
+  the variety in words (`variety` in `scripts/starter/vocabularies.yaml`).
+- **Who checks it:** the owner checks Spanish, English and Russian. The others are machine-checked and
+  say so.
+
+## How the articles are made
+
+The builder is a laptop tool, not part of the shipped app: `scripts/starter/build.py`, whose docstring
+holds the commands, the free keys and their pacing. Each step is skipped where its work is done, so a
+run picks up wherever the last one stopped.
+
+1. **Words.** One call per topic and vocabulary picks the word or words for each concept, merged into
+   `words.json`. That list is then reviewed by hand, and a vocabulary is composed only once its list
+   is marked reviewed. The review makes minimal changes: consistency inside the vocabulary (one form,
+   register and spelling) and good everyday words. It is not a hunt for the closest translation, and a
+   kept word whose meaning differs from its concept gets its sense rewritten.
+2. **Compose.** One call per word. The builder asks exactly what compose asks and judges the answer
+   with compose's own checks (`compose_parts`, [`capture.md`](capture.md), "Compose's checks"), so
+   building the starters tests the shipped prompt in twenty languages. Resolve is skipped because the
+   word list gives headword, lemma and part of speech. The concept's meaning goes in as the learner's
+   note, so the sense the picture is for is not left out.
+3. **Translate.** Every definition compose's check doubts for its language is written again in the
+   vocabulary's definition language, seeing the word, its glosses and its other senses.
+4. **Match.** One call per topic maps each sense to a concept or to none; a later call matches senses
+   added since.
+5. **Judge and correct.** Gemini 4 Argon listed each article's serious faults (a closed set of kinds,
+   no score) and returned it corrected. A correction replaces its draft only if it passes compose's
+   check; the few the check refused, and those the judge never answered, were corrected by hand
+   ([`../../experiments/compose-judge/`](../../experiments/compose-judge/README.md)).
+
+When compose's checks change, `build.py revet` applies them to what is already composed: their
+coercions land in the drafts, and a word whose reply they now refuse is set aside with its topic's
+match file, to be composed and matched again.
+
+**All three layers are kept** in `data/starter/`: the raw model output, the corrections with the draft
+each replaced and the faults behind it, and the owner's own corrections. Hand fixes go into the
+builder's files, never into the bundle text, so the layers stay separate. Together they are the
+labelled dataset for [`../plans/quality/article-quality.md`](../plans/quality/article-quality.md) §1,
+with the same concepts across twenty vocabularies.
+
+## Pictures
+
+497 of the 521 concepts have one shared picture; the other 24 are grammar words and a few that no
+picture can carry. Together they reach 95% of the words and two thirds of the 14,970 senses.
+
+- **How they are drawn.** A concept becomes a one-sense English article, so the app's own brief writer,
+  template and style table take it unchanged. Each picture was chosen by hand on a review page that
+  also catches lettering, since a shared picture is shown under twenty languages
+  ([`../../experiments/starter-pictures/`](../../experiments/starter-pictures/README.md)).
+- **A sense with no concept has no picture.** Drawing those ~4,800 senses would cost about $160, and
+  many are abstract or grammatical. The import marks each "No picture", so it is drawn only by hand.
+- **One picture of a meaning per word.** Two senses of a word matched to one concept show it once, on
+  the first.
+
+## The package
+
+The package is the top-level [`vocabularies/`](../../vocabularies/README.md), which says how to rebuild
+and publish it. It is kept apart from the builder's record in `data/starter/`.
+
+- **One writer.** `web/scripts/starter-bundle.ts` reads each word's final draft and its senses'
+  concepts, places the pictures, and writes the bundle with `bundleFiles`, the function export uses. It
+  reads every bundle back through `readBundle` and refuses one that does not parse.
+- **What is tracked:** the shared pictures (`pictures/`, with `pictures.json`: brief, style, template
+  checksum, and the models that wrote the brief and drew it) and each vocabulary's bundle text,
+  unzipped, one file per word, readable on GitHub. The pictures are the only original content: chosen
+  by hand and drawn without a seed, so they are never treated as a cache. They ship at full size.
+- **What is not:** the zips, rebuilt byte for byte from the tracked files and attached to a GitHub
+  release (`vocabularies-YYYY.MM.N`, a series apart from the app's), because twenty of them at
+  ~125 MB, nearly all pictures, do not belong in Git. `catalogue.json` names the release and each
+  zip's size and SHA-256.
+- **Placement is by bundle path**: `media/<lang>/<slug>-<n>.webp` is the nth sense of
+  `<lang>/<slug>.yaml`, as for any exported picture, so nothing is matched again after import.
+  `placement.json` says which shared picture each path takes.
+
+## What they cost
+
+The articles were written on free keys: 14,281 calls, $22.92 at list price and nothing charged. The
+judge and corrector cost $28.92, pilots included. A shared picture costs about $0.024 in a batch job.

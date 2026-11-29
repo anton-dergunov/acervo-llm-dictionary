@@ -2,7 +2,7 @@
  * The starter vocabularies as bundles: `npx tsx scripts/starter-bundle.ts [--only es-MX,ru] [--tag TAG]`
  * (run from `web/`).
  *
- * A laptop tool, not part of the app (`docs/plans/first-use/starter-vocabularies.md`, step 7). It
+ * A laptop tool, not part of the app (`docs/features/starter-vocabularies.md`, "The package"). It
  * reads what the builder made — each word's final draft in `data/starter/<id>/compose/`, each
  * sense's concept in `data/starter/<id>/match/`, the shared pictures in `vocabularies/pictures/` —
  * and writes, per vocabulary:

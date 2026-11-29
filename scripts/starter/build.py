@@ -9,8 +9,8 @@
     .venv/bin/python scripts/starter/build.py review es-MX       # mark a word list reviewed, so it is composed
     .venv/bin/python scripts/starter/build.py revet [--dry-run]  # compose's current checks over what is composed
 
-The plan is `docs/plans/first-use/starter-vocabularies.md`; the concepts are
-`docs/plans/first-use/starter-concepts.yaml`, the vocabularies `scripts/starter/vocabularies.yaml`.
+The design is `docs/features/starter-vocabularies.md`; the concepts are
+`scripts/starter/concepts.yaml`, the vocabularies `scripts/starter/vocabularies.yaml`.
 Four steps, each skipped where its work is already done, so a run picks up wherever the last one
 stopped:
 
@@ -90,7 +90,7 @@ from acervo.services.capture.vet import definition_doubt, restressed  # noqa: E4
 from acervo.services.models import Demoted, Unusable  # noqa: E402
 from acervo.services.prompts import prompt_text  # noqa: E402
 
-CONCEPTS = ROOT / "docs" / "plans" / "first-use" / "starter-concepts.yaml"
+CONCEPTS = HERE / "concepts.yaml"
 VOCABULARIES = HERE / "vocabularies.yaml"
 BUILDER_PROMPTS = HERE / "prompts"
 APP_PROMPTS = ROOT / "prompts"

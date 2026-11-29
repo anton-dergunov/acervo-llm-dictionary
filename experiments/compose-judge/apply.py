@@ -19,9 +19,9 @@ For every article the run corrected (`runs/<run>/results.json`, `corrected` not 
    the matches that name it stand. An unchanged example keeps its id and the model that wrote it;
    a new or changed one is credited to the run's corrector (the judge's model, or a session that corrected by hand).
 4. The compose file keeps the draft it replaced (`draftBefore`) and the run's faults (`corrected`),
-   so the raw model output, the correction and its reasons stay three separate layers (starter plan
-   step 5). Each topic's match file has the senses' new definitions; a sense that is gone leaves it,
-   a new sense joins it unmatched.
+   so the raw model output, the correction and its reasons stay three separate layers
+   (`docs/features/starter-vocabularies.md`). Each topic's match file has the senses' new definitions;
+   a sense that is gone leaves it, a new sense joins it unmatched.
 
 Applying twice is harmless: an article already corrected by the same run is skipped.
 """

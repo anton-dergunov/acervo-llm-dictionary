@@ -7,7 +7,7 @@ judge?
 
 **Why.** `docs/plans/quality/article-quality.md` §0–§1: no criteria and no measured accuracy. The
 corpus is the first large multilingual sample of what compose writes. An Argon judge is planned next
-(starter plan step 5), and it should spend itself on what a rule cannot see.
+(`docs/features/starter-vocabularies.md`), and it should spend itself on what a rule cannot see.
 
 ## Method (free)
 

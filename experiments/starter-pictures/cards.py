@@ -1,6 +1,6 @@
 """The concept card: what the brief writer is told about one shared concept.
 
-A starter concept (`docs/plans/first-use/starter-concepts.yaml`) is one meaning that twenty
+A starter concept (`scripts/starter/concepts.yaml`) is one meaning that twenty
 vocabularies share, so its one picture is drawn from the concept, not from any one word. The card is
 built as a one-sense English article (`acervo.article.ArticleView`), so the app's own brief writer,
 template and style table (`acervo.images.brief`, `prompts/acervo_image_brief.md`,

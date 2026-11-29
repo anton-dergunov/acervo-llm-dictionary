@@ -36,8 +36,8 @@ what it said.
 **For other people**
 
 - [`first-use/standalone-mac-app.md`](first-use/standalone-mac-app.md) — download, open, use.
-- [`first-use/other-users.md`](first-use/other-users.md) — a few accounts per server, and starter vocabularies.
-- [`first-use/starter-vocabularies.md`](first-use/starter-vocabularies.md) — demo vocabularies with shared pictures, stories and loops; its concept list is [`first-use/starter-concepts.yaml`](first-use/starter-concepts.yaml).
+- [`first-use/other-users.md`](first-use/other-users.md) — a few accounts per server.
+- [`first-use/starter-vocabularies.md`](first-use/starter-vocabularies.md) — releasing the starter vocabularies, installing one from inside the app, then recordings, stories and loops.
 - [`first-use/first-run-guide.md`](first-use/first-run-guide.md) — a guide through vocabulary, topics and providers on first use.
 
 **Defects**

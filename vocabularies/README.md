@@ -9,7 +9,7 @@ and notes. All of them are for English speakers except English, which is for Spa
 reviewed the word lists for Spanish, English and Russian, but no one has proofread the articles.
 Two more checks come before the final release: the pronunciations and genders are compared with
 Wiktionary, and a model from a second family reviews the serious corrections
-([the plan](../docs/plans/first-use/starter-vocabularies.md), step 5).
+([what is left](../docs/plans/first-use/starter-vocabularies.md)).
 
 <!-- starters: written by web/scripts/starter-bundle.ts -->
 | Vocabulary | Defined in | Words | With a picture | Read | Download |
@@ -46,7 +46,7 @@ any you already keep of that language. To add them to one of yours instead, choo
 any word it already has is left as it is.
 
 Importing costs nothing. Acervo makes no model calls for imported words, and doesn't fill in what
-they lack. About half the senses have no picture, and they stay that way unless you draw one
+they lack. About a third of the senses have no picture, and they stay that way unless you draw one
 yourself from the sense's picture. Recordings are made only when you play a word.
 
 ## Licence
@@ -69,8 +69,8 @@ attached to a GitHub release.
 
 ## How they are made
 
-[`docs/plans/first-use/starter-vocabularies.md`](../docs/plans/first-use/starter-vocabularies.md)
-describes the design and the order of work. The builder (`scripts/starter/build.py`) chooses each
+[`docs/features/starter-vocabularies.md`](../docs/features/starter-vocabularies.md)
+describes the design. The meanings are listed in `scripts/starter/concepts.yaml`. The builder (`scripts/starter/build.py`) chooses each
 vocabulary's words, composes their articles and matches each sense to a meaning. Its full record
 (requests, replies, and the drafts each correction replaced) is kept in `data/starter/`.
 [`experiments/starter-pictures/`](../experiments/starter-pictures/README.md) holds the record of how

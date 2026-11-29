@@ -2,11 +2,11 @@
 
 ## Question
 
-The twenty starter vocabularies share 521 concepts (`docs/plans/first-use/starter-concepts.yaml`),
+The twenty starter vocabularies share 521 concepts (`scripts/starter/concepts.yaml`),
 and 497 of them get one picture that every vocabulary shows with the senses matched to it (the
 other 24 are `pic: none`). How should a picture be drawn from a concept rather than from a word, and
-on which route can all 497 be drawn overnight? The plan is
-`docs/plans/first-use/starter-vocabularies.md`, steps 6 and 7.
+on which route can all 497 be drawn overnight? The design is
+`docs/features/starter-vocabularies.md`.
 
 ## Method
 

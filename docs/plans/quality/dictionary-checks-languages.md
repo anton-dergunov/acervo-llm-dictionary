@@ -18,8 +18,8 @@ change before this runs. But nobody knows the rate, and two languages give reaso
   model writes `/inu/`. The comparison keeps diacritics as part of the phone, so `ɯ̟` is not `u`, and
   in a word of two or three phones a single difference is a `mismatch`.
 
-Russian matters most of all: it is a wave-1 starter vocabulary
-([`../first-use/starter-vocabularies.md`](../first-use/starter-vocabularies.md)), and the owner can
+Russian matters most of all: it is a starter vocabulary
+([`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md)), and the owner can
 check it. Wiktionary writes Russian phonetically, with vowel reduction (`[sɐˈbakə]`), while a model
 may write it phonemically. Gender has been measured only for Spanish. German's neuter and Russian's
 three genders are untested.

@@ -9,7 +9,7 @@ archive's bytes into text files, pictures and clips) and `importRun.ts` (an impo
 server: the words, then each picture and clip through its route, and nothing else). `TransferPanel.tsx`
 owns only the browser's file handling.
 
-**The starter vocabularies are bundles too** ([`../../vocabularies/README.md`](../../vocabularies/README.md)).
+**The starter vocabularies are bundles too** ([`starter-vocabularies.md`](starter-vocabularies.md)).
 Their writer (`web/scripts/starter-bundle.ts`) fills the same `bundleFiles` that export fills from the
 replica, so each file is byte for byte what exporting the same words would write; only the words'
 directory is the language's code (`es/`) rather than the vocabulary's name, since a starter holds one

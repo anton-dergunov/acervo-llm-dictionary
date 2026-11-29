@@ -33,12 +33,9 @@ needs deciding before there is a second account:
 
 ## Starting with words already there
 
-A new user opens an empty vocabulary, and every word they add costs model calls, pictures and
-recordings before it is pleasant to study. **Starter vocabularies** — a few hundred common words per
-language and level, with articles, pictures and recordings already made — would let them start the
-same day. An export bundle is already the format ([`../../features/export.md`](../../features/export.md)),
-so a starter vocabulary is a published bundle, imported like any other. Which ones, and how they are
-made: [`starter-vocabularies.md`](starter-vocabularies.md).
+Twenty starter vocabularies exist ([`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md)),
+imported like any other bundle. Publishing them, installing one from inside the app, and the recordings
+they do not carry yet are in [`starter-vocabularies.md`](starter-vocabularies.md).
 
 ## Other platforms
 
