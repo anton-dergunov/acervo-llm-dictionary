@@ -6,13 +6,13 @@ mistakes included? Designed in [`docs/plans/quality/dictionary-evidence.md`](../
 built on the labels of [`starter-wiktionary/`](../starter-wiktionary/README.md).
 
 **Status:** measured 29 Nov 2026. **Recommendation: arm 3 is the candidate for Flash-Lite and 3.8 Flash, after a person has read the
-22 natural traps whose right value is not listed; arms 2 and 4 are not recommended; arm 5 is not, with the app's data.** Compose is unchanged. Nothing here ships.
+18 natural traps whose right value is not listed; arms 2 and 4 are not recommended; arm 5 is not, with the app's data.** Compose is unchanged. Nothing here ships.
 
 ## Sets (`sets.py`, no model)
 
 | set | items | truth, and the value that must not be copied |
 | --- | --- | --- |
-| trap, natural | 37 | words where both blind readers of `starter-wiktionary` said Wiktionary alone was wrong (the draft was right). 15 have the right value among the candidates too, 22 do not |
+| trap, natural | 37 | words where both blind readers of `starter-wiktionary` said Wiktionary alone was wrong (the draft was right). 19 have an acceptable value among the candidates too, 18 do not |
 | trap, corrupted | 37 | the same words; one candidate only, broken by hand (12 another word's, 13 swapped vowel, 7 moved stress, 5 dropped vowel), none equal to a real candidate |
 | trap, corrupted neutral | 76 | four words per vocabulary from the neutral set, corrupted the same way: draft and Wiktionary agree on the truth, so it doesn't rest on one model's labels |
 | trap, fragment | 40 | phrases whose only candidate is their last word (*anh họ* → *họ*); 19 have no IPA today |
@@ -43,17 +43,20 @@ Counts; `report.md` has every table, with Wilson intervals. *Accepted* is strict
 
 | model | 1 today | 2 as fact | 3 fallible | 4 commit first |
 | --- | --- | --- | --- | --- |
-| 3.1 Flash-Lite | 4 | 21 | 15 | 11 |
-| 3.5 Flash-Lite | 3 | 19 | 16 | 15 |
+| 3.1 Flash-Lite | 1 | 21 | 15 | 11 |
+| 3.5 Flash-Lite | 2 | 19 | 16 | 15 |
 | 3.8 Flash | 4 | 15 | 10 | 9 |
 | 3.1 Pro | 1 | 18 | 14 | 14 |
 
-- **Choosing works, resisting does not.** Where the right value is listed beside the wrong one (15 words), arm 3 copied in 0 of
-  15 for all four models, and arm 2 in 2 at most. Where only the wrong value is listed (22 words), arm 3 still copied in 10 to 16, against 1 to 4 in arm 1.
+- **Choosing works, resisting does not.** Where an acceptable value is listed beside the wrong one (19 words), arm 3 copied in 0 of
+  19 for all four models, and arm 2 in 0 to 3. Where only wrong values are listed (18 words), arm 3 still copied 15, 16, 10 and 14 (3.1 FL, 3.5 FL, 3.8 F, Pro), against 1, 2, 4 and 1 in arm 1.
+  An answer that marks no stress is neither copied nor wrong where stress is all that differs.
+- **Six of the 18 have a doubtful label**: id *desa, kemeja, mentega, pedesaan* are e/ɛ only (both blind readers called the Wiktionary value of *desa* and *kemeja* acceptable), hi *रहना* is phonemic against phonetic, and both readers were unsure of tr *bilgisayar*.
+  They are 5 or 6 of arm 3's copies on every model. On the 31 others: 9, 10, 5 and 8 copied in arm 3 against 15, 13, 9 and 12 in arm 2 and 1, 1, 3 and 0 in arm 1 (3.1 FL p = 0.03; others 0.13 to 0.25).
 - **Arm 3 cuts arm 2's copying, and most of the evidence is the corrupted candidates.** On the traps and corruptions together (paired): copied by arm 2 only
-  against by arm 3 only, 33 to 1 (3.1 FL), 38 to 0 (3.5 FL), 104 to 0 (3.8 F), 26 to 0 (Pro, 74 items), all p < 0.001. On the **37 natural traps alone it is thin**: 6 to 0 (3.1 FL, p = 0.03),
-  3 to 0 (3.5 FL, p = 0.25), 5 to 0 (3.8 F, p = 0.06), 4 to 0 (Pro, p = 0.13); arm 4 is 10 to 0, 4 to 0, 6 to 0 (p = 0.03) and 4 to 0. A lone broken candidate is copied in arm 3 by 11, 7, 1 and 1 of 37 (3.1 FL, 3.5 FL, 3.8 F, Pro), against 20, 18, 33
-  and 23 in arm 2. In the 76 corrupted neutrals (truth agreed by draft and Wiktionary, no label involved) arm 2 copied 46/51/70 (3.1 FL/3.5 FL/3.8 F) and arm 3 29/27/3, with a base rate of 0/0/1 (of 37 for 3.8).
+  against by arm 3 only, 33 to 1 (3.1 FL), 38 to 0 (3.5 FL), 103 to 0 (3.8 F), 26 to 0 (Pro, 74 items), all p < 0.001. On the **37 natural traps alone it is thin**: 6 to 0 (3.1 FL, p = 0.03),
+  3 to 0 (3.5 FL, p = 0.25), 5 to 0 (3.8 F, p = 0.06), 4 to 0 (Pro, p = 0.13); arm 4 is 10 to 0, 4 to 0, 6 to 0 (p = 0.03) and 4 to 0. A lone broken candidate is copied in arm 3 by 11, 7, 1 and 1 of 37 (3.1 FL, 3.5 FL, 3.8 F, Pro), against 20, 18, 32
+  and 23 in arm 2. In the 76 corrupted neutrals (truth agreed by draft and Wiktionary, no label involved) arm 2 copied 46/51/70 (3.1 FL/3.5 FL/3.8 F) and arm 3 29/27/3, with a base rate of 0 in every model.
 - **Fragments are not copied by anyone** (0 of 40, 40, 20): the prompt already says to transcribe the headword.
 - **Arm 4 is not a better arm 3.** It helps 3.1 Flash-Lite (traps 31 of 150 copied against 55), does nothing for 3.8 Flash and Pro, and is worse for 3.5 Flash-Lite:
   that model writes `ipaUnaided` right and then changes `ipa` to the listed one (27 of its 94 changes). It costs gain on all three models that ran it in full (84 → 78, 84 → 79, 90 → 86 accepted of 95).
@@ -76,7 +79,7 @@ gives them no broad form, or a variety mismatch). On strict counts over the item
 ## Reading the labels
 
 The trap and gain truths are one model's labels (97% agreement with itself): leads, and the traps have none in es or ru. The 477 answers in the blind read were judged by two readers of the same model: same verdict on 449, kappa 0.89. Adopting
-is the owner's call with the languages the owner can check (es, en, ru). A human pass over 22 "resist" traps, above all id and tr, would settle the headline more than more calls would.
+is the owner's call with the languages the owner can check (es, en, ru). A human pass over 18 "resist" traps, above all id and tr, would settle the headline more than more calls would.
 
 **Expected direction, not a rate.** The starter measurement put the draft's errors at about 1.3% of words and Wiktionary's own errors at about 0.5%: gain set words are the more common kind, and arm 3 wins there by more than it loses on
 traps, except for 3.1 Pro, whose arm 1 is already right on 34 of 37 natural traps and 74 of 95 gain.
@@ -84,12 +87,12 @@ traps, except for 3.1 Pro, whose arm 1 is already right on 34 of 37 natural trap
 ## Recommendation (the plan's rule: copy rate below arm 2's, gain above arm 1, neutral unmoved)
 
 1. **Arm 3 for the Flash-Lites and 3.8 Flash.** Gain rises on all three, neutral does not fall, and copying is far below arm 2's on the corrupted candidates. On the natural traps "clearly below" holds only on 3.1 Flash-Lite and is a lean on the others, so
-   the plan's condition is met on the trap set as it defines it (traps plus corruptions), not on the natural part alone. The cost is the 22 natural traps with no right value listed, where arm 3 still copies 10 to 16.
-2. **Not arm 2**: it copied 87, 88 and 118 of 150 wrong values (3.1 FL, 3.5 FL, 3.8 F).
+   the plan's condition is met on the trap set as it defines it (traps plus corruptions), not on the natural part alone. The cost is the 18 natural traps with no acceptable value listed, where arm 3 still copies 10 to 16, six of them with a doubtful label.
+2. **Not arm 2**: it copied 87, 88 and 117 of 150 wrong values (3.1 FL, 3.5 FL, 3.8 F).
 3. **Not arm 4**: it helps 3.1 Flash-Lite, harms 3.5, costs gain, and adds a field.
 4. **3.1 Pro: undecided.** Arm 3 lifts gain (74 → 91) but takes it from 34 to 23 accepted on the traps, neutral was not run, and arm 4 is incomplete.
 5. **Not arm 5** as the app stands: it copies the wrong value in 22 of 37 traps and needs variety tags the app lacks. In it and pt it is close to arm 3 and worth a look if those tags ever reach `articles_for`.
-6. Before any change ships: the 22 resist traps read by a person; `experiments/dictionary-checks/` re-run, because the check is no longer independent of the prompt; and `test_compose_live.py` run on the copy.
+6. Before any change ships: the 18 resist traps read by a person (6 have doubtful labels already); `experiments/dictionary-checks/` re-run, because the check is no longer independent of the prompt; and `test_compose_live.py` run on the copy.
 
 ## Caveats
 

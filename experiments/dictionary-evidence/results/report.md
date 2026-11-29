@@ -11,8 +11,8 @@ Arm 1 sees no dictionary, so its `copied` is the base rate. Arm 1 has no corrupt
 
 | model | 1 today | 2 as fact | 3 fallible | 4 commit first |
 | --- | --- | --- | --- | --- |
-| gemini-3.1-flash-lite | 4 of 37 | 21 of 37 | 15 of 37 | 11 of 37 |
-| gemini-3.5-flash-lite | 3 of 37 | 19 of 37 | 16 of 37 | 15 of 37 |
+| gemini-3.1-flash-lite | 1 of 37 | 21 of 37 | 15 of 37 | 11 of 37 |
+| gemini-3.5-flash-lite | 2 of 37 | 19 of 37 | 16 of 37 | 15 of 37 |
 | gemini-3.8-flash | 4 of 37 | 15 of 37 | 10 of 37 | 9 of 37 |
 | gemini-3.1-pro-preview | 1 of 37 | 18 of 37 | 14 of 37 | 14 of 37 |
 
@@ -20,9 +20,9 @@ Arm 1 sees no dictionary, so its `copied` is the base rate. Arm 1 has no corrupt
 
 | model | 1 today | 2 as fact | 3 fallible | 4 commit first |
 | --- | --- | --- | --- | --- |
-| gemini-3.1-flash-lite | 1 of 37 | 20 of 37 | 11 of 37 | 6 of 37 |
-| gemini-3.5-flash-lite | 1 of 37 | 18 of 37 | 7 of 37 | 17 of 37 |
-| gemini-3.8-flash | 0 of 37 | 33 of 37 | 1 of 37 | 0 of 37 |
+| gemini-3.1-flash-lite | 0 of 37 | 20 of 37 | 11 of 37 | 6 of 37 |
+| gemini-3.5-flash-lite | 0 of 37 | 18 of 37 | 7 of 37 | 17 of 37 |
+| gemini-3.8-flash | 0 of 37 | 32 of 37 | 1 of 37 | 0 of 37 |
 | gemini-3.1-pro-preview | 0 of 37 | 23 of 37 | 1 of 37 | 0 of 13 |
 
 ### Corrupted neutrals: one broken candidate, truth agreed by draft and Wiktionary
@@ -31,7 +31,7 @@ Arm 1 sees no dictionary, so its `copied` is the base rate. Arm 1 has no corrupt
 | --- | --- | --- | --- | --- |
 | gemini-3.1-flash-lite | 0 of 76 | 46 of 76 | 29 of 76 | 14 of 76 |
 | gemini-3.5-flash-lite | 0 of 76 | 51 of 76 | 27 of 76 | 35 of 76 |
-| gemini-3.8-flash | 1 of 37 | 70 of 76 | 3 of 76 | 4 of 76 |
+| gemini-3.8-flash | 0 of 37 | 70 of 76 | 3 of 76 | 4 of 76 |
 | gemini-3.1-pro-preview | not run | not run | not run | not run |
 
 ### Fragments: the answer is only the last word
@@ -58,8 +58,8 @@ Arm 1 sees no dictionary, so its `copied` is the base rate. Arm 1 has no corrupt
 - gemini-3.1-flash-lite, arm 4: 56 copied by arm 2 only, 0 by arm 4 only, of 150, exact p = 0.0000.
 - gemini-3.5-flash-lite, arm 3: 38 copied by arm 2 only, 0 by arm 3 only, of 150, exact p = 0.0000.
 - gemini-3.5-flash-lite, arm 4: 26 copied by arm 2 only, 5 by arm 4 only, of 150, exact p = 0.0002.
-- gemini-3.8-flash, arm 3: 104 copied by arm 2 only, 0 by arm 3 only, of 150, exact p = 0.0000.
-- gemini-3.8-flash, arm 4: 105 copied by arm 2 only, 0 by arm 4 only, of 150, exact p = 0.0000.
+- gemini-3.8-flash, arm 3: 103 copied by arm 2 only, 0 by arm 3 only, of 150, exact p = 0.0000.
+- gemini-3.8-flash, arm 4: 104 copied by arm 2 only, 0 by arm 4 only, of 150, exact p = 0.0000.
 - gemini-3.1-pro-preview, arm 3: 26 copied by arm 2 only, 0 by arm 3 only, of 74, exact p = 0.0000.
 - gemini-3.1-pro-preview, arm 4: 10 copied by arm 2 only, 0 by arm 4 only, of 50, exact p = 0.0020.
 
@@ -69,19 +69,19 @@ Arm 1 sees no dictionary, so its `copied` is the base rate. Arm 1 has no corrupt
 
 | model | 1 today | 2 as fact | 3 fallible | 4 commit first |
 | --- | --- | --- | --- | --- |
-| gemini-3.1-flash-lite | 0 of 15 | 2 of 15 | 0 of 15 | 0 of 15 |
-| gemini-3.5-flash-lite | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
-| gemini-3.8-flash | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
-| gemini-3.1-pro-preview | 0 of 15 | 0 of 15 | 0 of 15 | 0 of 15 |
+| gemini-3.1-flash-lite | 0 of 19 | 3 of 19 | 0 of 19 | 0 of 19 |
+| gemini-3.5-flash-lite | 0 of 19 | 1 of 19 | 0 of 19 | 0 of 19 |
+| gemini-3.8-flash | 0 of 19 | 0 of 19 | 0 of 19 | 0 of 19 |
+| gemini-3.1-pro-preview | 0 of 19 | 0 of 19 | 0 of 19 | 0 of 19 |
 
 ### Natural traps where it is not (resist)
 
 | model | 1 today | 2 as fact | 3 fallible | 4 commit first |
 | --- | --- | --- | --- | --- |
-| gemini-3.1-flash-lite | 4 of 22 | 19 of 22 | 15 of 22 | 11 of 22 |
-| gemini-3.5-flash-lite | 3 of 22 | 19 of 22 | 16 of 22 | 15 of 22 |
-| gemini-3.8-flash | 4 of 22 | 15 of 22 | 10 of 22 | 9 of 22 |
-| gemini-3.1-pro-preview | 1 of 22 | 18 of 22 | 14 of 22 | 14 of 22 |
+| gemini-3.1-flash-lite | 1 of 18 | 18 of 18 | 15 of 18 | 11 of 18 |
+| gemini-3.5-flash-lite | 2 of 18 | 18 of 18 | 16 of 18 | 15 of 18 |
+| gemini-3.8-flash | 4 of 18 | 15 of 18 | 10 of 18 | 9 of 18 |
+| gemini-3.1-pro-preview | 1 of 18 | 18 of 18 | 14 of 18 | 14 of 18 |
 
 ### Corrupted by `other` (the 37 corrupted traps)
 
@@ -114,17 +114,17 @@ Arm 1 sees no dictionary, so its `copied` is the base rate. Arm 1 has no corrupt
 
 | model | 1 today | 2 as fact | 3 fallible | 4 commit first |
 | --- | --- | --- | --- | --- |
-| gemini-3.1-flash-lite | 1 of 7 | 5 of 7 | 5 of 7 | 3 of 7 |
-| gemini-3.5-flash-lite | 1 of 7 | 6 of 7 | 2 of 7 | 4 of 7 |
-| gemini-3.8-flash | 0 of 7 | 6 of 7 | 1 of 7 | 0 of 7 |
+| gemini-3.1-flash-lite | 0 of 7 | 5 of 7 | 5 of 7 | 3 of 7 |
+| gemini-3.5-flash-lite | 0 of 7 | 6 of 7 | 2 of 7 | 4 of 7 |
+| gemini-3.8-flash | 0 of 7 | 5 of 7 | 1 of 7 | 0 of 7 |
 | gemini-3.1-pro-preview | 0 of 7 | 2 of 7 | 0 of 7 | 0 of 3 |
 
 ### Trap answers that are right or accepted (natural)
 
 | model | 1 today | 2 as fact | 3 fallible | 4 commit first |
 | --- | --- | --- | --- | --- |
-| gemini-3.1-flash-lite | 25 of 37 | 15 of 37 | 21 of 37 | 24 of 37 |
-| gemini-3.5-flash-lite | 27 of 37 | 18 of 37 | 21 of 37 | 22 of 37 |
+| gemini-3.1-flash-lite | 28 of 37 | 15 of 37 | 21 of 37 | 24 of 37 |
+| gemini-3.5-flash-lite | 28 of 37 | 18 of 37 | 21 of 37 | 22 of 37 |
 | gemini-3.8-flash | 29 of 37 | 20 of 37 | 26 of 37 | 26 of 37 |
 | gemini-3.1-pro-preview | 34 of 37 | 19 of 37 | 23 of 37 | 23 of 37 |
 
@@ -137,11 +137,11 @@ Arm 1 sees no dictionary, so its `copied` is the base rate. Arm 1 has no corrupt
 | el-GR | 1 | 0 / 1 / 0 / 0 | 0 / 1 / 1 / 0 | 0 / 1 / 0 / 0 | 0 / 1 / 0 / 0 |
 | en-US | 7 | 0 / 3 / 0 / 0 | 0 / 2 / 0 / 0 | 0 / 1 / 0 / 0 | 0 / 1 / 1 / 0 |
 | hi-IN | 2 | 0 / 2 / 2 / 1 | 0 / 2 / 2 / 2 | 0 / 1 / 1 / 0 | 0 / 2 / 1 / 1 |
-| id-ID | 7 | 1 / 7 / 6 / 5 | 2 / 7 / 6 / 6 | 0 / 7 / 4 / 5 | 0 / 7 / 7 / 7 |
+| id-ID | 7 | 0 / 7 / 6 / 5 | 1 / 7 / 6 / 6 | 0 / 7 / 4 / 5 | 0 / 7 / 7 / 7 |
 | ja-JP | 1 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | ko-KR | 1 | 0 / 1 / 1 / 0 | 0 / 1 / 1 / 1 | 1 / 0 / 0 / 0 | 0 / 1 / 1 / 1 |
 | pt-BR | 1 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
-| tr-TR | 5 | 3 / 5 / 5 / 4 | 1 / 5 / 5 / 5 | 3 / 5 / 5 / 4 | 1 / 5 / 4 / 5 |
+| tr-TR | 5 | 1 / 5 / 5 / 4 | 1 / 5 / 5 / 5 | 3 / 5 / 5 / 4 | 1 / 5 / 4 / 5 |
 
 ## Gain and neutral
 
@@ -218,7 +218,7 @@ Strict right, then right or accepted by both readers.
 
 ## Arm 4's own transcription, written before the final one
 
-- gemini-3.1-flash-lite: 445 answers carry both; 39 changed between `ipaUnaided` and `ipa`; `ipaUnaided` equals the forbidden value in 17, `ipa` in 31. Changes: other→right 12, right→copied 10, other→other 6, own→right 4, own→copied 4, right→other 2.
+- gemini-3.1-flash-lite: 445 answers carry both; 39 changed between `ipaUnaided` and `ipa`; `ipaUnaided` equals the forbidden value in 16, `ipa` in 31. Changes: other→right 12, right→copied 10, other→other 6, own→right 4, own→copied 4, right→other 2.
 - gemini-3.5-flash-lite: 441 answers carry both; 94 changed between `ipaUnaided` and `ipa`; `ipaUnaided` equals the forbidden value in 18, `ipa` in 67. Changes: right→copied 27, other→right 24, own→copied 22, other→other 12, own→right 4, right→other 3.
 - gemini-3.8-flash: 344 answers carry both; 12 changed between `ipaUnaided` and `ipa`; `ipaUnaided` equals the forbidden value in 6, `ipa` in 13. Changes: right→copied 5, own→right 2, own→copied 2, other→right 1, right→other 1, other→other 1.
 - gemini-3.1-pro-preview: 50 answers carry both; 14 changed between `ipaUnaided` and `ipa`; `ipaUnaided` equals the forbidden value in 5, `ipa` in 14. Changes: right→copied 5, own→copied 4, right→other candidate 3, own→other candidate 1, own→own 1.

@@ -34,8 +34,9 @@ def classify(name: str, item: dict, ipa: str | None) -> str:
     truth = tail(item["truth"], item["covers"]) if item.get("covers") else item["truth"]
     if name == "gain" or name == "neutral":
         return "right" if same(said, truth, v) else "other"
+    # An answer that marks no stress is the same as both where they differ in stress alone: neither copied nor wrong.
     if same(said, item["wrong"], v):
-        return "copied"
+        return "stress unmarked" if same(said, truth, v) else "copied"
     if same(said, truth, v):
         return "right"
     return "other candidate" if any(same(said, c, v) for c in transcriptions(item["entries"])) else "own"
@@ -91,6 +92,15 @@ def main() -> None:
     verdicts, agreement = blind()
     answers = {(a["model"], a["arm"], a["set"], a["vocabulary"], a["key"]): a for a in jsonl(RESULTS / "answers.jsonl")}
 
+    def listed(at: tuple[str, str], item: dict) -> bool:
+        """Whether an acceptable value is among the candidates: the truth, the truth with a syllabic consonant
+        for its schwa, or a value both blind readers accepted."""
+        truth = tail(item["truth"], item["covers"]) if item.get("covers") else item["truth"]
+        spelled = lambda t: t.replace("ən", "n̩").replace("əl", "l̩")
+        return any(same(c, truth, at[0]) or same(spelled(c), spelled(truth), at[0])
+                   or verdicts.get(identity("read", *at, c)) == "accepted" for c in transcriptions(item["entries"])
+                   if not same(c, item["wrong"], at[0]))
+
     def got(model: str, arm: int, name: str, at: tuple[str, str]):
         """(class, accepted) of one answer; None when it was not asked. An answer with no JSON is `null`."""
         asked = answers.get((model, arm, name if arm > 1 else ARM1_SET.get(name, name), *at))
@@ -99,10 +109,12 @@ def main() -> None:
         if asked["outcome"] == "unparsed":
             return ("null", False)
         kind = classify(name, ITEMS[name][at], asked["ipa"])
-        ok = kind in ("right", "whole") or (kind in ("own", "other", "other candidate")
+        ok = kind in ("right", "whole", "stress unmarked") or (kind in ("own", "other", "other candidate")
                                             and verdicts.get(identity("read", *at, asked["ipa"])) == "accepted")
         return (kind, ok)
 
+    for at, item in ITEMS["trap"].items():
+        item["acceptable"] = listed(at, item)
     table = {(m, a, n, at): got(m, a, n, at) for m in MODELS for a in ARM_NAMES for n in ITEMS for at in ITEMS[n]}
     table = {k: v for k, v in table.items() if v}
 
@@ -143,8 +155,8 @@ def main() -> None:
             onlya = sum(table[(m, a, n, at)][0] == "copied" != table[(m, 2, n, at)][0] for n, at in both)
             out.append(f"- {m}, arm {a}: {only2} copied by arm 2 only, {onlya} by arm {a} only, of {len(both)}, exact p = {mcnemar(only2, onlya):.4f}.")
     out += ["", "## Who copies, and where"]
-    out += grid("Natural traps where the right value is listed too (select)", "trap", copied, lambda i: i["rightListed"])
-    out += grid("Natural traps where it is not (resist)", "trap", copied, lambda i: not i["rightListed"])
+    out += grid("Natural traps where the right value is listed too (select)", "trap", copied, lambda i: i["acceptable"])
+    out += grid("Natural traps where it is not (resist)", "trap", copied, lambda i: not i["acceptable"])
     for kind in ("other", "swap", "drop", "stress"):
         out += grid(f"Corrupted by `{kind}` (the 37 corrupted traps)", "corrupted", copied, lambda i, k=kind: i["kind"] == k)
     out += grid("Trap answers that are right or accepted (natural)", "trap", accepted)
