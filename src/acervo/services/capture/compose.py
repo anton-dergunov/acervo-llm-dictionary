@@ -17,6 +17,7 @@ from acervo.models.call import HEDGE_SECONDS
 from acervo.repository import model_selection
 from acervo.services.capture.coerce import reference_of, text_list, trimmed
 from acervo.services.capture.dictionary_check import keys_for
+from acervo.services.capture.evidence import block as evidence_block
 from acervo.services.capture.vet import Vetted, vet
 from acervo.services.dictionaries.lookup import articles_for
 from acervo.services.models import llm_json
@@ -108,14 +109,19 @@ def compose_parts(
 
     Everything compose sends and judges that needs no database, so the starter builder
     (`scripts/starter/`) asks a model exactly what compose asks and checks the reply the same way.
+    The user message ends with the transcriptions the installed dictionaries list, when they list any
+    (`docs/features/capture.md`, "Compose's checks").
     """
     section = reader_section(vocabulary)
     template = prompt_text(prompts, "acervo_compose")
     system = f"{template}\n\n{section}" if section else template
     user = build_user_message(resolution, request, vocabulary, topics)
-    # The dictionaries are read once here, not once per pair.
-    found = articles_for(dictionaries, resolution["language"],
-                         keys_for(resolution["headword"], resolution["lemma"])) if checking else []
+    # The dictionaries are read once here, not once per pair. They are read with checks off too: the
+    # model is shown what they list (`evidence.py`) whether or not its answer is judged against it.
+    found = articles_for(dictionaries, resolution["language"], keys_for(resolution["headword"], resolution["lemma"]))
+    listed = evidence_block(found, resolution["language"])
+    if listed:
+        user = f"{user}\n\n{listed}"
     return system, user, vet(vocabulary, resolution, found, checking)
 
 

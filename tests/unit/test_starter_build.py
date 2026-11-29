@@ -347,6 +347,9 @@ def test_the_builder_sends_composes_own_prompt_and_reader_section(tmp_path: Path
     system, user, _ = compose_parts(REPO_ROOT / "prompts", tmp_path, resolution, {}, vocabulary, [])
     assert system == prompt_text(REPO_ROOT / "prompts", "acervo_compose") + "\n\n" + reader_section(vocabulary)
     assert "Headword: la madre" in user
+    # What compose sends reaches the builder through this function alone, so the dictionaries'
+    # transcriptions in compose's request (`test_compose_evidence.py`) are sent by the builder too.
+    assert build.compose_parts is compose_parts
 
 
 # ── several keys ────────────────────────────────────────────────────────────

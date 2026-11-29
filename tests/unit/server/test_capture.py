@@ -905,7 +905,7 @@ def test_a_demoted_answer_is_still_kept_when_the_last_model_could_build_nothing(
     assert body["draft"]["gender"] == "feminine"
 
 
-def test_with_checks_off_nothing_is_looked_up_or_judged_and_the_line_says_so(
+def test_with_checks_off_nothing_is_judged_and_the_line_says_so(
         two_pairs_and_a_dictionary, caplog):
     server = two_pairs_and_a_dictionary
     server.client.put("/api/acervo/v1/models/selection", headers=server.auth, json={"checkAnswers": False})
@@ -915,7 +915,8 @@ def test_with_checks_off_nothing_is_looked_up_or_judged_and_the_line_says_so(
     assert body["passedOver"] == []
     assert body["draft"]["gender"] == "feminine"
     assert body["draft"]["primaryGloss"] == "hook; gaff"
-    assert server.looked_up == []
+    # The dictionary is still read, once, because the request shows the model what it lists.
+    assert server.looked_up == [["el garfio", "garfio"]]
     assert any(f"compose outcome pair=cloudflare:{CLOUDFLARE_MODEL} checks=off" in record.getMessage()
                for record in caplog.records)
 

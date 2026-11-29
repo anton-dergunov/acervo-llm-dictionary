@@ -162,12 +162,30 @@ reply the same way. Each rule has one of five dispositions:
   `a` against `ɑ` are notation and are evened out; nothing else is, since a dictionary's convention differs by
   language. Cantonese is what remains unmeasured
   ([`../plans/quality/dictionary-checks-languages.md`](../plans/quality/dictionary-checks-languages.md)).
+- **The same dictionaries are shown to the model, as evidence.** The user message ends with one line per
+  entry found (part of speech, the first definition cut to 60 characters, every transcription), under
+  "Transcriptions a dictionary lists for this spelling", and the prompt's `ipa` rule says they come from a
+  community dictionary and may be a mistake, a fragment, another word or form, another variety or narrower
+  than a learner needs, so the model decides from what it knows and uses a listed one only where it fits
+  (`services/capture/evidence.py`; no entry, no block; none for Mandarin, whose `ipa` is derived). Compose
+  wrote `ipa` from memory, and a dictionary is an independent source but not a better one everywhere: of the
+  starter disagreements read blind Wiktionary alone was right 64 times and the draft 22, half of those 22
+  Wiktionary's own mistakes and the rest the wrong homograph, form or variety, which is choosing a record
+  and a program does that badly. Shown a value a model mostly copies it, so the wording was measured
+  (`experiments/dictionary-evidence/`, arm 3): on four models it brought 35, 37, 60 and 74 of 95 confirmed
+  errors to 84, 84, 90 and 91 right, and a lone deliberately broken candidate was copied for 11, 7, 1
+  and 1 of 37 words, against 20, 18, 32 and 23 when the block says the entries are fact. It still copies a wrong value where only wrong ones are listed
+  (10 to 16 of 18 words, in id, tr, hi, ko and ar above all), so the transcription of such a word is
+  Wiktionary's mistake kept. **The transcription check is therefore no longer independent of the model**:
+  both have read the same entries. It still catches what the model ignores; do not tighten it on the
+  strength of agreement, and do not change the block's wording or order without measuring again.
 - **"Check what models write"**, in Settings ▸ Providers beside the Text order, turns compose's checks
   off for one owner (`model_selection.check_answers`, on by default). Models improve fast, and a check
   that helps today may only cost a call tomorrow, or misfire for one language or one broken dictionary.
   Off, only the refusals stay, because no draft can be built without them; the script checks, the
-  coercions and drops, and the dictionary checks are skipped, and no dictionary is read. Deriving a
-  Mandarin `ipa` from the reading is not a check and stays.
+  coercions and drops, and the dictionary checks are skipped. The dictionary is still read, because the
+  request shows the model what it lists (next item). Deriving a Mandarin `ipa` from the reading is not a
+  check and stays.
 - **The checks judge a model's answer, not a record.** That is why they are not in
   `domain/validation.py` or `web/src/domain.ts`, and why a hand-typed article is never refused by them.
 - **Observable both ways.** A demotion is the pair's `unusable` line in the call log, with its sentence

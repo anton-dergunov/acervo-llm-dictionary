@@ -2,11 +2,12 @@
 
 **Question.** Compose writes `ipa` from memory, and the dictionary check only compares it afterwards. If the
 candidates reach the model instead, does it *choose* between them, or does it copy whatever it is shown,
-mistakes included? Designed in [`docs/plans/quality/dictionary-evidence.md`](../../docs/plans/quality/dictionary-evidence.md),
-built on the labels of [`starter-wiktionary/`](../starter-wiktionary/README.md).
+mistakes included? Built on the labels of [`starter-wiktionary/`](../starter-wiktionary/README.md).
 
-**Status:** measured 29 Nov 2026. **Decided by the owner: arm 3 is the recommended arm** (candidates in the prompt, worded as fallible). Compose is
-unchanged until it is built ([`dictionary-evidence.md`](../../docs/plans/quality/dictionary-evidence.md), "To build"). Nothing here ships.
+**Status:** measured 29 Nov 2026. **Decided by the owner: arm 3**, and built: compose's prompt carries `arms/3`'s paragraph and its request ends with
+this experiment's block (`services/capture/evidence.py`, [`capture.md`](../../docs/features/capture.md), "Compose's checks"). What is left is in
+[`dictionary-evidence.md`](../../docs/plans/quality/dictionary-evidence.md). This directory is the record: its `evidence.py` is the measuring copy, and `parts()` appends the
+block itself, so it is not run against the shipped `compose_parts`, which does that too.
 
 **Known limitation.** The truth of the traps is one model's labels and no speaker of these languages has read them. The owner read the one English
 trap among the 18 with no acceptable value listed (*supermarket*), as a non-native speaker, and found both values fine; the other 17 are in languages

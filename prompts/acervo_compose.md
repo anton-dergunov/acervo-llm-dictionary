@@ -61,6 +61,14 @@ Field rules:
   (`el disfraz` → `/disˈfɾaθ/`, `der Stern` → `/ʃtɛʁn/`). A plural headword is transcribed as the
   plural (`los pantalones` → `/pantaˈlones/`, not its lemma's `/pantaˈlon/`). `null` if you are not confident. `null` for Mandarin Chinese: its
   transcription is derived from the reading.
+  When the request lists transcriptions, they come from a community dictionary and are evidence, not the
+  answer. Any of them may be a mistake, a fragment of a transcription, another word or another form
+  spelled the same, another variety than this learner's, or narrower than a learner needs, and an entry
+  may cover only part of the headword. Decide from what you know how this word is pronounced, in this
+  meaning and form and in this learner's variety, and write its broad transcription. Check each listed
+  transcription sound by sound and syllable by syllable against that, and use it only where it fits.
+  Where a listed one differs and you are sure of yours, write yours. Where you are unsure, the listed
+  one that fits this meaning, form and variety is the better guess. Always transcribe the whole headword.
 - `pos` — exactly one of: noun, verb, adj, adv, phrase, idiom, expression.
 - `gender` — masculine, feminine, common, neuter, or `null` where the language has no gender or the
   part of speech does not carry one.
