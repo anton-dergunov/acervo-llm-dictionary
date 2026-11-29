@@ -162,13 +162,15 @@ function syllableShape(bare: string): { erhua: boolean } | null {
 /**
  * Cuts one run of tone-marked letters into syllables: `túshūguǎn` → `tú`, `shū`, `guǎn`.
  *
- * Longest match first, backing off when the rest will not cut. One mark per syllable is the rule that
- * settles most ambiguity a toneless table leaves (`xīān` is `xī` + `ān`, not `xiān`), and erhua is
- * allowed only at the end of a run, where Pinyin writes it.
+ * A syllable after the first that opens with a, o or e is written with an apostrophe (`Xī'ān`), so a
+ * run is cut with as few of those as it can be: `kěnéng` is `kě` + `néng`, never `kěn` + `éng`. Then
+ * longest match first, backing off when the rest will not cut. One mark per syllable settles most of
+ * what is left (`xīān` is `xī` + `ān`, not `xiān`), and erhua is allowed only at the end of a run,
+ * where Pinyin writes it.
  */
 function cutRun(run: string): { text: string; tone: Tone | null; erhua: boolean }[] | null {
   const characters = Array.from(run);
-  const cut = (from: number): { text: string; tone: Tone | null; erhua: boolean }[] | null => {
+  const cut = (from: number, openings: number): { text: string; tone: Tone | null; erhua: boolean }[] | null => {
     if (from === characters.length) return [];
     for (let length = Math.min(LONGEST, characters.length - from); length > 0; length -= 1) {
       const text = characters.slice(from, from + length).join("");
@@ -176,12 +178,18 @@ function cutRun(run: string): { text: string; tone: Tone | null; erhua: boolean 
       if (marks > 1) continue;
       const shape = syllableShape(bare);
       if (!shape || (shape.erhua && from + length !== characters.length)) continue;
-      const rest = cut(from + length);
+      const opens = from > 0 && /^[aoe]/i.test(bare);
+      if (opens && openings === 0) continue;
+      const rest = cut(from + length, openings - (opens ? 1 : 0));
       if (rest) return [{ text, tone, erhua: shape.erhua }, ...rest];
     }
     return null;
   };
-  return cut(0);
+  for (let openings = 0; openings < characters.length; openings += 1) {
+    const found = cut(0, openings);
+    if (found) return found;
+  }
+  return null;
 }
 
 /**

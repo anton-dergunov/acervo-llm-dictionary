@@ -19,9 +19,9 @@ The Wiktionary pass (3) comes first; then:
 
 ## Before the final release
 
-3. **The Wiktionary pass, mechanical and free** (measured; the rules wait for the owner:
-   [`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md), "Decisions"),
-   before the preview, since a preview would put the
+3. **The Wiktionary pass, mechanical and free** (measured and applied 29 Nov 2026: 148 transcriptions, missing
+   ones and lemmas, and the Russian *отель* is now *гостиница*,
+   [`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md)), before the preview, since a preview would put the
    worst transcriptions in people's hands and nothing can replace an installed starter yet (5). Two
    sessions, **measure** and **apply**, with the owner's decision on the rules between them.
 
@@ -64,7 +64,8 @@ The Wiktionary pass (3) comes first; then:
    filled in (187 words) are compared with the dictionary's kana the same way (JMdict's `reading`); that
    comparison is new, since `reading_verdict` reads only Pinyin. Wiktionary is CC BY-SA: a starter that
    carries its transcriptions says so. Then bundle again. This settles the 877 articles whose only
-   severity-3 claim is IPA.
+   severity-3 claim is IPA. **Left of it:** the 671 words with an IPA and no Wiktionary transcription to compare
+   (a rule-based pronouncer as the second source, [`../quality/dictionary-evidence.md`](../quality/dictionary-evidence.md)).
 4. **A second judge from another family** (Claude), on the severity-3 claims only: about 2,100
    corrected articles, 2,567 claims, most in ja-JP (269). The first judge is the composer's own
    family, and whoever corrects does not judge the corrections

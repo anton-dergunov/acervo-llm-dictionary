@@ -22,6 +22,7 @@ from acervo.services.capture.dictionary_check import (
     unvowelled,
     variants,
 )
+from acervo.services.capture.vet import disagreement, ipa_without_article
 from acervo.services.dictionaries import lookup
 from acervo.services.dictionaries.lookup import Found
 
@@ -211,3 +212,43 @@ def test_notation_that_does_not_change_the_sound_is_evened_out():
 def test_a_common_noun_agrees_with_a_dictionary_listing_both_genders():
     assert gender_verdict("common", ["feminine", "masculine"]).kind == "match"
     assert gender_verdict("common", ["masculine"]).kind == "mismatch"
+
+
+def test_marks_of_narrow_detail_are_notation():
+    assert ipa_verdict("inɯ", ["[inɯ̟]"]).kind == "match"
+    assert ipa_verdict("t͡ɕip̚", ["[t͡ɕip]"]).kind == "match"
+    assert ipa_verdict("/atʃˈmak/", ["/ɑt͡ʃˈmɑk/"]).kind == "match"
+    # The measured fault still shows: the last vowel is another one.
+    assert ipa_verdict("/ˈaska/", ["/ˈasko/"]).kind == "mismatch"
+
+
+def test_a_dictionary_s_old_gender_is_read_as_the_language_has_it():
+    def doubt(language, headword, gender, held):
+        return disagreement({"gender": gender}, {"headword": headword, "language": language},
+                            [Found("kaikki", headword, [{"genders": held}])])
+    assert doubt("nl", "berg", "common", ["masculine"]) is None
+    assert doubt("nl", "boek", "common", ["neuter"]) is not None
+    assert doubt("es", "problema", "common", ["masculine"]) is not None
+
+
+def test_an_article_joined_by_an_apostrophe_is_compared_without_it():
+    found = [Found("kaikki-fr-en", "abeille", [{"ipas": ["/a.bɛj/"]}])]
+    assert transcription_to_judge("l'abeille", "/abɛj/", found) == ("/abɛj/", ["/a.bɛj/"])
+    assert transcription_to_judge("aujourd'hui", "/oʒuʁdɥi/",
+                                  [Found("kaikki-fr-en", "aujourd'hui", [{"ipas": ["/o.ʒuʁ.dɥi/"]}])]) is not None
+
+
+def test_a_place_spelled_like_the_article_and_the_noun_does_not_hide_the_noun(tmp_path):
+    _install(tmp_path, "kaikki-nl-en", "nl", {word: {"headword": word, "genders": [gender]} for word, gender in (
+        ("De Baan", "neuter"), ("baan", "feminine"), ("De Kooi", "neuter"))})
+    held = lookup.articles_for(tmp_path, "nl", ["de baan", "baan"])
+    assert [(item.key, item.articles[0]["genders"]) for item in held] == [("baan", ["feminine"])]
+    # Held in no other way, the other case still answers.
+    assert [item.key for item in lookup.articles_for(tmp_path, "nl", ["de kooi"])] == ["de kooi"]
+
+
+def test_a_plural_headword_keeps_its_own_form_and_loses_only_its_article():
+    assert ipa_without_article("los pantalones", "pantalón", "/los pantaˈlones/", "noun") == "/pantaˈlones/"
+    assert ipa_without_article("der Stern", "Stern", "/deːɐ̯ ʃtɛʁn/", "noun") == "/ʃtɛʁn/"
+    # A verb's first word is no article.
+    assert ipa_without_article("se va", "irse", "/se ˈba/", "verb") == "/se ˈba/"

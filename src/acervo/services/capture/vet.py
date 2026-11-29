@@ -266,12 +266,13 @@ def reading_for(language: str | None, headword: str, reading: str | None) -> str
     return "".join(chr(ord(char) - 0x60) if "ァ" <= char <= "ヶ" else char for char in joined)
 
 
-def ipa_of_lemma(headword: str, lemma: str, ipa: str | None) -> str | None:
-    """`ipa` without the article's transcription when the headword is the article and the lemma
-    (`der Stern` → `/ʃtɛʁn/`): the prompt's own example transcribes `el disfraz` as the lemma only."""
+def ipa_without_article(headword: str, lemma: str, ipa: str | None, pos: str | None = None) -> str | None:
+    """`ipa` without the article's transcription when the headword is an article and the word
+    (`der Stern` → `/ʃtɛʁn/`). The word after it is the lemma, or, for a noun, a form of it: `los
+    pantalones` is transcribed as `pantalones`, the form shown, and not as its lemma `pantalón`."""
     value = trimmed(ipa)
     words, lemma_words = headword.split(), lemma.split()
-    if not value or len(words) != len(lemma_words) + 1 or words[1:] != lemma_words:
+    if not value or len(words) != len(lemma_words) + 1 or (words[1:] != lemma_words and pos != "noun"):
         return value or None
     opening, closing = value[:1], value[-1:]
     delimited = opening in "/[" and closing in "/]"
@@ -457,7 +458,10 @@ def disagreement(answer: dict[str, Any], resolution: dict[str, Any], found: list
                         f"the model wrote {part}")
 
     gender = pick_optional_choice(answer.get("gender"), GENDER_VALUES)
-    verdict = gender_verdict(gender, genders)
+    # As the language has them: a dictionary may list a Dutch de-word by its old gender, which compose
+    # names `common`.
+    verdict = gender_verdict(gender, [as_it_has or value for value in genders
+                                      for as_it_has in [gender_for(language, value)]])
     if verdict.kind in DEMOTING_GENDERS:
         holder = next((item.dictionary_id for item in found if attested(item.articles)[2]), "")
         return f"{holder} has {headword} as {verdict.nearest}; the model wrote {gender}"
@@ -569,7 +573,8 @@ def vet(vocabulary: dict[str, Any], resolution: dict[str, Any], found: list[Foun
                 answer["reading"] = reading
                 (fixed if reading else dropped).append("reading")
         if trimmed(answer.get("ipa")) and not is_mandarin(language):
-            ipa = ipa_of_lemma(headword, lemma, answer.get("ipa"))
+            ipa = ipa_without_article(headword, lemma, answer.get("ipa"),
+                                      pick_choice(answer.get("pos"), POS_VALUES, resolution.get("pos")))
             if ipa != trimmed(answer.get("ipa")):
                 answer["ipa"] = ipa
                 fixed.append("ipa")

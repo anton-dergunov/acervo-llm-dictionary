@@ -171,12 +171,14 @@ def _syllable_shape(bare: str) -> bool | None:
 def _cut_run(run: str) -> list[tuple[str, int | None, bool]] | None:
     """Cuts one run of tone-marked letters into syllables: `túshūguǎn` → `tú`, `shū`, `guǎn`.
 
-    Longest match first, backing off when the rest will not cut. One mark per syllable settles most
-    ambiguity a toneless table leaves (`xīān` is `xī` + `ān`), and erhua is allowed only at the end of
-    a run, where Pinyin writes it.
+    A syllable after the first that opens with a, o or e is written with an apostrophe (`Xī'ān`), so a
+    run is cut with as few of those as it can be: `kěnéng` is `kě` + `néng`, never `kěn` + `éng`. Then
+    longest match first, backing off when the rest will not cut. One mark per syllable settles most of
+    what is left (`xīān` is `xī` + `ān`), and erhua is allowed only at the end of a run, where Pinyin
+    writes it.
     """
 
-    def cut(start: int) -> list[tuple[str, int | None, bool]] | None:
+    def cut(start: int, openings: int) -> list[tuple[str, int | None, bool]] | None:
         if start == len(run):
             return []
         for length in range(min(_LONGEST, len(run) - start), 0, -1):
@@ -187,12 +189,15 @@ def _cut_run(run: str) -> list[tuple[str, int | None, bool]] | None:
             erhua = _syllable_shape(bare)
             if erhua is None or (erhua and start + length != len(run)):
                 continue
-            rest = cut(start + length)
+            opens = start > 0 and bare[0].lower() in "aoe"
+            if opens and not openings:
+                continue
+            rest = cut(start + length, openings - opens)
             if rest is not None:
                 return [(text, tone, erhua), *rest]
         return None
 
-    return cut(0)
+    return next((found for openings in range(len(run)) if (found := cut(0, openings)) is not None), None)
 
 
 def pinyin_syllables(reading: str) -> list[Syllable] | None:

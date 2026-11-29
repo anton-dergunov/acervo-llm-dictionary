@@ -4,11 +4,9 @@
 Wiktionary, and when it does, who is right? Which of those disagreements may be replaced mechanically,
 and what does compose's own check make of the languages it was never measured on?
 
-**Status:** measured 29 Nov 2026 (the "Measure" half of
-[`docs/plans/first-use/starter-vocabularies.md`](../../docs/plans/first-use/starter-vocabularies.md), 3).
-The owner agreed to the decisions below. The isolated defects (6) are fixed and their bundles rebuilt; nothing
-else is applied, because reading on showed that the list in decision 1 needs the corrections under
-"Corrections to this report" first.
+**Status:** measured and applied 29 Nov 2026 (both halves of
+[`docs/plans/first-use/starter-vocabularies.md`](../../docs/plans/first-use/starter-vocabularies.md), 3). The sections below
+are the first measurement; **"Rounds 2 and 3, and what was applied" is the outcome** and supersedes its numbers where they differ.
 
 ## Method
 
@@ -178,3 +176,29 @@ nice -n 15 .venv/bin/python experiments/starter-wiktionary/extract.py    # ~1 mi
 .venv/bin/python experiments/starter-wiktionary/sample.py                # rewrites the blind sample: relabel if you run it
 .venv/bin/python experiments/starter-wiktionary/score.py && .venv/bin/python experiments/starter-wiktionary/signatures.py
 ```
+
+## Rounds 2 and 3, and what was applied
+
+Round 2 (`sample2.py`, 919 items): every disagreement round 1 had not read, every correction that moved an IPA away from
+Wiktionary into disagreement, every noun whose headword is a form other than its lemma, and 304 new matching
+controls, read by **two** blind readers with the rule that `ipa` transcribes the headword (which
+compose's prompt now says, the owner's decision). Round 3 (`sample3.py`, 166 items) gave a second reader every
+round-1 item that was not "both", hidden among 60 that were. Agreed errors are in `results/agreed-errors*.jsonl`, scores in `scores2.md`.
+
+- Round 2: readers agree on 97.3% (kappa 0.83). Both are one model: steadiness, not correctness. 37 agreed errors. Of
+  the 43 regressions read, 1 is a real error: the judge mostly changed notation. Of 304 controls, 2 were judged
+  wrong by both readers (Wilson 0.2–2.4%): a floor for the 7,405 words that agree with Wiktionary.
+- Round 3: 64 of the 73 errors round 1 marked were confirmed, 9 were not and are left alone, as are 2 the second
+  reader alone found; all 60 hidden items came back "both" again.
+- Applied (`fixes.py`, `results/fixes.json`, 148 changes, each asserted on its old value): the 97 agreed errors, 44 missing
+  transcriptions filled for th, vi and id (only where Wiktionary's value covers the whole headword: a phrase is also
+  looked up without its first word, so a naive fill would have given *anh họ* the sound of *họ*), three plural
+  headwords transcribed as singulars, and broken lemmas. Fills are from Wiktionary, CC BY-SA 4.0.
+- **Not applied:** the disagreements called both, splits, the ja and ko missing transcriptions (narrow only), the fills for
+  11 phrases, and 14 unmarked weak Thai syllables (notation by convention).
+- **Still unknown:** 671 words with an IPA and no transcription to compare, the 594 without one (about 550 now), and the
+  false alarms and misses of readers who are one model. A reader that knows a language would change that most.
+
+The compose check's causes of false alarms (6) are fixed in the same change: gender 192 → 13 flagged,
+IPA 223 → 112 flagged with 105 more words compared, catches 9 → 10 of the round-1 errors before the a/ɑ merge,
+and 3 fewer accidental ones after it.

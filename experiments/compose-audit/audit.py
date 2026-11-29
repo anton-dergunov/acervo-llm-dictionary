@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from acervo.grammatical_gender import gender_for  # noqa: E402
 from acervo.services.capture.vet import (  # noqa: E402
-    GENDERED_POS, garbled, ipa_of_lemma, reading_for, wrong_script,
+    GENDERED_POS, garbled, ipa_without_article, reading_for, wrong_script,
 )
 
 CORPUS = ROOT / "data" / "starter"
@@ -89,7 +89,7 @@ def flags(composed: dict[str, Any]) -> list[str]:
         found.append("headword-rewritten")
     if draft.get("reading") and reading_for(language, headword, draft["reading"]) != draft["reading"]:
         found.append("reading-form")
-    if base != "zh" and draft.get("ipa") and ipa_of_lemma(headword, lemma, draft["ipa"]) != draft["ipa"]:
+    if base != "zh" and draft.get("ipa") and ipa_without_article(headword, lemma, draft["ipa"]) != draft["ipa"]:
         found.append("ipa-article")
     gender = draft.get("gender")
     if gender and (draft["pos"] not in GENDERED_POS or gender_for(language, gender) != gender):

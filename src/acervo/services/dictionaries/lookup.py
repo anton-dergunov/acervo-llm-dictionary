@@ -63,8 +63,18 @@ def _artifact(directory: Path, dictionary_id: str) -> Artifact | None:
         return artifact
 
 
+def _only_in_another_case(held: Found) -> bool:
+    headwords = [str(item.get("headword") or "") for item in held.articles]
+    return bool(headwords) and all(headword != held.key and headword.casefold() == held.key.casefold()
+                                   for headword in headwords)
+
+
 def articles_for(directory: Path, language: str, words: list[str]) -> list[Found]:
-    """Every installed dictionary's articles for the first of `words` it holds, tried in order."""
+    """Every installed dictionary's articles for the first of `words` it holds, tried in order.
+
+    Keys are case-folded, so `de baan` also finds the hamlet De Baan. A word held only in another case
+    is kept back until no other of `words` is held as it is written.
+    """
     wanted = primary(language)
     found: list[Found] = []
     for metadata in installed(Path(directory)):
@@ -73,6 +83,7 @@ def articles_for(directory: Path, language: str, words: list[str]) -> list[Found
         artifact = _artifact(Path(directory), str(metadata["id"]))
         if artifact is None:
             continue
+        other_case: Found | None = None
         for word in dict.fromkeys(word for word in words if word):
             try:
                 payload = artifact.payload(word)
@@ -81,8 +92,15 @@ def articles_for(directory: Path, language: str, words: list[str]) -> list[Found
                 activity.note("dictionary_unreadable", failed=True, dictionary=metadata["id"], word=word,
                               reason=f"{type(error).__name__}: {error}")
                 break
-            if articles:
-                found.append(Found(str(metadata["id"]), word,
-                                   [item for item in articles if isinstance(item, dict)]))
-                break
+            if not articles:
+                continue
+            held = Found(str(metadata["id"]), word, [item for item in articles if isinstance(item, dict)])
+            if _only_in_another_case(held):
+                other_case = other_case or held
+                continue
+            found.append(held)
+            break
+        else:
+            if other_case is not None:
+                found.append(other_case)
     return found

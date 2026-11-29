@@ -26,6 +26,7 @@ from acervo.dictionaries.model import resolve_pos
 from acervo.services.capture.dictionary_check import (
     attested, gender_verdict, ipa_verdict, keys_for, per, reading_verdict, transcription_to_judge, unvowelled,
 )
+from acervo.grammatical_gender import gender_for
 from acervo.services.capture.vet import disagreement
 from acervo.services.dictionaries.lookup import Found, articles_for, primary
 
@@ -215,7 +216,7 @@ def measure(vocabulary: str, language: str) -> list[dict]:
         # The shipped check never compares a Mandarin transcription: it is derived from the reading.
         flagged = lang.split("-")[0] != "zh" and a["kind"] == "mismatch"
         _, _, genders = attested(x for f in found for x in f.articles)
-        gender = gender_verdict(draft["gender"], genders)
+        gender = gender_verdict(draft["gender"], [gender_for(lang, g) or g for g in genders])
         reading_flag = False
         if lang.startswith("zh"):
             reading = reading_verdict(draft["reading"], attested(x for f in found for x in f.articles)[0])

@@ -57,8 +57,9 @@ Field rules:
   neutral-tone syllable has no mark (`妈妈` → `mā ma`); the `儿` of erhua is an `r` on the syllable
   before it (`好玩儿` → `hǎo wánr`). Write each syllable's own dictionary tone, not the tone it
   changes to in speech (`一` is `yī`, `不` is `bù`).
-- `ipa` — the broad transcription of the `lemma`, without the article (`el disfraz` → `/disˈfɾaθ/`,
-  `der Stern` → `/ʃtɛʁn/`), or `null` if you are not confident. `null` for Mandarin Chinese: its
+- `ipa` — the broad transcription of the `headword` exactly as it is shown, without the article
+  (`el disfraz` → `/disˈfɾaθ/`, `der Stern` → `/ʃtɛʁn/`). A plural headword is transcribed as the
+  plural (`los pantalones` → `/pantaˈlones/`, not its lemma's `/pantaˈlon/`). `null` if you are not confident. `null` for Mandarin Chinese: its
   transcription is derived from the reading.
 - `pos` — exactly one of: noun, verb, adj, adv, phrase, idiom, expression.
 - `gender` — masculine, feminine, common, neuter, or `null` where the language has no gender or the

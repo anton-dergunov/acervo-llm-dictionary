@@ -97,7 +97,7 @@ reply the same way. Each rule has one of five dispositions:
 | The headword differs from the one resolve settled | coerce to resolve's |
 | A Russian stress mark typed as a Latin accented vowel (`писáть`) | coerce to the Cyrillic vowel and U+0301 |
 | `reading` outside Chinese and Japanese; a Japanese one not in kana, or for a word with no kanji | drop the field; katakana and spaces are coerced to plain hiragana |
-| `ipa` that transcribes the article as well as the lemma (`der Stern /deːɐ̯ ʃtɛʁn/`) | coerce to the lemma's |
+| `ipa` that transcribes the article as well as the word (`der Stern /deːɐ̯ ʃtɛʁn/`) | coerce to the word's, in the form the headword shows |
 | `gender` on a part of speech that has none (only a noun, phrase or idiom has one), or one the language does not have, by CLDR's grammatical features (`acervo/grammatical_gender.py`) | drop the field; a Dutch, Danish or Swedish masculine or feminine is coerced to `common` |
 | `primaryGloss` is one term: no `;`, `,` or `/` | coerce to the first term |
 | An emoji is one grapheme cluster | coerce to the first cluster |
@@ -145,15 +145,22 @@ reply the same way. Each rule has one of five dispositions:
   507 Arabic starter words instead of 59, and doubts the gender of three of them. Such a spelling may be several words,
   so a transcription is not compared with what it finds. The unvowelled headword is not tried without its
   first word, because Arabic joins its article to the noun: what is dropped would be a noun of the
-  phrase (`مِحْفَظَة نُقُود`, a wallet, judged by the gender of money). The comparisons are
+  phrase (`مِحْفَظَة نُقُود`, a wallet, judged by the gender of money). Keys are case-folded, so a word held only in
+  another case (`de baan`, the hamlet De Baan) is kept back until no other key is held as it is written;
+  an article joined by an apostrophe (`l'abeille`) is a word of its own when a transcription is compared; and
+  a dictionary's gender is read as the language has it, so a Dutch de-word listed masculine is `common`. The comparisons are
   `services/capture/dictionary_check.py`, and the classes that demote were chosen on their measured
   false alarms on stored words (`experiments/dictionary-checks/`): about 1.7% for readings, 0% (Spanish)
   and 1.5% (English) for transcriptions, 0% for genders. A dictionary can be wrong about a right answer,
   so a disagreement raises `Demoted` rather than refusing: the next pair is asked, and if every pair is
   passed over and at least one was only demoted, the first of those in chain order is kept and the
   capture goes ahead. Its sentence names the dictionary ("kaikki-es-en reads el asco as /ˈasko/; the
-  model wrote /ˈaska/"). With no dictionary installed, nothing is compared. The other languages a
-  check fires on are not measured yet
+  model wrote /ˈaska/"). With no dictionary installed, nothing is compared. The transcription check was measured on
+  the starters for the other languages a dictionary is compiled for (`experiments/starter-wiktionary/`): it flags
+  0–5% of words (Turkish 16 of 425), nearly all for notation, and catches few of the real errors, which are
+  usually a single vowel or a stress and so far under the threshold. Narrow detail (`ɯ̟`, `e̞`, `k̚`) and
+  `a` against `ɑ` are notation and are evened out; nothing else is, since a dictionary's convention differs by
+  language. Cantonese is what remains unmeasured
   ([`../plans/quality/dictionary-checks-languages.md`](../plans/quality/dictionary-checks-languages.md)).
 - **"Check what models write"**, in Settings ▸ Providers beside the Text order, turns compose's checks
   off for one owner (`model_selection.check_answers`, on by default). Models improve fast, and a check

@@ -93,9 +93,15 @@ _STRESS = set("ˈˌ'")
 _LENGTH = set("ːˑ")
 _VOWELS = set("iyɨʉɯuɪʏʊeøɘɵɤoəɛœɜɞʌɔæɐaɶɑɒᵻᵿ")
 #: One sound written two ways, by convention rather than by what is heard: ASCII `g` for `ɡ`, `r`
-#: for the approximant `ɹ` in a broad transcription, the hooked `ɚ` for `ər`. Syllabicity and
-#: non-syllabicity marks (`l̩`, `eɪ̯`) are a transcriber's choice of detail, and dropped.
-_SPELLED = {"g": "ɡ", ":": "ː", "ɹ": "r", "ɚ": "ər", "ɝ": "ɜr", "̯": "", "̩": "", "̍": ""}
+#: for the approximant `ɹ` in a broad transcription, the hooked `ɚ` for `ər`, `ɑ` for the open vowel
+#: another writer spells `a` (Turkish is written both ways). Where a language tells the two apart, one
+#: vowel is still rarely enough to matter here.
+_SPELLED = {"g": "ɡ", ":": "ː", "ɹ": "r", "ɚ": "ər", "ɝ": "ɜr", "ɑ": "a"}
+#: Marks of detail a narrow transcription has and a broad one leaves out, dropped: syllabic and
+#: non-syllabic (`l̩`, `eɪ̯`), advanced and retracted (`ɯ̟`, `a̠`), raised and lowered (`e̞`), more and less
+#: rounded, centralised, mid-centralised, dental, apical, unreleased (`k̚`).
+_SPELLED.update(dict.fromkeys(
+    "\u0329\u030D\u032F\u031F\u0320\u031D\u031E\u0339\u031C\u0308\u033D\u032A\u033A\u031A", ""))
 _OPTIONAL = re.compile(r"\(([^()]*)\)")
 _MOST_VARIANTS = 16
 
@@ -236,6 +242,14 @@ def keys_for(headword: str, lemma: str) -> list[str]:
     return list(dict.fromkeys(key for key in keys if key))
 
 
+#: An article joined to its noun by an apostrophe (`l'abeille`) is a word of its own.
+_WORDS = re.compile(r"\s+|(?<=['’])")
+
+
+def _spelled_words(text: str) -> list[str]:
+    return [word for word in _WORDS.split(text) if word]
+
+
 def transcription_to_judge(headword: str, model_ipa: str | None,
                            found: Iterable[Any]) -> tuple[str, list[str]] | None:
     """The part of the model's transcription a dictionary entry answers for, and the entry's ones.
@@ -247,12 +261,12 @@ def transcription_to_judge(headword: str, model_ipa: str | None,
     transcription is compared whole if it has as many words as the key, and by its same number of
     last words if it has one word per headword word.
     """
-    words = headword.split()
+    words = _spelled_words(headword)
     spoken = (model_ipa or "").strip().strip("/[]").split()
     attested_ipas: list[str] = []
     part: str | None = None
     for item in found:
-        key_words = item.key.split()
+        key_words = _spelled_words(item.key)
         if not key_words or words[len(words) - len(key_words):] != key_words:
             continue
         if len(key_words) == len(words) or len(spoken) == len(key_words):
