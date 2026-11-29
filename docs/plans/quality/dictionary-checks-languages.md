@@ -1,7 +1,10 @@
 # Dictionary checks in the languages not yet measured
 
-**Status:** open, not run. Written 18 Nov 2026, when the checks were built
-([`../../features/capture.md`](../../features/capture.md), "Compose's checks").
+**Status:** open, not run. The checks are described in
+[`../../features/capture.md`](../../features/capture.md), "Compose's checks". The starters' Wiktionary
+pass ([`../first-use/starter-vocabularies.md`](../first-use/starter-vocabularies.md), 3) runs it for
+Russian, German, French, Italian, Portuguese and Japanese, with the starters' articles as the words in
+place of a composed sample. Cantonese has no starter, and is what remains here after that.
 
 The dictionary checks fire for every language that has an installed `fields` dictionary, but their
 dispositions were measured on Spanish and English transcriptions, Spanish genders and Mandarin
@@ -32,8 +35,7 @@ a **wrong** one? The checks are IPA (any variant, same form) and gender (nouns).
 
 ## The run
 
-1. **Dictionaries.** Rebuild every `kaikki-*` above on the laptop with the current converter; the
-   sources are already in `data/dictionaries/src/`. Free.
+1. **Dictionaries.** The laptop's `kaikki-*` are current with the converter.
 2. **Words.** The stored words cannot serve, because the owner holds none in these languages. Compose
    a sample with the shipped request (`compose.build_user_message`, through `llm_json` with the
    shipped `vet` and checks **off**, so every raw answer is kept). The sample is the 200 most frequent

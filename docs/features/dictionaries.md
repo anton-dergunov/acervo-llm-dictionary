@@ -106,6 +106,11 @@ lookup keys — with a lookup at ~0.2 ms and one decoded frame, ~65 KiB, of memo
 - **A headword can hold several articles.** CC-CEDICT writes one line per reading, so 行 arrives as
   *háng*, *héng* and *xíng*; the payload is always a JSON array, and the metadata reports how many
   entries were folded together — keeping only the first loses 3% of that dictionary silently.
+- **A wiktextract headword has one article per part of speech**, in the source's order, so `ask` is a
+  verb and a noun, and *record* is transcribed differently as each. An article's transcriptions, genders
+  and register come from its own part of speech's records and are never borrowed from another's; a check
+  that wants them all takes them over the headword's articles together. Etymologies of one part of
+  speech share an article.
 - **The payload is JSON, not YAML.** An external entry cannot go through `parseArticle` — it carries the
   source's own part of speech as free text in `posLabel`, which that parser rejects — so YAML would buy
   no reuse and cost a parser call per lookup. `definitionLang` is hoisted to the entry, and senses carry
@@ -194,6 +199,10 @@ off**, so anything Acervo can reach is on until someone says otherwise, and the 
   chips between them, since comparing two dictionaries is most of the reason for having two. The list
   shows the closest twelve and says how many matched; each shown row is described, since a row with no
   meaning reads as a search that found nothing. A row's gloss is taken from a mapped source first.
+
+A source with several articles of the word says each one's part of speech and gender, its transcription
+where it differs from the masthead's, and the headword only where the articles' headwords or readings
+differ. The masthead names every part of speech of the first source that gives any.
 
 **`externalEntries.ts` is pure**, the way `selectors.ts` is: it merges, ranks, builds the article model
 and cleans what the sources carry — duplicate senses merge (on a key that ignores Russian stress marks),

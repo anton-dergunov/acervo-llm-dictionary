@@ -7,6 +7,8 @@ published yet. How they are designed and made is
 
 ## Before the preview
 
+The Wiktionary pass (3) comes first; then:
+
 1. **Read the matches where a picture lands**, per vocabulary: the uncovered concepts
    (`build.py status` counts 1–12 a vocabulary), the words with no matched sense, and a sample of the
    senses matched to no concept.
@@ -17,19 +19,50 @@ published yet. How they are designed and made is
 
 ## Before the final release
 
-3. **The Wiktionary pass, mechanical and free.** Compare every starter word's IPA and gender
-   with Wiktionary, using compose's own dictionary checks (`dictionary_check.ipa_verdict`, the
-   phone error rate; `gender_verdict`). Run them over the served dictionaries and the ten compiled
-   for the judge only (`data/dictionaries/judge/`: tr, pl, el, nl, ko, th, ar, hi, vi, id). Compose
-   never checked those ten, and they hold the worst transcriptions (vi-VN 43% of articles with an
-   IPA fault, tr-TR 25%, ar 18%, th-TH 17%). First count disagreements per language and read a
-   sample, to learn where the check's false alarms are (variety, broad vs narrow transcription,
-   tone notation). Then take Wiktionary's transcription where the two clearly disagree and
-   Wiktionary has one for the vocabulary's variety, and require tone in vi and th. Wiktionary is
-   CC BY-SA: a starter that carries its transcriptions says so. The Japanese readings the
-   corrections filled in (187 words) are compared with the dictionary's kana the same way; that
-   comparison is new, since `reading_verdict` reads only Pinyin.
-   This settles the 877 articles whose only severity-3 claim is IPA.
+3. **The Wiktionary pass, mechanical and free**, before the preview, since a preview would put the
+   worst transcriptions in people's hands and nothing can replace an installed starter yet (5). Two
+   sessions, **measure** and **apply**, with the owner's decision on the rules between them.
+
+   *What it checks.* Every starter word's IPA and gender, by compose's own checks
+   (`dictionary_check.ipa_verdict`, the phone error rate; `gender_verdict`), against the served
+   dictionaries and the ten compiled for the judge only (`data/dictionaries/judge/`: tr, pl, el, nl,
+   ko, th, ar, hi, vi, id). Compose never checked those ten, and they hold the worst transcriptions
+   (vi-VN 43% of articles with an IPA fault, tr-TR 25%, ar 18%, th-TH 17%).
+
+   *Measure.* A new directory under `experiments/` with its results. It reads the starter drafts as
+   corrected (`data/starter/<vocabulary>/compose/*.json`, `draft`). For Wiktionary's side it streams each
+   cached source once (`data/dictionaries/src/kaikki.org-dictionary-<Language>.jsonl`) and keeps the
+   starter words' raw records (`keys_for` the headword), because a record there holds what the artifact
+   leaves out: the etymology, and which variety each transcription is for. Variety is in `sounds[].tags`,
+   `note` and, for Chinese, `raw_tags`:
+
+   | Source | Transcriptions with a tag | What the tags say |
+   |---|---|---|
+   | Portuguese | 99.8% | `Brazil`, `Portugal`, with regions inside each |
+   | English | 70% | `General-American`, `US`, `Received-Pronunciation`, `UK`… |
+   | Vietnamese | 65%, the rest in `note` | `Hà-Nội`, `Huế` |
+   | Chinese | 100% | Mandarin, Cantonese, Hokkien, Wu… |
+   | German | 5% | `Germany`, `Austria`, `Switzerland` |
+   | Arabic | 4%, dialects | untagged is mostly the standard language |
+   | Spanish, Thai, Japanese | almost none | Spanish lists its varieties without saying which |
+
+   Compare within the word's part of speech, and count what that changes against all of a headword's
+   articles together, which is what compose does: if it is better, it is a change to propose for compose.
+   A transcription tagged `plural` is not the headword's ([`../issues.md`](../issues.md)).
+   An Arabic key without its vowels holds every word spelled so, so there a record is the word's only
+   when its own vowelled spelling (`forms`, `head_templates`) is. Count the disagreements per language
+   and read a sample, to learn where the false alarms are (variety, broad vs narrow transcription, tone
+   notation) and which are real. The same report answers
+   [`../quality/dictionary-checks-languages.md`](../quality/dictionary-checks-languages.md) for
+   Russian, German, French, Italian, Portuguese and Japanese. It ends with rules per language, for
+   the owner to decide.
+
+   *Apply.* Take Wiktionary's transcription where the two clearly disagree and Wiktionary has one for
+   the vocabulary's variety, and require tone in vi and th. The Japanese readings the corrections
+   filled in (187 words) are compared with the dictionary's kana the same way (JMdict's `reading`); that
+   comparison is new, since `reading_verdict` reads only Pinyin. Wiktionary is CC BY-SA: a starter that
+   carries its transcriptions says so. Then bundle again. This settles the 877 articles whose only
+   severity-3 claim is IPA.
 4. **A second judge from another family** (Claude), on the severity-3 claims only: about 2,100
    corrected articles, 2,567 claims, most in ja-JP (269). The first judge is the composer's own
    family, and whoever corrects does not judge the corrections

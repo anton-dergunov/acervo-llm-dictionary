@@ -4,7 +4,7 @@ import { lookup } from "./dictionaries";
 import { Transcription } from "./ipa/Transcription";
 import { CaretIcon } from "./icons";
 import {
-  externalEntryOf, genderOf, referenceTextOf, type ExternalEntry, type ExternalSection
+  externalEntryOf, genderOf, posOf, referenceTextOf, type ExternalEntry, type ExternalSection
 } from "./externalEntries";
 import { BookIcon, GlobeIcon } from "./icons";
 import { languageOf } from "./languages";
@@ -66,29 +66,41 @@ const sectionId = (section: ExternalSection) => `ext-${section.dictionaryId}`;
  *
  * A section that repeats `n · ja` under a masthead reading "n · Japanese · external dictionary" is
  * pure noise, and it was on almost every entry of the single-article dictionaries. What survives
- * here is what this *source* adds: a second part of speech for a homograph, a register, a language
- * that genuinely differs from the entry's.
+ * here is what this *source* adds: a register, a language that genuinely differs from the entry's.
+ *
+ * Where a source has several articles the masthead speaks for all of them, so each says its own part
+ * of speech, gender and transcription: `record` is stressed differently as a noun and as a verb.
  */
-function GrammarLine({ article, entry }: { article: DictionaryArticle; entry: ExternalEntry }) {
-  // The source's own word for the part of speech, verbatim (§11.3). Acervo's enum is for records
-  // that are stored, and bucketing `preposition` into `expression` to satisfy it would be a lie.
-  const pos = article.posLabel ?? article.pos;
-  const language = article.language && article.language !== entry.language ? article.language : null;
-  const gender = genderOf(article);
-  const bits = [pos && pos !== entry.posLabel ? pos : null, gender && gender !== entry.gender ? gender : null,
-                language, article.register ?? null]
-    .filter((bit): bit is string => Boolean(bit));
-  if (!bits.length) return null;
-  return <p className="gram">{bits.map((bit, index) =>
-    <span key={`${bit}:${index}`}>{index > 0 && <span className="sep">·</span>}{bit}</span>)}</p>;
-}
-
-function FieldsArticle({ article, entry, single }: {
+function GrammarLine({ article, entry, single }: {
   article: DictionaryArticle; entry: ExternalEntry; single: boolean;
 }) {
+  // The source's own word for the part of speech, verbatim (§11.3). Acervo's enum is for records
+  // that are stored, and bucketing `preposition` into `expression` to satisfy it would be a lie.
+  const pos = posOf(article);
+  const language = article.language && article.language !== entry.language ? article.language : null;
+  const gender = genderOf(article);
+  const bits = [!single || pos !== entry.posLabel ? pos : null, !single || gender !== entry.gender ? gender : null,
+                language, article.register ?? null]
+    .filter((bit): bit is string => Boolean(bit));
+  const line = bits.length > 0 && <p className="gram">{bits.map((bit, index) =>
+    <span key={`${bit}:${index}`}>{index > 0 && <span className="sep">·</span>}{bit}</span>)}</p>;
+  if (single || !article.ipa || article.ipa === entry.ipa) return line || null;
+  return <div className="pron-row">
+    <Transcription ipa={article.ipa} reading={article.reading} language={article.language ?? entry.language} />
+    {line}
+  </div>;
+}
+
+function FieldsArticle({ article, entry, single, named }: {
+  article: DictionaryArticle; entry: ExternalEntry;
+  /** The only article of its section. */
+  single: boolean;
+  /** Whether the article says its headword and reading, which the section's others do not share. */
+  named: boolean;
+}) {
   return <div className="ext-entry">
-    {!single && <p className="ext-headword">{article.headword}{article.reading && <span className="rdg">{article.reading}</span>}</p>}
-    <GrammarLine article={article} entry={entry} />
+    {named && <p className="ext-headword">{article.headword}{article.reading && <span className="rdg">{article.reading}</span>}</p>}
+    <GrammarLine article={article} entry={entry} single={single} />
     <ol className="ext-senses">
       {article.senses.map((sense, index) => <li key={index}>
         <p className="sense-def">{sense.definition}</p>
@@ -105,6 +117,10 @@ function FieldsArticle({ article, entry, single }: {
 function Section({ section, entry, scrollMargin }: {
   section: ExternalSection; entry: ExternalEntry; scrollMargin?: number;
 }) {
+  // Articles that differ only in part of speech share one headword, and printing it over each says
+  // nothing; 行 *háng* and 行 *xíng* are told apart by exactly that line.
+  const named = new Set(section.articles.map((article) =>
+    `${article.headword}\n${article.reading ?? ""}`)).size > 1;
   return <section
     className="sec ext-sec" id={sectionId(section)}
     // Measured, not guessed: the jump nav wraps to two or three rows once a word is held by five or
@@ -122,7 +138,7 @@ function Section({ section, entry, scrollMargin }: {
         ? <div className="ext-body" dangerouslySetInnerHTML={{ __html: section.html }} />
         : section.articles.map((article, index) =>
             <FieldsArticle key={index} article={article} entry={entry}
-                           single={section.articles.length === 1} />)}
+                           single={section.articles.length === 1} named={named} />)}
       {/* Shown wherever the content is, not once at the foot: CC BY-SA asks this of whoever
           displays the text, and each section is a different source under a different licence. */}
       <p className="ext-credit">

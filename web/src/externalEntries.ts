@@ -59,6 +59,7 @@ export interface ExternalEntry {
   language: string | null;
   reading: string | null;
   ipa: string | null;
+  /** The first source's parts of speech, joined: `verb / noun`. */
   posLabel: string | null;
   /** The first source's genders, joined: `masculine / feminine`. */
   gender: string | null;
@@ -68,6 +69,14 @@ export interface ExternalEntry {
 /** A noun's genders as one line, or `null` when the source gives none. */
 export const genderOf = (article: DictionaryArticle): string | null =>
   article.genders?.length ? article.genders.join(" / ") : null;
+
+/** The source's own word for an article's part of speech, or Acervo's where it gave none. */
+export const posOf = (article: DictionaryArticle): string | null =>
+  (article.posLabel ?? article.pos)?.trim() || null;
+
+/** Every part of speech a source has the word as. A source has one article for each. */
+const posesOf = (articles: DictionaryArticle[]): string[] =>
+  [...new Set(articles.map(posOf).filter((pos): pos is string => pos !== null))];
 
 /* ── ordering ───────────────────────────────────────────────────────────
    Nearest source first, everywhere: what this device holds answers before what the server holds,
@@ -348,7 +357,9 @@ export function externalEntryOf(word: string, results: LookupResult[]): External
     language: firstOf((article) => article.language) ?? declared ?? null,
     reading: firstOf((article) => article.reading),
     ipa: firstOf((article) => article.ipa),
-    posLabel: firstOf((article) => article.posLabel ?? article.pos),
+    // Every one the first source has, and not only its first article's: `ask` is a verb and a noun.
+    posLabel: sections.map((section) => posesOf(section.articles)).find((poses) => poses.length)
+      ?.join(" / ") ?? null,
     gender: firstOf((article) => genderOf(article) ?? undefined),
     sections
   };
@@ -366,7 +377,7 @@ export function referenceTextOf(entry: ExternalEntry): string {
     lines.push(`## ${section.name}`);
     for (const article of section.articles) {
       const heading = [article.headword, article.reading, article.ipa,
-                       article.posLabel ?? article.pos, genderOf(article)].filter(Boolean).join(" · ");
+                       posOf(article), genderOf(article)].filter(Boolean).join(" · ");
       if (heading) lines.push(heading);
       article.senses.forEach((sense, index) => {
         lines.push(`${index + 1}. ${sense.definition}${sense.domain ? ` (${sense.domain})` : ""}`);

@@ -126,6 +126,13 @@ def test_the_headword_is_tried_when_the_lemma_is_not_held(tmp_path):
     assert found[0].articles[0]["reading"] == "ma2 fan5"
 
 
+def test_what_a_word_s_articles_attest_is_all_of_theirs_together():
+    """A dictionary holds one article per part of speech, and each gives only its own facts."""
+    verb = {"headword": "record", "posLabel": "verb", "ipa": "/ɹɪˈkɔːd/", "ipas": ["/ɹɪˈkɔːd/", "/ɹəˈkɔɹd/"]}
+    noun = {"headword": "record", "posLabel": "noun", "ipa": "/ˈɹɛkɔːd/", "genders": ["neuter"]}
+    assert attested([verb, noun]) == ([], ["/ɹɪˈkɔːd/", "/ɹəˈkɔɹd/", "/ˈɹɛkɔːd/"], ["neuter"])
+
+
 def test_no_dictionary_means_no_articles(tmp_path):
     assert lookup.articles_for(tmp_path, "ko", ["사과"]) == []
     assert lookup.articles_for(tmp_path / "missing", "es", ["asco"]) == []

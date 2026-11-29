@@ -63,7 +63,8 @@ class Sense:
 
 @dataclass
 class Entry:
-    """One headword, with every part of speech the source holds for it."""
+    """One article of a headword. A source that files a headword under several parts of speech
+    (Wiktionary) or readings (CC-CEDICT) has one entry for each."""
 
     headword: str
     language: str
@@ -88,7 +89,8 @@ class Entry:
         """Compact JSON, the stored form: always an *array* of articles, usually of length one.
 
         A headword can genuinely have more than one article — CC-CEDICT writes a separate line per
-        reading, so simplified 行 is both *háng* and *xíng* — and an array is what lets the packer
+        reading, so simplified 行 is both *háng* and *xíng*, and a wiktextract headword has one per
+        part of speech — and an array is what lets the packer
         splice those together without knowing anything about what an entry means. Keeping the shape
         uniform costs two bytes per entry before compression and nothing after it.
 

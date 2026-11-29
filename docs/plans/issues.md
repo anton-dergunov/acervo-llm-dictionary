@@ -2,9 +2,8 @@
 
 Small defects, each deleted once fixed.
 
-- **A Wiktionary entry is filed under its first part of speech only.** `convert_wiktextract` merges
-  every part of speech of a headword into one entry (`_kaikki_groups`, so a look-up sees `gratis` as
-  adjective and adverb together) but labels it with the first record's `pos`. So `ask` in
-  `kaikki-en-en` is one `verb` entry whose 17 senses include the noun's ("An asking price", "An eft;
-  newt"), and a reader of the entry, or anything filtering by part of speech, takes noun senses for
-  the verb's. Keeping a part of speech per sense, or one entry per part of speech, would fix it.
+- **Russian Wiktionary's plural transcriptions count as the headword's.** It gives a noun's singular
+  and plural side by side (`arena`: `[aˈɾe.na]` tagged `singular`, `[aˈɾe.nas]` tagged `plural`), and
+  `_ipas_of` drops the tags, so compose's check accepts a plural's transcription for the singular. It
+  affects the `kaikki-*-ru` artifacts (8,100 of the 25,665 Spanish records with a transcription).
+  Leaving out a transcription tagged `plural` when one beside it is tagged `singular` would fix it.

@@ -92,8 +92,8 @@ class BuildReport:
     unmapped_pos: set[str] = field(default_factory=set)
     skipped: int = 0
     #: Source entries that were folded into an earlier one sharing their headword. Not a defect:
-    #: CC-CEDICT writes one line per reading, so simplified 行 arrives twice, and both articles
-    #: belong to the same lookup.
+    #: CC-CEDICT writes one line per reading, so simplified 行 arrives twice, wiktextract gives one
+    #: entry per part of speech, and all of them belong to the same lookup.
     merged_entries: int = 0
 
 
@@ -219,8 +219,8 @@ def _merge_by_key(
     """Fold consecutive records sharing a headword into one entry.
 
     A headword genuinely has more than one article in several sources — CC-CEDICT writes a separate
-    line per reading, so simplified 行 arrives once for *háng* and once for *xíng* — and keeping only
-    the first would have silently lost 3 % of that dictionary. The records are already sorted, so
+    line per reading, so simplified 行 arrives once for *háng* and once for *xíng*, and a wiktextract
+    headword arrives once per part of speech — and keeping only the first would lose the rest silently. The records are already sorted, so
     duplicates are adjacent and this stays a single pass with nothing extra resident.
     """
     merged: list[tuple[bytes, tuple[str, ...], list[tuple[int, int]]]] = []

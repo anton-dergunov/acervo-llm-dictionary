@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from acervo.dictionaries.catalogue import CatalogueEntry, load_catalogue
-from acervo.dictionaries.container import BuildReport
+from acervo.dictionaries.container import Artifact, BuildReport, build_artifact
 from acervo.dictionaries.converters import CONVERTERS, restyle, source_entries
 from acervo.dictionaries.model import resolve_pos
 
@@ -57,11 +57,40 @@ def kaikki_file(tmp_path):
     return path
 
 
-def test_wiktextract_groups_every_part_of_speech_under_one_headword(kaikki_file):
+def test_wiktextract_gives_one_entry_per_part_of_speech(kaikki_file):
     entries, _ = convert(kaikki_file, row(format="wiktextract", targetLang="en"))
-    gratis = next(entry for entry in entries if entry.headword == "gratis")
-    assert [sense.definition for sense in gratis.senses] == ["free of charge", "for free"]
-    assert gratis.ipa == "/ˈɡɾatis/" and gratis.register == "colloquial"
+    adjective, adverb = [entry for entry in entries if entry.headword == "gratis"]
+    assert adjective.pos == "adj" and [sense.definition for sense in adjective.senses] == ["free of charge"]
+    assert adverb.pos == "adv" and [sense.definition for sense in adverb.senses] == ["for free"]
+    # What one part of speech says is not said for the other.
+    assert adjective.ipa == "/ˈɡɾatis/" and adjective.register == "colloquial"
+    assert adverb.ipa is None and adverb.register is None
+
+
+def test_wiktextract_collects_a_part_of_speech_across_etymologies(tmp_path):
+    """The dump lists `ask` by etymology, so a noun comes again after the verb."""
+    path = _kaikki(tmp_path, [
+        {"word": "ask", "pos": "verb", "sounds": [{"ipa": "/ɑːsk/"}], "senses": [{"glosses": ["To request."]}]},
+        {"word": "ask", "pos": "noun", "senses": [{"glosses": ["An asking price."]}]},
+        {"word": "ask", "pos": "verb", "senses": [{"glosses": ["To publish the banns."]}]},
+        {"word": "ask", "pos": "noun", "sounds": [{"ipa": "/ask/"}], "senses": [{"glosses": ["An eft; newt."]}]},
+    ])
+    entries, report = convert(path, row(format="wiktextract", sourceLang="en"))
+    assert [(entry.pos, entry.ipa, [sense.definition for sense in entry.senses]) for entry in entries] == [
+        ("verb", "/ɑːsk/", ["To request.", "To publish the banns."]),
+        ("noun", "/ask/", ["An asking price.", "An eft; newt."]),
+    ]
+    assert report.skipped == 0
+
+
+def test_one_look_up_returns_every_part_of_speech(kaikki_file, tmp_path):
+    entry = row(format="wiktextract", tier="fields")
+    report = BuildReport()
+    build_artifact(source_entries(kaikki_file, entry, report), destination=tmp_path / "built",
+                   dictionary_id="d", tier="fields", metadata={"id": "d", "name": "Test"}, report=report)
+    artifact = Artifact(tmp_path / "built" / "d.dict", tmp_path / "built" / "d.idx")
+    assert [article["pos"] for article in json.loads(artifact.payload("gratis"))] == ["adj", "adv"]
+    assert report.entry_count == 2 and report.merged_entries == 1
 
 
 def test_wiktextract_keeps_the_sources_own_part_of_speech_and_invents_none(kaikki_file):

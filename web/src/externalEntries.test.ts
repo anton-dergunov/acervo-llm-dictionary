@@ -143,6 +143,17 @@ describe("externalEntryOf", () => {
     expect(entry.language).toBe("es");
   });
 
+  it("names every part of speech of the first source that has any", () => {
+    const article = (posLabel: string) => ({ headword: "ask", posLabel, senses: [{ definition: posLabel }] });
+    const held = (id: string, poses: string[]): LookupResult => ({
+      ...fields, dictionaryId: id, name: id,
+      entry: { dictionaryId: id, word: "ask", tier: "fields", articles: poses.map(article) }
+    });
+    expect(externalEntryOf("ask", [held("a", ["verb", "noun", "verb"]), held("b", ["name"])]).posLabel)
+      .toBe("verb / noun");
+    expect(externalEntryOf("ask", [online, held("a", [])]).posLabel).toBe("verb");
+  });
+
   it("renders an online answer through the same shape as a stored one", () => {
     const entry = externalEntryOf("picar", [online]);
     expect(entry.sections[0].articles[0].senses[0].definition).toBe("to itch");

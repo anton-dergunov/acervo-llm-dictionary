@@ -94,8 +94,8 @@ SENSE_DROP = {
 def _kaikki_groups(path: Path, lang_code: str | None) -> Iterator[list[dict]]:
     """Group raw wiktextract lines by headword, streaming.
 
-    One JSONL line is one (word, part of speech) pair, so `gratis` arrives as separate adjective and
-    adverb lines and a lookup wants both. The dumps are not sorted, but every occurrence of a word
+    One JSONL line is one (word, etymology, part of speech), so `gratis` arrives as separate adjective
+    and adverb lines and a lookup wants both. The dumps are not sorted, but every occurrence of a word
     *is* contiguous — verified in the spike over a 119k-line sample with zero non-contiguous
     reappearances — so grouping adjacent runs is exact and keeps memory flat over a 1.19 GB file.
     """
@@ -124,22 +124,32 @@ def _kaikki_groups(path: Path, lang_code: str | None) -> Iterator[list[dict]]:
         yield group
 
 
-def _ipa_of(record: dict) -> str | None:
-    sounds = record.get("sounds") or []
-    for sound in sounds:
-        raw = sound.get("ipa")
-        if raw and raw.startswith("/"):
-            return raw
-    for sound in sounds:
-        if sound.get("ipa"):
-            return sound["ipa"]
+def _by_pos(group: list[dict]) -> list[list[dict]]:
+    """A headword's records under the part of speech the source files them, in order of appearance.
+
+    The source's own value is the key, not Acervo's enum, so a proper noun stays apart from the noun.
+    Etymologies of one part of speech are not told apart: `livre` the book and `livre` the pound are
+    one noun with two genders.
+    """
+    filed: dict[str, list[dict]] = {}
+    for record in group:
+        filed.setdefault(record.get("pos") or "", []).append(record)
+    return list(filed.values())
+
+
+def _ipa_of(records: list[dict]) -> str | None:
+    """The transcription to show: the first record's that has one, phonemic before phonetic."""
+    for record in records:
+        found = [sound["ipa"] for sound in record.get("sounds") or [] if sound.get("ipa")]
+        if found:
+            return next((ipa for ipa in found if ipa.startswith("/")), found[0])
     return None
 
 
-def _ipas_of(group: list[dict]) -> list[str]:
-    """Every distinct transcription of a headword, phonemic (`/…/`) before phonetic (`[…]`)."""
+def _ipas_of(records: list[dict]) -> list[str]:
+    """Every distinct transcription the records give, phonemic (`/…/`) before phonetic (`[…]`)."""
     found: list[str] = []
-    for record in group:
+    for record in records:
         for sound in record.get("sounds") or []:
             raw = (sound.get("ipa") or "").strip()
             if raw and raw not in found:
@@ -153,7 +163,7 @@ _PARENTHESISED = re.compile(r"\([^()]*\)")
 _NOUN_POS = {"noun", "name"}
 
 
-def _genders_of(group: list[dict]) -> list[str]:
+def _genders_of(records: list[dict]) -> list[str]:
     """A headword's genders, from its noun records.
 
     wiktextract normalises gender into `tags`, on the record or on each sense, for most editions and
@@ -162,7 +172,7 @@ def _genders_of(group: list[dict]) -> list[str]:
     parenthesised parts removed, the headword's own words skipped, and the letters left mapped.
     """
     genders: list[str] = []
-    for record in group:
+    for record in records:
         if record.get("pos") not in _NOUN_POS:
             continue
         tags = list(record.get("tags") or [])
@@ -186,60 +196,72 @@ def _genders_of(group: list[dict]) -> list[str]:
 def convert_wiktextract(path: Path, row: CatalogueEntry, report: BuildReport) -> Iterator[Entry]:
     """The only load-bearing converter: ~20 Wiktionary editions and hundreds of languages.
 
+    One entry per part of speech, which the packer files together under the headword. An entry says
+    only what its own part of speech does: `record` is stressed differently as a noun and as a verb,
+    and only the noun has a gender, so nothing is borrowed from the records beside it.
+
     `definitionLang` is the honest part. The English edition's glosses are English even when the
     headwords are Spanish, so they are written as English definitions rather than pretending to be
     Spanish ones. The catalogue's `targetLang` is what says which.
     """
-    language = row.sourceLang
-    definition_lang = row.targetLang
     lang_code = row.option("langCode")
     for group in _kaikki_groups(path, lang_code):
-        head = group[0]
         for record in group:
             report.dropped_fields |= set(record) & WIKTEXTRACT_DROP
-
-        pos, pos_label = resolve_pos(head.get("pos"))
-        if pos_label and not pos:
-            report.unmapped_pos.add(pos_label)
-
-        senses: list[Sense] = []
-        register: str | None = None
-        for record in group:
-            for raw in record.get("senses") or []:
-                report.dropped_fields |= set(raw) & SENSE_DROP
-                glosses = raw.get("glosses") or []
-                if not glosses:
-                    continue
-                tags = [tag.lower() for tag in (raw.get("tags") or [])]
-                register = register or next((REGISTER_TAGS[tag] for tag in tags if tag in REGISTER_TAGS), None)
-                sense = Sense(
-                    definition=glosses[0],
-                    domain=next((tag for tag in tags if tag in GRAMMAR_TAGS), None),
-                )
-                for sample in (raw.get("examples") or [])[:3]:
-                    text = sample.get("text")
-                    if not text:
-                        continue
-                    english = sample.get("english")
-                    sense.examples.append(Example(
-                        text=text, textLang=language,
-                        translation=english, translationLang="en" if english else None,
-                    ))
-                senses.append(sense)
-
-        if not senses:
+        rendered = False
+        for records in _by_pos(group):
+            entry = _wiktextract_entry(records, row, report)
+            if entry is not None:
+                rendered = True
+                yield entry
+        if not rendered:
             report.skipped += 1
-            continue
-        ipa = _ipa_of(head)
-        ipas = _ipas_of(group)
-        if ipa:
-            ipas = [ipa, *(item for item in ipas if item != ipa)]
-        yield Entry(
-            headword=head["word"], lemma=head["word"], language=language,
-            definitionLang=definition_lang, senses=senses,
-            ipa=ipa, ipas=ipas if ipas != ([ipa] if ipa else []) else [],
-            pos=pos, posLabel=pos_label, register=register, genders=_genders_of(group),
-        )
+
+
+def _wiktextract_entry(records: list[dict], row: CatalogueEntry, report: BuildReport) -> Entry | None:
+    """One part of speech of one headword, or nothing when none of its senses has a gloss."""
+    word = records[0]["word"]
+    pos, pos_label = resolve_pos(records[0].get("pos"))
+    if pos_label and not pos:
+        report.unmapped_pos.add(pos_label)
+
+    senses: list[Sense] = []
+    register: str | None = None
+    for record in records:
+        for raw in record.get("senses") or []:
+            report.dropped_fields |= set(raw) & SENSE_DROP
+            glosses = raw.get("glosses") or []
+            if not glosses:
+                continue
+            tags = [tag.lower() for tag in (raw.get("tags") or [])]
+            register = register or next((REGISTER_TAGS[tag] for tag in tags if tag in REGISTER_TAGS), None)
+            sense = Sense(
+                definition=glosses[0],
+                domain=next((tag for tag in tags if tag in GRAMMAR_TAGS), None),
+            )
+            for sample in (raw.get("examples") or [])[:3]:
+                text = sample.get("text")
+                if not text:
+                    continue
+                english = sample.get("english")
+                sense.examples.append(Example(
+                    text=text, textLang=row.sourceLang,
+                    translation=english, translationLang="en" if english else None,
+                ))
+            senses.append(sense)
+    if not senses:
+        return None
+
+    ipa = _ipa_of(records)
+    ipas = _ipas_of(records)
+    if ipa:
+        ipas = [ipa, *(item for item in ipas if item != ipa)]
+    return Entry(
+        headword=word, lemma=word, language=row.sourceLang,
+        definitionLang=row.targetLang, senses=senses,
+        ipa=ipa, ipas=ipas if len(ipas) > 1 else [],
+        pos=pos, posLabel=pos_label, register=register, genders=_genders_of(records),
+    )
 
 
 # --------------------------------------------------------------------------------------- CC-CEDICT
