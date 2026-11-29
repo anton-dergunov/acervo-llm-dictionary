@@ -485,3 +485,43 @@ def test_revet_corrects_drafts_in_place_and_sets_a_refused_word_aside_to_compose
     assert run(out, model) == 0
     assert paths["рука"].exists() and (out / "ru" / "match" / "body.json").exists()
     assert len(model.calls) == asked + 2, "one compose and the one topic's match"
+
+
+PROTECTED = {  # what marks a draft as no longer the model's
+    "corrected": {"run": "full", "faults": []},
+    "handFixed": [{"field": "reading", "from": None, "to": "by hand", "why": "by hand", "at": "2026-11-29T16:57:05Z"}],
+}
+
+
+@pytest.mark.parametrize("mark", PROTECTED)
+@pytest.mark.parametrize(("reply", "untouched"), [
+    ({"gender": "neuter", "ipa": "/ruˈka/"}, "kept"),                # the reply says other than the draft does
+    ({"notes": ["Not рукa, with a Latin a."]}, "refused"),           # and the check refuses it
+])
+def test_revet_leaves_a_corrected_and_a_hand_fixed_article_alone(
+        setup: tuple[Path, Model], mark: str, reply: dict[str, Any], untouched: str) -> None:
+    out, model = setup
+    assert run(out, model) == 0
+    build.review(argparse.Namespace(vocabulary="ru"), out=out)
+    assert run(out, model) == 0
+    vocabulary = next(v for v in build.load_vocabularies()[0] if v["id"] == "ru")
+    paths = {json.loads(p.read_text())["word"]["headword"]: p for p in (out / "ru" / "compose").glob("*.json")}
+    fixed, plain = paths["рука"], paths["мать"]
+    for path in (fixed, plain):
+        composed = _stored_reply(path, **reply)
+        composed["draft"]["reading"] = "by hand"                     # what a rebuilt draft would lose
+        composed["draft"]["notes"] = ["Not рукá, stressed."]
+        path.write_text(json.dumps(composed, ensure_ascii=False))
+    fixed.write_text(json.dumps({**json.loads(fixed.read_text()), mark: PROTECTED[mark]}, ensure_ascii=False))
+    before = {path: path.read_bytes() for path in (fixed, plain)}
+
+    assert build.revetted(json.loads(before[fixed]), vocabulary) == ("protected", [])
+    outcome, detail = build.revetted(json.loads(before[plain]), vocabulary)
+    assert outcome == untouched and detail, "an untouched article is still revetted"
+
+    build.revet(argparse.Namespace(only="ru", dry_run=False), out=out)
+    assert fixed.read_bytes() == before[fixed] and not (out / "ru" / "compose.replaced" / fixed.name).exists()
+    if untouched == "refused":
+        assert not plain.exists() and (out / "ru" / "compose.replaced" / plain.name).exists()
+    else:
+        assert json.loads(plain.read_text())["draft"]["reading"] is None

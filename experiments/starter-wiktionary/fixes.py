@@ -11,6 +11,7 @@ one has changed.
 import json
 import re
 import sys
+from datetime import datetime, timezone
 
 from common import RESULTS, STARTERS, VOCABULARIES, drafts
 
@@ -88,6 +89,7 @@ def main() -> None:
             print(f["vocabulary"], f["headword"], f["field"], f["from"], "→", f["to"], "" if not f["why"].startswith("fill") else f"(fill{' AMBIGUOUS' if f['ambiguous'] else ''})")
         print(len(fixes))
         return
+    at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     fixes, documents = json.loads(path.read_text(encoding="utf-8")), {}
     for f in fixes:
         file = STARTERS / f["vocabulary"] / "compose" / f"{f['key']}.json"
@@ -96,7 +98,10 @@ def main() -> None:
         if now != f["from"]:
             sys.exit(f"{f['vocabulary']} {f['headword']}: {f['field']} is {now!r}, not {f['from']!r}; nothing written")
     for f in fixes:
-        documents[STARTERS / f["vocabulary"] / "compose" / f"{f['key']}.json"]["draft"][f["field"]] = f["to"]
+        document = documents[STARTERS / f["vocabulary"] / "compose" / f"{f['key']}.json"]
+        document["draft"][f["field"]] = f["to"]
+        # The mark `build.py revet` leaves an article alone for.
+        document.setdefault("handFixed", []).append({"field": f["field"], "from": f["from"], "to": f["to"], "why": f["why"], "at": at})
     for file, document in documents.items():
         file.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(len(fixes), "fixes in", len(documents), "articles")

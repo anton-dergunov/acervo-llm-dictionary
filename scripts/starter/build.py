@@ -632,14 +632,24 @@ def chosen_reply(composed: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def protected(composed: dict[str, Any]) -> bool:
+    """Whether the draft is no longer the model's: the judge corrected it (`corrected`) or someone fixed
+    it by hand (`handFixed`, a list of `{field, from, to, why, at}`). The stored reply is then older than
+    the draft, so nothing rebuilt from it may touch the article."""
+    return bool(composed.get("corrected") or composed.get("handFixed"))
+
+
 def revetted(composed: dict[str, Any], vocabulary: dict[str, Any]) -> tuple[str, list[str]]:
     """Run compose's current check on the stored reply and apply what it coerces to the draft.
 
-    Returns `("refused", [why])` when the check now passes the reply over, else `("kept", changed)`
-    with the draft's fields that changed. The definitions are checked as the draft now has them,
+    Returns `("protected", [])` for an article that was corrected or fixed by hand, which is left alone
+    whatever its reply says, `("refused", [why])` when the check now passes the reply over, else
+    `("kept", changed)` with the draft's fields that changed. The definitions are checked as the draft now has them,
     since a translation (`translations`) already replaced the ones the check refuses for their
     language; sense ids, examples and matches are never touched.
     """
+    if protected(composed):
+        return "protected", []
     reply = chosen_reply(composed)
     if reply is None:
         return "refused", ["no reply passed or was demoted"]
@@ -685,7 +695,7 @@ def revetted(composed: dict[str, Any], vocabulary: dict[str, Any]) -> tuple[str,
 
 
 def revet(args: argparse.Namespace, *, out: Path = OUT) -> int:
-    """Apply compose's current checks to every composed word.
+    """Apply compose's current checks to every composed word that is still as the model wrote it.
 
     What the check coerces lands in the draft, with no call. A word whose reply the check now passes
     over is set aside under `compose.replaced/`, kept as the raw layer, together with its home topic's
@@ -697,11 +707,14 @@ def revet(args: argparse.Namespace, *, out: Path = OUT) -> int:
     vocabularies, _ = load_vocabularies()
     for vocabulary in selected(vocabularies, getattr(args, "only", None)):
         folder = out / vocabulary["id"]
-        kept, refused, fields = 0, [], collections.Counter()
+        kept, left, refused, fields = 0, 0, [], collections.Counter()
         topics: set[str] = set()
         for path in composed_files(folder):
             composed = read_json(path)
             outcome, detail = revetted(composed, vocabulary)
+            if outcome == "protected":
+                left += 1
+                continue
             if outcome == "refused":
                 refused.append((path, composed, detail[0]))
                 topics.add(by_id[composed["word"]["concepts"][0]].topic)
@@ -712,7 +725,7 @@ def revet(args: argparse.Namespace, *, out: Path = OUT) -> int:
                 if not args.dry_run:
                     write_json(path, composed)
         print(f"[{vocabulary['id']}] {kept} drafts corrected ({', '.join(f'{k} {n}' for k, n in fields.most_common()) or 'nothing'}); "
-              f"{len(refused)} to compose again", flush=True)
+              f"{len(refused)} to compose again; {left} corrected or fixed by hand, left alone", flush=True)
         for path, composed, why in refused:
             print(f"    {composed['word']['headword']}: {why}", flush=True)
             if not args.dry_run:

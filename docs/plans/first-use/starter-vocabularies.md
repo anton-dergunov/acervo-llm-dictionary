@@ -7,8 +7,8 @@ published yet. How they are designed and made is
 
 ## Before the preview
 
-First the guard on `revet` ([`../issues.md`](../issues.md)), then the first two parts of (3), since a preview
-puts the transcriptions in people's hands and nothing can replace an installed starter yet (5); then:
+First the first two parts of (3), since a preview puts the transcriptions in people's hands and nothing
+can replace an installed starter yet (5); then:
 
 1. **Read the matches where a picture lands**, per vocabulary: the uncovered concepts
    (`build.py status` counts 1–12 a vocabulary), the words with no matched sense, and a sample of the

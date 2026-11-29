@@ -19,6 +19,17 @@
   *họ*, *com medo* gave *medo* "Median"). Those are trap words, and must not be dropped from the set.
 - The prompt is `prompts/acervo_compose.md`, through `compose_parts`; `tests/integration/test_compose_live.py` runs
   after any change to it. An experiment changes a copy, never the prompt.
+- **Free calls** go to the keys in the file `STARTER_GEMINI_KEYS` names, read with
+  `scripts/starter/build.py`'s `keys_for(None, fallback=False)`, which leaves out the last key, the main account's.
+  Seven accounts, about 500 calls a day for each model on each key and 8 a minute a key (`PER_MINUTE`): some 7,000 a
+  day over 3.5 and 3.1 Flash-Lite. Ask a key which models it serves before counting on a third. The builder's
+  `Caller` moves to the other model when one is spent, so **the experiment pins its model**; a fallback would
+  mix the per-model copy rates.
+- The hand fixes are also in the compose files, as `handFixed` entries with `from` and `to`, which include the
+  six fixed before `results/fixes.json` (安全, 蛋糕, 可能, 尴尬, *de rekening*, हमेशा).
+- Round 2 alone has about 18 disagreements where both readers side with the draft (`scores2.md`), to dedupe against
+  round 1's 22 and round 3; with their corrupted twins, about 100 in the gain set and 200 neutral, arms 1–4 are very
+  roughly 1,500 calls a model, so both Flash-Lite models fit in a day's free quota. Count them before asking.
 - Paid calls go to the `digest` trial credits through `providers.local.json`; never ask Google for quota.
 
 ## Why

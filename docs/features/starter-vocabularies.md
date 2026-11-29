@@ -115,7 +115,9 @@ run picks up wherever the last one stopped.
 
 When compose's checks change, `build.py revet` applies them to what is already composed: their
 coercions land in the drafts, and a word whose reply they now refuse is set aside with its topic's
-match file, to be composed and matched again.
+match file, to be composed and matched again. A corrected article and a hand-fixed one are left alone,
+since their draft is newer than the reply: a correction carries `corrected`, and **a hand fix must be
+marked in its compose file**, as an entry of `handFixed` (`field`, `from`, `to`, `why`, `at`).
 
 **All three layers are kept** in `data/starter/`: the raw model output, the corrections with the draft
 each replaced and the faults behind it, and the owner's own corrections. Hand fixes go into the
