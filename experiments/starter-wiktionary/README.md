@@ -6,7 +6,9 @@ and what does compose's own check make of the languages it was never measured on
 
 **Status:** measured 29 Nov 2026 (the "Measure" half of
 [`docs/plans/first-use/starter-vocabularies.md`](../../docs/plans/first-use/starter-vocabularies.md), 3).
-Nothing has been applied: the decisions at the end are the owner's, and "Apply" follows them.
+The owner agreed to the decisions below. The isolated defects (6) are fixed and their bundles rebuilt; nothing
+else is applied, because reading on showed that the list in decision 1 needs the corrections under
+"Corrections to this report" first.
 
 ## Method
 
@@ -85,11 +87,16 @@ weak filter for these languages. This covers the question of
 - A Dutch noun of common gender (what compose coerces to) is flagged against `masculine` / `feminine`:
   179 of 304 nouns flag, 169 of them for this reason. The fix is one clause (`common` answers for m or f).
 - Dropping a phrase's first word finds unrelated entries (*com medo* → *medo* "Median").
-- `pinyin_syllables` reads `kěnéng` as kěn+éng and `gāngà` as gāng+à: 2 of 520 right readings are flagged.
+- `pinyin_syllables` reads `kěnéng` as kěn+éng and `gāngà` as gāng+à. Standard Pinyin writes an apostrophe
+  before a syllable that opens with a vowel, so an unmarked cut there is wrong. The IPA is derived from the cut
+  and the reading is drawn from it, so this is a product bug in `pinyin.py` and its twin `pinyin.ts`, not only a
+  false alarm. 2 of the 430 readings written without spaces.
 
-**6. Defects to fix in the starters whatever is decided**: ru *отель* holds the judge's reasoning as its
-IPA (`/ɐˈtɛlʲ/ -> wait, hard t…`, the only transcription like it of 9,582; the original was right); zh *安全* is
-`ānguán` and *蛋糕* `dànygāo`; es-MX *los pantalones* is transcribed in the singular.
+**6. Isolated defects, fixed in place 29 Nov 2026** (drafts and the four bundles): ru *отель* held the judge's
+reasoning as its IPA; zh *安全* was `ānguán` and *蛋糕* `dànygāo`; zh *可能* and *尴尬* had a wrong IPA, derived
+through the Pinyin parser's wrong cut (their readings are now written with a space, as 90 others are); nl *de
+rekening* had the lemma "recounting" and hi *हमेशा* the lemma "hamesha". The first three were right before the
+judge's correction and were broken by it.
 
 **7. Other tables.** Coverage: Wiktionary has nothing usable for 2–24% of words a vocabulary (el 103 have
 no transcription, tr 77, ar 92 of 507, en 30 only of another variety); es-ES and es-MX are complete but
@@ -129,6 +136,28 @@ read, and everything not in them is left as it is.
    `marks` step in `phones` (advanced, retracted and similar diacritics: mismatches fall hi 18→13, ja 33→13,
    id 16→13, ko 15→10, about nothing elsewhere). **Not recommended:** comparing within the part of speech (arm A to B changes 8 words outside zh) and lowering the 0.2 threshold (the misses are phone-level, not distance).
    Japanese: either the `marks` step or no IPA check, since 18.5% of words flag.
+
+## Corrections to this report
+
+- **Two "confirmed" cases are not errors.** Compose's contract is that `ipa` transcribes the *lemma*
+  (`prompts/acervo_compose.md`), and the labellers were not told. es-MX *los pantalones* (`pantalón`) and pl
+  *pieniądze* (`pieniądz`) follow it. Do not apply those two. The drafts themselves are mixed: 94 nouns have a
+  headword that is another form than the lemma, and most transcribe the headword (es-ES *los pantalones*
+  `/pantaˈlones/`, it *i capelli* `/kaˈpel.li/`), a few the lemma (es *las escaleras*, `/eskaˈleɾa/`). The owner
+  decides which it should be.
+- **Compose's check is not live for ten of these languages.** Arms A and B use the dictionaries compiled for the
+  judge for ar, el, hi, id, ko, nl, pl, th, tr and vi, which are not served. So tr's 16.5%, nl's common gender
+  and the like are what would happen if one were installed. ja's 18.5% is served today.
+- **"108 wrong" is not the total.** It is the disagreements only. Applying the read cases would leave an estimated
+  46 in the 515 disagreements nobody has read; 2 of 152 matching controls were judged wrong (Wilson interval 0.4–4.7%
+  of 7,405 words); 671 words have no Wiktionary transcription to compare and 594 no IPA.
+- **Wiktionary's side was wrong in an estimated 44** disagreements. Of the 22 read, about 12 are *selection*:
+  a fragment (`[ˈɡaː.-]`, 3), another variety left in because it carries no tag I exclude (5), a homograph
+  or second reading (2), a vowelling the record gives besides the word's (2). About 10 look like Wiktionary's own
+  (el *συνάδελφος* with a plain d, tr *belki*). One label is doubtful: tr *yumurta*, whose stress I would have
+  put on the last syllable, as Wiktionary does.
+- **The corrections also made things worse**: 109 of the changed IPAs moved away from Wiktionary (ar 28, hi 22,
+  id 11, tr 10), 46 into `close` or `mismatch`, such as ru *бутерброд* and *кофе*. Read these first.
 
 ## What the labels are worth
 
