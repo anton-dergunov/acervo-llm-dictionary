@@ -6,7 +6,7 @@ and what does compose's own check make of the languages it was never measured on
 
 **Status:** measured and applied 29 Nov 2026 (both halves of
 [`docs/plans/first-use/starter-vocabularies.md`](../../docs/plans/first-use/starter-vocabularies.md), 3). The sections below
-are the first measurement; **"Rounds 2 and 3, and what was applied" is the outcome** and supersedes its numbers where they differ.
+are the first measurement; **"Rounds 2 and 3, and what was applied" is the outcome** and supersedes its numbers where they differ. Round 4 is the last section.
 
 ## Method
 
@@ -196,9 +196,49 @@ round-1 item that was not "both", hidden among 60 that were. Agreed errors are i
   headwords transcribed as singulars, and broken lemmas. Fills are from Wiktionary, CC BY-SA 4.0.
 - **Not applied:** the disagreements called both, splits, the ja and ko missing transcriptions (narrow only), the fills for
   11 phrases, and 14 unmarked weak Thai syllables (notation by convention).
-- **Still unknown:** 671 words with an IPA and no transcription to compare, the 594 without one (about 550 now), and the
+- **Still unknown** (the first two are round 4's, below): 671 words with an IPA and no transcription to compare, the 594 without one (about 550 then), and the
   false alarms and misses of readers who are one model. A reader that knows a language would change that most.
 
 The compose check's causes of false alarms (6) are fixed in the same change: gender 192 → 13 flagged,
 IPA 223 → 112 flagged with 105 more words compared, catches 9 → 10 of the round-1 errors before the a/ɑ merge,
 and 3 fewer accidental ones after it.
+
+## Round 4: eSpeak NG, the words with nothing to compare
+
+**Question.** 671 words had an IPA and no Wiktionary transcription to compare (672 by the time of this round, with
+the one article written since), and 19 of th, vi, id and hi had none. Does a rule-based pronouncer find what is wrong
+with them? eSpeak NG 1.52, a laptop tool (GPL, never shipped); free, no model called. Outcome: **13 errors and 14 fills
+applied**, 5 words still without an IPA, and eSpeak shown to be a weak detector where stress or reduced vowels matter.
+
+- **Method.** `pronounce.py` says every headword (its kana for ja). `espeak_notation.json` evens out eSpeak's spelling, for
+  notation only. `measure4.py` learns, per vocabulary, the phone *pairs* it and eSpeak write as one sound from half of the words that match
+  Wiktionary. It does not merge them into classes as `residual.py` does, because a merge is transitive and would make
+  tr `y` and `ø` one sound. The other half gives the noise, the share of words that match Wiktionary but not eSpeak; the same words with one phone broken
+  give detection.
+- **The gate was fixed before the residue was drawn:** noise at most 20%, detection and confusable detection at least 50%. Thai fails
+  (98.8% noise; its eSpeak is wrong at the syllable level), so its 41 words stay unchecked. ko and nl pass at 19.7%, close to the limit; pt, ru and de are 16–19%.
+- **The gate is not proof.** Detection near 100% is nearly given by construction, since a swapped phone shows unless it is a
+  learnt pair, so the honest number is the wrong values rounds 1 to 3 replaced. eSpeak flagged 41 of 91 of them
+  in the vocabularies that pass, and not the right value with them (`report4.md`): it 7 of 9, pt 8 of 9, but **tr 1 of 11, ru 4 of 17, id 0 of 4**. Those errors were themselves found by comparing with
+  Wiktionary, so the sample is biased and the share is a rough guide.
+- **What it cannot see** (the pairs it learnt, listed per vocabulary in `report4.md`): id ə/ɛ, tr vowel quality of e, i, o, u, y (not stress either),
+  ru reduced vowels, pt rhotics, ar emphatics. tr and id stress, and length in several vocabularies, are compared only where eSpeak's are as good as its phones.
+  A word eSpeak agrees with is not cleared of these.
+- **Result.** Of the 672: 469 agree with eSpeak, 162 are the residue, 41 (th) cannot be checked. The residue was read blind by
+  two readers (`labelling4.md`; a pair is the draft and the draft with eSpeak's phone put in, so nothing shows whose is whose).
+  Agreement on the 166 read items is 91.6% (kappa 0.86). Of the 162, both say the draft is wrong in 13, right in 78, both fine in
+  58, unsure in 1; 12 are split. The errors are in vi (3), hi (2), pt (2: t and d before i), nl (2), el (2), ar (1) and tr (1,
+  `hiçbir` with the IPA sound `ç` for its affricate).
+- **Planted errors:** of 36, both readers kept the true word in 30. Four of the six misses are plants that were not errors (el, es, pl e/ɛ or o/ɔ, ko ㅐ/ㅔ, which do not contrast), one reader called
+  the intervocalic voicing of ko narrow detail, and one (id *sibuk*) is a slip of the letter: the reader's own `right` is the other side.
+  Every other verdict was checked against its `right`, and none of the 13 is affected.
+- **The fills.** Each was put together from the words of the headword in Wiktionary (`fills4.json`), and taken where eSpeak's reading agrees (12) or both
+  readers do (hi *पढ़ाई करना*, vi *khách du lịch*). vi tones match the spelling. Not filled: id *orang dewasa* and *rekan
+  kerja* (readers split on e against ə) and th's three (no second source).
+- **Applied:** 27 changes (`fixes4.py`, `results/fixes4.json`), each asserted on its old value, in 27 articles; the seven
+  vocabularies were bundled again. Compose's check over each changed draft flags nothing new.
+- **Rebuilt reports will differ** now that the drafts are corrected: do not re-run `measure4.py` and `sample4.py` over the labels.
+
+**Seven phrases are transcribed only in part** (found on the way, not applied, the owner's decision; the readers passed them because `labelling.md` lets a
+phrase show only its last word): de *im Ausland* `/ˈaʊ̯slant/`, el *στο εξωτερικό*, es-MX *al extranjero*, pt *no exterior*, vi *cơn đau*
+`/ɗaw/`, fr *se réveiller* (reflexive pronoun), it *a volte* (written as one word, `/avˈvɔlte/`, and probably right).

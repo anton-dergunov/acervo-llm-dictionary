@@ -52,7 +52,7 @@ yourself from the sense's picture. Recordings are made only when you play a word
 ## Licence
 
 Not chosen yet. A licence for the text and the pictures will be stated here before the final
-release. Some pronunciations in the Thai, Vietnamese and Indonesian vocabularies are taken from
+release. Some pronunciations in the Thai, Vietnamese, Indonesian and Hindi vocabularies are taken from
 [Wiktionary](https://en.wiktionary.org) (CC BY-SA 4.0).
 
 ## What is in this folder

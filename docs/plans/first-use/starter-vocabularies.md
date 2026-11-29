@@ -22,14 +22,15 @@ can replace an installed starter yet (5); then:
 
 3. **What the Wiktionary pass left** (measured, read blind and applied:
    [`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md)).
-   - **671 words have an IPA and no Wiktionary transcription to compare**, most in el, ar and tr. Their
-     second source is a rule-based pronouncer (eSpeak NG, run as a laptop tool: it is GPL, so it never
-     ships). Compare as `measure.py` does, with each language's regular correspondences learnt and taken
-     out (`residual.py`), and read only what is left, blind, under `labelling2.md`. It suits the languages
-     whose spelling says the sound, and it says little for Arabic without vowels and for English.
-   - **550 words have no IPA**: ja 328 and ko 203, left empty on purpose because Wiktionary has only a
-     narrow form there (the owner's decision), and 19 others (th 3, vi 10, id 2, hi 4), most of them phrases
-     Wiktionary gives only the last word of. A pronouncer can fill the 19.
+   - **Words that nothing has checked**: 41 Thai words (eSpeak NG cannot speak Thai, and no other pronouncer has been
+     tried), and whatever eSpeak cannot see in the 469 words of the others it agrees with: tr stress and vowel quality,
+     ru reduced vowels, id ə/ɛ. The eSpeak pass read its 162 disagreements blind and applied 13 errors and 14 fills; it caught
+     fewer than half of the errors known beforehand
+     ([`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md), "Round 4").
+   - **536 words have no IPA**: ja 328 and ko 203, left empty on purpose because Wiktionary has only a narrow form there
+     (the owner's decision), and 5 others: id *orang dewasa* and *rekan kerja* (the two readers split on e against ə)
+     and th สีเหลือง, สีเขียว, พาสต้า.
+   - **Seven phrases transcribed in part** (listed in the experiment's README): fix or leave, the owner's decision.
    - **Words that agree with Wiktionary can still be wrong**: both readers marked 2 of 304 sampled, so
      somewhere between 0.2% and 2.4% of 7,405. Nothing compares them with anything else; the pronouncer
      would, as a third source, and only the words where it disagrees with both need reading.

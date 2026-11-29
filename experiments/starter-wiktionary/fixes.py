@@ -80,15 +80,9 @@ def build() -> list[dict]:
     return [f for f in out.values() if f["from"] != f["to"]]
 
 
-def main() -> None:
-    path = RESULTS / "fixes.json"
-    if "--apply" not in sys.argv:
-        fixes = build()
-        path.write_text(json.dumps(fixes, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        for f in fixes:
-            print(f["vocabulary"], f["headword"], f["field"], f["from"], "→", f["to"], "" if not f["why"].startswith("fill") else f"(fill{' AMBIGUOUS' if f['ambiguous'] else ''})")
-        print(len(fixes))
-        return
+def apply(path) -> None:
+    """Apply a list of changes to `data/starter`, each checked against its old value first; nothing is written if
+    one has changed."""
     at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     fixes, documents = json.loads(path.read_text(encoding="utf-8")), {}
     for f in fixes:
@@ -105,6 +99,18 @@ def main() -> None:
     for file, document in documents.items():
         file.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(len(fixes), "fixes in", len(documents), "articles")
+
+
+def main() -> None:
+    path = RESULTS / "fixes.json"
+    if "--apply" not in sys.argv:
+        fixes = build()
+        path.write_text(json.dumps(fixes, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        for f in fixes:
+            print(f["vocabulary"], f["headword"], f["field"], f["from"], "→", f["to"], "" if not f["why"].startswith("fill") else f"(fill{' AMBIGUOUS' if f['ambiguous'] else ''})")
+        print(len(fixes))
+        return
+    apply(path)
 
 
 if __name__ == "__main__":

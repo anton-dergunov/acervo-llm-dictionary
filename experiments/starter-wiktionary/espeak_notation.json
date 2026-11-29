@@ -1,0 +1,25 @@
+{
+  "//": "How to read eSpeak NG's output, per vocabulary: regular expressions applied in order. Notation only, never a word: eSpeak's spelling of a sound, or a mark it uses that IPA does not. Tuned on the training half of the words that match Wiktionary; the numbers in `report4.md` come from the other half. th has none: eSpeak's Thai is wrong at the syllable level.",
+  "every": [["\\([a-z-]+\\)", ""], ["[-_|]", ""]],
+  "vocabularies": {
+    "ar": {"voice": "ar", "rules": [["\\.", ""], ["a([ˈˌ]?)u(?!ː)", "a\\1w"], ["a([ˈˌ]?)i(?!ː)", "a\\1j"]], "both": [["χ", "x"]]},
+    "de-DE": {"voice": "de", "rules": [["ɜ", "ɐ"], ["r", "ɾ"]], "both": [["ʔ", ""], ["([nml])̩", "ə\\1"], ["ɐ̯", "ɾ"], ["[ʁrʀ]", "ɾ"]]},
+    "el-GR": {"voice": "el", "rules": []},
+    "en-US": {"voice": "en-us", "rules": []},
+    "es-ES": {"voice": "es", "rules": []},
+    "es-MX": {"voice": "es-419", "rules": []},
+    "fr-FR": {"voice": "fr-fr", "rules": []},
+    "hi-IN": {"voice": "hi", "rules": [["r\\.", "ɽ"], ["ʌ", "ə"], ["c", "tʃ"], ["ɟ", "dʒ"]], "both": [["ʱ", "ʰ"]]},
+    "id-ID": {"voice": "id", "rules": [["ʊ", "u"], ["ɪ", "i"]], "both": [["ɔ", "o"]]},
+    "it-IT": {"voice": "it", "rules": [["ɪ", "i"], ["ʊ", "u"], ["ɾ", "r"]], "both": [["j", "i"], ["w", "u"], ["([ʎʃɲ])\\.?\\1", "\\1"], ["t\\.?t([ˈˌ]?)(?=s)", "t\\1"], ["d\\.?d([ˈˌ]?)(?=z)", "d\\1"]]},
+    "ja-JP": {"voice": "ja", "rules": [["ɽ", "ɾ"], ["o̞([ˈˌ]?)ɯᵝ", "o\\1o"], ["e̞([ˈˌ]?)i", "e\\1e"], ["ᵝ", ""]], "both": [["([aeiouɯɔɛ][̀-ͯ]*)ː", "\\1\\1"], ["dz", "z"], ["dʑ", "ʑ"]]},
+    "ko-KR": {"voice": "ko", "rules": [["(?<=[ptkqsc])-", "͈"], ["(?<=[ptkʃɕ])h", "ʰ"], ["q", "k"], ["ɐ", "a"], ["ʃ", "ɕ"], ["s(͈?)(?=[ˈˌ]?i)", "ɕ\\1"], ["s(͈?)j", "ɕ\\1"]], "both": [["[ɫɭ]", "l"], ["ɡ", "k"], ["b", "p"], ["d", "t"], ["ʑ", "ɕ"], ["ɦ", "h"], ["ɥ", "w"], ["([sɕ])ʰ", "\\1"]]},
+    "nl-NL": {"voice": "nl", "rules": []},
+    "pl-PL": {"voice": "pl", "rules": [["ɲʲ", "ɲ"]]},
+    "pt-BR": {"voice": "pt-br", "rules": [["eɪŋ", "eŋ"], ["æ", "a"], ["([aeiouɛɔ])([ˈˌ]?)ʊ(?!̃)", "\\1\\2w"], ["y", "i"]], "both": [["ɐ̃", "aŋ"], ["w̃", "ʊ"], ["ʊ̃", "ʊ"], ["([eiou])̃", "\\1ŋ"], ["[ɐæ]", "a"], ["ʊ", "u"], ["w", "u"], ["[mn](?=[ˈˌ.]?[pbtdkɡszʃʒfvtdʒ])", "ŋ"], ["ɾ", "r"], ["ʁ", "r"], ["ʎ", "lj"]]},
+    "ru": {"voice": "ru", "rules": [["\"", ""], ["ɭ", "l"], ["ʑ", "zʲ"], ["ʌ", "ə"], ["y", "ɨ"]], "both": [["ɫ", "l"], ["ʐ", "ʒ"], ["ʂ", "ʃ"], ["\\(ː\\)", ""], ["n[ˈˌ.]?n", "n"], ["nː", "n"], ["ɕː", "ɕ"]]},
+    "th-TH": {"voice": "th", "rules": []},
+    "tr-TR": {"voice": "tr", "rules": []},
+    "vi-VN": {"voice": "vi", "rules": [["[1-7ɜ]", ""], ["e-", "a"]], "both": [["[ʔˀ]", ""], ["ɓ", "b"], ["ɗ", "d"], ["awŋ͡m|ɔŋ͡m", "ɔŋ"], ["əwŋ͡m", "oŋ"], ["awk͡p|ɔk͡p", "ɔk"], ["əwk͡p", "ok"], ["ajŋ", "aɲ"], ["ï([ŋk])", "i\\1"], ["iŋ", "iɲ"], ["əj", "əɪ"], ["iɛ", "iə"], ["ɨ", "y"], ["tʃ|t͡ɕ|tɕ|t͡ʃ", "c"], ["ŋ͡m", "ŋ"], ["k͡p", "k"]]}
+  }
+}

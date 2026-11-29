@@ -9,9 +9,10 @@ the reasons are in [`../../features/capture.md`](../../features/capture.md), "Co
    nothing here has been read by a speaker. It would settle the headline more than more calls would.
 2. **Re-run `experiments/dictionary-checks/`** with the new request: the transcription check is no longer independent
    of the model, so its false-alarm rate and what it catches have moved.
-3. **A second source** for the languages whose spelling says the sound (es, it, pl, tr, id, vi, ko), a rule-based
-   pronouncer such as eSpeak NG, which is also what would check the 671 starter words Wiktionary has no transcription
-   for ([`../first-use/starter-vocabularies.md`](../first-use/starter-vocabularies.md), 3).
+3. **A second source** for the languages whose spelling says the sound was tried on the starters: eSpeak NG finds 7 of 9 known
+   errors in it and 8 of 9 in pt, 3 of 5 in es-MX and vi, 3 of 6 in ko, but 1 of 11 in tr, 0 of 4 in id, and is no use
+   for th ([`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md), "Round 4"). It is a check for a list of words, not evidence to show the
+   model: it is what would be shown next to Wiktionary's, and a wrong rule-based value is as sure of itself as a right one.
 4. **Variety tags in `articles_for`**, if they ever reach it: arm 5 (a deterministic pick) was close to arm 3 in it and
    pt and is worth another look then.
 5. **Starters rebuilt with the new request** are a separate decision; the corrected ones already installed are not
