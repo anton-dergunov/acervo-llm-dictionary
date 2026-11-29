@@ -7,7 +7,8 @@ published yet. How they are designed and made is
 
 ## Before the preview
 
-The Wiktionary pass (3) comes first; then:
+First the guard on `revet` ([`../issues.md`](../issues.md)), then the first two parts of (3), since a preview
+puts the transcriptions in people's hands and nothing can replace an installed starter yet (5); then:
 
 1. **Read the matches where a picture lands**, per vocabulary: the uncovered concepts
    (`build.py status` counts 1–12 a vocabulary), the words with no matched sense, and a sample of the
@@ -19,53 +20,22 @@ The Wiktionary pass (3) comes first; then:
 
 ## Before the final release
 
-3. **The Wiktionary pass, mechanical and free** (measured and applied 29 Nov 2026: 148 transcriptions, missing
-   ones and lemmas, and the Russian *отель* is now *гостиница*,
-   [`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md)), before the preview, since a preview would put the
-   worst transcriptions in people's hands and nothing can replace an installed starter yet (5). Two
-   sessions, **measure** and **apply**, with the owner's decision on the rules between them.
-
-   *What it checks.* Every starter word's IPA and gender, by compose's own checks
-   (`dictionary_check.ipa_verdict`, the phone error rate; `gender_verdict`), against the served
-   dictionaries and the ten compiled for the judge only (`data/dictionaries/judge/`: tr, pl, el, nl,
-   ko, th, ar, hi, vi, id). Compose never checked those ten, and they hold the worst transcriptions
-   (vi-VN 43% of articles with an IPA fault, tr-TR 25%, ar 18%, th-TH 17%).
-
-   *Measure.* A new directory under `experiments/` with its results. It reads the starter drafts as
-   corrected (`data/starter/<vocabulary>/compose/*.json`, `draft`). For Wiktionary's side it streams each
-   cached source once (`data/dictionaries/src/kaikki.org-dictionary-<Language>.jsonl`) and keeps the
-   starter words' raw records (`keys_for` the headword), because a record there holds what the artifact
-   leaves out: the etymology, and which variety each transcription is for. Variety is in `sounds[].tags`,
-   `note` and, for Chinese, `raw_tags`:
-
-   | Source | Transcriptions with a tag | What the tags say |
-   |---|---|---|
-   | Portuguese | 99.8% | `Brazil`, `Portugal`, with regions inside each |
-   | English | 70% | `General-American`, `US`, `Received-Pronunciation`, `UK`… |
-   | Vietnamese | 65%, the rest in `note` | `Hà-Nội`, `Huế` |
-   | Chinese | 100% | Mandarin, Cantonese, Hokkien, Wu… |
-   | German | 5% | `Germany`, `Austria`, `Switzerland` |
-   | Arabic | 4%, dialects | untagged is mostly the standard language |
-   | Spanish, Thai, Japanese | almost none | Spanish lists its varieties without saying which |
-
-   Compare within the word's part of speech, and count what that changes against all of a headword's
-   articles together, which is what compose does: if it is better, it is a change to propose for compose.
-   A transcription tagged `plural` is not the headword's ([`../issues.md`](../issues.md)).
-   An Arabic key without its vowels holds every word spelled so, so there a record is the word's only
-   when its own vowelled spelling (`forms`, `head_templates`) is. Count the disagreements per language
-   and read a sample, to learn where the false alarms are (variety, broad vs narrow transcription, tone
-   notation) and which are real. The same report answers
-   [`../quality/dictionary-checks-languages.md`](../quality/dictionary-checks-languages.md) for
-   Russian, German, French, Italian, Portuguese and Japanese. It ends with rules per language, for
-   the owner to decide.
-
-   *Apply.* Take Wiktionary's transcription where the two clearly disagree and Wiktionary has one for
-   the vocabulary's variety, and require tone in vi and th. The Japanese readings the corrections
-   filled in (187 words) are compared with the dictionary's kana the same way (JMdict's `reading`); that
-   comparison is new, since `reading_verdict` reads only Pinyin. Wiktionary is CC BY-SA: a starter that
-   carries its transcriptions says so. Then bundle again. This settles the 877 articles whose only
-   severity-3 claim is IPA. **Left of it:** the 671 words with an IPA and no Wiktionary transcription to compare
-   (a rule-based pronouncer as the second source, [`../quality/dictionary-evidence.md`](../quality/dictionary-evidence.md)).
+3. **What the Wiktionary pass left** (measured, read blind and applied:
+   [`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md)).
+   - **671 words have an IPA and no Wiktionary transcription to compare**, most in el, ar and tr. Their
+     second source is a rule-based pronouncer (eSpeak NG, run as a laptop tool: it is GPL, so it never
+     ships). Compare as `measure.py` does, with each language's regular correspondences learnt and taken
+     out (`residual.py`), and read only what is left, blind, under `labelling2.md`. It suits the languages
+     whose spelling says the sound, and it says little for Arabic without vowels and for English.
+   - **550 words have no IPA**: ja 328 and ko 203, left empty on purpose because Wiktionary has only a
+     narrow form there (the owner's decision), and 19 others (th 3, vi 10, id 2, hi 4), most of them phrases
+     Wiktionary gives only the last word of. A pronouncer can fill the 19.
+   - **Words that agree with Wiktionary can still be wrong**: both readers marked 2 of 304 sampled, so
+     somewhere between 0.2% and 2.4% of 7,405. Nothing compares them with anything else; the pronouncer
+     would, as a third source, and only the words where it disagrees with both need reading.
+   - The readers were one model, so their 97% agreement is steadiness and not correctness. The owner can
+     check es, en and ru in `results/fixes.json`, and гостиница, which the judge never saw.
+   - Thai *ช็อกโกแลต* has no note any more: the one it had contradicted the corrected transcription.
 4. **A second judge from another family** (Claude), on the severity-3 claims only: about 2,100
    corrected articles, 2,567 claims, most in ja-JP (269). The first judge is the composer's own
    family, and whoever corrects does not judge the corrections

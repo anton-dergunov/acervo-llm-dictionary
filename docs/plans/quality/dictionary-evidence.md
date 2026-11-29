@@ -1,6 +1,25 @@
 # Wiktionary as evidence for compose's IPA
 
-**Status:** designed, not run.
+**Status:** agreed by the owner, next to run. Not started.
+
+## What exists already
+
+- The labels: `experiments/starter-wiktionary/results/labels{,2,3}/`, with `key.jsonl`, `key2.jsonl` and
+  `key3.jsonl` saying which of A and B was the draft's; `score.py` and `score2.py` show the join. The readers
+  were one model (97.3% agreement), so these are leads, not a gold standard, and the owner checks es, en and ru.
+- Labels made in round 1 predate the rule that `ipa` transcribes the headword: use rounds 2 and 3 where they
+  overlap, and drop *los pantalones*, *pieniądze* and *отель* from round 1 and 2.
+- The drafts have been corrected since the labels: the old value of a fixed word is `from` in
+  `results/fixes.json`, never the draft. `results/rows.jsonl` and `records/` are rebuilt, not committed
+  (`extract.py`, then `measure.py`, a minute each), and a rebuild reflects today's drafts.
+- The candidates come from `extract.py`'s records with `measure.py`'s `arm_c` (part of speech, variety, vowelled
+  Arabic) or, as the app would, from `articles_for`, whose articles carry no variety tag. Arms 2–4 should use
+  what the app can have, so the second; say so if the first is measured as well.
+- A phrase is looked up without its first word too: its candidate may be of the last word only (*anh họ* gave
+  *họ*, *com medo* gave *medo* "Median"). Those are trap words, and must not be dropped from the set.
+- The prompt is `prompts/acervo_compose.md`, through `compose_parts`; `tests/integration/test_compose_live.py` runs
+  after any change to it. An experiment changes a copy, never the prompt.
+- Paid calls go to the `digest` trial credits through `providers.local.json`; never ask Google for quota.
 
 ## Why
 
