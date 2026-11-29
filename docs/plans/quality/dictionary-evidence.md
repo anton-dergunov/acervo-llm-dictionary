@@ -1,7 +1,24 @@
 # Wiktionary as evidence for compose's IPA
 
-**Status:** measured 29 Nov 2026 ([`experiments/dictionary-evidence/`](../../../experiments/dictionary-evidence/README.md)); the owner decides
-whether compose takes arm 3. The human read of the 18 traps whose right value is not listed comes first.
+**Status:** measured 29 Nov 2026 ([`experiments/dictionary-evidence/`](../../../experiments/dictionary-evidence/README.md)). The owner chose **arm 3**. To build, below; the experiment's own design follows it and stays
+as the record until that is done. Its known limitation: no speaker of most of the languages has read the traps.
+
+## To build
+
+Compose sends the candidates and the prompt says how to weigh them. Nothing else changes.
+
+1. **The prompt.** `prompts/acervo_compose.md` takes the one addition to the `ipa` rule that
+   `experiments/dictionary-evidence/arms/3/acervo_compose.md` has, word for word; nothing else in it.
+2. **The request.** `compose_parts` already looks the word up for the check, and only with checks on. It looks it up
+   whenever a dictionary is installed, and `build_user_message` (or `compose_parts`) appends the block of candidates
+   (`evidence.entries_for` and `evidence.block` are the shape that was measured: one line per entry, part of
+   speech, first definition cut to 60 characters, every transcription). No candidate, no block. The wording and the
+   order are the measured ones; change neither without measuring again.
+3. **The check stops being independent** of the model, which has now read the same entries. Say so in
+   [`../../features/capture.md`](../../features/capture.md), "Compose's checks", and do not tighten it on agreement.
+4. **Tests**: the block's text for a word with two entries and for none; `build_user_message` unchanged without a
+   dictionary; the starter builder, which builds its request through `compose_parts`, sends the same.
+5. **Verify** with `RUN_LIVE_COMPOSE_TESTS=true` (a few cents), as any prompt change does, and on one real capture.
 
 ## What exists already
 

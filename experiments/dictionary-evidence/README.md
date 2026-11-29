@@ -5,8 +5,12 @@ candidates reach the model instead, does it *choose* between them, or does it co
 mistakes included? Designed in [`docs/plans/quality/dictionary-evidence.md`](../../docs/plans/quality/dictionary-evidence.md),
 built on the labels of [`starter-wiktionary/`](../starter-wiktionary/README.md).
 
-**Status:** measured 29 Nov 2026. **Recommendation: arm 3 is the candidate for Flash-Lite and 3.8 Flash, after a person has read the
-18 natural traps whose right value is not listed; arms 2 and 4 are not recommended; arm 5 is not, with the app's data.** Compose is unchanged. Nothing here ships.
+**Status:** measured 29 Nov 2026. **Decided by the owner: arm 3 is the recommended arm** (candidates in the prompt, worded as fallible). Compose is
+unchanged until it is built ([`dictionary-evidence.md`](../../docs/plans/quality/dictionary-evidence.md), "To build"). Nothing here ships.
+
+**Known limitation.** The truth of the traps is one model's labels and no speaker of these languages has read them. The owner read the one English
+trap among the 18 with no acceptable value listed (*supermarket*), as a non-native speaker, and found both values fine; the other 17 are in languages
+nobody available reads. Six more have a doubtful label (below).
 
 ## Sets (`sets.py`, no model)
 
@@ -83,6 +87,18 @@ is the owner's call with the languages the owner can check (es, en, ru). A human
 
 **Expected direction, not a rate.** The starter measurement put the draft's errors at about 1.3% of words and Wiktionary's own errors at about 0.5%: gain set words are the more common kind, and arm 3 wins there by more than it loses on
 traps, except for 3.1 Pro, whose arm 1 is already right on 34 of 37 natural traps and 74 of 95 gain.
+
+**Failures on the real sets** (not right and not accepted; natural traps + gain + neutral: 332 words, 232 for 3.8 Flash, 132 without neutral for Pro):
+
+| model | 1 today | 2 as fact | 3 fallible | 4 commit first |
+| --- | --- | --- | --- | --- |
+| 3.1 Flash-Lite | 114 | 31 | 32 | 35 |
+| 3.5 Flash-Lite | 108 | 33 | 35 | 38 |
+| 3.8 Flash | 45 | 22 | 17 | 20 |
+| 3.1 Pro (no neutral) | 24 | 20 | 18 | incomplete |
+
+Arm 3 has the fewest on 3.8 Flash and Pro; on the Flash-Lites arm 2 has one or two fewer, which is noise, and copies far more of the corrupted values. The sets are not a
+random sample of words, so these are counts of these words and not a rate. All three arms beat arm 1 wherever the dictionary has the word.
 
 ## Recommendation (the plan's rule: copy rate below arm 2's, gain above arm 1, neutral unmoved)
 
