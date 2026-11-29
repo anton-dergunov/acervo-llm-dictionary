@@ -26,6 +26,11 @@ describe("mergeHits", () => {
     expect(rows.map((row) => row.word)).toEqual(["casa", "casal", "casaca"]);
   });
 
+  it("counts the unvowelled spelling of an Arabic word as the word typed", () => {
+    const rows = mergeHits("كِتَاب", [hit("كتا", "a", "device"), hit("كتاب", "a", "device")]);
+    expect(rows.map((row) => row.word)).toEqual(["كتاب", "كتا"]);
+  });
+
   it("prefers the nearest source for the plate and lists sources nearest first", () => {
     const rows = mergeHits("casa", [
       hit("casa", "online-one", "online"),

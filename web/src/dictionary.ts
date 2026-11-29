@@ -149,6 +149,20 @@ function folded(word: string): string {
   return word.normalize("NFC").toLowerCase();
 }
 
+const ARABIC_MARKS = /[\u064B-\u065F\u0670\u0640]/g;
+
+/**
+ * The word without the Arabic vowel marks and the tatweel: `حَقِيبَة` is filed as `حقيبة`.
+ *
+ * Composed first, so a hamza or madda typed as a separate mark stays part of its letter. A word that
+ * carries none of them comes back as it was given. `dictionary_check.unvowelled` is the same rule.
+ */
+export function unvowelled(word: string): string {
+  const composed = word.normalize("NFC");
+  const bare = composed.replace(ARABIC_MARKS, "");
+  return bare === composed ? word : bare;
+}
+
 interface Header {
   tier: DictionaryTier;
   frameSize: number;
@@ -241,6 +255,10 @@ export class Dictionary {
       const alternative = folded(trimmed);
       if (alternative !== trimmed) location = await this.locate(encoder.encode(alternative));
     }
+    if (!location) {
+      const bare = unvowelled(trimmed);
+      if (bare !== trimmed) location = await this.locate(encoder.encode(bare));
+    }
     if (!location) return null;
     const frame = await this.frame(location.frame);
     const payload = frame.subarray(location.offset, location.offset + location.length);
@@ -265,6 +283,8 @@ export class Dictionary {
     const spellings = [typed];
     const lowered = folded(typed);
     if (lowered !== typed) spellings.push(lowered);
+    const bare = unvowelled(typed);
+    if (bare !== typed) spellings.push(bare);
 
     const found: string[] = [];
     const seenWord = new Set<string>();
@@ -281,11 +301,11 @@ export class Dictionary {
 
     /* Trimming the pool, not the scan. Whatever survives, the word that was actually typed has to:
        it is the answer to the question, and the alphabet is no reason to lose it. */
-    const wanted = lowered;
+    const wanted = new Set([lowered, folded(bare)]);
     return found
       .map((word, position) => ({ word, position }))
       .sort((left, right) =>
-        Number(folded(right.word) === wanted) - Number(folded(left.word) === wanted)
+        Number(wanted.has(folded(right.word))) - Number(wanted.has(folded(left.word)))
         || left.word.length - right.word.length
         || left.position - right.position)
       .slice(0, limit)

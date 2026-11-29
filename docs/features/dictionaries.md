@@ -182,6 +182,13 @@ off**, so anything Acervo can reach is on until someone says otherwise, and the 
 - **Both the typed spelling and its case-folded form are searched**, each with the full result budget,
   because a phone capitalises the first letter of everything typed into a search box. The word actually
   typed leads a trimmed pool, and results are deduplicated by entry, not by spelling.
+- **An Arabic word is also looked up and searched without its vowel marks.** Acervo writes headwords
+  fully vowelled (`حَقِيبَة`) and Wiktionary files them bare (`حقيبة`), so the exact spelling alone finds
+  almost nothing and looks like a dictionary that lacks the word. The rule (`unvowelled`) drops
+  U+064B–U+065F, U+0670 and the tatweel after composing, so a separately typed hamza stays on its letter.
+  It is by character rather than by language, always comes after the spelling as written, and is not a
+  key in the artifact. It is written twice, in `dictionary.ts` and in `dictionary_check.py`. An online
+  source is asked for it too, when the spelling as written has no entry.
 - **Results merge by word, not by dictionary.** Three dictionaries holding `casa` is one row naming
   three sources. Opening it gives one page with a section per source in resolution order and sticky jump
   chips between them, since comparing two dictionaries is most of the reason for having two. The list

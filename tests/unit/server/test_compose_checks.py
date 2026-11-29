@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from acervo.services.capture.vet import vet
+from acervo.services.capture.vet import garbled, vet
 from acervo.services.dictionaries.lookup import Found
 from acervo.services.models import Demoted, Unusable
 
@@ -368,6 +368,34 @@ def test_a_word_written_in_two_scripts_passes_the_model_over(text, word):
     with pytest.raises(Unusable) as refused:
         checked(greek(text), GREEK_TO_ENGLISH, GREEK)
     assert str(refused.value) == f"an example has {word!r}, a word written in two scripts"
+
+
+@pytest.mark.parametrize("note", [
+    "Verbo irregular: el participio es 'thought' (/θɔt/).",          # each measured as a false refusal
+    "Verbo irregular: pasado 'threw' (/θruː/), participio 'thrown'.",
+    "The feminine form is η μαθήτρια (/maˈθi.tɾi.a/).",
+    "Also spelled φθηνός (/fθiˈnos/), especially in more formal use.",
+    "The b is soft, [aβe], and/or dropped; the z is [θ] or [plaθa].",
+    "He has threw/past and (/θɔt/).",
+    "As in 노래방 (karaoke room) and PC방 (internet cafe).",
+    "T셔츠 and 비타민C are written so.",
+])
+def test_a_transcription_or_a_latin_abbreviation_is_not_a_garbled_word(note):
+    assert garbled(note) is None
+
+
+@pytest.mark.parametrize("note, word", [
+    ("Also used with κai (εδώ και) and a time expression.", "κai"),   # each measured as a true refusal
+    ("अَمْسِ is an indeclinable adverb.", "अَمْسِ"),
+    ("ฟَاكِهَة is collective.", "ฟَاكِهَة"),
+    ("yardım구/yardımcı olmak (to help).", "yardım구"),
+    ("It is said /σπίti/.", "σπίti"),                               # slashes excuse θ, β and χ only
+    ("Write θa, not tha.", "θa"),                                   # and θ only inside them
+    ("Either και/θa or να/θa.", "θa"),                              # which `a/b` is not
+    ("학gyo is a school.", "학gyo"),
+])
+def test_a_word_mixing_scripts_otherwise_is_garbled(note, word):
+    assert garbled(note) == word
 
 
 @pytest.mark.parametrize("text", ["Tシャツを着る。", "時々図書館へ行く。", "スーパーで買い物をした。"])

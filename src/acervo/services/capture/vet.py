@@ -163,6 +163,14 @@ def wrong_script(text: str, language: str | None) -> str | None:
 
 _WORD = regex.compile(r"[\p{L}\p{M}]+")
 
+# What marks a word as a transcription rather than as text: its own stress or length mark, or standing
+# between slashes or brackets. A slash opens only where no letter stands before it and closes only
+# where none follows, so `A/B` encloses nothing. The only letters a transcription takes from Greek
+# are these three; with any other, the word is not one.
+_IPA_MARK = regex.compile("[ˈˌːˑ]")
+_TRANSCRIBED = regex.compile(r"(?<![\p{L}\p{M}])/[^/\n]+/(?![\p{L}\p{M}])|\[[^\[\]\n]+\]")
+_IPA_GREEK = frozenset("θβχ")
+
 # Scripts one word may legitimately mix: Japanese writes kanji, kana and Latin letters in one word
 # (`Tシャツ`, `時々`), Chinese a Latin letter in a few (`T恤衫`), Korean Hangul with hanja.
 MIXABLE = (frozenset({"Han", "Kana", "Latin"}), frozenset({"Hangul", "Han"}))
@@ -190,12 +198,29 @@ def garbled(text: str) -> str | None:
     The measured failure (`experiments/compose-audit/`): 3.5 Flash-Lite wrote Greek with Latin letters
     inside the words (`σπίti`, `Λαtrεύω`) in a fifth of its Greek articles, and Thai, Hindi and Dutch
     the same less often. No language writes a word that way, so nothing needs to be measured to know
-    it is wrong; only the mixes in `MIXABLE` are real.
+    it is wrong; only the mixes in `MIXABLE` are real, with a Latin abbreviation joined to Hangul
+    (`PC방`, `T셔츠`) and a transcription quoted in a note (`/θɔt/`), whose `θ`, `β` and `χ` are Greek.
     """
-    for word in _WORD.findall(text or ""):
-        scripts = {_script_of_letter(letter) for letter in word if letter.isalpha()} - {None}
-        if len(scripts) > 1 and not any(scripts <= allowed for allowed in MIXABLE):
-            return word
+    text = text or ""
+    transcribed: list[tuple[int, int]] | None = None
+    for found in _WORD.finditer(text):
+        word = found.group(0)
+        by_letter = {letter: _script_of_letter(letter) for letter in word if letter.isalpha()}
+        scripts = set(by_letter.values()) - {None}
+        if len(scripts) < 2 or any(scripts <= allowed for allowed in MIXABLE):
+            continue
+        if scripts == {"Hangul", "Latin"} and all(
+                letter.isupper() for letter, script in by_letter.items() if script == "Latin"):
+            continue
+        if scripts == {"Greek", "Latin"} and all(
+                letter in _IPA_GREEK for letter, script in by_letter.items() if script == "Greek"):
+            if _IPA_MARK.search(word):
+                continue
+            if transcribed is None:
+                transcribed = [span.span() for span in _TRANSCRIBED.finditer(text)]
+            if any(start < found.start() and found.end() < end for start, end in transcribed):
+                continue
+        return word
     return None
 
 

@@ -72,6 +72,11 @@ def sample_entries() -> list[SourceEntry]:
             headword="行", language="zh-Hans", definitionLang="en", reading=reading,
             senses=[Sense(definition=gloss)],
         ).payload(), aliases=("行",)))
+    # Filed bare, as Wiktionary does, and looked up fully vowelled.
+    entries.append(SourceEntry("حقيبة", Entry(
+        headword="حقيبة", language="ar", definitionLang="en", posLabel="noun",
+        senses=[Sense(definition="bag, suitcase")],
+    ).payload()))
     # Above the BMP, where UTF-16 order and UTF-8 order disagree.
     entries.append(SourceEntry("\U0001F600", Entry(
         headword="\U0001F600", language="en", definitionLang="en",

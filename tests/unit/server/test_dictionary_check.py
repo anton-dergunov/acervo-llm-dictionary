@@ -19,6 +19,7 @@ from acervo.services.capture.dictionary_check import (
     per,
     reading_verdict,
     transcription_to_judge,
+    unvowelled,
     variants,
 )
 from acervo.services.dictionaries import lookup
@@ -153,6 +154,29 @@ def test_a_word_is_looked_up_under_its_own_form_before_its_lemma():
     assert keys_for("el asco", "asco") == ["el asco", "asco"]
     assert keys_for("la bandera roja", "bandera roja") == ["la bandera roja", "bandera roja"]
     assert keys_for("asustado", "asustar") == ["asustado", "asustar"]
+
+
+def test_an_arabic_word_is_also_looked_up_without_its_vowel_marks():
+    assert keys_for("حَقِيبَة", "حَقِيبَة") == ["حَقِيبَة", "حقيبة"]
+    assert keys_for("حقيبة", "حقيبة") == ["حقيبة"]
+    # Never the bare second noun: نقود (money) says nothing about مِحْفَظَة نُقُود (a wallet).
+    assert keys_for("مِحْفَظَة نُقُود", "مِحْفَظَة نُقُود") == ["مِحْفَظَة نُقُود", "نُقُود", "محفظة نقود"]
+
+
+def test_unvowelling_keeps_a_hamza_typed_as_a_separate_mark():
+    import unicodedata
+
+    assert unvowelled("أَكَل") == "أكل"
+    assert unvowelled(unicodedata.normalize("NFD", "أَكَل")) == "أكل"
+    assert unvowelled("كتـــاب") == "كتاب"
+    decomposed = unicodedata.normalize("NFD", "canción")
+    assert unvowelled(decomposed) == decomposed        # nothing to drop, so nothing recomposed
+
+
+def test_a_transcription_is_not_compared_with_an_unvowelled_entry():
+    # قلب holds the verb `qalaba` too: the spelling no longer says which word it is.
+    bare = [Found("kaikki-ar-en", "قلب", [{"ipa": "/qa.la.ba/"}])]
+    assert transcription_to_judge("قَلْب", "/qalb/", bare) is None
 
 
 def test_a_transcription_is_compared_only_with_an_entry_of_the_same_form():

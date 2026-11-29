@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { Dictionary, blobSource, rangeSource, type ByteSource } from "./dictionary";
+import { Dictionary, blobSource, rangeSource, unvowelled, type ByteSource } from "./dictionary";
 import sample from "./testFixtures/sampleDictionary.json";
 
 /**
@@ -39,7 +39,7 @@ describe("reading a compiled dictionary", () => {
 
   it("reports what the compiler wrote", () => {
     expect(dictionary.tier).toBe("fields");
-    expect(dictionary.entryCount).toBe(45);
+    expect(dictionary.entryCount).toBe(46);
   });
 
   it("finds every headword it holds", async () => {
@@ -104,6 +104,21 @@ describe("reading a compiled dictionary", () => {
     for (const typed of ["picar", "Picar", "PICAR", "pIcAr"]) {
       expect(await dictionary.search(typed, 5), `${typed} should find picar`).toContain("picar");
     }
+  });
+
+  it("finds an Arabic word written with its vowels in a dictionary that files it bare", async () => {
+    expect((await dictionary.lookup("حَقِيبَة"))?.articles?.[0].senses[0].definition).toBe("bag, suitcase");
+    expect(await dictionary.search("حَقِي", 5)).toEqual(["حقيبة"]);
+    expect(await dictionary.search("حَقِيبَة", 1)).toEqual(["حقيبة"]);
+  });
+
+  it("keeps a hamza that was typed as a separate mark", () => {
+    expect(unvowelled("أَكَل")).toBe("أكل");
+    expect(unvowelled("أَكَل".normalize("NFD"))).toBe("أكل");
+    expect(unvowelled("كتـــاب")).toBe("كتاب");
+    expect(unvowelled("canción")).toBe("canción");
+    // Nothing to drop: the word comes back exactly as it was, not recomposed.
+    expect(unvowelled("canción".normalize("NFD"))).toBe("canción".normalize("NFD"));
   });
 
   it("counts a key and its folded alias as one word, not two", async () => {

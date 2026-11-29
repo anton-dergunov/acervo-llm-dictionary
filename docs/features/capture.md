@@ -92,7 +92,7 @@ reply the same way. Each rule has one of five dispositions:
 | Glosses (`primaryGloss`, `shortGloss`, `domain`, the first gloss language's terms) in a script `glossLangs[0]` is not written in | demote |
 | Notes (the word's and its examples') in a script `notesLang` is not written in, the word itself left out | demote |
 | A definition in a script `definitionLang` is not written in, the word itself left out | demote |
-| A word written in two scripts anywhere in the article (`σπίti`), except kanji, kana and Latin together and Hangul with hanja | demote |
+| A word written in two scripts anywhere in the article (`σπίti`), except kanji, kana and Latin together, Hangul with hanja, Latin capitals joined to Hangul (`PC방`), and a transcription: Latin with `θ`, `β` or `χ`, carrying `ˈ ˌ ː ˑ` or between slashes or brackets (`/θɔt/`) | demote |
 | An example mostly in a script the word's language is not written in | demote |
 | The headword differs from the one resolve settled | coerce to resolve's |
 | A Russian stress mark typed as a Latin accented vowel (`писáть`) | coerce to the Cyrillic vowel and U+0301 |
@@ -134,12 +134,18 @@ reply the same way. Each rule has one of five dispositions:
   articles (3.1: none), and Thai, Hindi and Dutch the same less often; Thai got an English sentence as
   an example and Hindi examples in Urdu's script. Readings came in half a dozen romanisations, some
   with tone marks the language does not have; 384 transcriptions included the article; 470 genders
-  sat on English nouns, adjectives or verbs. A word in two scripts is never right, so that check
-  needs no threshold. The language facts are read, never listed by hand: scripts from CLDR's likeliest
+  sat on English nouns, adjectives or verbs. Beyond the mixes the table excepts, a word in two
+  scripts is never right, so that check needs no threshold. IPA is excepted only for the three letters
+  it takes from Greek, so `/σπίti/` is still passed over. The language facts are read, never listed by hand: scripts from CLDR's likeliest
   script, genders from CLDR's grammatical features, and a language CLDR does not list keeps its gender.
 - **A dictionary is asked, softly.** Compose reads every installed `fields` dictionary of the word's
   language once before the walk (`services/dictionaries/lookup.articles_for`), under the headword, the
-  headword without its first word (`el asco`, `se va`) and the lemma. The comparisons are
+  headword without its first word (`el asco`, `se va`), the lemma, and then the headword and the lemma
+  without Arabic vowel marks: compose writes `حَقِيبَة` and Wiktionary files `حقيبة`. That finds 487 of the
+  507 Arabic starter words instead of 59, and doubts the gender of three of them. Such a spelling may be several words,
+  so a transcription is not compared with what it finds. The unvowelled headword is not tried without its
+  first word, because Arabic joins its article to the noun: what is dropped would be a noun of the
+  phrase (`مِحْفَظَة نُقُود`, a wallet, judged by the gender of money). The comparisons are
   `services/capture/dictionary_check.py`, and the classes that demote were chosen on their measured
   false alarms on stored words (`experiments/dictionary-checks/`): about 1.7% for readings, 0% (Spanish)
   and 1.5% (English) for transcriptions, 0% for genders. A dictionary can be wrong about a right answer,

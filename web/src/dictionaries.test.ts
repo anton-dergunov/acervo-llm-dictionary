@@ -225,6 +225,17 @@ describe("looking a word up", () => {
     expect(results[0].articles?.[0].senses[0].definition).toBe("to itch");
   });
 
+  it("asks an online source for the unvowelled spelling only once the written one answers nothing", async () => {
+    setEnabled("freedictionaryapi", true);
+    const online = vi.spyOn(backendSession, "lookupOnlineDictionary").mockImplementation(
+      async (source, word) => ({ source, word,
+        entries: word === "كتاب" ? [{ headword: word, posLabel: "noun", senses: [{ definition: "book" }] }] : [] }));
+    const results = await lookup("كِتَاب", "ar");
+    const asked = online.mock.calls.filter(([source]) => source === "freedictionaryapi");
+    expect(asked.map(([, word]) => word)).toEqual(["كِتَاب", "كتاب"]);
+    expect(results[0].articles?.[0].senses[0].definition).toBe("book");
+  });
+
   it("does not let one failing dictionary silence the others", async () => {
     serveArtifacts();
     await install("sample");

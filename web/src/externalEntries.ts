@@ -13,7 +13,7 @@
  */
 
 import type { OnlineArticle } from "./api";
-import type { DictionaryArticle, DictionaryEntry, DictionaryTier } from "./dictionary";
+import { unvowelled, type DictionaryArticle, type DictionaryEntry, type DictionaryTier } from "./dictionary";
 import type { LookupResult } from "./dictionaries";
 import { normaliseDictionaryHtml } from "./externalHtml";
 import { accentedPinyin, accentedPinyinInText } from "./pinyin";
@@ -106,7 +106,7 @@ const folded = (word: string): string => word.normalize("NFC").toLowerCase();
  * word, and which books happen to carry it is a fact about the word, not a way to organise it.
  */
 export function mergeHits(query: string, hits: RawHit[]): ExternalRow[] {
-  const target = folded(query.trim());
+  const targets = new Set([folded(query.trim()), folded(unvowelled(query.trim()))]);
   const rows = new Map<string, ExternalRow>();
   for (const hit of hits) {
     const key = folded(hit.word);
@@ -131,7 +131,7 @@ export function mergeHits(query: string, hits: RawHit[]): ExternalRow[] {
 
   return [...rows.values()].sort((left, right) => {
     // The word actually typed comes first even when it sorts late — it is the answer to the question.
-    const exact = Number(folded(right.word) === target) - Number(folded(left.word) === target);
+    const exact = Number(targets.has(folded(right.word))) - Number(targets.has(folded(left.word)));
     if (exact) return exact;
     if (left.word.length !== right.word.length) return left.word.length - right.word.length;
     return compareWords(left.word, right.word);

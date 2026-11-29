@@ -14,7 +14,7 @@
 
 import catalogueDocument from "../../dictionaries/catalogue.json";
 import { AcervoApiError, backendSession, type OnlineArticle, type RemoteDictionary } from "./api";
-import { Dictionary, blobSource, rangeSource, type DictionaryEntry } from "./dictionary";
+import { Dictionary, blobSource, rangeSource, unvowelled, type DictionaryEntry } from "./dictionary";
 import {
   createDictionaryStore,
   requestPersistence,
@@ -451,8 +451,9 @@ export async function searchDictionaries(
         // An online source answers a word, not a prefix, so there is nothing to list: the answer
         // itself is the row, and it arrives with its gloss already in hand. Both spellings, so the
         // online tier is no more case-sensitive than the compiled one — but as typed first, because
-        // a proper noun is a word the source may only hold capitalised.
-        const spellings = [query, query.toLowerCase()].filter((word, index, all) =>
+        // a proper noun is a word the source may only hold capitalised. The unvowelled one is last,
+        // and costs a call only for a word that carries Arabic vowel marks.
+        const spellings = [query, query.toLowerCase(), unvowelled(query)].filter((word, index, all) =>
           all.indexOf(word) === index);
         for (const spelling of spellings) {
           const entries = await lookupOnline(source.entry.id, spelling, language);
@@ -551,7 +552,8 @@ export async function lookup(
                      attribution: entry.attribution, licence: entry.licence };
     try {
       if (source.origin === "online") {
-        for (const spelling of spellings) {
+        // Unlike a compiled dictionary, which tries the unvowelled spelling itself.
+        for (const spelling of new Set([...spellings, ...spellings.map(unvowelled)])) {
           const entries = await lookupOnline(entry.id, spelling, language);
           if (entries.length) return { ...shared, origin: "online", articles: entries };
         }

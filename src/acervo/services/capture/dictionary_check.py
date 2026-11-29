@@ -211,12 +211,28 @@ def gender_verdict(model: str | None, attested: list[str]) -> Verdict:
 
 # ── which word to look up, and which part of a transcription it answers for ─────────────────────
 
+_ARABIC_MARKS = re.compile("[\u064B-\u065F\u0670\u0640]")
+
+
+def unvowelled(word: str) -> str:
+    """`word` without the Arabic vowel marks and the tatweel (`حَقِيبَة` → `حقيبة`): the spelling Wiktionary
+    files. Composed first, so a hamza or madda typed as a separate mark stays part of its letter. A
+    word that carries none of them comes back as it was given.
+    `web/src/dictionary.ts` holds the same rule."""
+    composed = unicodedata.normalize("NFC", word)
+    bare = _ARABIC_MARKS.sub("", composed)
+    return word if bare == composed else bare
+
+
 def keys_for(headword: str, lemma: str) -> list[str]:
     """What to look a word up under, in order: the headword, then the headword without its first word
-    (`el asco`, `se va`: a dictionary files nothing under the article or pronoun), then the lemma.
-    Never a phrase's last word alone: `roja` says nothing about `la bandera roja`."""
+    (`el asco`, `se va`: a dictionary files nothing under the article or pronoun), then the lemma,
+    then the headword and the lemma without Arabic vowel marks. Never a phrase's last word alone:
+    `roja` says nothing about `la bandera roja`. Arabic joins its article to the word, so the unvowelled
+    headword is not tried without its first word: that would be a noun of the phrase, not an article."""
     words = headword.split()
     keys = [headword.strip(), " ".join(words[1:]), lemma]
+    keys += [unvowelled(headword.strip()), unvowelled(lemma)]
     return list(dict.fromkeys(key for key in keys if key))
 
 
@@ -225,7 +241,8 @@ def transcription_to_judge(headword: str, model_ipa: str | None,
     """The part of the model's transcription a dictionary entry answers for, and the entry's ones.
 
     Only an entry found under the headword or its last words is the same form as what the model
-    transcribed; one found under the lemma (`asustar` for `asustado`, `apunte` for `los apuntes`) is
+    transcribed; an unvowelled Arabic key is not, since `قلب` holds the entries of every word spelled so,
+    and one found under the lemma (`asustar` for `asustado`, `apunte` for `los apuntes`) is
     another word's sound and is not compared. When the headword's last words were the key, the
     transcription is compared whole if it has as many words as the key, and by its same number of
     last words if it has one word per headword word.
