@@ -118,11 +118,14 @@ lookup keys — with a lookup at ~0.2 ms and one decoded frame, ~65 KiB, of memo
 - **A wiktextract entry keeps every transcription and the noun's genders.** `ipa` is the one shown;
   `ipas` lists every transcription when there is more than one, because Wiktionary gives one per
   variety without saying which (`calle` is `/ˈkaʝe/`, `/ˈkaʎe/`, `/ˈkaʃe/`…), so a transcription in
-  any variety counts as attested. `genders` comes from wiktextract's gender tags, or from the headword
-  line where it tagged none (Russian in the English edition tags 5% of nouns). It is a list because
-  homographs differ: French `livre` is masculine as a book and feminine as a pound. The external
-  article shows the genders after the part of speech, and the reference text sent for grounding
-  carries them. An artifact built before these fields has neither, and shows nothing.
+  any variety counts as attested. A plural's transcription is left out where its record also gives
+  the headword's: Russian Wiktionary tags a noun's singular and plural side by side (`arena`
+  `[aˈɾe.na]`, `[aˈɾe.nas]`), German Wiktionary tags only the plural, and a plural-only noun keeps its
+  own. A letterless placeholder (`[-]`, German Wiktionary's `[…]`) is not a transcription. `genders`
+  comes from wiktextract's gender tags, or from the headword line where it tagged none (Russian in the
+  English edition tags 5% of nouns). It is a list because homographs differ: French `livre` is
+  masculine as a book and feminine as a pound. The external article shows the genders after the part
+  of speech, and the reference text sent for grounding carries them. An artifact built before these fields has neither, and shows nothing.
 
 **The format is described twice**, in `container.py` (which also holds the server's reader) and
 `web/src/dictionary.ts`, so a change to either is a change to both: `tests/unit/dictionaries/test_fixture.py` builds a small artifact and

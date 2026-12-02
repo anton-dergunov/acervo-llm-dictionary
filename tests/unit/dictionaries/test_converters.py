@@ -338,6 +338,47 @@ def test_wiktextract_keeps_every_variant_transcription_with_the_displayed_one_fi
     assert payload["genders"] == ["feminine"] and payload["ipas"][2] == "/ˈkaʃe/"
 
 
+def _sounded(tmp_path, word, *records, lang="es"):
+    """One noun entry from records giving these `sounds`, one list per record."""
+    path = _kaikki(tmp_path, [{"word": word, "pos": "noun", "lang_code": lang, "sounds": sounds,
+                               "senses": [{"glosses": ["x"]}]} for sounds in records])
+    [entry], _ = convert(path, row(format="wiktextract", sourceLang=lang))
+    return entry
+
+
+def test_a_plural_beside_the_tagged_singular_is_left_out(tmp_path):
+    entry = _sounded(tmp_path, "arena", [{"ipa": "[aˈɾe.na]", "tags": ["singular"]},
+                                         {"ipa": "[aˈɾe.nas]", "tags": ["plural"]}])
+    assert entry.ipa == "[aˈɾe.na]" and entry.ipas == []
+
+
+def test_a_plural_beside_an_untagged_singular_is_left_out(tmp_path):
+    entry = _sounded(tmp_path, "Sinus", [{"ipa": "[ˈziːnʊs]"}, {"ipa": "[ˈziːnuːs]", "tags": ["plural"]}],
+                     lang="de")
+    assert entry.ipa == "[ˈziːnʊs]" and entry.ipas == []
+
+
+def test_a_plural_only_noun_keeps_its_transcriptions_and_drops_the_placeholder(tmp_path):
+    entry = _sounded(tmp_path, "ABC-Waffen", [{"ipa": "[-]", "tags": ["singular"]},
+                                              {"ipa": "[ˌaːˌbeːˈtseːˌvafən]", "tags": ["plural"]}], lang="de")
+    assert entry.ipa == "[ˌaːˌbeːˈtseːˌvafən]" and entry.ipas == []
+    entry = _sounded(tmp_path, "synapses", [{"ipa": "/ˈsɪnæpsɪz/", "tags": ["plural"]},
+                                            {"ipa": "/sɪˈnæpsiːz/", "tags": ["plural"]}], lang="en")
+    assert entry.ipas == ["/ˈsɪnæpsɪz/", "/sɪˈnæpsiːz/"]
+
+
+def test_a_transcription_of_both_numbers_is_the_headwords(tmp_path):
+    entry = _sounded(tmp_path, "prix fixe", [{"ipa": "/(ˈ)pɹiː ˈfiːks/", "tags": ["plural", "singular"]},
+                                             {"ipa": "/(ˈ)pɹiː ˈfɪks/", "tags": ["plural", "singular"]}], lang="en")
+    assert entry.ipas == ["/(ˈ)pɹiː ˈfiːks/", "/(ˈ)pɹiː ˈfɪks/"]
+
+
+def test_a_plural_is_left_out_only_beside_its_own_records_singular(tmp_path):
+    entry = _sounded(tmp_path, "pain", [{"ipa": "/peɪn/", "tags": ["singular"]}],
+                       [{"ipa": "/peɪnz/", "tags": ["plural"]}], lang="en")
+    assert entry.ipas == ["/peɪn/", "/peɪnz/"]
+
+
 def test_a_single_transcription_is_not_repeated_as_a_list(tmp_path):
     path = _kaikki(tmp_path, [{"word": "sol", "pos": "noun", "lang_code": "es", "sounds": [{"ipa": "/ˈsol/"}],
                                "senses": [{"glosses": ["sun"]}]}])

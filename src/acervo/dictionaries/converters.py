@@ -137,10 +137,29 @@ def _by_pos(group: list[dict]) -> list[list[dict]]:
     return list(filed.values())
 
 
+def _transcriptions(record: dict) -> list[str]:
+    """A record's own transcriptions: no placeholder, and no plural's beside the headword's.
+
+    Russian Wiktionary gives a noun's singular and plural side by side, each tagged, and German
+    Wiktionary an untagged singular beside a plural tagged `plural`; either way the plural's is not
+    the headword's. A plural-only noun has nothing else, so its transcriptions stay, and the letterless
+    `[-]` it may carry for the missing singular is not a transcription at all. One transcription tagged
+    both numbers (`prix fixe`) is the headword's.
+    """
+    found: list[tuple[str, bool]] = []
+    for sound in record.get("sounds") or []:
+        raw = (sound.get("ipa") or "").strip()
+        if any(char.isalpha() for char in raw):
+            tags = sound.get("tags") or []
+            found.append((raw, "plural" in tags and "singular" not in tags))
+    own = [raw for raw, plural in found if not plural]
+    return own or [raw for raw, _ in found]
+
+
 def _ipa_of(records: list[dict]) -> str | None:
     """The transcription to show: the first record's that has one, phonemic before phonetic."""
     for record in records:
-        found = [sound["ipa"] for sound in record.get("sounds") or [] if sound.get("ipa")]
+        found = _transcriptions(record)
         if found:
             return next((ipa for ipa in found if ipa.startswith("/")), found[0])
     return None
@@ -150,9 +169,8 @@ def _ipas_of(records: list[dict]) -> list[str]:
     """Every distinct transcription the records give, phonemic (`/…/`) before phonetic (`[…]`)."""
     found: list[str] = []
     for record in records:
-        for sound in record.get("sounds") or []:
-            raw = (sound.get("ipa") or "").strip()
-            if raw and raw not in found:
+        for raw in _transcriptions(record):
+            if raw not in found:
                 found.append(raw)
     return sorted(found, key=lambda item: not item.startswith("/"))
 
