@@ -173,6 +173,14 @@ carrying no direction; that is simpler than throwing the passages away and re-re
 - `python -m acervo.admin stories show <id>` prints a story's parts, passages and directions — the one
   way to see whether a passage carries its direction or an empty one.
 
+## Carried in a bundle
+
+A story travels in an export bundle beside the words it was made from — its text, its pictures and
+its passages, one file each — and an import writes it back whole, through `POST /stories/import`,
+with no job and no model call. The format and the rules are
+[`export.md`](export.md) ("What a bundle holds", "Import"); it is how the starter vocabularies carry
+theirs ([`starter-vocabularies.md`](starter-vocabularies.md)).
+
 ## The list
 
 The stories list is the loops list ([`loops.md`](loops.md) §2.20): the word list's head with the orders

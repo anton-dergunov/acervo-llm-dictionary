@@ -432,12 +432,11 @@ def _place_and_store(
         if len(compact) > pronunciations.CLIP_LIMIT:
             _discard_all(media, written, keep=(), reason="rollback")
             raise ApiError(400, "invalid_input", "That recording is too large to keep.")
-        reference = (f"stories/{story_id}/{part_id}-{index:02d}"
-                     f"-{hashlib.sha256(compact).hexdigest()[:8]}.{speaking.extension_for(mime)}")
+        reference = passage_reference(story_id, part_id, index, compact, mime)
         stories._place(media, reference, compact)
         written.append({
             "text": segment.text, "direction": said, "audioRef": reference, "audioMime": mime,
-            "durationSeconds": _seconds(compact),
+            "durationSeconds": seconds_of(compact),
         })
 
     # Read again *after* the calls, which took a while: the row this replaces may have moved — a
@@ -472,7 +471,18 @@ def _discard_all(media: Path, passages, keep, reason: str) -> None:
             media_files.remove(media, reference, reason)
 
 
-def _seconds(data: bytes) -> float:
+def passage_reference(story_id: str, part_id: str, index: int, data: bytes, mime: str) -> str:
+    """Where one passage's file lives: the part, the passage's place in it, and a digest of its bytes.
+
+    The digest is `stories._picture_reference`'s rule: a passage recorded again is a *new* reference,
+    so a device holding the old one simply misses. A passage put back from a bundle is named the same
+    way (`services/story_import`), so the two are indistinguishable.
+    """
+    return (f"stories/{story_id}/{part_id}-{index:02d}"
+            f"-{hashlib.sha256(data).hexdigest()[:8]}.{speaking.extension_for(mime)}")
+
+
+def seconds_of(data: bytes) -> float:
     """How long a passage lasts, so the reader can draw where it is without decoding it first."""
     import io
 

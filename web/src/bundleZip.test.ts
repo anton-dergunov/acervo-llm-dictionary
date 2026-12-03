@@ -6,6 +6,18 @@ const picture = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3]);
 const clip = new Uint8Array([0x4f, 0x67, 0x67, 0x53, 4, 5]);
 
 describe("reading a bundle's archive", () => {
+  it("keeps a story's pictures and passages as bytes and its story.yaml as text", () => {
+    const archive = bundleArchive("acervo-es.zip", zipSync({
+      "stories/es/el-mercado/story.yaml": strToU8("title: El mercado\n"),
+      "stories/es/el-mercado/part-1.webp": picture,
+      "stories/es/el-mercado/part-1-1.ogg": clip
+    }));
+    expect(archive.files.map((file) => file.path)).toEqual(["stories/es/el-mercado/story.yaml"]);
+    expect([...archive.storyMedia.keys()].sort())
+      .toEqual(["stories/es/el-mercado/part-1-1.ogg", "stories/es/el-mercado/part-1.webp"]);
+    expect(archive.storyMedia.get("stories/es/el-mercado/part-1.webp")).toEqual(picture);
+  });
+
   it("keeps pictures and clips as bytes and everything else as text", () => {
     const archive = bundleArchive("acervo-es.zip", zipSync({
       "acervo.yaml": strToU8("format: acervo-export/1\n"),

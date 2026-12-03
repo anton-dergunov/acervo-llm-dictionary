@@ -10,13 +10,13 @@ import { fakeRemote } from "./testRemote";
 import {
   BUNDLE_FORMAT, bundleName, defaultTargets, exportBundle, filed, IMPORT_RUNNING, importBundle, intoChoices, MANIFEST_FILE, picturesIn,
   pronunciationsIn, readBundle, remintIds, spokenFields, targetProblems, slugFor, TOPICS_FILE, wordClips, VOCABULARIES_FILE, type BundleFile, type BundlePlan,
-  type ExportOptions, type ImportTarget
+  storiesIn, type ExportOptions, type ImportTarget, type StoryUpload
 } from "./transfer";
 import { imagePromptId } from "./ids";
 import { draftFor, parseArticle } from "./yaml";
 
 const AT = "2026-09-01T12:00:00.000Z";
-const everything: ExportOptions = { vocabularyId: "all", markdown: true, images: false, pronunciations: false };
+const everything: ExportOptions = { vocabularyId: "all", markdown: true, images: false, pronunciations: false, stories: false };
 
 const bundle = (graph = testGraph(), options: ExportOptions = everything) => exportBundle(graph, options, AT);
 const at = (files: BundleFile[], path: string) => files.find((file) => file.path === path)!;
@@ -85,7 +85,7 @@ describe("exporting a bundle", () => {
       schemaVersion: SCHEMA_VERSION,
       exportedAt: AT,
       languages: ["es", "en"],
-      counts: { vocabularies: 2, topics: 2, lexemes: 4 }
+      counts: { vocabularies: 2, topics: 2, lexemes: 4, stories: 0 }
     });
     const text = bundle().map((file) => file.text).join("\n");
     expect(text).not.toContain(TEST_OWNER);
@@ -123,7 +123,7 @@ describe("exporting a bundle", () => {
     // back is the route that attaches one by hand — this module names the pictures and takes a
     // callback, because it holds no transport and should not grow one.
     expect(bundle().map((file) => file.path).some((path) => path.startsWith("media/"))).toBe(false);
-    expect(picturesIn(testGraph(), { vocabularyId: SPANISH, markdown: false, images: true, pronunciations: false })).toEqual([
+    expect(picturesIn(testGraph(), { vocabularyId: SPANISH, markdown: false, images: true, pronunciations: false, stories: false })).toEqual([
       { path: "media/spanish/picar-1.webp", reference: "images/lexemepicar0001/imagepicar00010.webp" }
     ]);
   });
@@ -162,15 +162,15 @@ describe("exporting a bundle", () => {
   });
 
   it("exports one vocabulary on its own, for handing to someone else", () => {
-    const paths = bundle(testGraph(), { vocabularyId: SPANISH, markdown: true, images: false, pronunciations: false }).map((file) => file.path);
+    const paths = bundle(testGraph(), { vocabularyId: SPANISH, markdown: true, images: false, pronunciations: false, stories: false }).map((file) => file.path);
     expect(paths).toContain("spanish/picar.yaml");
     expect(paths.some((path) => path.startsWith("english/"))).toBe(false);
-    expect(parse(at(bundle(testGraph(), { vocabularyId: SPANISH, markdown: true, images: false, pronunciations: false }), VOCABULARIES_FILE).text))
+    expect(parse(at(bundle(testGraph(), { vocabularyId: SPANISH, markdown: true, images: false, pronunciations: false, stories: false }), VOCABULARIES_FILE).text))
       .toHaveLength(1);
   });
 
   it("omits the markdown when it is not wanted", () => {
-    const paths = bundle(testGraph(), { vocabularyId: "all", markdown: false, images: false, pronunciations: false }).map((file) => file.path);
+    const paths = bundle(testGraph(), { vocabularyId: "all", markdown: false, images: false, pronunciations: false, stories: false }).map((file) => file.path);
     expect(paths.some((path) => path.startsWith("markdown/"))).toBe(false);
   });
 
@@ -900,7 +900,7 @@ describe("re-minting ids", () => {
 });
 
 describe("the pronunciations a bundle carries", () => {
-  const withClips: ExportOptions = { vocabularyId: "all", markdown: false, images: false, pronunciations: true };
+  const withClips: ExportOptions = { vocabularyId: "all", markdown: false, images: false, pronunciations: true, stories: false };
 
   it("names each clip after what it reads, beside its word file", () => {
     const { files, clips } = pronunciationsIn(testGraph(), withClips);
@@ -912,7 +912,7 @@ describe("the pronunciations a bundle carries", () => {
       providerId: "google-tts", modelId: "wavenet", voice: "es-ES-Wavenet-F"
     });
     // Off, and neither the manifest nor the clips are in the bundle at all.
-    expect(bundle(testGraph(), { ...withClips, pronunciations: false }).some((file) => file.path.startsWith("audio/"))).toBe(false);
+    expect(bundle(testGraph(), { ...withClips, pronunciations: false, stories: false }).some((file) => file.path.startsWith("audio/"))).toBe(false);
     expect(bundle(testGraph(), withClips).some((file) => file.path === "audio/spanish/picar/clips.yaml")).toBe(true);
   });
 
@@ -972,5 +972,161 @@ describe("the pronunciations a bundle carries", () => {
     const plan = readBundle(bundle(testGraph(), withClips));
     const report = await importInto(repository, plan, () => {}, { cancelled: false }, new Map(), null, null);
     expect(report.pronunciationsRestored).toBe(0);
+  });
+});
+
+describe("stories in a bundle", () => {
+  /* A story travels as a directory beside the words it was made from: its `story.yaml`, a picture a
+     part and a file a passage. An import hands it to the server whole, its words found by their files. */
+
+  const withStories: ExportOptions = { ...everything, markdown: false, stories: true };
+  const STORY = "stories/spanish/la-balsa-que-picaba";
+  const storyFile = (files: BundleFile[]) => parse(at(files, `${STORY}/story.yaml`).text) as Record<string, any>;
+  const media = () => new Map([
+    [`${STORY}/part-1.webp`, new Uint8Array([1])],
+    [`${STORY}/part-1-1.ogg`, new Uint8Array([2])],
+    [`${STORY}/part-1-2.ogg`, new Uint8Array([3])]
+  ]);
+  /** An import that keeps what it would have sent, and refuses where told to. */
+  const sending = (refuse = false) => {
+    const sent: StoryUpload[] = [];
+    return { sent, stories: { media: media(), restore: async (story: StoryUpload) => {
+      if (refuse) throw new Error("That story could not be read.");
+      sent.push(story);
+    } } };
+  };
+  const seeded = async (graph: VocabularyGraph) => {
+    const repository = await emptyReplica();
+    await repository.applyRemote(graph, 1, "dataset00000001");
+    return repository;
+  };
+
+  it("writes a written story beside its words, with no id and no server path", () => {
+    const files = bundle(testGraph(), withStories);
+    const story = storyFile(files);
+    expect(story).toMatchObject({ title: "La balsa que picaba", typeId: "funny", styleId: "comic-book", starred: false });
+    expect(story.words.map((word: { word: string }) => word.word)).toEqual(["spanish/balsa.yaml", "spanish/picar.yaml"]);
+    expect(story.words[0]).toMatchObject({ sourceText: "la balsa", forms: ["balsa"], translationForms: ["raft"] });
+    expect(story.parts.map((part: { picture: string | null }) => part.picture)).toEqual(["part-1.webp", null]);
+    expect(story.parts[0].passages).toEqual([
+      { text: "Marcos subió a la balsa ", direction: "Calm, like a bedtime story.", file: "part-1-1.ogg", durationSeconds: 1.6 },
+      { text: "al amanecer.", direction: "Hushed and slow.", file: "part-1-2.ogg", durationSeconds: 1.18 }
+    ]);
+    expect(story.parts[1]).toMatchObject({ imageModelId: null, passages: [] });
+
+    const text = at(files, `${STORY}/story.yaml`).text;
+    ["storypicada0001", "storypart000001", "lexemebalsa0001", "stories/storypicada0001"]
+      .forEach((id) => expect(text).not.toContain(id));
+    // The story asked for and never written has nothing to carry.
+    expect(files.filter((file) => file.path.startsWith("stories/"))).toHaveLength(1);
+    expect((parse(at(files, MANIFEST_FILE).text) as { counts: { stories: number } }).counts.stories).toBe(1);
+  });
+
+  it("names the media to fetch after the part and passage they are", () => {
+    expect(storiesIn(testGraph(), { vocabularyId: "all" }).media).toEqual([
+      { path: `${STORY}/part-1.webp`, reference: "stories/storypicada0001/storypart000001-1f4c8b2e.webp" },
+      { path: `${STORY}/part-1-1.ogg`, reference: "stories/storypicada0001/storypart000001-00-9a3c1d7e.ogg" },
+      { path: `${STORY}/part-1-2.ogg`, reference: "stories/storypicada0001/storypart000001-01-4b2e8f01.ogg" }
+    ]);
+  });
+
+  it("carries no story when the switch is off, or for a vocabulary not exported", () => {
+    expect(bundle().some((file) => file.path.startsWith("stories/"))).toBe(false);
+    expect(storiesIn(testGraph(), { vocabularyId: "vocaben00000001" }).stories).toEqual([]);
+  });
+
+  it("names no file for a word the bundle does not carry", () => {
+    const graph = testGraph();
+    graph.lexemes = graph.lexemes.map((lexeme) => lexeme.id === "lexemebalsa0001" ? { ...lexeme, deleted: true } : lexeme);
+    const words = storyFile(bundle(graph, withStories)).words;
+    expect(words.map((word: { word: string | null }) => word.word)).toEqual([null, "spanish/picar.yaml"]);
+  });
+
+  it("reads back what it wrote", () => {
+    const plan = readBundle(bundle(testGraph(), withStories));
+    expect(plan.problems).toEqual([]);
+    expect(plan.stories).toEqual([{
+      path: `${STORY}/story.yaml`, directory: "spanish", story: storiesIn(testGraph(), { vocabularyId: "all" }).stories[0].story
+    }]);
+  });
+
+  it("reports a story with no text by its file and keeps the rest", () => {
+    const files = bundle(testGraph(), withStories).map((file) => file.path.endsWith("story.yaml")
+      ? { ...file, text: file.text.replace("text: Algo empezó a picar bajo el agua.", "text: \"\"") } : file);
+    const plan = readBundle(files);
+    expect(plan.stories).toEqual([]);
+    expect(plan.problems).toEqual([{ path: `${STORY}/story.yaml`, message: "part 2 has no text." }]);
+    expect(plan.articles).toHaveLength(4);
+  });
+
+  it("sends the story whole, its words by their ids in this account", async () => {
+    const repository = await emptyReplica();
+    const { sent, stories } = sending();
+    const report = await importInto(repository, readBundle(bundle(testGraph(), withStories)),
+      undefined, undefined, undefined, null, null, stories);
+
+    expect(report).toMatchObject({ storiesAdded: 1, storiesSkipped: 0, failed: [] });
+    const graph = repository.snapshot() as VocabularyGraph;
+    const idOf = (headword: string) => lexemesIn(graph, spanishIn(graph)).find((lexeme) => lexeme.headword === headword)!.id;
+    const [story] = sent;
+    expect(story.vocabularyId).toBe(spanishIn(graph));
+    expect(story.words.map((word) => word.lexemeId)).toEqual([idOf("la balsa"), idOf("picar")]);
+    expect(story.parts[0].picture).toEqual(new Uint8Array([1]));
+    expect(story.parts[0].passages.map((passage) => [passage.text, passage.audio[0]]))
+      .toEqual([["Marcos subió a la balsa ", 2], ["al amanecer.", 3]]);
+    expect(story.parts[1]).toMatchObject({ picture: null, passages: [] });
+  });
+
+  it("links a story to the owner's own copy of a word it skipped as already held", async () => {
+    const graph = testGraph();
+    graph.stories = []; graph.storyParts = []; graph.storyWords = [];
+    const repository = await seeded(graph);
+    const { sent, stories } = sending();
+    const report = await importInto(repository, readBundle(bundle(testGraph(), withStories)),
+      undefined, undefined, undefined, null, null, stories);
+
+    expect(report.added).toBe(0);
+    expect(sent[0].vocabularyId).toBe(SPANISH);
+    expect(sent[0].words.map((word) => word.lexemeId)).toEqual(["lexemebalsa0001", "lexemepicar0001"]);
+  });
+
+  it("adds a story once, however often its bundle is imported", async () => {
+    const repository = await seeded(testGraph());
+    const { sent, stories } = sending();
+    const report = await importInto(repository, readBundle(bundle(testGraph(), withStories)),
+      undefined, undefined, undefined, null, null, stories);
+    expect(report).toMatchObject({ storiesAdded: 0, storiesSkipped: 1 });
+    expect(sent).toEqual([]);
+  });
+
+  it("leaves out the narration of a part whose text was edited, and keeps its picture", async () => {
+    const files = bundle(testGraph(), withStories).map((file) => file.path.endsWith("story.yaml")
+      ? { ...file, text: file.text.replace("text: Marcos subió a la balsa al amanecer.", "text: Marcos subió a la balsa de noche.") } : file);
+    const { sent, stories } = sending();
+    await importInto(await emptyReplica(), readBundle(files), undefined, undefined, undefined, null, null, stories);
+    expect(sent[0].parts[0].passages).toEqual([]);
+    expect(sent[0].parts[0].picture).toEqual(new Uint8Array([1]));
+  });
+
+  it("leaves out a story whose vocabulary could not be added, and says so", async () => {
+    const repository = await emptyReplica();
+    const saveVocabulary = repository.saveVocabulary.bind(repository);
+    repository.saveVocabulary = async (input, id) => {
+      if (input.language === "es") throw new Error("refused");
+      return saveVocabulary(input, id);
+    };
+    const { sent, stories } = sending();
+    const report = await importInto(repository, readBundle(bundle(testGraph(), withStories)),
+      undefined, undefined, undefined, null, null, stories);
+    expect(sent).toEqual([]);
+    expect(report.failed).toContainEqual({ path: `${STORY}/story.yaml`, message: "its vocabulary could not be added, so it was left out." });
+  });
+
+  it("reports a refused story by its file and goes on", async () => {
+    const { stories } = sending(true);
+    const report = await importInto(await emptyReplica(), readBundle(bundle(testGraph(), withStories)),
+      undefined, undefined, undefined, null, null, stories);
+    expect(report).toMatchObject({ storiesAdded: 0, aborted: false, added: 4 });
+    expect(report.failed).toEqual([{ path: `${STORY}/story.yaml`, message: "That story could not be read." }]);
   });
 });

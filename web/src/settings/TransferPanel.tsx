@@ -22,7 +22,7 @@ import { starterUrl, startersFor, type Starter, type StarterCatalogue } from "..
 import catalogue from "../../../vocabularies/catalogue.json";
 import {
   bundledName, bundleName, defaultTargets, exportBundle, intoChoices, picturesIn, pronunciationsIn, readBundle,
-  targetProblems, type BundlePlan, type BundleVocabulary, type ImportReport, type ImportTarget
+  storiesIn, targetProblems, type BundlePlan, type BundleVocabulary, type ImportReport, type ImportTarget
 } from "../transfer";
 import { Action, Download, Group, More, Notice, Option, OptionField, Options, Row, Select, Toggle } from "./kit";
 
@@ -44,31 +44,35 @@ async function filesIn(file: File): Promise<BundleArchive> {
 
 /** ~110 KiB a picture, which is what makes the size worth warning about before it is asked for. */
 const PICTURE_BYTES = 110 * 1024;
+/** A story's pictures and passages come to two or three megabytes. */
+const STORY_BYTES = 2.5 * 1024 * 1024;
 
 export function ExportPanel({ snapshot }: { snapshot: ReplicaSnapshot }) {
   const [vocabularyId, setVocabularyId] = useState<string>("all");
   const [markdown, setMarkdown] = useState(true);
   const [images, setImages] = useState(false);
   const [pronunciations, setPronunciations] = useState(true);
+  const [stories, setStories] = useState(true);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState("");
   const choices = vocabularyOptions(snapshot);
   /* Only the vocabulary changes what these find, and they walk every word: memoized, because this
      panel repaints with everything else while an import beside it is running. */
   const pictures = useMemo(
-    () => picturesIn(snapshot, { vocabularyId, markdown: false, images: true, pronunciations: false }),
+    () => picturesIn(snapshot, { vocabularyId, markdown: false, images: true, pronunciations: false, stories: false }),
     [snapshot, vocabularyId]
   );
   const clips = useMemo(
-    () => pronunciationsIn(snapshot, { vocabularyId, markdown: false, images: false, pronunciations: true }).clips,
+    () => pronunciationsIn(snapshot, { vocabularyId, markdown: false, images: false, pronunciations: true, stories: false }).clips,
     [snapshot, vocabularyId]
   );
+  const told = useMemo(() => storiesIn(snapshot, { vocabularyId }), [snapshot, vocabularyId]);
 
   async function run() {
     setBusy("Writing…");
     try {
       const at = new Date().toISOString();
-      const files = exportBundle(snapshot, { vocabularyId, markdown, images, pronunciations }, at);
+      const files = exportBundle(snapshot, { vocabularyId, markdown, images, pronunciations, stories }, at);
       const archive: Record<string, Uint8Array> = {};
       files.forEach((file) => { archive[file.path] = strToU8(file.text); });
 
@@ -100,11 +104,25 @@ export function ExportPanel({ snapshot }: { snapshot: ReplicaSnapshot }) {
         }
       }
 
+      let untold = 0;
+      if (stories) {
+        // A picture through the picture cache, a passage through the clip cache, as the reader plays it.
+        for (const [index, file] of told.media.entries()) {
+          setBusy(`Fetching stories… ${index + 1} of ${told.media.length}`);
+          try {
+            archive[file.path] = file.path.endsWith(".webp") ? await bytesFor(file.reference) : await clipBytes(file.reference);
+          } catch {
+            untold += 1;
+          }
+        }
+      }
+
       setBusy("Writing…");
       save(bundleName(snapshot, vocabularyId, at), zipSync(archive));
       setProblem([
         missing ? `${missing} picture(s) could not be read and were left out.` : "",
-        silent ? `${silent} pronunciation(s) could not be read and were left out.` : ""
+        silent ? `${silent} pronunciation(s) could not be read and were left out.` : "",
+        untold ? `${untold} story file(s) could not be read and were left out.` : ""
       ].filter(Boolean).join(" "));
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "The export could not be written.");
@@ -114,6 +132,7 @@ export function ExportPanel({ snapshot }: { snapshot: ReplicaSnapshot }) {
   }
 
   const megabytes = Math.max(1, Math.round(pictures.length * PICTURE_BYTES / 1024 / 1024));
+  const storyMegabytes = Math.max(1, Math.round(told.stories.length * STORY_BYTES / 1024 / 1024));
   return <Group title="Export" foot={problem
     ? <span className="transfer-problem" role="alert">{problem}</span>
     : "A zip of YAML files, one per word, made from this device’s copy."}>
@@ -138,6 +157,13 @@ export function ExportPanel({ snapshot }: { snapshot: ReplicaSnapshot }) {
       hint={clips.length ? `${clips.length} recordings, a few kilobytes each` : "Nothing recorded yet"}
       checked={pronunciations} onChange={setPronunciations}
     />
+    <Toggle
+      label="Include stories"
+      hint={told.stories.length
+        ? `${told.stories.length} ${told.stories.length === 1 ? "story" : "stories"}, about ${storyMegabytes} MB, read from the server`
+        : "No stories written yet"}
+      checked={stories} onChange={setStories}
+    />
     <Action onClick={() => void run()} disabled={busy !== ""}>{busy || "Export…"}</Action>
   </Group>;
 }
@@ -146,6 +172,7 @@ type Stage =
   | { at: "idle" }
   | {
       at: "chosen"; name: string; plan: BundlePlan; pictures: Map<string, Uint8Array>; recordings: Map<string, Uint8Array>;
+      storyMedia: Map<string, Uint8Array>;
       /** Where each of the bundle's vocabularies goes, by its directory, as the owner has chosen so far. */
       targets: Map<string, ImportTarget>;
     }
@@ -163,9 +190,9 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
     if (!file) return;
     setProblem("");
     try {
-      const { files, pictures, recordings } = await filesIn(file);
+      const { files, pictures, recordings, storyMedia } = await filesIn(file);
       const plan = readBundle(files);
-      setStage({ at: "chosen", name: file.name, plan, pictures, recordings, targets: defaultTargets(plan) });
+      setStage({ at: "chosen", name: file.name, plan, pictures, recordings, storyMedia, targets: defaultTargets(plan) });
     } catch (error) {
       setStage({ at: "idle" });
       setProblem(error instanceof Error ? error.message : "That file could not be read.");
@@ -173,13 +200,13 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
   }
 
   async function run(plan: BundlePlan, pictures: Map<string, Uint8Array>, recordings: Map<string, Uint8Array>,
-                     targets: Map<string, ImportTarget>) {
+                     storyMedia: Map<string, Uint8Array>, targets: Map<string, ImportTarget>) {
     cancel.current = { cancelled: false };
     const chosen = stage;
     setStage({ at: "running", done: 0, total: 0 });
     const report = await importThroughServer({
       repository, pull: () => syncEngine.syncNow(), plan, targets,
-      pictures, recordings, restoreClips,
+      pictures, recordings, storyMedia, restoreClips,
       onProgress: (done, total) => setStage({ at: "running", done, total }),
       signal: cancel.current
     }).catch((error: unknown) => {
@@ -226,7 +253,8 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
         stage.plan.topics.length ? `${stage.plan.topics.length} topics` : "",
         stage.plan.vocabularies.length ? `${stage.plan.vocabularies.length} ${stage.plan.vocabularies.length === 1 ? "vocabulary" : "vocabularies"}` : "",
         stage.pictures.size ? `${stage.pictures.size} pictures` : "",
-        stage.recordings.size ? `${stage.recordings.size} pronunciations` : ""
+        stage.recordings.size ? `${stage.recordings.size} pronunciations` : "",
+        stage.plan.stories.length ? `${stage.plan.stories.length} ${stage.plan.stories.length === 1 ? "story" : "stories"}` : ""
       ].filter(Boolean).join(", ")} />
       {stage.recordings.size > 0 && <Toggle
         label="Restore pronunciations" hint="Off, they are recorded again on the first press"
@@ -251,6 +279,8 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
           `${stage.report.added} added`,
           stage.report.picturesRestored > 0 ? `${stage.report.picturesRestored} pictures put back` : "",
           stage.report.pronunciationsRestored > 0 ? `${stage.report.pronunciationsRestored} pronunciations put back` : "",
+          stage.report.storiesAdded > 0 ? `${stage.report.storiesAdded} ${stage.report.storiesAdded === 1 ? "story" : "stories"} added` : "",
+          stage.report.storiesSkipped > 0 ? `${stage.report.storiesSkipped} ${stage.report.storiesSkipped === 1 ? "story" : "stories"} already present` : "",
           stage.report.skipped.length > 0 ? `${stage.report.skipped.length} already present` : "",
           stage.report.failed.length > 0 ? `${stage.report.failed.length} refused` : "",
           stage.report.topicsAdded > 0 ? `${stage.report.topicsAdded} new topics` : "",
@@ -280,7 +310,7 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
       <button type="button" className="tb-btn" onClick={reset}>Cancel</button>
       <button
         type="button" className="tb-btn primary" disabled={stage.plan.articles.length === 0 || problems.size > 0}
-        onClick={() => void run(stage.plan, stage.pictures, stage.recordings, stage.targets)}
+        onClick={() => void run(stage.plan, stage.pictures, stage.recordings, stage.storyMedia, stage.targets)}
       >Import {stage.plan.articles.length} {stage.plan.articles.length === 1 ? "entry" : "entries"}</button>
     </div>
   </>}

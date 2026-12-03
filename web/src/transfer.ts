@@ -18,7 +18,7 @@
 
 import { Document, isScalar, isSeq, parse, Scalar, visit } from "yaml";
 import { SCHEMA_VERSION } from "./api";
-import { CEFR_LEVELS, type CefrLevel, type Lexeme, type PronunciationTarget, type TopicInput, type Vocabulary, type VocabularyGraph, type VocabularyInput } from "./domain";
+import { CEFR_LEVELS, type CefrLevel, type Lexeme, type PronunciationTarget, type Story, type TopicInput, type Vocabulary, type VocabularyGraph, type VocabularyInput } from "./domain";
 import { newId } from "./ids";
 import { markdownFor } from "./markdown";
 import type { AcervoRepository } from "./repository";
@@ -40,6 +40,8 @@ export const MARKDOWN_DIRECTORY = "markdown";
 export const MEDIA_DIRECTORY = "media";
 export const AUDIO_DIRECTORY = "audio";
 export const CLIPS_FILE = "clips.yaml";
+export const STORIES_DIRECTORY = "stories";
+export const STORY_FILE = "story.yaml";
 
 const RESERVED = [MANIFEST_FILE, VOCABULARIES_FILE, TOPICS_FILE];
 
@@ -69,6 +71,15 @@ export interface ExportOptions {
    * from this device where it has them and from the server where it does not.
    */
   pronunciations: boolean;
+  /**
+   * Whether to carry the stories made from these words, whole: the text, every part's picture and
+   * every passage read aloud.
+   *
+   * On by default although a story is megabytes: it was written at temperature 1.0, so the same
+   * story cannot be asked for twice, which makes it curation like a word rather than something
+   * regenerable like a picture (`docs/features/export.md`, "What a bundle holds").
+   */
+  stories: boolean;
 }
 
 /* ── filenames ──────────────────────────────────────────────────────────
@@ -422,6 +433,134 @@ export function pronunciationsIn(graph: VocabularyGraph, options: ExportOptions)
   return { files, clips };
 }
 
+/* ── stories ────────────────────────────────────────────────────────────
+   A story is a directory beside the words it was made from: `stories/es/el-mercado/story.yaml`, its
+   pictures `part-1.webp` and its passages `part-1-1.ogg` — a book that can be opened in Finder. */
+
+/** One passage read aloud, as a bundle carries it: its words, the direction it was read with, its file. */
+export interface BundlePassage {
+  text: string;
+  direction: string;
+  file: string;
+  durationSeconds: number;
+}
+
+/** One part of a story, as `story.yaml` writes it: the record's own fields, with file names for its media. */
+export interface BundleStoryPart {
+  heading: string | null;
+  headingTranslation: string | null;
+  text: string;
+  translation: string;
+  imagePrompt: string | null;
+  /** The picture's file beside `story.yaml`, or null for a part never drawn. */
+  picture: string | null;
+  imageModelId: string | null;
+  audioProviderId: string | null;
+  audioModelId: string | null;
+  audioVoice: string | null;
+  passages: BundlePassage[];
+}
+
+/**
+ * One word a story was asked to teach. `word` is the path of its word file in the same bundle, which
+ * is how an import finds the word again; null when the bundle does not carry it (the word was deleted
+ * after the story was written), and such a word is left out on the way in.
+ */
+export interface BundleStoryWord {
+  word: string | null;
+  sourceText: string;
+  forms: string[];
+  translationForms: string[];
+}
+
+/** A story as `story.yaml` holds it. No ids and no server paths; its number of parts is its list's. */
+export interface BundleStory {
+  title: string | null;
+  titleTranslation: string | null;
+  emoji: string | null;
+  typeId: string | null;
+  styleId: string | null;
+  guidance: string | null;
+  modelId: string | null;
+  starred: boolean;
+  archived: boolean;
+  words: BundleStoryWord[];
+  parts: BundleStoryPart[];
+}
+
+/** `stories/es/el-mercado/part-1.webp`: a file of a story, beside its `story.yaml`. */
+export const storyPath = (directory: string, name: string, file: string) =>
+  `${STORIES_DIRECTORY}/${directory}/${name}/${file}`;
+
+/** Each story with the name of its directory: its title as a slug, numbered when two make the same one. */
+export function namedStories<T extends Pick<Story, "id" | "title">>(stories: T[]): Array<{ story: T; name: string }> {
+  const taken = new Map<string, number>();
+  return stories
+    .slice()
+    .sort((left, right) => (left.title ?? "").localeCompare(right.title ?? "") || left.id.localeCompare(right.id))
+    .map((story) => {
+      const title = story.title ?? "";
+      const base = latinise(title) || ownScript(title) || "story";
+      const seen = taken.get(base) ?? 0;
+      taken.set(base, seen + 1);
+      return { story, name: seen === 0 ? base : `${base}-${seen + 1}` };
+    });
+}
+
+/**
+ * The stories a bundle carries, and the media to fetch for them. A story never written has nothing to
+ * carry; one partly drawn or read carries what it has, and arrives that way.
+ */
+export function storiesIn(graph: VocabularyGraph, options: Pick<ExportOptions, "vocabularyId">): {
+  stories: NonNullable<BundleContent["stories"]>;
+  media: BundleClip[];
+} {
+  const stories: NonNullable<BundleContent["stories"]> = [];
+  const media: BundleClip[] = [];
+  exported(graph, options).forEach(({ vocabulary, directory }) => {
+    const wordFiles = new Map(namedWords(lexemesIn(graph, vocabulary.id))
+      .map(({ lexeme, name }) => [lexeme.id, wordPath(directory, name)]));
+    const held = graph.stories.filter((story) => !story.deleted && story.vocabularyId === vocabulary.id);
+    namedStories(held).forEach(({ story, name }) => {
+      const parts = graph.storyParts
+        .filter((part) => !part.deleted && part.storyId === story.id)
+        .sort((left, right) => left.position - right.position);
+      if (!parts.length) return;
+      const words = graph.storyWords
+        .filter((word) => !word.deleted && word.storyId === story.id)
+        .sort((left, right) => left.position - right.position);
+      stories.push({
+        directory, name,
+        story: {
+          title: story.title, titleTranslation: story.titleTranslation, emoji: story.emoji,
+          typeId: story.typeId, styleId: story.styleId, guidance: story.guidance, modelId: story.modelId,
+          starred: story.starred, archived: story.archived,
+          words: words.map((word) => ({
+            word: wordFiles.get(word.lexemeId) ?? null, sourceText: word.sourceText,
+            forms: word.forms, translationForms: word.translationForms
+          })),
+          parts: parts.map((part, index) => {
+            const picture = part.imageRef ? `part-${index + 1}.${extensionOf(part.imageRef)}` : null;
+            if (picture) media.push({ path: storyPath(directory, name, picture), reference: part.imageRef! });
+            return {
+              heading: part.heading, headingTranslation: part.headingTranslation, text: part.text,
+              translation: part.translation, imagePrompt: part.imagePrompt, picture,
+              imageModelId: picture ? part.imageModelId : null,
+              audioProviderId: part.audioProviderId, audioModelId: part.audioModelId, audioVoice: part.audioVoice,
+              passages: part.audioSegments.map((passage, position) => {
+                const file = `part-${index + 1}-${position + 1}.${extensionOf(passage.audioRef)}`;
+                media.push({ path: storyPath(directory, name, file), reference: passage.audioRef });
+                return { text: passage.text, direction: passage.direction, file, durationSeconds: passage.durationSeconds };
+              })
+            };
+          })
+        }
+      });
+    });
+  });
+  return { stories, media };
+}
+
 /**
  * What a bundle says, before it is files: its vocabularies and topics, and each word's document under
  * its vocabulary's directory and the name its files take (`namedWords`).
@@ -435,6 +574,8 @@ export interface BundleContent {
   vocabularies: BundleVocabulary[];
   topics: TopicInput[];
   words: Array<{ directory: string; name: string; draft: ArticleDraft }>;
+  /** Each story under its vocabulary's directory and the name of its own (`storiesIn`). */
+  stories?: Array<{ directory: string; name: string; story: BundleStory }>;
 }
 
 /** The manifest, the vocabulary and topic records, and one file per word. */
@@ -452,7 +593,8 @@ export function bundleFiles(content: BundleContent): BundleFile[] {
         counts: {
           vocabularies: content.vocabularies.length,
           topics: content.topics.length,
-          lexemes: content.words.length
+          lexemes: content.words.length,
+          stories: content.stories?.length ?? 0
         }
       })
     },
@@ -461,6 +603,10 @@ export function bundleFiles(content: BundleContent): BundleFile[] {
     ...content.words.map(({ directory, name, draft }) => ({
       path: wordPath(directory, name),
       text: yamlForDraft(stripIds(draft))
+    })),
+    ...(content.stories ?? []).map(({ directory, name, story }) => ({
+      path: storyPath(directory, name, STORY_FILE),
+      text: document(story)
     }))
   ];
 }
@@ -486,7 +632,8 @@ export function exportBundle(graph: VocabularyGraph, options: ExportOptions, exp
       exportedAt,
       vocabularies: vocabularyContent(chosen),
       topics: topicContent(graph),
-      words
+      words,
+      stories: options.stories ? storiesIn(graph, options).stories : []
     }),
     ...markdown,
     ...(options.pronunciations ? pronunciationsIn(graph, options).files : [])
@@ -514,6 +661,8 @@ export interface BundlePlan {
   articles: { path: string; directory: string; draft: ArticleDraft }[];
   /** Word file path (`es/picar.yaml`) → the clips its `clips.yaml` describes. */
   clips: Map<string, ClipEntry[]>;
+  /** Each `story.yaml`, with the directory that says which of `vocabularies` it is in. */
+  stories: { path: string; directory: string; story: BundleStory }[];
   problems: BundleProblem[];
 }
 
@@ -626,6 +775,7 @@ function isWordFile(path: string): boolean {
   if (path.startsWith(`${MARKDOWN_DIRECTORY}/`)) return false;
   if (path.startsWith(`${MEDIA_DIRECTORY}/`)) return false;
   if (path.startsWith(`${AUDIO_DIRECTORY}/`)) return false;
+  if (path.startsWith(`${STORIES_DIRECTORY}/`)) return false;
   if (!/\.ya?ml$/i.test(path)) return false;
   return path.split("/").length <= 2;
 }
@@ -666,6 +816,50 @@ const text = (value: unknown): string | null =>
 const cefrLevel = (value: string | null): CefrLevel | null => {
   const level = value?.toUpperCase() ?? null;
   return level && (CEFR_LEVELS as readonly string[]).includes(level) ? level as CefrLevel : null;
+};
+
+const optional = (value: unknown): string | null => typeof value === "string" ? value : null;
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+const records = (value: unknown): Record<string, unknown>[] =>
+  Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item)) : [];
+
+/** One `story.yaml`, or an error saying what it lacks. Lenient about what a story may lack, strict about its text. */
+function readStory(source: string): BundleStory {
+  const raw = parse(source) as unknown;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("is not a story.");
+  const story = raw as Record<string, unknown>;
+  const parts = records(story.parts).map((part, index): BundleStoryPart => {
+    if (typeof part.text !== "string" || !part.text.trim()) throw new Error(`part ${index + 1} has no text.`);
+    return {
+      heading: optional(part.heading), headingTranslation: optional(part.headingTranslation), text: part.text,
+      translation: optional(part.translation) ?? "", imagePrompt: optional(part.imagePrompt),
+      picture: text(part.picture), imageModelId: optional(part.imageModelId),
+      audioProviderId: optional(part.audioProviderId), audioModelId: optional(part.audioModelId),
+      audioVoice: optional(part.audioVoice),
+      passages: records(part.passages).flatMap((passage) => typeof passage.text === "string" && text(passage.file)
+        ? [{ text: passage.text, direction: optional(passage.direction) ?? "", file: text(passage.file)!,
+            durationSeconds: typeof passage.durationSeconds === "number" ? passage.durationSeconds : 0 }]
+        : [])
+    };
+  });
+  if (!parts.length) throw new Error("has no parts.");
+  return {
+    title: optional(story.title), titleTranslation: optional(story.titleTranslation), emoji: optional(story.emoji),
+    typeId: optional(story.typeId), styleId: optional(story.styleId), guidance: optional(story.guidance),
+    modelId: optional(story.modelId), starred: story.starred === true, archived: story.archived === true,
+    words: records(story.words).map((word) => ({
+      word: text(word.word), sourceText: optional(word.sourceText) ?? "",
+      forms: strings(word.forms), translationForms: strings(word.translationForms)
+    })),
+    parts
+  };
+}
+
+/** `stories/<directory>/<name>/story.yaml`, and nothing deeper or shallower. */
+const isStoryFile = (path: string) => {
+  const segments = path.split("/");
+  return segments.length === 4 && segments[0] === STORIES_DIRECTORY && segments[3] === STORY_FILE;
 };
 
 export function readBundle(input: BundleFile[]): BundlePlan {
@@ -771,7 +965,23 @@ export function readBundle(input: BundleFile[]): BundlePlan {
       learnerNote: null, order
     }));
 
-  return { schemaVersion, vocabularies, topics: topicRecords, articles, clips, problems };
+  const stories = files
+    .filter((file) => isStoryFile(file.path))
+    .sort((left, right) => left.path.localeCompare(right.path))
+    .flatMap(({ path, text: source }) => {
+      const directory = path.split("/")[1];
+      if (!vocabularies.some((entry) => entry.directory === directory)) {
+        problems.push({ path, message: `is in no vocabulary: ${VOCABULARIES_FILE} names no directory ${directory}.` });
+        return [];
+      }
+      try { return [{ path, directory, story: readStory(source) }]; }
+      catch (error) {
+        problems.push({ path, message: error instanceof Error ? error.message : "could not be read." });
+        return [];
+      }
+    });
+
+  return { schemaVersion, vocabularies, topics: topicRecords, articles, clips, stories, problems };
 }
 
 /* ── importing ──────────────────────────────────────────────────────────*/
@@ -851,6 +1061,9 @@ export interface ImportReport {
   picturesRestored: number;
   /** Pronunciations put back from the bundle's `audio/` directory. */
   pronunciationsRestored: number;
+  /** Stories put back from the bundle's `stories/` directory, and those the vocabulary already held. */
+  storiesAdded: number;
+  storiesSkipped: number;
   /** Words left out because the vocabulary they went in already held them, with that vocabulary's name. */
   skipped: { vocabulary: string; headword: string }[];
   failed: BundleProblem[];
@@ -883,6 +1096,37 @@ export type RestoreClip = (target: PronunciationTarget, id: string, bytes: Uint8
 export interface BundleRecordings {
   files: ReadonlyMap<string, Uint8Array>;
   restore: RestoreClip;
+}
+
+/**
+ * A finished story on its way to the server, with its words' ids in this account and its media as
+ * bytes: what `POST /stories/import` takes, written there whole, rows and files together.
+ */
+export interface StoryUpload {
+  vocabularyId: string;
+  typeId: string | null;
+  styleId: string | null;
+  title: string | null;
+  titleTranslation: string | null;
+  emoji: string | null;
+  modelId: string | null;
+  guidance: string | null;
+  starred: boolean;
+  archived: boolean;
+  words: Array<{ lexemeId: string; sourceText: string; forms: string[]; translationForms: string[] }>;
+  parts: Array<Omit<BundleStoryPart, "picture" | "passages"> & {
+    picture: Uint8Array | null;
+    passages: Array<{ text: string; direction: string; audio: Uint8Array }>;
+  }>;
+}
+
+/** Put one story back. The same callback shape as a picture or a clip. */
+export type RestoreStory = (story: StoryUpload) => Promise<void>;
+
+/** The bundle's story files by path, and how to put a story back. */
+export interface BundleStories {
+  media: ReadonlyMap<string, Uint8Array>;
+  restore: RestoreStory;
 }
 
 const DISCONNECTED = "not connected to the server";
@@ -963,14 +1207,19 @@ const key = (vocabularyId: string, headword: string) => `${vocabularyId}\n${head
  * accounts for one in the bundle: one of its part of speech first, else whichever is left, since the
  * owner may have corrected the part of speech of a word they imported. What nothing accounts for is new.
  */
-function accountedFor<T extends { pos: string | null }>(wanted: readonly T[], held: readonly { pos: string | null }[]): Set<T> {
+function accountedFor<T extends { pos: string | null }>(
+  wanted: readonly T[], held: readonly { id: string; pos: string | null }[]
+): Map<T, string> {
   const left = [...held];
-  const found = new Set<T>();
+  const found = new Map<T, string>();
   for (const word of wanted) {
     const same = left.findIndex((lexeme) => lexeme.pos === word.pos);
-    if (same >= 0) { left.splice(same, 1); found.add(word); }
+    if (same >= 0) found.set(word, left.splice(same, 1)[0].id);
   }
-  for (const word of wanted) if (!found.has(word) && left.pop()) found.add(word);
+  for (const word of wanted) {
+    const other = found.has(word) ? undefined : left.pop();
+    if (other) found.set(word, other.id);
+  }
   return found;
 }
 
@@ -1014,11 +1263,12 @@ async function importOnce(
   signal: ImportSignal = { cancelled: false },
   pictures: BundlePictures = new Map(),
   restore: RestorePicture | null = null,
-  recordings: BundleRecordings | null = null
+  recordings: BundleRecordings | null = null,
+  stories: BundleStories | null = null
 ): Promise<ImportReport> {
   const report: ImportReport = {
     vocabulariesAdded: 0, topicsAdded: 0, added: 0, picturesRestored: 0, pronunciationsRestored: 0,
-    skipped: [], failed: [], aborted: false
+    storiesAdded: 0, storiesSkipped: 0, skipped: [], failed: [], aborted: false
   };
 
   const snapshot = repository.snapshot();
@@ -1033,7 +1283,7 @@ async function importOnce(
   const held = (identity: string) => repository.snapshot().lexemes
     .filter((lexeme) => !lexeme.deleted && key(lexeme.vocabularyId, lexeme.headword) === identity);
 
-  const total = plan.vocabularies.length + plan.topics.length + plan.articles.length;
+  const total = plan.vocabularies.length + plan.topics.length + plan.articles.length + plan.stories.length;
   let done = 0;
   const step = () => onProgress((done += 1), total);
 
@@ -1085,6 +1335,9 @@ async function importOnce(
     homographs.set(identity, [...(homographs.get(identity) ?? []), draft]);
   }
 
+  /** Each word file's word in this account, added or already held: how a story finds its words. */
+  const wordOf = new Map<string, string>();
+
   for (const { path, directory, draft } of plan.articles) {
     if (signal.cancelled) return { ...report, aborted: true };
     const vocabularyId = into.get(directory);
@@ -1094,7 +1347,10 @@ async function importOnce(
       continue;
     }
     const identity = key(vocabularyId, draft.headword);
-    if (accountedFor(homographs.get(identity) ?? [draft], held(identity)).has(draft)) {
+    const ownCopy = accountedFor(homographs.get(identity) ?? [draft], held(identity)).get(draft);
+    if (ownCopy) {
+      // A story made from this word links to the owner's own copy of it.
+      wordOf.set(path, ownCopy);
       const holder = repository.snapshot().vocabularies.find((one) => one.id === vocabularyId);
       report.skipped.push({ vocabulary: holder ? presentationOf(holder).name : languageName(draft.language), headword: draft.headword });
       step();
@@ -1105,6 +1361,7 @@ async function importOnce(
       // marked as having none, so nothing here or later spends a provider by itself.
       const lexemeId = await repository.saveArticle(filed(remintIds(draft)), undefined, { imported: true, vocabularyId });
       report.added += 1;
+      wordOf.set(path, lexemeId);
       // After the word exists, because a picture belongs to a sense that has to be there first —
       // and the sense ids are the ones just minted, which only the replica knows.
       report.picturesRestored += await restorePictures(
@@ -1118,7 +1375,82 @@ async function importOnce(
     step();
   }
 
+  // Stories last: they are made from words, and find them among the ones just imported or held.
+  for (const { path, directory, story } of plan.stories) {
+    if (signal.cancelled) return { ...report, aborted: true };
+    const vocabularyId = into.get(directory);
+    if (!vocabularyId) {
+      report.failed.push({ path, message: "its vocabulary could not be added, so it was left out." });
+    } else if (stories) {
+      if (storyHeld(repository.snapshot(), vocabularyId, story)) {
+        report.storiesSkipped += 1;
+      } else {
+        try {
+          await stories.restore(storyUpload(story, path, vocabularyId, wordOf, stories.media));
+          report.storiesAdded += 1;
+        } catch (error) {
+          report.failed.push({ path, message: messageOf(error) });
+          if (disconnected(error)) return { ...report, aborted: true };
+        }
+      }
+    }
+    step();
+  }
+
   return report;
+}
+
+/**
+ * Whether the vocabulary already holds this story: one of the same title told in the same words. So
+ * importing a bundle twice adds its stories once, as it adds its words once.
+ */
+function storyHeld(graph: VocabularyGraph, vocabularyId: string, story: BundleStory): boolean {
+  const told = story.parts.map((part) => part.text).join("\n");
+  return graph.stories.some((held) => !held.deleted && held.vocabularyId === vocabularyId
+    && (held.title ?? "") === (story.title ?? "")
+    && graph.storyParts.filter((part) => !part.deleted && part.storyId === held.id)
+      .sort((left, right) => left.position - right.position).map((part) => part.text).join("\n") === told);
+}
+
+/**
+ * A story as the server takes it: its words by their ids in this account, its media as bytes.
+ *
+ * A word the bundle does not carry, or one that could not be imported, is left out of the story's
+ * words; the story still reads, with that word unmarked. A part whose recording no longer joins back
+ * to its text — the text was edited after the export — loses its narration quietly, as a stale clip
+ * does, and so does one missing a passage's file. A missing picture leaves its part undrawn.
+ */
+export function storyUpload(
+  story: BundleStory, path: string, vocabularyId: string,
+  wordOf: ReadonlyMap<string, string>, media: ReadonlyMap<string, Uint8Array>
+): StoryUpload {
+  const directory = path.slice(0, -(STORY_FILE.length + 1));
+  const bytesOf = (file: string) => {
+    const name = `${directory}/${file}`;
+    return media.get(name) ?? bySuffix(media, name);
+  };
+  const seen = new Set<string>();
+  const words = story.words.flatMap((word) => {
+    const lexemeId = word.word ? wordOf.get(word.word) : undefined;
+    if (!lexemeId || seen.has(lexemeId)) return [];
+    seen.add(lexemeId);
+    return [{ lexemeId, sourceText: word.sourceText, forms: word.forms, translationForms: word.translationForms }];
+  });
+  return {
+    vocabularyId, typeId: story.typeId, styleId: story.styleId, title: story.title,
+    titleTranslation: story.titleTranslation, emoji: story.emoji, modelId: story.modelId,
+    guidance: story.guidance, starred: story.starred, archived: story.archived, words,
+    parts: story.parts.map(({ picture, passages, ...part }) => {
+      const heard = passages.map((passage) => ({ text: passage.text, direction: passage.direction, audio: bytesOf(passage.file) }));
+      const whole = heard.length > 0 && heard.every((passage) => passage.audio)
+        && heard.map((passage) => passage.text).join("") === part.text;
+      return {
+        ...part,
+        picture: (picture && bytesOf(picture)) || null,
+        passages: whole ? heard.map((passage) => ({ ...passage, audio: passage.audio! })) : []
+      };
+    })
+  };
 }
 
 /**

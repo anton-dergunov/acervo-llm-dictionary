@@ -12,6 +12,10 @@
   it is made, and it is the *same* function, so a part recorded either way is indistinguishable.
   Synchronous, like `POST /pronunciations/{collection}/{id}`: a person pressed a button and is
   waiting, and the recording is worth having the moment it exists.
+- `POST /stories/import` puts back a finished story a bundle carried — rows, pictures and narration
+  together, and no job (`services/story_import`). One request per story, so a story arrives whole
+  or not at all. The files ride in the JSON as base64: one route does not justify multipart, as
+  `images.py` says, and the body is read against a limit before it is parsed.
 - `GET /stories/types` is the dialog's one round trip: the kinds of story and the styles they can
   be drawn in, together, because the choice is meaningless without the labels.
 
@@ -25,18 +29,27 @@ and are gated there like every other write.
 
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from acervo.api.auth import owner_id
 from acervo.api.errors import data
-from acervo.api.payload import json_body
+from acervo.api.payload import binary_body, json_body
+from acervo.errors import ApiError
 from acervo.repository import graph, jobs
 from acervo.services.stories import create, remove, types_view
 from acervo.services.story_audio import narrate_part
+from acervo.services.story_import import import_story
 
 router = APIRouter()
+
+# A story of six parts, each a ~110 KiB picture and a few passages of Opus, is two or three
+# megabytes, and base64 adds a third. This is room for a long one with large pictures, and a refusal
+# well before anything large enough to matter is held.
+STORY_IMPORT_LIMIT = 48 * 1024 * 1024
 
 
 @router.get("/stories/types")
@@ -61,6 +74,22 @@ async def make(request: Request) -> JSONResponse:
                              subject_id=story["id"])
     )
     return data({"story": story, "job": queued}, status=202)
+
+
+@router.post("/stories/import")
+async def put_back(request: Request) -> JSONResponse:
+    """A story an export carried, written whole, with the device in a header as a picture's is."""
+    owner = owner_id(request)
+    device = graph.require_device(request.headers.get("x-acervo-device"))
+    payload = await binary_body(request, STORY_IMPORT_LIMIT)
+    try:
+        body = json.loads(payload)
+    except ValueError:
+        raise ApiError(400, "invalid_input", "That story could not be read.") from None
+    if not isinstance(body, dict):
+        raise ApiError(400, "invalid_input", "That story could not be read.")
+    return data(await run_in_threadpool(import_story, request.app.state.settings, owner, device, body),
+                status=201)
 
 
 @router.delete("/stories/{story_id}")

@@ -1,5 +1,6 @@
 import type { Bed, Loop, PartOfSpeech, PhotoRegion, Pronunciation, PronunciationTarget, SourceKind, Story, StoryPart, VocabularyGraph } from "./domain";
 import { normalizeServerURL, sessionStore, type StoredSession } from "./session";
+import type { StoryUpload } from "./transfer";
 import type { ArticleDraft } from "./yaml";
 import type { CharacterStrokes } from "./writing/strokeData";
 
@@ -1059,6 +1060,15 @@ function refusal(envelope: Envelope<unknown>, status: number): AcervoApiError {
   return new AcervoApiError(message || "The Acervo server returned an invalid response.", status, code || "request_failed", asking);
 }
 
+/** Bytes as base64, a chunk at a time: spreading a megabyte into `String.fromCharCode` overflows the stack. */
+export function base64Of(bytes: Uint8Array): string {
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  }
+  return btoa(binary);
+}
+
 function timeoutSignal(milliseconds: number): AbortSignal | undefined {
   return typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(milliseconds) : undefined;
 }
@@ -1677,6 +1687,28 @@ export const backendSession = {
         method: "PUT", body: audio,
         headers: { "Content-Type": audio.type || "application/octet-stream", "X-Acervo-Device": deviceId }
       },
+      false,
+      UPLOAD_TIMEOUT
+    );
+  },
+
+  /**
+   * Put back a story an export carried, whole: its rows, pictures and passages in one request, so it
+   * arrives complete or not at all. The files ride as base64 in the JSON, since one route does not
+   * justify multipart.
+   */
+  importStory(deviceId: string, story: StoryUpload): Promise<Story> {
+    const body = {
+      ...story,
+      parts: story.parts.map((part) => ({
+        ...part,
+        picture: part.picture ? base64Of(part.picture) : null,
+        passages: part.passages.map((passage) => ({ ...passage, audio: base64Of(passage.audio) }))
+      }))
+    };
+    return client.call<Story>(
+      "/stories/import",
+      { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", "X-Acervo-Device": deviceId } },
       false,
       UPLOAD_TIMEOUT
     );

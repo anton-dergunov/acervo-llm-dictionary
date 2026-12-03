@@ -1,6 +1,6 @@
 /**
  * An import against the server: the words through the repository, then each picture and clip
- * through the route that stores it. Nothing else: an import asks for no enrichment and no model
+ * through the route that stores it, then each story whole through its own. Nothing else: an import asks for no enrichment and no model
  * call, now or later (`docs/features/export.md`, "Import").
  *
  * `transfer.ts` decides what an import does and holds no transport; this module supplies the
@@ -27,6 +27,8 @@ export interface ImportRun {
   targets: ReadonlyMap<string, ImportTarget>;
   pictures: Map<string, Uint8Array>;
   recordings: Map<string, Uint8Array>;
+  /** The stories' pictures and passages. Always put back: a story arrives whole, read in its own voice. */
+  storyMedia: Map<string, Uint8Array>;
   /** Whether the bundle's recordings are put back, or left for the server to record again. */
   restoreClips: boolean;
   onProgress?(done: number, total: number): void;
@@ -68,7 +70,16 @@ export async function importThroughServer(run: ImportRun): Promise<ImportReport>
         await backendSession.restorePronunciation(COLLECTIONS[target], id, deviceId, blob, entry);
         await counted();
       }
-    } : null
+    } : null,
+    /* A story is written by the server whole — rows, pictures and passages in one request — so a
+       stopped import never leaves half a story for Try again to finish at the owner's expense. */
+    {
+      media: run.storyMedia,
+      restore: async (story) => {
+        await backendSession.importStory(deviceId, story);
+        await counted();
+      }
+    }
   );
   // And once at the end, so "import finished" means every picture is here, not merely uploaded.
   if (restored > 0) await pull();

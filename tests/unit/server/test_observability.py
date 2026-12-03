@@ -374,6 +374,26 @@ def test_a_refused_play_is_what_admin_log_shows_with_its_sentence(logs, server):
     assert "code=invalid_record" in line and "A play is of one loop or one story." in line
 
 
+def test_a_refused_story_import_is_what_admin_log_shows_with_its_sentence(logs, server):
+    """An import runs on a laptop's installer as often as in a browser: the line says which part failed."""
+    import base64
+    import json
+
+    from graph_records import lexeme, sense, vocabulary
+
+    server.push({"vocabularies": [vocabulary()]})
+    word = lexeme(headword="hola", lemma="hola", status="active")
+    server.push({"lexemes": [word], "senses": [sense(word["id"])]})
+    body = {"vocabularyId": word["vocabularyId"], "title": "Hola",
+            "words": [{"lexemeId": word["id"], "sourceText": "hola"}],
+            "parts": [{"text": "Hola.", "passages": [{"text": "Hola.", "audio": base64.b64encode(b"nope").decode()}]}]}
+    answer = server.client.post(f"{API}/stories/import", content=json.dumps(body).encode(),
+                                headers={**server.auth, "X-Acervo-Device": "device000000001"})
+    assert answer.status_code == 400
+    (line,) = refusals(logs)
+    assert "code=unreadable_audio" in line and "Passage 1 of part 1 could not be read as audio." in line
+
+
 def test_a_compose_answer_passed_over_by_its_check_is_what_admin_log_and_calls_show(logs, server, capsys):
     """A demotion inside the chain leaves the pair's line with its sentence, and a corrected field
     is counted per model in `admin calls`."""

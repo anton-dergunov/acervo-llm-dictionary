@@ -7,7 +7,7 @@
  */
 
 import { strFromU8, unzipSync } from "fflate";
-import { AUDIO_DIRECTORY, MEDIA_DIRECTORY, type BundleFile } from "./transfer";
+import { AUDIO_DIRECTORY, MEDIA_DIRECTORY, STORIES_DIRECTORY, type BundleFile } from "./transfer";
 
 /** Whatever the archiver on the other machine felt like adding. None of it is vocabulary. */
 const NOISE = /(^|\/)(__MACOSX\/|\.DS_Store$|\._)/;
@@ -16,33 +16,39 @@ const NOISE = /(^|\/)(__MACOSX\/|\.DS_Store$|\._)/;
 const under = (directory: string) => new RegExp(`(^|/)${directory}/`);
 const MEDIA = under(MEDIA_DIRECTORY);
 const AUDIO = under(AUDIO_DIRECTORY);
+const STORIES = under(STORIES_DIRECTORY);
 
 export interface BundleArchive {
   files: BundleFile[];
   pictures: Map<string, Uint8Array>;
   recordings: Map<string, Uint8Array>;
+  /** A story's pictures and passages, under `stories/`; its `story.yaml` is text like any other. */
+  storyMedia: Map<string, Uint8Array>;
 }
 
 /**
  * The bundle's text files, and its pictures and clips kept as bytes.
  *
  * Split because `strFromU8` on a WebP or an MP3 produces mojibake — everything under `media/`, and
- * every recording under `audio/`, has to stay binary all the way to the route that stores it. A
- * clip's `clips.yaml` is text like any other. A single YAML file, not a zip, is one word document.
+ * every recording under `audio/` and every story's picture and passage under `stories/`, has to stay
+ * binary all the way to the route that stores it. A clip's `clips.yaml` and a story's `story.yaml`
+ * are text like any other. A single YAML file, not a zip, is one word document.
  */
 export function bundleArchive(name: string, bytes: Uint8Array): BundleArchive {
   if (!/\.zip$/i.test(name)) {
-    return { files: [{ path: name, text: strFromU8(bytes) }], pictures: new Map(), recordings: new Map() };
+    return { files: [{ path: name, text: strFromU8(bytes) }], pictures: new Map(), recordings: new Map(), storyMedia: new Map() };
   }
   const files: BundleFile[] = [];
   const pictures = new Map<string, Uint8Array>();
   const recordings = new Map<string, Uint8Array>();
+  const storyMedia = new Map<string, Uint8Array>();
   Object.entries(unzipSync(bytes))
     .filter(([path, content]) => !path.endsWith("/") && !NOISE.test(path) && content.length > 0)
     .forEach(([path, content]) => {
       if (MEDIA.test(path)) pictures.set(path, content);
       else if (AUDIO.test(path) && !/\.ya?ml$/i.test(path)) recordings.set(path, content);
+      else if (STORIES.test(path) && !/\.ya?ml$/i.test(path)) storyMedia.set(path, content);
       else files.push({ path, text: strFromU8(content) });
     });
-  return { files, pictures, recordings };
+  return { files, pictures, recordings, storyMedia };
 }

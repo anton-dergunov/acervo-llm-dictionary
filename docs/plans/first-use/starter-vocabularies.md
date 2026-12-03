@@ -2,8 +2,9 @@
 
 **Status:** open. The twenty vocabularies are released (`vocabularies/catalogue.json` names the
 release) as words and pictures. They are listed in Settings ▸ Data ▸ Import. Their recordings are
-made (the feature doc's "Recordings"), so far for es-MX only. What is left is stories and loops in
-them, and one more release carrying all three. How they are designed and made is
+made (the feature doc's "Recordings"), so far for es-MX only. Bundles carry stories
+(`docs/features/export.md`, "What a bundle holds"). What is left is loops in bundles, the stories and
+loops themselves, and one more release carrying all three. How they are designed and made is
 [`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md); the folder is
 [`vocabularies/`](../../../vocabularies/README.md).
 
@@ -11,36 +12,23 @@ Each step below is sized to be done in one go from a cold start: it names what t
 else needs reading. A step that grows past that is split at the boundary it names. When a step is
 done, its reasoning goes into the topic doc and the step leaves this list.
 
-**The owner installs the starters once, from the release in step 5.** A rebuilt starter installs only
+**The owner installs the starters once, from the release in step 4.** A rebuilt starter installs only
 under another name (the feature doc, "The package"), so installing earlier means missing the
 recordings, stories and loops.
 
-## 1 · Bundles carry stories
-
-A story moves between servers in a bundle: its record, parts, pictures and narration, as files a
-person can read beside the words it was made from. Useful beyond starters. An import writes a finished
-story and queues no job, like every import.
-
-- **Read:** `docs/features/export.md` "What a bundle holds" and "Import"; `docs/features/stories.md`
-  "Read aloud in one voice, one file to a passage" (how parts and passages are stored);
-  `docs/architecture/data-model.md` "Things made from words"; `web/src/transfer.ts`,
-  `web/src/importRun.ts`.
-- **Do:** the format in `export.md` first, then export, then import (a story's words are found by the
-  bundle's word files, the ids re-minted). If it outgrows one go, split there: export and format,
-  then import. `transfer.ts`'s `upgradeBundle` covers an older bundle only if the change is an easy
-  adaptation.
-
-## 2 · Bundles carry loops
+## 1 · Bundles carry loops
 
 The same for a loop: its records and its rendered MP3, never re-rendered on import, so a server
 without LexiBeat's samples can still play it. This reverses `export.md`'s "left out on purpose" for
 loops: the reason there (megabytes in a text archive) gives way to starters needing them.
 
-- **Read:** step 1's result; `docs/features/loops.md` §2.9 (a loop is three collections), §2.11 (MP3,
+- **Read:** how a bundle carries a story (`docs/features/export.md`, "What a bundle holds" and
+  "Import"; `services/story_import.py`); `docs/features/loops.md` §2.9 (a loop is three collections), §2.11 (MP3,
   stored untouched); `web/src/transfer.ts`.
-- **Do:** as step 1, reusing its shape.
+- **Do:** as stories did: the format in `export.md`, export, then import through one route that
+  writes the records and the file together, reusing the stories' shape.
 
-## 3 · Choosing the words for the stories and loops
+## 2 · Choosing the words for the stories and loops
 
 Three stories and three loops per starter, made to show the starter at its best, so their words are
 chosen by us and not drawn by the app. Everything else is the app's own: the words go in exactly as
@@ -57,16 +45,18 @@ a person's selection would.
   twenty where the languages allow, so they can be compared. Drafted by the agent, settled with the
   owner on a few languages they read (es, en, ru) before the rest are filled in the same way.
 
-## 4 · Making the stories and loops
+## 3 · Making the stories and loops
 
 Made by the app's own routes and jobs, unchanged, on the owner's server, where the providers and
 LexiBeat are, in an account of its own (not the owner's): the twenty installed into it headless by
 the agent with `install-bundle.ts` (an import spends nothing). A one-off script reads
 `showcase.yaml` and asks for each story and loop through the routes the dialogs call, with the words'
 ids in that account. Then the account is exported and `starter-bundle.ts` takes the stories and loops
-from the export.
+from the export and passes them to `bundleFiles` (`BundleContent.stories`). A `story.yaml` names its
+words by word-file path under the export's directory (the vocabulary's name as a slug), so the
+builder rewrites that directory to the starter's (`es/`).
 
-- **Read:** step 3's file; `docs/operations/deployment.md` "Installing the starter vocabularies";
+- **Read:** step 2's file; `docs/operations/deployment.md` "Installing the starter vocabularies";
   the routes in `stories.md` and `loops.md` §2.10 (a render is an operation).
 - **Hand to the owner:** the run (jobs for hours; `admin jobs` to watch it). Stories are measured on
   the first vocabulary before the rest are asked for.
@@ -74,7 +64,7 @@ from the export.
   Try again, never edited by hand. Three loops are ~13 MB and three stories ~7 MB a vocabulary, so a
   zip comes to ~150–180 MB.
 
-## 5 · The release
+## 4 · The release
 
 First the recordings of the other nineteen, in the owner's terminal (a few minutes a vocabulary,
 inside the free allowance; re-running carries on where it stopped):

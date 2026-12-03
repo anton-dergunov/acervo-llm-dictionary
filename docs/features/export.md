@@ -5,8 +5,9 @@ a zip back. Three needs, one mechanism: surviving a schema change without losing
 the vocabulary into Obsidian, and handing a vocabulary to someone else. All three want the words as
 files, in a representation that outlives the database that produced them. The code is
 `web/src/transfer.ts` (what a bundle is), `markdown.ts` (the Obsidian mirror), `bundleZip.ts` (the
-archive's bytes into text files, pictures and clips) and `importRun.ts` (an import against the
-server: the words, then each picture and clip through its route, and nothing else). `TransferPanel.tsx`
+archive's bytes into text files, pictures, clips and stories' media) and `importRun.ts` (an import
+against the server: the words, then each picture and clip through its route, then each story whole
+through its own, and nothing else). `TransferPanel.tsx`
 owns only the browser's file handling.
 
 **The starter vocabularies are bundles too** ([`starter-vocabularies.md`](starter-vocabularies.md)).
@@ -31,6 +32,7 @@ runs `importRun.ts`, so there is one writer of the layout and one import.
 | `<directory>/<name>.yaml` | one document per word — exactly what the YAML editor shows, with its ids stripped |
 | `audio/<directory>/<name>/clips.yaml` | the recordings, with who spoke each (on by default) |
 | `media/<directory>/<name>-<sense>.webp` | the pictures (off by default) |
+| `stories/<directory>/<title>/story.yaml` | a story made from these words, with its pictures (`part-1.webp`) and narration (`part-1-1.ogg`) beside it (on by default) |
 | `markdown/Spanish vocab - Food.md` | the Obsidian mirror, one note per vocabulary and topic |
 
 - **A vocabulary's directory is its shown name as a slug** (`spanish/`,
@@ -54,6 +56,15 @@ runs `importRun.ts`, so there is one writer of the layout and one import.
   either way. **Recordings are on**: a clip is a few kilobytes, and a voice listened to for a month is
   worth keeping. The bytes of either come from the device where it has them and from the server where
   it does not.
+- **Stories are on, though each is megabytes.** A story's text was written at temperature 1.0, so the
+  same story cannot be asked for twice: it is curation, like a word, and not regenerable, like a
+  picture. So a story travels whole — its text, each part's picture and each passage read aloud, one
+  file each as the reader plays them ([`stories.md`](stories.md)) — under a directory named after its
+  title, in its vocabulary's. `story.yaml` uses the records' own field names with no ids and no
+  server paths; a part names its picture and passages by file, and a story names its words by the
+  path of their word files (`spanish/picar.yaml`), which is how an import finds them again. A word
+  the bundle does not carry, deleted after the story was written, is `word: null`. A story never
+  written has nothing to carry and is left out; one partly drawn or read carries what it has.
 - **Left out on purpose**: study state (review history is not vocabulary, and is backed up with the
   Anki collection), loops (a rendering of words the bundle already carries, from a seed its record
   names — megabytes of it is not what a text archive is for), and photos (a word file drops `photoRef`
@@ -127,6 +138,19 @@ diffing, validation and atomicity every other save gets.
   ways of putting a word out of the way, and each is read as `aside`.
 - **A picture from a bundle is already a master**, so the server stores it byte for byte rather than
   encoding it again ([`../architecture/performance.md`](../architecture/performance.md)).
+- **Stories come last, after the words they were made from**, each found by its word file among the
+  words just added or the owner's own copy of one skipped as already held. `POST /stories/import`
+  writes a story **whole**: every picture and passage, then the story, its parts and its words in one
+  merge, and the files removed again if that merge fails (`services/story_import.py`). Half a story
+  would read as one that failed to draw, and Try again would then spend money finishing it. The
+  files ride in the JSON as base64, for the reason a picture is a raw body: one route does not
+  justify multipart. Like every import it queues no job.
+- **A story the vocabulary already holds** — the same title, told in the same words — **is skipped**,
+  so a bundle imported twice adds its stories once. Its narration is always put back, whatever
+  *Restore pronunciations* says: that switch is for word clips, recorded again for a few kilobytes
+  each, and a story is read in one voice across parts. A part whose passages no longer join back to
+  its text — the file was edited — arrives without narration, as a stale clip is left out; a part
+  whose picture is missing arrives undrawn.
 
 **Import is what carries the owner's words across a rebuilt database**: export, rebuild, import.
 

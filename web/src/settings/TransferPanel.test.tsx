@@ -29,7 +29,7 @@ function fileOf(bytes: Uint8Array, name: string): File {
 
 function bundleFile(name = "acervo-all-2026-09-01.zip"): File {
   const archive: Record<string, Uint8Array> = {};
-  exportBundle(testGraph(), { vocabularyId: "all", markdown: false, images: false, pronunciations: false }, AT)
+  exportBundle(testGraph(), { vocabularyId: "all", markdown: false, images: false, pronunciations: false, stories: false }, AT)
     .forEach((file) => { archive[file.path] = strToU8(file.text); });
   return fileOf(zipSync(archive), name);
 }
@@ -37,9 +37,18 @@ function bundleFile(name = "acervo-all-2026-09-01.zip"): File {
 /** The same bundle with a picture beside a word file, the way an export with pictures writes it. */
 function bundleWithPicture(): File {
   const archive: Record<string, Uint8Array> = {};
-  exportBundle(testGraph(), { vocabularyId: "all", markdown: false, images: false, pronunciations: false }, AT)
+  exportBundle(testGraph(), { vocabularyId: "all", markdown: false, images: false, pronunciations: false, stories: false }, AT)
     .forEach((file) => { archive[file.path] = strToU8(file.text); });
   archive["media/spanish/picar-1.webp"] = new Uint8Array([1, 2, 3]);
+  return fileOf(zipSync(archive), "acervo-all-2026-09-01.zip");
+}
+
+/** The same bundle with its story, the way an export with stories writes it, and the story's picture. */
+function bundleWithStory(): File {
+  const archive: Record<string, Uint8Array> = {};
+  exportBundle(testGraph(), { vocabularyId: "all", markdown: false, images: false, pronunciations: false, stories: true }, AT)
+    .forEach((file) => { archive[file.path] = strToU8(file.text); });
+  archive["stories/spanish/la-balsa-que-picaba/part-1.webp"] = new Uint8Array([1, 2, 3]);
   return fileOf(zipSync(archive), "acervo-all-2026-09-01.zip");
 }
 
@@ -62,6 +71,13 @@ describe("the export panel", () => {
     expect(options.map((option) => option.textContent)).toEqual([
       "All vocabularies", "Spanish · 3 entries", "English · 1 entry"
     ]);
+  });
+
+  it("carries the stories by default, saying how many and how large", () => {
+    render(<ExportPanel snapshot={snapshotOf()} />);
+    const stories = screen.getByRole("switch", { name: "Include stories" });
+    expect(stories).toBeChecked();
+    expect(screen.getByText("1 story, about 3 MB, read from the server")).toBeInTheDocument();
   });
 
   it("writes a file named after what is in it", async () => {
@@ -127,6 +143,23 @@ describe("the import panel", () => {
     expect(attach).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/1 pictures put back/)).toBeInTheDocument();
     expect(pull).toHaveBeenCalled();
+  });
+
+  it("puts a story back whole, after its words, and says so", async () => {
+    const put = vi.spyOn(backendSession, "importStory").mockResolvedValue({} as never);
+    vi.spyOn(syncEngine, "syncNow").mockResolvedValue(syncEngine.getStatus());
+
+    render(<ImportPanel onChanged={() => {}} />);
+    await choose(bundleWithStory());
+    expect(screen.getByText("4 entries, 2 topics, 2 vocabularies, 1 story")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
+
+    expect(await screen.findByText("Import finished")).toBeInTheDocument();
+    expect(put).toHaveBeenCalledTimes(1);
+    const [, story] = put.mock.calls[0];
+    expect(story.title).toBe("La balsa que picaba");
+    expect(story.parts[0].picture).toEqual(new Uint8Array([1, 2, 3]));
+    expect(screen.getByText(/1 story added/)).toBeInTheDocument();
   });
 
   it("does not pull when the bundle carried no pictures", async () => {

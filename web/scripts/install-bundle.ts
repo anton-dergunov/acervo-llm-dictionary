@@ -147,7 +147,7 @@ async function main(): Promise<number> {
     let shown = 0;
     const report = await importThroughServer({
       repository, pull, plan, targets,
-      pictures: archive.pictures, recordings: archive.recordings, restoreClips: true,
+      pictures: archive.pictures, recordings: archive.recordings, storyMedia: archive.storyMedia, restoreClips: true,
       onProgress: (done, total) => {
         if (done - shown >= 100 || done === total) {
           shown = done;
@@ -158,7 +158,7 @@ async function main(): Promise<number> {
     process.stdout.write("\n");
     const seconds = Math.round((Date.now() - started) / 1000);
     console.log(`${basename(zip)}: ${report.added} words added, ${report.skipped.length} already held, `
-      + `${report.picturesRestored} pictures, ${report.pronunciationsRestored} recordings, `
+      + `${report.picturesRestored} pictures, ${report.pronunciationsRestored} recordings, ${report.storiesAdded} stories, `
       + `${report.failed.length} failed, ${seconds} s${report.aborted ? " — stopped early" : ""}`);
     report.failed.slice(0, 10).forEach((problem) => console.error(`  ${problem.path}: ${problem.message}`));
     if (report.failed.length || report.aborted) failures += 1;
