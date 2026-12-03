@@ -9,6 +9,7 @@ import { fakeRemote } from "../testRemote";
 import { syncEngine } from "../sync";
 import { exportBundle } from "../transfer";
 import { ExportPanel, ImportPanel } from "./TransferPanel";
+import catalogue from "../../../vocabularies/catalogue.json";
 
 const AT = "2026-09-01T12:00:00.000Z";
 
@@ -162,6 +163,32 @@ describe("the import panel", () => {
     const skipped = within(screen.getByText("Already in your vocabulary").parentElement!);
     expect(skipped.getByText("picar")).toBeInTheDocument();
     expect(repository.snapshot().lexemes.filter((lexeme) => !lexeme.deleted)).toHaveLength(4);
+  });
+
+  it("lists every starter, each a link to its zip, to someone who keeps no vocabulary", () => {
+    render(<ImportPanel onChanged={() => {}} />);
+    const list = within(screen.getByRole("region", { name: "Starter vocabularies" }));
+    const links = list.getAllByRole("link");
+    expect(links).toHaveLength(catalogue.starters.length);
+    expect(links[0]).toHaveAttribute("href",
+      `${catalogue.repository}/releases/download/${catalogue.tag}/${catalogue.starters[0].file}`);
+    expect(list.queryByRole("button", { name: /More languages/ })).toBeNull();
+  });
+
+  it("puts the starters of the languages kept first and the rest behind More languages", async () => {
+    render(<ImportPanel onChanged={() => {}} />);
+    await choose(bundleFile());
+    expect(screen.queryByRole("region", { name: "Starter vocabularies" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Import another file" }));
+
+    // The bundle keeps Spanish, then English, neither naming a variety.
+    const list = within(screen.getByRole("region", { name: "Starter vocabularies" }));
+    expect(list.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      expect.stringContaining("Spanish (Mexico)"), expect.stringContaining("Spanish (Spain)"), expect.stringContaining("English (US)")
+    ]);
+    fireEvent.click(list.getByRole("button", { name: /More languages/ }));
+    expect(list.getAllByRole("link")).toHaveLength(catalogue.starters.length);
   });
 
   it("refuses a file that is not an export, and says so", async () => {

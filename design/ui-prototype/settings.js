@@ -34,6 +34,7 @@ const ICON = {
   down: svg('<path d="M6 9l6 6 6-6"/>'),
   alert: svg('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/>'),
   check: svg('<path d="M6 12.5l4 4 8-8.5"/>'),
+  download: svg('<path d="M12 4v10.5"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>'),
   play: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>`
 };
 
@@ -92,6 +93,10 @@ const options = (title, label, rows) => `<section class="pref-group">
 </section>`;
 const nameField = (value, clash = false) => `<label class="pref-field"><span>Name</span>
   <input class="pref-input${clash ? " clash" : ""}" value="${esc(value)}" ${clash ? 'aria-invalid="true"' : ""}></label>`;
+/* A file to download from elsewhere: the row is a link, so the browser fetches it, not the app. */
+const download = (label, hint, value) => `<a class="pref-row" href="#" target="_blank" rel="noopener">${text(label, hint)}<span class="pref-value">${esc(value)}</span><span class="chev">${ICON.download}</span></a>`;
+/* A row that opens more rows in place under it. */
+const more = (label, value, open) => `<button class="pref-row pref-more" aria-expanded="${open}">${text(label)}<span class="pref-value">${esc(value)}</span><span class="chev">${open ? ICON.up : ICON.down}</span></button>`;
 const notice = (message) => `<div class="pref-notice" role="status">${ICON.alert}<span>${message}</span></div>`;
 const skeletonRow = () => `<div class="pref-row"><span class="pref-text"><span class="pref-skel"></span><span class="pref-skel"></span></span></div>`;
 const reorder = (label, hint, on, badge = "") => `<div class="pref-row">
@@ -160,6 +165,43 @@ function chart() {
 }
 
 /* ── the pages ── */
+/* The starter vocabularies, as the catalogue lists them: flag, name, defined in, words, MB. */
+const STARTERS = [
+  ["🇲🇽", "Spanish (Mexico) · Everyday words", "English", 510, 124],
+  ["🇺🇸", "English (US) · Everyday words", "Spanish", 511, 125],
+  ["🇷🇺", "Russian · Everyday words", "English", 508, 126],
+  ["🇪🇸", "Spanish (Spain) · Everyday words", "English", 508, 125],
+  ["🇩🇪", "German · Everyday words", "English", 507, 126],
+  ["🇨🇳", "Chinese (Mandarin) · Everyday words", "English", 520, 128],
+  ["🇫🇷", "French · Everyday words", "English", 501, 125],
+  ["🇮🇹", "Italian · Everyday words", "English", 509, 127],
+  ["🇧🇷", "Portuguese (Brazil) · Everyday words", "English", 512, 130],
+  ["🇯🇵", "Japanese · Everyday words", "English", 517, 130],
+  ["🇰🇷", "Korean · Everyday words", "English", 510, 127],
+  ["🌍", "Arabic · Everyday words", "English", 507, 125],
+  ["🇮🇳", "Hindi · Everyday words", "English", 499, 124],
+  ["🇹🇷", "Turkish · Everyday words", "English", 512, 125],
+  ["🇻🇳", "Vietnamese · Everyday words", "English", 511, 128],
+  ["🇮🇩", "Indonesian · Everyday words", "English", 502, 125],
+  ["🇵🇱", "Polish · Everyday words", "English", 510, 124],
+  ["🇳🇱", "Dutch · Everyday words", "English", 506, 126],
+  ["🇬🇷", "Greek · Everyday words", "English", 503, 126],
+  ["🇹🇭", "Thai · Everyday words", "English", 514, 126]
+];
+/* The owner keeps Spanish (Argentina) and Chinese: those languages' starters lead, Mexico before Spain
+   as the catalogue has them, since neither is Argentina; the rest wait under More languages. */
+let startersOpen = params.get("starters") === "open";
+const starters = () => {
+  const entry = ([flag, name, defined, words, mb]) => download(`${flag} ${name}`, `Defined in ${defined} · ${words} words`, `${mb} MB`);
+  const yours = [0, 3, 5].map((at) => STARTERS[at]);
+  const others = STARTERS.filter((one) => !yours.includes(one));
+  return group("Starter vocabularies", [
+    ...yours.map(entry),
+    more("More languages", String(others.length), startersOpen),
+    ...(startersOpen ? others.map(entry) : [])
+  ], "About 500 everyday words each, with pictures. Download one, then choose it above.");
+};
+
 const PAGES = {
   general: () => [
     `<section class="pref-group"><div class="pref-card"><div class="pref-row">
@@ -361,6 +403,7 @@ Never use the word "literally" in a gloss.</textarea>
       action("Export…")
     ]),
     group("Import", [action("Choose a file…")], "Each vocabulary in the file comes in as a new one, or joins one of yours. Words you already have are left as they are."),
+    starters(),
     group("", [action("Delete all words…", "danger")])
   ],
 
@@ -774,6 +817,8 @@ function render() {
     const go = root.querySelector("[data-import]");
     if (go) go.disabled = Boolean(card.querySelector(".pref-option.on .pref-input.clash"));
   });
+  root.querySelectorAll(".pref-more").forEach((b) => b.onclick = () => { startersOpen = !startersOpen; render(); });
+  root.querySelectorAll("a.pref-row").forEach((a) => a.onclick = (event) => event.preventDefault());
   root.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
     b.parentElement.querySelectorAll("button").forEach((o) => { o.classList.toggle("on", o === b); o.setAttribute("aria-checked", o === b); });
   });

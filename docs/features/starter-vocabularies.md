@@ -13,8 +13,8 @@ is still to do is
 bundle ([`export.md`](export.md)) with no format of its own, it comes in through the one import, and
 there is no kind of vocabulary that marks it ([`../architecture/data-model.md`](../architecture/data-model.md)).
 Only its name tells it apart: `<Language (Variety)> · Everyday words`, a vocabulary beside the owner's
-own words of that language. It is installed from Settings ▸ Data ▸ Import, or several at once from the
-laptop with the same import run headless
+own words of that language. It is installed from Settings ▸ Data ▸ Import, which lists the twenty
+("Reaching them from the app"), or several at once from the laptop with the same import run headless
 ([`../operations/deployment.md`](../operations/deployment.md), "Installing the starter vocabularies").
 The import queues nothing and spends nothing.
 
@@ -178,6 +178,22 @@ and publish it. It is kept apart from the builder's record in `data/starter/`.
 - **Placement is by bundle path**: `media/<lang>/<slug>-<n>.webp` is the nth sense of
   `<lang>/<slug>.yaml`, as for any exported picture, so nothing is matched again after import.
   `placement.json` says which shared picture each path takes.
+
+## Reaching them from the app
+
+**Settings ▸ Data ▸ Import lists the starters, each a link to its zip on the release.** The person taps
+one, the browser downloads it, and they choose it with the same panel's picker: the one import, with no
+route of its own. The app never downloads a zip itself, because github.com answers an asset with a
+redirect that carries no CORS header, so a script cannot follow it, while a link can. The list is
+`catalogue.json` compiled into the web build (`web/src/starters.ts`), so showing it makes no network
+call and a new release reaches the app with the next build; the README's table builds its links with
+the same function.
+
+**The starters of the languages you keep come first**, in your vocabularies' order, and within a
+language the one of your vocabulary's variety, so someone learning Mexican Spanish sees Mexico before
+Spain. The rest wait under *More languages*. Someone who keeps no vocabulary yet sees all twenty. Each
+row says which language it is defined in, since one is not English (English (US) is defined in
+Spanish), and its size, since every one is over 100 MB.
 
 ## What they cost
 

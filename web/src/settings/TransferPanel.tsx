@@ -11,18 +11,20 @@
 import { useMemo, useRef, useState } from "react";
 import { strToU8, zipSync } from "fflate";
 import { bundleArchive, type BundleArchive } from "../bundleZip";
-import { flagFor, presentationOf } from "../languages";
+import { flagFor, languageOf, presentationOf } from "../languages";
 import { repository, type ReplicaSnapshot } from "../repository";
 import { syncEngine } from "../sync";
-import { vocabularyOptions } from "../selectors";
+import { vocabularies, vocabularyOptions } from "../selectors";
 import { bytesFor } from "../media";
 import { clipBytes } from "../pronunciation";
 import { importThroughServer } from "../importRun";
+import { starterUrl, startersFor, type Starter, type StarterCatalogue } from "../starters";
+import catalogue from "../../../vocabularies/catalogue.json";
 import {
   bundledName, bundleName, defaultTargets, exportBundle, intoChoices, picturesIn, pronunciationsIn, readBundle,
   targetProblems, type BundlePlan, type BundleVocabulary, type ImportReport, type ImportTarget
 } from "../transfer";
-import { Action, Group, Notice, Option, OptionField, Options, Row, Select, Toggle } from "./kit";
+import { Action, Download, Group, More, Notice, Option, OptionField, Options, Row, Select, Toggle } from "./kit";
 
 function save(name: string, bytes: Uint8Array): void {
   const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: "application/zip" }));
@@ -267,6 +269,7 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
       <Action onClick={reset}>Import another file</Action>
     </>}
   </Group>
+  {stage.at === "idle" && <StarterList snapshot={snapshot} />}
   {stage.at === "chosen" && <>
     {stage.plan.vocabularies.map((entry) => <TargetChoice
       key={entry.directory} entry={entry} target={stage.targets.get(entry.directory)!}
@@ -282,6 +285,31 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
     </div>
   </>}
   </>;
+}
+
+const STARTERS: StarterCatalogue = catalogue;
+
+/**
+ * The starter vocabularies, each a link to its zip on the release, which the person then chooses
+ * above: those of the languages they keep first, the rest behind More languages, open when they keep
+ * none (`docs/features/starter-vocabularies.md`, "Reaching them from the app").
+ */
+function StarterList({ snapshot }: { snapshot: ReplicaSnapshot }) {
+  const { yours, others } = useMemo(() => startersFor(STARTERS.starters, vocabularies(snapshot)), [snapshot]);
+  const [open, setOpen] = useState(yours.length === 0);
+  const row = (starter: Starter) => <Download
+    key={starter.id} label={`${starter.flag} ${starter.displayName}`}
+    hint={`Defined in ${languageOf(starter.definitionLang).name} · ${starter.words} words`}
+    value={`${Math.round(starter.bytes / 1e6)} MB`}
+    href={starterUrl(STARTERS.repository, STARTERS.tag, starter.file)}
+  />;
+  return <Group title="Starter vocabularies" foot="About 500 everyday words each, with pictures. Download one, then choose it above.">
+    {yours.map(row)}
+    {yours.length > 0 && others.length > 0 && <More
+      label="More languages" value={String(others.length)} open={open} onToggle={() => setOpen(!open)}
+    />}
+    {open && others.map(row)}
+  </Group>;
 }
 
 /** The skipped words, a vocabulary's together, in the order the vocabularies first appear. */

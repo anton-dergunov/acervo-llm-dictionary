@@ -10,7 +10,7 @@
  */
 
 import { createContext, useContext, type ReactNode } from "react";
-import { AlertIcon, CheckIcon, ChevronIcon, DownIcon, ForwardIcon, PauseIcon, PlayIcon } from "../icons";
+import { AlertIcon, CheckIcon, ChevronIcon, DownIcon, DownloadIcon, ForwardIcon, PauseIcon, PlayIcon } from "../icons";
 
 export function Group({ title, count, foot, aligned = false, children }: {
   title?: string;
@@ -222,6 +222,34 @@ export function Link({ label, hint, value, mark, before, mono = false, onOpen }:
     <button type="button" className="pref-open" onClick={onOpen}>{inside}</button>
   </div>;
   return <button type="button" className="pref-row" onClick={onOpen}>{inside}</button>;
+}
+
+/** A file to download from elsewhere. The row is a link, so the browser fetches it, not the app. */
+export function Download({ label, hint, value, href }: {
+  label: string;
+  hint?: ReactNode;
+  value?: ReactNode;
+  href: string;
+}) {
+  return <a className="pref-row" href={href} target="_blank" rel="noopener">
+    <Text label={label} hint={hint} />
+    {value !== undefined && <Value>{value}</Value>}
+    <span className="chev"><DownloadIcon /></span>
+  </a>;
+}
+
+/** A row that opens more rows in place under it, with how many as its value. */
+export function More({ label, value, open, onToggle }: {
+  label: string;
+  value?: ReactNode;
+  open: boolean;
+  onToggle(): void;
+}) {
+  return <button type="button" className="pref-row pref-more" aria-expanded={open} onClick={onToggle}>
+    <Text label={label} />
+    {value !== undefined && <Value>{value}</Value>}
+    <span className="chev">{open ? <ChevronIcon /> : <DownIcon />}</span>
+  </button>;
 }
 
 /** A whole-row button: an action in the accent, or in the warning colour when it destroys. */

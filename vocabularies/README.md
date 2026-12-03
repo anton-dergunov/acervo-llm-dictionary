@@ -48,8 +48,9 @@ pl-PL 8, nl-NL 4, el-GR 5, th-TH 8.
 
 ## Installing one
 
-1. Download its zip from the table above.
-2. In Acervo, open **Settings ▸ Data ▸ Import**, choose the zip, and confirm.
+1. In Acervo, open **Settings ▸ Data ▸ Import**. The starters are listed under the file picker, those
+   of the languages you keep first. Tap one to download its zip (or download it from the table above).
+2. Choose the zip in the same panel, and confirm.
 
 The words, their topics and their pictures arrive in a few minutes, as a vocabulary of their own beside
 any you already keep of that language. To add them to one of yours instead, choose it before confirming;

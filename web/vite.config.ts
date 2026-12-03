@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { searchForWorkspaceRoot } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
@@ -55,6 +56,8 @@ export default defineConfig({
     __APP_BUILD__: JSON.stringify(appBuild)
   },
   base: "./",
+  // The starter list is `vocabularies/catalogue.json`, outside this package: the dev server may serve it.
+  server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), fileURLToPath(new URL("../vocabularies", import.meta.url))] } },
   experimental: {
     renderBuiltUrl(filename, { hostType }) {
       return hostType === "js" ? `./${filename}` : { relative: true };

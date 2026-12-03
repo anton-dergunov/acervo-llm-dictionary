@@ -99,6 +99,9 @@ diffing, validation and atomicity every other save gets.
 > it: a restored picture is an ordinary drawn one. Drawing any of the others is the per-sense Draw,
 > which says the sense is set to have no picture and turns that off.
 
+- **Before a file is chosen, the panel lists the starter vocabularies**, each a link to download
+  ([`starter-vocabularies.md`](starter-vocabularies.md), "Reaching them from the app"); a downloaded
+  one is chosen here like any bundle.
 - **The owner chooses, per vocabulary in the bundle, where it goes**: *Add as a new vocabulary*, under
   the name typed inside that option — the bundle's own to begin with — last in the owner's order; or
   *Add to* one of their vocabularies of the same language, which keeps its own name and drops the

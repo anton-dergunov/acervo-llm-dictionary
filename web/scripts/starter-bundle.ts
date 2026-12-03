@@ -28,6 +28,7 @@ import { zipSync, type Zippable } from "fflate";
 import { parse } from "yaml";
 import type { VocabularyInput, TopicInput } from "../src/domain";
 import { automaticFlag, languageOf } from "../src/languages";
+import { starterUrl } from "../src/starters";
 import { bundleFiles, namedWords, picturePath, readBundle, type BundleFile } from "../src/transfer";
 import type { ArticleDraft, ImagePromptDraft } from "../src/yaml";
 
@@ -284,7 +285,7 @@ function writeTable(starters: Starter[], release: string | null): void {
   if (begin < 0 || end < begin) throw new Error(`vocabularies/README.md has no ${TABLE_BEGIN} … ${TABLE_END} block`);
   const rows = starters.map((starter) => {
     const size = `${Math.round(starter.bytes / 1e6)} MB`;
-    const download = release ? `[${size}](${REPOSITORY}/releases/download/${release}/${starter.file})` : `${size}, not published yet`;
+    const download = release ? `[${size}](${starterUrl(REPOSITORY, release, starter.file)})` : `${size}, not published yet`;
     return `| ${starter.flag} ${starter.displayName} | ${languageOf(starter.definitionLang).name} | ${starter.words} | `
       + `${starter.pictured} | [words](${starter.id}/) | ${download} |`;
   });

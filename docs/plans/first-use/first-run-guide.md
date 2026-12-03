@@ -11,7 +11,8 @@ guide would take a new user through the three things that make it work:
 1. **A vocabulary**: the language they are learning and the languages to translate into.
 2. **Words to start with**: a starter vocabulary for the language chosen, downloaded from the list in
    Settings ▸ Data ▸ Import and imported there, or none
-   ([`starter-vocabularies.md`](starter-vocabularies.md), step 1).
+   ([`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md), "Reaching them
+   from the app").
 3. **Providers**, with exactly two choices:
    - **Google Cloud does everything.** One account, a credentials file, a small bill. The guide asks
      for the file and the project and adds Google Cloud with its usual models. That set already

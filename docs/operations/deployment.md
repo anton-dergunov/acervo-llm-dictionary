@@ -455,8 +455,8 @@ call it.
 ### Installing the starter vocabularies
 
 A starter is an ordinary vocabulary, installed into your own account beside your words: Settings ▸ Data
-▸ Import, choose a zip from `vocabularies/out/` or the release (`vocabularies/README.md`), and leave it
-as a new vocabulary. Several at once, from the laptop, with the app's own import:
+▸ Import lists the released starters, each a link that downloads its zip; choose the downloaded zip in
+the same panel (or one from `vocabularies/out/`) and leave it as a new vocabulary. Several at once, from the laptop, with the app's own import:
 
 ```bash
 cd web
