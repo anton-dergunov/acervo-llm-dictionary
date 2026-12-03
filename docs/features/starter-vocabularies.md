@@ -37,7 +37,9 @@ keyed by them.
 
 **The target language is the master.** A vocabulary "Spanish for English speakers" is made once, in
 Spanish. The same vocabulary for another support language is a translation of its definitions, glosses
-and notes: the same words and senses, with no new compose. Recordings belong to the target language
+and notes: the same words and senses, with no new compose. The translation sees the target word and
+its sense, never the English alone: *conocer* glossed *know* would become Russian знать, which is
+wrong. Recordings belong to the target language
 only, and anything in the support language is spoken on demand. Loops are the exception: a loop is
 audio, so it would ship rendered.
 
@@ -170,6 +172,9 @@ and publish it. It is kept apart from the builder's record in `data/starter/`.
   vocabulary); there is no preview release.
 - **Licence: CC BY-SA 4.0** for the text and the pictures. Wiktionary's transcriptions are folded in,
   and share-alike covers them; Google claims nothing of what Gemini makes.
+- **A rebuilt starter installs only under another name.** An import leaves a word already held as it
+  is, and a vocabulary's words cannot be deleted together, so a person with a starter installed keeps
+  their copy when a new release comes out.
 - **Placement is by bundle path**: `media/<lang>/<slug>-<n>.webp` is the nth sense of
   `<lang>/<slug>.yaml`, as for any exported picture, so nothing is matched again after import.
   `placement.json` says which shared picture each path takes.
