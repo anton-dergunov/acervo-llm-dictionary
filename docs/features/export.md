@@ -5,9 +5,9 @@ a zip back. Three needs, one mechanism: surviving a schema change without losing
 the vocabulary into Obsidian, and handing a vocabulary to someone else. All three want the words as
 files, in a representation that outlives the database that produced them. The code is
 `web/src/transfer.ts` (what a bundle is), `markdown.ts` (the Obsidian mirror), `bundleZip.ts` (the
-archive's bytes into text files, pictures, clips and stories' media) and `importRun.ts` (an import
-against the server: the words, then each picture and clip through its route, then each story whole
-through its own, and nothing else). `TransferPanel.tsx`
+archive's bytes into text files, pictures, clips, stories' media and loops' tracks) and `importRun.ts`
+(an import against the server: the words, then each picture and clip through its route, then each
+story and each loop whole through its own, and nothing else). `TransferPanel.tsx`
 owns only the browser's file handling.
 
 **The starter vocabularies are bundles too** ([`starter-vocabularies.md`](starter-vocabularies.md)).
@@ -33,6 +33,7 @@ runs `importRun.ts`, so there is one writer of the layout and one import.
 | `audio/<directory>/<name>/clips.yaml` | the recordings, with who spoke each (on by default) |
 | `media/<directory>/<name>-<sense>.webp` | the pictures (off by default) |
 | `stories/<directory>/<title>/story.yaml` | a story made from these words, with its pictures (`part-1.webp`) and narration (`part-1-1.ogg`) beside it (on by default) |
+| `loops/<directory>/<words>.yaml` | a loop made from these words, with its track (`<words>.mp3`) beside it (on by default) |
 | `markdown/Spanish vocab - Food.md` | the Obsidian mirror, one note per vocabulary and topic |
 
 - **A vocabulary's directory is its shown name as a slug** (`spanish/`,
@@ -65,10 +66,21 @@ runs `importRun.ts`, so there is one writer of the layout and one import.
   path of their word files (`spanish/picar.yaml`), which is how an import finds them again. A word
   the bundle does not carry, deleted after the story was written, is `word: null`. A story never
   written has nothing to carry and is left out; one partly drawn or read carries what it has.
+- **Loops are on too**, at four or five megabytes each. A render took minutes and the owner's voice
+  allowance, a radio lesson's or a story's lines were written once by a model, and a bundle must
+  play on a server that has no loop generator or none of its samples — the starters are installed on
+  such servers. So a loop travels as its records and **its track, exactly as rendered**, never
+  rendered again: `<words>.yaml` beside `<words>.mp3`, named after its first three words as its title
+  is ([`loops.md`](loops.md) §2.9). The file uses the records' own field names with no ids and no
+  server paths; an item names its word by its word file, as a story does, and a line names its word
+  by the item's place in the list. It also carries **what the writer wrote** (`script`), which the
+  server keeps for New music and no device holds, so an export reads it from the server first
+  (`GET /loops/{id}/script`); New music on an imported loop then says the same lines and asks no
+  writer. A loop never rendered has nothing to carry and is left out, and so is one whose script or
+  track could not be read.
 - **Left out on purpose**: study state (review history is not vocabulary, and is backed up with the
-  Anki collection), loops (a rendering of words the bundle already carries, from a seed its record
-  names — megabytes of it is not what a text archive is for), and photos (a word file drops `photoRef`
-  and `photoRegion`, and the panel says so).
+  Anki collection), kept music (a favourite is the owner's taste, not part of a loop), and photos (a
+  word file drops `photoRef` and `photoRegion`, and the panel says so).
 
 **Export is built from the replica**, so it works offline like every other read.
 
@@ -151,6 +163,14 @@ diffing, validation and atomicity every other save gets.
   each, and a story is read in one voice across parts. A part whose passages no longer join back to
   its text — the file was edited — arrives without narration, as a stale clip is left out; a part
   whose picture is missing arrives undrawn.
+- **Loops come after the stories**, their words found the same way. `POST /loops/import` writes a
+  loop **whole** — the track, then the loop, its words and its lines in one merge, the track removed
+  again if that merge fails, then its script (`services/loop_import.py`) — and calls neither the
+  generator nor a model, so it needs no generator. The track is stored byte for byte under the name a
+  render gives it ([`loops.md`](loops.md) §2.11). **A loop the vocabulary already holds** — the same
+  format and music saying the same words in order — is skipped. Unlike a story's, every word of a loop
+  must arrive: its lines belong to its words and the track says them all, so a loop missing one is
+  left out, naming the word.
 
 **Import is what carries the owner's words across a rebuilt database**: export, rebuild, import.
 

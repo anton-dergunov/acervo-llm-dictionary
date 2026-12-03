@@ -10,13 +10,13 @@ import { fakeRemote } from "./testRemote";
 import {
   BUNDLE_FORMAT, bundleName, defaultTargets, exportBundle, filed, IMPORT_RUNNING, importBundle, intoChoices, MANIFEST_FILE, picturesIn,
   pronunciationsIn, readBundle, remintIds, spokenFields, targetProblems, slugFor, TOPICS_FILE, wordClips, VOCABULARIES_FILE, type BundleFile, type BundlePlan,
-  storiesIn, type ExportOptions, type ImportTarget, type StoryUpload
+  loopsIn, storiesIn, type ExportOptions, type ImportTarget, type LoopUpload, type StoryUpload
 } from "./transfer";
 import { imagePromptId } from "./ids";
 import { draftFor, parseArticle } from "./yaml";
 
 const AT = "2026-09-01T12:00:00.000Z";
-const everything: ExportOptions = { vocabularyId: "all", markdown: true, images: false, pronunciations: false, stories: false };
+const everything: ExportOptions = { vocabularyId: "all", markdown: true, images: false, pronunciations: false, stories: false, loops: false };
 
 const bundle = (graph = testGraph(), options: ExportOptions = everything) => exportBundle(graph, options, AT);
 const at = (files: BundleFile[], path: string) => files.find((file) => file.path === path)!;
@@ -85,7 +85,7 @@ describe("exporting a bundle", () => {
       schemaVersion: SCHEMA_VERSION,
       exportedAt: AT,
       languages: ["es", "en"],
-      counts: { vocabularies: 2, topics: 2, lexemes: 4, stories: 0 }
+      counts: { vocabularies: 2, topics: 2, lexemes: 4, stories: 0, loops: 0 }
     });
     const text = bundle().map((file) => file.text).join("\n");
     expect(text).not.toContain(TEST_OWNER);
@@ -123,7 +123,7 @@ describe("exporting a bundle", () => {
     // back is the route that attaches one by hand — this module names the pictures and takes a
     // callback, because it holds no transport and should not grow one.
     expect(bundle().map((file) => file.path).some((path) => path.startsWith("media/"))).toBe(false);
-    expect(picturesIn(testGraph(), { vocabularyId: SPANISH, markdown: false, images: true, pronunciations: false, stories: false })).toEqual([
+    expect(picturesIn(testGraph(), { vocabularyId: SPANISH, markdown: false, images: true, pronunciations: false, stories: false, loops: false })).toEqual([
       { path: "media/spanish/picar-1.webp", reference: "images/lexemepicar0001/imagepicar00010.webp" }
     ]);
   });
@@ -162,15 +162,15 @@ describe("exporting a bundle", () => {
   });
 
   it("exports one vocabulary on its own, for handing to someone else", () => {
-    const paths = bundle(testGraph(), { vocabularyId: SPANISH, markdown: true, images: false, pronunciations: false, stories: false }).map((file) => file.path);
+    const paths = bundle(testGraph(), { vocabularyId: SPANISH, markdown: true, images: false, pronunciations: false, stories: false, loops: false }).map((file) => file.path);
     expect(paths).toContain("spanish/picar.yaml");
     expect(paths.some((path) => path.startsWith("english/"))).toBe(false);
-    expect(parse(at(bundle(testGraph(), { vocabularyId: SPANISH, markdown: true, images: false, pronunciations: false, stories: false }), VOCABULARIES_FILE).text))
+    expect(parse(at(bundle(testGraph(), { vocabularyId: SPANISH, markdown: true, images: false, pronunciations: false, stories: false, loops: false }), VOCABULARIES_FILE).text))
       .toHaveLength(1);
   });
 
   it("omits the markdown when it is not wanted", () => {
-    const paths = bundle(testGraph(), { vocabularyId: "all", markdown: false, images: false, pronunciations: false, stories: false }).map((file) => file.path);
+    const paths = bundle(testGraph(), { vocabularyId: "all", markdown: false, images: false, pronunciations: false, stories: false, loops: false }).map((file) => file.path);
     expect(paths.some((path) => path.startsWith("markdown/"))).toBe(false);
   });
 
@@ -900,7 +900,7 @@ describe("re-minting ids", () => {
 });
 
 describe("the pronunciations a bundle carries", () => {
-  const withClips: ExportOptions = { vocabularyId: "all", markdown: false, images: false, pronunciations: true, stories: false };
+  const withClips: ExportOptions = { vocabularyId: "all", markdown: false, images: false, pronunciations: true, stories: false, loops: false };
 
   it("names each clip after what it reads, beside its word file", () => {
     const { files, clips } = pronunciationsIn(testGraph(), withClips);
@@ -912,7 +912,7 @@ describe("the pronunciations a bundle carries", () => {
       providerId: "google-tts", modelId: "wavenet", voice: "es-ES-Wavenet-F"
     });
     // Off, and neither the manifest nor the clips are in the bundle at all.
-    expect(bundle(testGraph(), { ...withClips, pronunciations: false, stories: false }).some((file) => file.path.startsWith("audio/"))).toBe(false);
+    expect(bundle(testGraph(), { ...withClips, pronunciations: false, stories: false, loops: false }).some((file) => file.path.startsWith("audio/"))).toBe(false);
     expect(bundle(testGraph(), withClips).some((file) => file.path === "audio/spanish/picar/clips.yaml")).toBe(true);
   });
 
@@ -1128,5 +1128,112 @@ describe("stories in a bundle", () => {
       undefined, undefined, undefined, null, null, stories);
     expect(report).toMatchObject({ storiesAdded: 0, aborted: false, added: 4 });
     expect(report.failed).toEqual([{ path: `${STORY}/story.yaml`, message: "That story could not be read." }]);
+  });
+});
+
+describe("loops in a bundle", () => {
+  /* A loop travels as two files beside the words it says: its `.yaml` and the track it describes,
+     stored as rendered. An import hands it to the server whole, its words found by their files. */
+
+  const withLoops: ExportOptions = { ...everything, markdown: false, loops: true };
+  const LOOP = "loops/spanish/picar-la-balsa";
+  const SCRIPT = { lines: ["Hoy, dos palabras."] };
+  const scripts = new Map([["loopmorning0001", SCRIPT], ["loopqueued00001", null]]);
+  const exported = (graph = testGraph(), written: Map<string, Record<string, unknown> | null> = scripts) =>
+    exportBundle(graph, withLoops, AT, written);
+  const loopFile = (files: BundleFile[]) => parse(at(files, `${LOOP}.yaml`).text) as Record<string, any>;
+  const sending = (refuse = false) => {
+    const sent: LoopUpload[] = [];
+    return { sent, loops: { media: new Map([[`${LOOP}.mp3`, new Uint8Array([0x49, 0x44, 0x33])]]), restore: async (loop: LoopUpload) => {
+      if (refuse) throw new Error("That loop's track is not an MP3.");
+      sent.push(loop);
+    } } };
+  };
+  const importing = (repository: AcervoRepository, plan: BundlePlan, loops: ReturnType<typeof sending>["loops"]) =>
+    importInto(repository, plan, undefined, undefined, undefined, null, null, null, loops);
+
+  it("writes a rendered loop beside its words, with its script, no id and no server path", () => {
+    const files = exported();
+    const loop = loopFile(files);
+    expect(loop).toMatchObject({
+      format: "classic", styleId: "sunlit-acoustic", seed: 104740, bedFingerprint: "90c6ad267d159b0e",
+      track: "picar-la-balsa.mp3", durationSeconds: 124.5, script: SCRIPT
+    });
+    expect(loop.items.map((item: { word: string }) => item.word)).toEqual(["spanish/picar.yaml", "spanish/balsa.yaml"]);
+    expect(loop.items[0]).toMatchObject({ sourceText: "picar", targetText: "to sting", startSeconds: 8.82, targetRevealSeconds: 17.65 });
+    expect(loop.cues).toHaveLength(12);
+    expect(loop.cues[6]).toMatchObject({ item: 1, side: "source", text: "la balsa", take: 0 });
+
+    const text = at(files, `${LOOP}.yaml`).text;
+    ["loopmorning0001", "loopitempicar01", "lexemepicar0001", "loops/es/"].forEach((id) => expect(text).not.toContain(id));
+    // The loop asked for and never rendered has nothing to carry.
+    expect(files.filter((file) => file.path.startsWith("loops/"))).toHaveLength(1);
+    expect((parse(at(files, MANIFEST_FILE).text) as { counts: { loops: number } }).counts.loops).toBe(1);
+  });
+
+  it("names the track to fetch beside its file", () => {
+    expect(loopsIn(testGraph(), { vocabularyId: "all" }, scripts).media)
+      .toEqual([{ path: `${LOOP}.mp3`, reference: "loops/es/90c6ad267d159b0e.mp3" }]);
+  });
+
+  it("carries no loop when the switch is off, or whose script could not be read", () => {
+    expect(bundle().some((file) => file.path.startsWith("loops/"))).toBe(false);
+    expect(exported(testGraph(), new Map()).some((file) => file.path.startsWith("loops/"))).toBe(false);
+  });
+
+  it("reads back what it wrote", () => {
+    const plan = readBundle(exported());
+    expect(plan.problems).toEqual([]);
+    expect(plan.loops).toEqual([{ path: `${LOOP}.yaml`, directory: "spanish", loop: loopsIn(testGraph(), { vocabularyId: "all" }, scripts).loops[0].loop }]);
+    expect(plan.articles).toHaveLength(4);
+  });
+
+  it("reports a loop naming no track by its file", () => {
+    const files = exported().map((file) => file.path === `${LOOP}.yaml`
+      ? { ...file, text: file.text.replace("track: picar-la-balsa.mp3", "track: null") } : file);
+    const plan = readBundle(files);
+    expect(plan.loops).toEqual([]);
+    expect(plan.problems).toEqual([{ path: `${LOOP}.yaml`, message: "names no track." }]);
+  });
+
+  it("sends the loop whole, its words by their ids in this account", async () => {
+    const repository = await emptyReplica();
+    const { sent, loops } = sending();
+    const report = await importing(repository, readBundle(exported()), loops);
+
+    expect(report).toMatchObject({ loopsAdded: 1, loopsSkipped: 0, failed: [] });
+    const graph = repository.snapshot() as VocabularyGraph;
+    const idOf = (headword: string) => lexemesIn(graph, spanishIn(graph)).find((lexeme) => lexeme.headword === headword)!.id;
+    const [loop] = sent;
+    expect(loop.vocabularyId).toBe(spanishIn(graph));
+    expect(loop.items.map((item) => item.lexemeId)).toEqual([idOf("picar"), idOf("la balsa")]);
+    expect(loop.track).toEqual(new Uint8Array([0x49, 0x44, 0x33]));
+    expect(loop.script).toEqual(SCRIPT);
+    expect(loop).toMatchObject({ format: "classic", seed: 104740, styleId: "sunlit-acoustic" });
+  });
+
+  it("adds a loop once, however often its bundle is imported", async () => {
+    const repository = await emptyReplica();
+    await repository.applyRemote(testGraph(), 1, "dataset00000001");
+    const { sent, loops } = sending();
+    const report = await importing(repository, readBundle(exported()), loops);
+    expect(report).toMatchObject({ loopsAdded: 0, loopsSkipped: 1 });
+    expect(sent).toEqual([]);
+  });
+
+  it("leaves out a loop one of whose words the bundle does not carry, naming it", async () => {
+    const graph = testGraph();
+    graph.lexemes = graph.lexemes.map((lexeme) => lexeme.id === "lexemebalsa0001" ? { ...lexeme, deleted: true } : lexeme);
+    const { sent, loops } = sending();
+    const report = await importing(await emptyReplica(), readBundle(exported(graph)), loops);
+    expect(sent).toEqual([]);
+    expect(report.failed).toEqual([{ path: `${LOOP}.yaml`, message: "“la balsa” is not among the words imported, so the loop was left out." }]);
+  });
+
+  it("reports a refused loop by its file and goes on", async () => {
+    const { loops } = sending(true);
+    const report = await importing(await emptyReplica(), readBundle(exported()), loops);
+    expect(report).toMatchObject({ loopsAdded: 0, aborted: false, added: 4 });
+    expect(report.failed).toEqual([{ path: `${LOOP}.yaml`, message: "That loop's track is not an MP3." }]);
   });
 });

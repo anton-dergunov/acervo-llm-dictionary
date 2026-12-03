@@ -21,6 +21,12 @@
   `POST /loops/samples/{family}` makes one now, for a tap that got there before the warming job, and
   answers its name. A sample is a cache beside the database, never media, so it has its own route.
 - `DELETE /beds/{id}` lets go of a kept bed and unlinks its music, for `DELETE /loops/{id}`'s reason.
+- `POST /loops/import` puts back a finished loop a bundle carried — rows, track and script together,
+  and no job and no call to the generator (`services/loop_import`). One request per loop, so a loop
+  arrives whole or not at all; the track rides in the JSON as base64, as a story's files do.
+- `GET /loops/{id}/script` answers what the writer wrote for a loop, for an export to carry: the
+  script is server-only (`repository/loop_scripts`), and without it New music on the imported loop
+  would ask the writer for other lines.
 
 It answers Acervo's own `{"data": …}` envelope rather than the generator's body verbatim. The speech
 proxy is the one exception in this API, and it exists to keep a packaged typed client working; there
@@ -36,19 +42,26 @@ and are gated there like every other write.
 
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from acervo.api.auth import owner_id, write_caller
 from acervo.api.errors import data
-from acervo.api.payload import json_body
+from acervo.api.payload import binary_body, json_body
 from acervo.errors import ApiError
 from acervo.repository import graph, jobs
 from acervo.services import music as music_alone
-from acervo.services.loops import create, music, remove, schema, write
+from acervo.services.loop_import import import_loop
+from acervo.services.loops import create, music, remove, schema, script_of, write
 
 router = APIRouter()
+
+# A loop's track is a few megabytes and at most `loops.TRACK_LIMIT`, and base64 adds a third. Room for
+# the largest track the server would keep from a render, and a refusal before anything larger is held.
+LOOP_IMPORT_LIMIT = 96 * 1024 * 1024
 
 
 @router.get("/loops/schema")
@@ -84,6 +97,29 @@ async def make(request: Request) -> JSONResponse:
                              subject_id=loop["id"], input={"family": family} if family else {})
     )
     return data({"loop": loop, "job": queued}, status=202)
+
+
+@router.post("/loops/import")
+async def put_back(request: Request) -> JSONResponse:
+    """A loop an export carried, written whole, with the device in a header as a story's is."""
+    owner = owner_id(request)
+    device = graph.require_device(request.headers.get("x-acervo-device"))
+    payload = await binary_body(request, LOOP_IMPORT_LIMIT)
+    try:
+        body = json.loads(payload)
+    except ValueError:
+        raise ApiError(400, "invalid_input", "That loop could not be read.") from None
+    if not isinstance(body, dict):
+        raise ApiError(400, "invalid_input", "That loop could not be read.")
+    return data(await run_in_threadpool(import_loop, request.app.state.settings, owner, device, body),
+                status=201)
+
+
+@router.get("/loops/{loop_id}/script")
+async def read_script(loop_id: str, request: Request) -> JSONResponse:
+    """What the writer wrote for this loop, or null for a format with no writer."""
+    owner = owner_id(request)
+    return data(await run_in_threadpool(script_of, owner, loop_id))
 
 
 @router.post("/loops/{loop_id}/music")

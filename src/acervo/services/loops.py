@@ -370,6 +370,30 @@ def follow(settings: Settings, operation_id: str) -> Operation:
         raise refusal(error) from None
 
 
+def place_track(settings: Settings, language: str, loop_id: str, audio: bytes) -> str:
+    """Write a loop's track under its media name and answer that name: a render's and an import's alike.
+
+    A digest of the bytes is in the name, so a re-render is a *new* reference and a device that cached
+    the old one simply misses. That is what lets `mediaStore.ts` be a cache with no invalidation in it.
+    """
+    digest = hashlib.sha256(audio).hexdigest()[:8]
+    reference = f"loops/{language}/{loop_id}-{digest}.mp3"
+    destination = Path(settings.media_path) / reference
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    partial = destination.with_name(destination.name + ".part")
+    partial.write_bytes(audio)
+    os.replace(partial, destination)
+    return reference
+
+
+def script_of(owner: str, loop_id: str) -> dict[str, Any]:
+    """What the writer wrote for one of the owner's loops, for an export to carry; None for a drill."""
+    loop = graph.owned_records(owner, "loops", [loop_id]).get(loop_id)
+    if loop is None or loop.get("deleted"):
+        raise ApiError(404, "not_found", "That loop is not in your vocabulary.")
+    return {"script": loop_scripts.script(owner, loop_id)}
+
+
 def store(settings: Settings, owner: str, device: str, loop_id: str, rendered: Loop) -> dict[str, Any]:
     """Fetch the finished track, write the file, then the rows. Nothing is re-encoded.
 
@@ -385,16 +409,7 @@ def store(settings: Settings, owner: str, device: str, loop_id: str, rendered: L
         raise refusal(error) from None
     if not audio or len(audio) > TRACK_LIMIT:
         raise ApiError(502, "loops_failed", "The loop generator's track could not be stored.")
-
-    # A digest of the bytes, so a re-render is a *new* reference and a device that cached the old one
-    # simply misses. That is what lets `mediaStore.ts` be a cache with no invalidation in it.
-    digest = hashlib.sha256(audio).hexdigest()[:8]
-    reference = f"loops/{loop['language']}/{loop_id}-{digest}.mp3"
-    destination = Path(settings.media_path) / reference
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    partial = destination.with_name(destination.name + ".part")
-    partial.write_bytes(audio)
-    os.replace(partial, destination)
+    reference = place_track(settings, loop["language"], loop_id, audio)
 
     at = now_instant()
     timed = {int(row.get("index", index)): row for index, row in enumerate(rendered.items)}

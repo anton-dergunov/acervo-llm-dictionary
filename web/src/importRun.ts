@@ -1,6 +1,6 @@
 /**
  * An import against the server: the words through the repository, then each picture and clip
- * through the route that stores it, then each story whole through its own. Nothing else: an import asks for no enrichment and no model
+ * through the route that stores it, then each story and each loop whole through its own. Nothing else: an import asks for no enrichment and no model
  * call, now or later (`docs/features/export.md`, "Import").
  *
  * `transfer.ts` decides what an import does and holds no transport; this module supplies the
@@ -29,6 +29,8 @@ export interface ImportRun {
   recordings: Map<string, Uint8Array>;
   /** The stories' pictures and passages. Always put back: a story arrives whole, read in its own voice. */
   storyMedia: Map<string, Uint8Array>;
+  /** The loops' tracks. Always put back: a loop is its track, never rendered again on import. */
+  loopTracks: Map<string, Uint8Array>;
   /** Whether the bundle's recordings are put back, or left for the server to record again. */
   restoreClips: boolean;
   onProgress?(done: number, total: number): void;
@@ -77,6 +79,15 @@ export async function importThroughServer(run: ImportRun): Promise<ImportReport>
       media: run.storyMedia,
       restore: async (story) => {
         await backendSession.importStory(deviceId, story);
+        await counted();
+      }
+    },
+    /* A loop likewise — rows, track and script in one request — and with no render: the track is
+       the one the bundle carried, so a server without the generator's samples plays it all the same. */
+    {
+      media: run.loopTracks,
+      restore: async (loop) => {
+        await backendSession.importLoop(deviceId, loop);
         await counted();
       }
     }

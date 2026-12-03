@@ -183,6 +183,17 @@ async function trackFor(reference: string): Promise<Blob> {
   return blob;
 }
 
+/**
+ * A track's bytes for an export: this device's copy when it keeps one, the server's otherwise. It
+ * neither keeps what it downloads nor takes the player's place, so exporting every loop fills no cache.
+ */
+export async function trackBytes(reference: string): Promise<Uint8Array> {
+  const kept = session?.reference === reference ? session.blob
+    : loopCacheEnabled() ? (await store.read(reference).catch(() => null))?.blob : undefined;
+  const blob = kept ?? await download(reference);
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
 /* ── playing ─────────────────────────────────────────────────────────── */
 
 export async function play(track: LoopTrack, { at }: { at?: number } = {}): Promise<void> {

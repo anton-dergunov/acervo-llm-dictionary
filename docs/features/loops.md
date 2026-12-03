@@ -421,7 +421,10 @@ wrong, and a comparison of two arms is blind to a defect they share.
   its block never says.
 - **What the writer wrote is kept, and not replicated.** `loop_scripts` — one row per loop, the
   generator's own shape, read by nothing but the next render — is server-only, exempt from the
-  replicated rules like `jobs`. It exists so new music says the same lines (§2.18).
+  replicated rules like `jobs`. It exists so new music says the same lines (§2.18). It leaves the
+  server one way: an export reads it (`GET /loops/{id}/script`) into the loop's file, and an import
+  keeps it again, so an imported radio lesson keeps its lines too
+  ([`export.md`](export.md), "What a bundle holds").
 - **No title.** `selectors.ts` derives one from the source words that fit, as `effectiveShortGloss`
   derives a gloss.
 - **`position` orders them within their vocabulary**, sparse and renumbered on reorder, with no
@@ -512,6 +515,10 @@ libsndfile 1.2.2 writes MP3 and Ogg Opus with no new dependency and no ffmpeg.
 `bitrate_mode="CONSTANT"` the level maps onto LAME's own bitrate ladder, and `0.65` is the rung that
 is 128. Measured on a 124.5-second loop, 1,993,664 bytes — **128.1 kbps, constant**. A test in that
 repository re-measures it on every run, so the pair cannot drift apart.
+
+**A track an export carried is stored the same way**, byte for byte and under the name a render
+gives it (`loops.place_track`), by `POST /loops/import` with no render at all — so a starter's loops
+play on a server that has no generator ([`export.md`](export.md), "Import").
 
 ### 12 · Words come from what you are looking at
 

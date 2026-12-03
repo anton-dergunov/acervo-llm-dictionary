@@ -18,7 +18,7 @@
 
 import { Document, isScalar, isSeq, parse, Scalar, visit } from "yaml";
 import { SCHEMA_VERSION } from "./api";
-import { CEFR_LEVELS, type CefrLevel, type Lexeme, type PronunciationTarget, type Story, type TopicInput, type Vocabulary, type VocabularyGraph, type VocabularyInput } from "./domain";
+import { CEFR_LEVELS, type CefrLevel, type Lexeme, type Loop, type PronunciationTarget, type Story, type TopicInput, type Vocabulary, type VocabularyGraph, type VocabularyInput } from "./domain";
 import { newId } from "./ids";
 import { markdownFor } from "./markdown";
 import type { AcervoRepository } from "./repository";
@@ -42,6 +42,7 @@ export const AUDIO_DIRECTORY = "audio";
 export const CLIPS_FILE = "clips.yaml";
 export const STORIES_DIRECTORY = "stories";
 export const STORY_FILE = "story.yaml";
+export const LOOPS_DIRECTORY = "loops";
 
 const RESERVED = [MANIFEST_FILE, VOCABULARIES_FILE, TOPICS_FILE];
 
@@ -80,6 +81,15 @@ export interface ExportOptions {
    * regenerable like a picture (`docs/features/export.md`, "What a bundle holds").
    */
   stories: boolean;
+  /**
+   * Whether to carry the loops made from these words: their records, the rendered track and what the
+   * writer wrote for them.
+   *
+   * On by default, as stories are, though a loop is megabytes: a render took minutes and the
+   * owner's voice allowance, a written format's lines cannot be had again, and a starter's loops must
+   * play on a server without the generator's samples (`docs/features/export.md`, "What a bundle holds").
+   */
+  loops: boolean;
 }
 
 /* ── filenames ──────────────────────────────────────────────────────────
@@ -561,6 +571,138 @@ export function storiesIn(graph: VocabularyGraph, options: Pick<ExportOptions, "
   return { stories, media };
 }
 
+/* ── loops ──────────────────────────────────────────────────────────────
+   A loop is two files beside each other: `loops/es/comer-beber-dormir.yaml` and the track it
+   describes, `comer-beber-dormir.mp3`, exactly as the render wrote it. */
+
+/** One word of a loop and when its block is heard. `word` is its word file's path, as a story's is. */
+export interface BundleLoopItem {
+  word: string | null;
+  sourceText: string;
+  targetText: string;
+  emotion: string | null;
+  startSeconds: number;
+  sourceRevealSeconds: number | null;
+  targetRevealSeconds: number | null;
+  endSeconds: number;
+}
+
+/** One line of a loop, in the order heard. `item` is the index of the word it belongs to, or null. */
+export interface BundleLoopCue {
+  group: number;
+  kind: string;
+  section: string;
+  item: number | null;
+  side: "source" | "target" | null;
+  role: "native" | "guide";
+  language: string;
+  text: string;
+  take: number;
+  startSeconds: number;
+  endSeconds: number;
+}
+
+/**
+ * A loop as its `.yaml` holds it: the records' own fields with no ids and no server paths, the track
+ * by file name, and the writer's script for a format that has one — so New music on the imported
+ * loop says the same lines and asks no writer (`docs/features/loops.md` §2.18).
+ */
+export interface BundleLoop {
+  format: string;
+  switches: Record<string, boolean | string>;
+  fallbackFrom: string | null;
+  styleId: string | null;
+  seed: number;
+  engineVersion: string | null;
+  bedFingerprint: string | null;
+  track: string;
+  durationSeconds: number | null;
+  starred: boolean;
+  archived: boolean;
+  items: BundleLoopItem[];
+  cues: BundleLoopCue[];
+  script: Record<string, unknown> | null;
+}
+
+/** `loops/es/comer-beber-dormir.yaml`: a file of a loop, in its vocabulary's directory. */
+export const loopPath = (directory: string, file: string) => `${LOOPS_DIRECTORY}/${directory}/${file}`;
+
+/**
+ * Each loop with the name its two files take: its first three words latinised and joined, as its
+ * title starts, numbered when two make the same one.
+ */
+export function namedLoops<T extends Pick<Loop, "id">>(
+  loops: T[], wordsOf: (loop: T) => string[]
+): Array<{ loop: T; name: string }> {
+  const taken = new Map<string, number>();
+  return loops
+    .map((loop) => {
+      const words = wordsOf(loop).slice(0, 3).map((word) => latinise(word) || ownScript(word)).filter(Boolean);
+      return { loop, base: words.join("-") || "loop" };
+    })
+    .sort((left, right) => left.base.localeCompare(right.base) || left.loop.id.localeCompare(right.loop.id))
+    .map(({ loop, base }) => {
+      const seen = taken.get(base) ?? 0;
+      taken.set(base, seen + 1);
+      return { loop, name: seen === 0 ? base : `${base}-${seen + 1}` };
+    });
+}
+
+/** What the writer wrote for each loop, by its id: null for a format with no writer. */
+export type LoopScripts = ReadonlyMap<string, Record<string, unknown> | null>;
+
+/**
+ * The loops a bundle carries, and their tracks to fetch. A loop never rendered has nothing to carry
+ * and is left out, and so is one whose script could not be read (it is absent from `scripts`): a
+ * loop carried without the lines it says would come back as one that asks the writer for others.
+ */
+export function loopsIn(graph: VocabularyGraph, options: Pick<ExportOptions, "vocabularyId">, scripts: LoopScripts): {
+  loops: NonNullable<BundleContent["loops"]>;
+  media: BundleClip[];
+} {
+  const loops: NonNullable<BundleContent["loops"]> = [];
+  const media: BundleClip[] = [];
+  exported(graph, options).forEach(({ vocabulary, directory }) => {
+    const wordFiles = new Map(namedWords(lexemesIn(graph, vocabulary.id))
+      .map(({ lexeme, name }) => [lexeme.id, wordPath(directory, name)]));
+    const itemsOf = (loopId: string) => graph.loopItems
+      .filter((item) => !item.deleted && item.loopId === loopId)
+      .sort((left, right) => left.position - right.position || left.id.localeCompare(right.id));
+    const held = graph.loops.filter((loop) => !loop.deleted && loop.vocabularyId === vocabulary.id
+      && loop.audioRef && scripts.has(loop.id) && itemsOf(loop.id).length > 0);
+    namedLoops(held, (loop) => itemsOf(loop.id).map((item) => item.sourceText)).forEach(({ loop, name }) => {
+      const items = itemsOf(loop.id);
+      const index = new Map(items.map((item, position) => [item.id, position]));
+      const track = `${name}.${extensionOf(loop.audioRef!)}`;
+      media.push({ path: loopPath(directory, track), reference: loop.audioRef! });
+      loops.push({
+        directory, name,
+        loop: {
+          format: loop.format, switches: loop.switches, fallbackFrom: loop.fallbackFrom, styleId: loop.styleId,
+          seed: loop.seed, engineVersion: loop.engineVersion, bedFingerprint: loop.bedFingerprint,
+          track, durationSeconds: loop.durationSeconds, starred: loop.starred, archived: loop.archived,
+          items: items.map((item) => ({
+            word: wordFiles.get(item.lexemeId) ?? null, sourceText: item.sourceText, targetText: item.targetText,
+            emotion: item.emotion, startSeconds: item.startSeconds, sourceRevealSeconds: item.sourceRevealSeconds,
+            targetRevealSeconds: item.targetRevealSeconds, endSeconds: item.endSeconds
+          })),
+          cues: graph.loopCues
+            .filter((cue) => !cue.deleted && cue.loopId === loop.id)
+            .sort((left, right) => left.position - right.position)
+            .map((cue) => ({
+              group: cue.group, kind: cue.kind, section: cue.section,
+              item: cue.loopItemId ? index.get(cue.loopItemId) ?? null : null,
+              side: cue.side, role: cue.role, language: cue.language, text: cue.text, take: cue.take,
+              startSeconds: cue.startSeconds, endSeconds: cue.endSeconds
+            })),
+          script: scripts.get(loop.id) ?? null
+        }
+      });
+    });
+  });
+  return { loops, media };
+}
+
 /**
  * What a bundle says, before it is files: its vocabularies and topics, and each word's document under
  * its vocabulary's directory and the name its files take (`namedWords`).
@@ -576,6 +718,8 @@ export interface BundleContent {
   words: Array<{ directory: string; name: string; draft: ArticleDraft }>;
   /** Each story under its vocabulary's directory and the name of its own (`storiesIn`). */
   stories?: Array<{ directory: string; name: string; story: BundleStory }>;
+  /** Each loop under its vocabulary's directory and the name of its two files (`loopsIn`). */
+  loops?: Array<{ directory: string; name: string; loop: BundleLoop }>;
 }
 
 /** The manifest, the vocabulary and topic records, and one file per word. */
@@ -594,7 +738,8 @@ export function bundleFiles(content: BundleContent): BundleFile[] {
           vocabularies: content.vocabularies.length,
           topics: content.topics.length,
           lexemes: content.words.length,
-          stories: content.stories?.length ?? 0
+          stories: content.stories?.length ?? 0,
+          loops: content.loops?.length ?? 0
         }
       })
     },
@@ -607,11 +752,21 @@ export function bundleFiles(content: BundleContent): BundleFile[] {
     ...(content.stories ?? []).map(({ directory, name, story }) => ({
       path: storyPath(directory, name, STORY_FILE),
       text: document(story)
+    })),
+    ...(content.loops ?? []).map(({ directory, name, loop }) => ({
+      path: loopPath(directory, `${name}.yaml`),
+      text: document(loop)
     }))
   ];
 }
 
-export function exportBundle(graph: VocabularyGraph, options: ExportOptions, exportedAt: string): BundleFile[] {
+/**
+ * The bundle's text files. `scripts` holds what the writer wrote for each loop, read from the server
+ * beforehand since no device keeps it; a loop it does not name is left out.
+ */
+export function exportBundle(
+  graph: VocabularyGraph, options: ExportOptions, exportedAt: string, scripts: LoopScripts = new Map()
+): BundleFile[] {
   const articleOf = articleReader(graph);
   const chosen = exported(graph, options);
 
@@ -633,7 +788,8 @@ export function exportBundle(graph: VocabularyGraph, options: ExportOptions, exp
       vocabularies: vocabularyContent(chosen),
       topics: topicContent(graph),
       words,
-      stories: options.stories ? storiesIn(graph, options).stories : []
+      stories: options.stories ? storiesIn(graph, options).stories : [],
+      loops: options.loops ? loopsIn(graph, options, scripts).loops : []
     }),
     ...markdown,
     ...(options.pronunciations ? pronunciationsIn(graph, options).files : [])
@@ -663,6 +819,8 @@ export interface BundlePlan {
   clips: Map<string, ClipEntry[]>;
   /** Each `story.yaml`, with the directory that says which of `vocabularies` it is in. */
   stories: { path: string; directory: string; story: BundleStory }[];
+  /** Each loop's `.yaml`, with the directory that says which of `vocabularies` it is in. */
+  loops: { path: string; directory: string; loop: BundleLoop }[];
   problems: BundleProblem[];
 }
 
@@ -776,6 +934,7 @@ function isWordFile(path: string): boolean {
   if (path.startsWith(`${MEDIA_DIRECTORY}/`)) return false;
   if (path.startsWith(`${AUDIO_DIRECTORY}/`)) return false;
   if (path.startsWith(`${STORIES_DIRECTORY}/`)) return false;
+  if (path.startsWith(`${LOOPS_DIRECTORY}/`)) return false;
   if (!/\.ya?ml$/i.test(path)) return false;
   return path.split("/").length <= 2;
 }
@@ -860,6 +1019,63 @@ function readStory(source: string): BundleStory {
 const isStoryFile = (path: string) => {
   const segments = path.split("/");
   return segments.length === 4 && segments[0] === STORIES_DIRECTORY && segments[3] === STORY_FILE;
+};
+
+const number = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
+
+/**
+ * One loop's `.yaml`, or an error saying what it lacks. Strict about what playing it needs — a track,
+ * a format, words with times — since a loop is stored as it was rendered and nothing fills a gap later.
+ */
+function readLoop(source: string): BundleLoop {
+  const raw = parse(source) as unknown;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("is not a loop.");
+  const loop = raw as Record<string, unknown>;
+  const track = text(loop.track);
+  if (!track) throw new Error("names no track.");
+  const format = text(loop.format);
+  if (!format) throw new Error("names no format.");
+  const seed = number(loop.seed);
+  if (seed === null) throw new Error("has no seed.");
+  const items = records(loop.items).map((item, index): BundleLoopItem => {
+    const start = number(item.startSeconds);
+    const end = number(item.endSeconds);
+    if (typeof item.sourceText !== "string" || start === null || end === null) {
+      throw new Error(`word ${index + 1} has no text or no times.`);
+    }
+    return {
+      word: text(item.word), sourceText: item.sourceText, targetText: optional(item.targetText) ?? "",
+      emotion: optional(item.emotion), startSeconds: start, sourceRevealSeconds: number(item.sourceRevealSeconds),
+      targetRevealSeconds: number(item.targetRevealSeconds), endSeconds: end
+    };
+  });
+  if (!items.length) throw new Error("has no words.");
+  const switches = loop.switches && typeof loop.switches === "object" && !Array.isArray(loop.switches)
+    ? Object.fromEntries(Object.entries(loop.switches as Record<string, unknown>)
+      .filter((entry): entry is [string, boolean | string] => typeof entry[1] === "boolean" || typeof entry[1] === "string"))
+    : {};
+  const script = loop.script && typeof loop.script === "object" && !Array.isArray(loop.script)
+    ? loop.script as Record<string, unknown> : null;
+  return {
+    format, switches, fallbackFrom: optional(loop.fallbackFrom), styleId: optional(loop.styleId), seed,
+    engineVersion: optional(loop.engineVersion), bedFingerprint: optional(loop.bedFingerprint), track,
+    durationSeconds: number(loop.durationSeconds), starred: loop.starred === true, archived: loop.archived === true,
+    items,
+    cues: records(loop.cues).map((cue) => ({
+      group: number(cue.group) ?? 0, kind: optional(cue.kind) ?? "", section: optional(cue.section) ?? "",
+      item: number(cue.item), side: cue.side === "source" || cue.side === "target" ? cue.side : null,
+      role: cue.role === "guide" ? "guide" : "native", language: optional(cue.language) ?? "",
+      text: optional(cue.text) ?? "", take: number(cue.take) ?? 0,
+      startSeconds: number(cue.startSeconds) ?? 0, endSeconds: number(cue.endSeconds) ?? 0
+    })),
+    script
+  };
+}
+
+/** `loops/<directory>/<name>.yaml`, and nothing deeper or shallower. */
+const isLoopFile = (path: string) => {
+  const segments = path.split("/");
+  return segments.length === 3 && segments[0] === LOOPS_DIRECTORY && /\.ya?ml$/i.test(segments[2]);
 };
 
 export function readBundle(input: BundleFile[]): BundlePlan {
@@ -981,7 +1197,23 @@ export function readBundle(input: BundleFile[]): BundlePlan {
       }
     });
 
-  return { schemaVersion, vocabularies, topics: topicRecords, articles, clips, stories, problems };
+  const loops = files
+    .filter((file) => isLoopFile(file.path))
+    .sort((left, right) => left.path.localeCompare(right.path))
+    .flatMap(({ path, text: source }) => {
+      const directory = path.split("/")[1];
+      if (!vocabularies.some((entry) => entry.directory === directory)) {
+        problems.push({ path, message: `is in no vocabulary: ${VOCABULARIES_FILE} names no directory ${directory}.` });
+        return [];
+      }
+      try { return [{ path, directory, loop: readLoop(source) }]; }
+      catch (error) {
+        problems.push({ path, message: error instanceof Error ? error.message : "could not be read." });
+        return [];
+      }
+    });
+
+  return { schemaVersion, vocabularies, topics: topicRecords, articles, clips, stories, loops, problems };
 }
 
 /* ── importing ──────────────────────────────────────────────────────────*/
@@ -1064,6 +1296,9 @@ export interface ImportReport {
   /** Stories put back from the bundle's `stories/` directory, and those the vocabulary already held. */
   storiesAdded: number;
   storiesSkipped: number;
+  /** Loops put back from the bundle's `loops/` directory, and those the vocabulary already held. */
+  loopsAdded: number;
+  loopsSkipped: number;
   /** Words left out because the vocabulary they went in already held them, with that vocabulary's name. */
   skipped: { vocabulary: string; headword: string }[];
   failed: BundleProblem[];
@@ -1127,6 +1362,25 @@ export type RestoreStory = (story: StoryUpload) => Promise<void>;
 export interface BundleStories {
   media: ReadonlyMap<string, Uint8Array>;
   restore: RestoreStory;
+}
+
+/**
+ * A finished loop on its way to the server, its words by their ids in this account and its track as
+ * bytes: what `POST /loops/import` takes, written there whole, rows, track and script together.
+ */
+export type LoopUpload = Omit<BundleLoop, "track" | "items"> & {
+  vocabularyId: string;
+  items: Array<Omit<BundleLoopItem, "word"> & { lexemeId: string }>;
+  track: Uint8Array;
+};
+
+/** Put one loop back. The same callback shape as a story. */
+export type RestoreLoop = (loop: LoopUpload) => Promise<void>;
+
+/** The bundle's tracks by path, and how to put a loop back. */
+export interface BundleLoops {
+  media: ReadonlyMap<string, Uint8Array>;
+  restore: RestoreLoop;
 }
 
 const DISCONNECTED = "not connected to the server";
@@ -1264,11 +1518,12 @@ async function importOnce(
   pictures: BundlePictures = new Map(),
   restore: RestorePicture | null = null,
   recordings: BundleRecordings | null = null,
-  stories: BundleStories | null = null
+  stories: BundleStories | null = null,
+  loops: BundleLoops | null = null
 ): Promise<ImportReport> {
   const report: ImportReport = {
     vocabulariesAdded: 0, topicsAdded: 0, added: 0, picturesRestored: 0, pronunciationsRestored: 0,
-    storiesAdded: 0, storiesSkipped: 0, skipped: [], failed: [], aborted: false
+    storiesAdded: 0, storiesSkipped: 0, loopsAdded: 0, loopsSkipped: 0, skipped: [], failed: [], aborted: false
   };
 
   const snapshot = repository.snapshot();
@@ -1283,7 +1538,8 @@ async function importOnce(
   const held = (identity: string) => repository.snapshot().lexemes
     .filter((lexeme) => !lexeme.deleted && key(lexeme.vocabularyId, lexeme.headword) === identity);
 
-  const total = plan.vocabularies.length + plan.topics.length + plan.articles.length + plan.stories.length;
+  const total = plan.vocabularies.length + plan.topics.length + plan.articles.length + plan.stories.length
+    + plan.loops.length;
   let done = 0;
   const step = () => onProgress((done += 1), total);
 
@@ -1397,7 +1653,62 @@ async function importOnce(
     step();
   }
 
+  // Loops after them, for the same reason: every word a loop says must be here, or it stays out.
+  for (const { path, directory, loop } of plan.loops) {
+    if (signal.cancelled) return { ...report, aborted: true };
+    const vocabularyId = into.get(directory);
+    if (!vocabularyId) {
+      report.failed.push({ path, message: "its vocabulary could not be added, so it was left out." });
+    } else if (loops) {
+      if (loopHeld(repository.snapshot(), vocabularyId, loop)) {
+        report.loopsSkipped += 1;
+      } else {
+        try {
+          await loops.restore(loopUpload(loop, path, vocabularyId, wordOf, loops.media));
+          report.loopsAdded += 1;
+        } catch (error) {
+          report.failed.push({ path, message: messageOf(error) });
+          if (disconnected(error)) return { ...report, aborted: true };
+        }
+      }
+    }
+    step();
+  }
+
   return report;
+}
+
+/**
+ * Whether the vocabulary already holds this loop: the same format and music saying the same words in
+ * the same order. So importing a bundle twice adds its loops once.
+ */
+function loopHeld(graph: VocabularyGraph, vocabularyId: string, loop: BundleLoop): boolean {
+  const said = loop.items.map((item) => item.sourceText).join("\n");
+  return graph.loops.some((held) => !held.deleted && held.vocabularyId === vocabularyId
+    && held.format === loop.format && held.seed === loop.seed && (held.styleId ?? "") === (loop.styleId ?? "")
+    && graph.loopItems.filter((item) => !item.deleted && item.loopId === held.id)
+      .sort((left, right) => left.position - right.position).map((item) => item.sourceText).join("\n") === said);
+}
+
+/**
+ * A loop as the server takes it: its words by their ids in this account, its track as bytes.
+ *
+ * Unlike a story's, every word must be found: a loop's line belongs to its word, and the track says
+ * them all, so a loop missing one is refused by name rather than captioned wrongly.
+ */
+export function loopUpload(
+  loop: BundleLoop, path: string, vocabularyId: string,
+  wordOf: ReadonlyMap<string, string>, media: ReadonlyMap<string, Uint8Array>
+): LoopUpload {
+  const name = `${path.slice(0, path.lastIndexOf("/"))}/${loop.track}`;
+  const track = media.get(name) ?? bySuffix(media, name);
+  if (!track) throw new Error(`its track ${loop.track} is not in the bundle, so it was left out.`);
+  const items = loop.items.map(({ word, ...item }) => {
+    const lexemeId = word ? wordOf.get(word) : undefined;
+    if (!lexemeId) throw new Error(`“${item.sourceText}” is not among the words imported, so the loop was left out.`);
+    return { ...item, lexemeId };
+  });
+  return { ...loop, vocabularyId, items, track };
 }
 
 /**

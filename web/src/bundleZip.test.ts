@@ -18,6 +18,16 @@ describe("reading a bundle's archive", () => {
     expect(archive.storyMedia.get("stories/es/el-mercado/part-1.webp")).toEqual(picture);
   });
 
+  it("keeps a loop's track as bytes and its .yaml as text", () => {
+    const track = new Uint8Array([0x49, 0x44, 0x33, 7]);
+    const archive = bundleArchive("acervo-es.zip", zipSync({
+      "loops/es/comer-beber.yaml": strToU8("format: classic\n"),
+      "loops/es/comer-beber.mp3": track
+    }));
+    expect(archive.files.map((file) => file.path)).toEqual(["loops/es/comer-beber.yaml"]);
+    expect([...archive.loopTracks.entries()]).toEqual([["loops/es/comer-beber.mp3", track]]);
+  });
+
   it("keeps pictures and clips as bytes and everything else as text", () => {
     const archive = bundleArchive("acervo-es.zip", zipSync({
       "acervo.yaml": strToU8("format: acervo-export/1\n"),

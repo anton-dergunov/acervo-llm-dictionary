@@ -1,6 +1,6 @@
 import type { Bed, Loop, PartOfSpeech, PhotoRegion, Pronunciation, PronunciationTarget, SourceKind, Story, StoryPart, VocabularyGraph } from "./domain";
 import { normalizeServerURL, sessionStore, type StoredSession } from "./session";
-import type { StoryUpload } from "./transfer";
+import type { LoopUpload, StoryUpload } from "./transfer";
 import type { ArticleDraft } from "./yaml";
 import type { CharacterStrokes } from "./writing/strokeData";
 
@@ -1712,6 +1712,27 @@ export const backendSession = {
       false,
       UPLOAD_TIMEOUT
     );
+  },
+
+  /**
+   * Put back a loop an export carried, whole: its rows, its track and its script in one request,
+   * never rendered again. The track rides as base64 in the JSON, as a story's files do.
+   */
+  importLoop(deviceId: string, loop: LoopUpload): Promise<Loop> {
+    return client.call<Loop>(
+      "/loops/import",
+      {
+        method: "POST", body: JSON.stringify({ ...loop, track: base64Of(loop.track) }),
+        headers: { "Content-Type": "application/json", "X-Acervo-Device": deviceId }
+      },
+      false,
+      UPLOAD_TIMEOUT
+    );
+  },
+
+  /** What the writer wrote for a loop, for an export to carry: the server is the only place it is kept. */
+  loopScript(loopId: string): Promise<{ script: Record<string, unknown> | null }> {
+    return client.call<{ script: Record<string, unknown> | null }>(`/loops/${encodeURIComponent(loopId)}/script`);
   },
 
   /* How characters are written, from the pinned stroke data the server holds. Reference data, kept

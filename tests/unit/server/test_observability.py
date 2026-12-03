@@ -394,6 +394,27 @@ def test_a_refused_story_import_is_what_admin_log_shows_with_its_sentence(logs, 
     assert "code=unreadable_audio" in line and "Passage 1 of part 1 could not be read as audio." in line
 
 
+def test_a_refused_loop_import_is_what_admin_log_shows_with_its_sentence(logs, server):
+    """A starter's loop arrives on a laptop's installer: the line says what was wrong with it."""
+    import base64
+    import json
+
+    from graph_records import lexeme, sense, vocabulary
+
+    server.push({"vocabularies": [vocabulary()]})
+    word = lexeme(headword="hola", lemma="hola", status="active")
+    server.push({"lexemes": [word], "senses": [sense(word["id"])]})
+    body = {"vocabularyId": word["vocabularyId"], "format": "classic", "seed": 7,
+            "items": [{"lexemeId": word["id"], "sourceText": "hola", "targetText": "hi",
+                       "startSeconds": 0, "endSeconds": 2}],
+            "cues": [], "track": base64.b64encode(b"OggS-not-an-mp3").decode()}
+    answer = server.client.post(f"{API}/loops/import", content=json.dumps(body).encode(),
+                                headers={**server.auth, "X-Acervo-Device": "device000000001"})
+    assert answer.status_code == 400
+    (line,) = refusals(logs)
+    assert "code=unreadable_audio" in line and "That loop's track is not an MP3." in line
+
+
 def test_a_compose_answer_passed_over_by_its_check_is_what_admin_log_and_calls_show(logs, server, capsys):
     """A demotion inside the chain leaves the pair's line with its sentence, and a corrected field
     is counted per model in `admin calls`."""
