@@ -1,29 +1,10 @@
 # Starter vocabularies · what is left
 
-**Status:** open. All twenty vocabularies are written, corrected, pictured and bundled; what is left
-before they ship is the release. How they are designed and made is
+**Status:** open. The twenty vocabularies are released (`vocabularies/catalogue.json` names the
+release); what is left is installing them from inside the app and what comes after. How they are
+designed and made is
 [`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md); the folder is
 [`vocabularies/`](../../../vocabularies/README.md). Items leave this list as they are done.
-
-## The release
-
-The checks end here: the starters ship machine-written and machine-checked, labelled as such, and the
-owner reads only the result. There is no preview pre-release; a scratch server does its job.
-
-1. **Re-bundle** (`web/scripts/starter-bundle.ts`) and run `build.py status`; its counts of
-   uncovered concepts (1–12 a vocabulary) go into `vocabularies/README.md`.
-2. **`vocabularies/README.md`**: "preview" out; the licence, **CC BY-SA 4.0** for the text and the
-   pictures (Wiktionary's transcriptions are folded in, and share-alike covers them; Google claims
-   nothing of what Gemini makes); one line that the articles were written and checked by models and
-   not reviewed by a native speaker; and what nothing has checked: the IPA of 41 Thai words (eSpeak
-   NG cannot speak Thai), 536 words with no IPA (ja 328 and ko 203 on purpose, as Wiktionary has only
-   a narrow form there; id *orang dewasa*, *rekan kerja*; th สีเหลือง, สีเขียว, พาสต้า) and the seven
-   phrases transcribed in part
-   ([`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md)).
-3. **Install a changed bundle headless on a scratch server**, then, with the owner's go-ahead,
-   `starter-bundle.ts --tag vocabularies-YYYY.MM.N` and the release with the zips and `SHA256SUMS`
-   ([`vocabularies/README.md`](../../../vocabularies/README.md) has the commands). Check that one link
-   there downloads.
 
 ## Install from inside the app
 

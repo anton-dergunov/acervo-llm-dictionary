@@ -6,7 +6,7 @@ articles and pictures, let someone try the app the day they install it. They are
 useful second: a learner should be able to study one for real.
 
 The files people read and download are in [`../../vocabularies/`](../../vocabularies/README.md). What
-is still to do, up to the first release and after it, is
+is still to do is
 [`../plans/first-use/starter-vocabularies.md`](../plans/first-use/starter-vocabularies.md).
 
 **A starter is an ordinary bundle and becomes an ordinary vocabulary.** It is an `acervo-export/1`
@@ -85,8 +85,9 @@ glosses and notes in English, except English, which is for Spanish speakers.
   dictionary can check it. The variety is a preference, so notes can still name the Egyptian word.
 - **`region` is a country**, so it cannot say Hanoi or Standard Arabic. The word-list writer is told
   the variety in words (`variety` in `scripts/starter/vocabularies.yaml`).
-- **Who checks it:** the owner checks Spanish, English and Russian. The others are machine-checked and
-  say so.
+- **Who checks it:** the owner checked the word lists of Spanish, English and Russian. The articles
+  are machine-written and machine-checked, no native speaker reads them, and the README says so and
+  lists what nothing has checked.
 
 ## How the articles are made
 
@@ -115,6 +116,12 @@ run picks up wherever the last one stopped.
    another family (Claude) read a sample of 200 of the 2,563 serious non-IPA claims: it disagreed
    with 10, and only 2 of those were real errors of the first judge, so the corrections stand and no
    full second pass was made ([`../../experiments/second-judge/`](../../experiments/second-judge/README.md)).
+6. **Pronunciations and genders.** Each IPA and gender was compared with Wiktionary's, and an IPA
+   Wiktionary lacks with eSpeak NG's; two blind readers decided the disagreements, and only errors
+   both found were corrected, each asserted on its old value
+   ([`../../experiments/starter-wiktionary/`](../../experiments/starter-wiktionary/README.md)). What
+   neither can check is left labelled rather than checked further: Thai, which eSpeak NG cannot say,
+   and Japanese and Korean, whose words carry no IPA because Wiktionary gives only a narrow form.
 
 When compose's checks change, `build.py revet` applies them to what is already composed: their
 coercions land in the drafts, and a word whose reply they now refuse is set aside with its topic's
@@ -158,6 +165,11 @@ and publish it. It is kept apart from the builder's record in `data/starter/`.
   release (`vocabularies-YYYY.MM.N`, a series apart from the app's), because twenty of them at
   ~125 MB, nearly all pictures, do not belong in Git. `catalogue.json` names the release and each
   zip's size and SHA-256.
+- **A release** is built with `--tag`, which changes the links and not the zips' bytes. A changed
+  bundle is first installed headless on a scratch server (the import spends nothing, ~25 s a
+  vocabulary); there is no preview release.
+- **Licence: CC BY-SA 4.0** for the text and the pictures. Wiktionary's transcriptions are folded in,
+  and share-alike covers them; Google claims nothing of what Gemini makes.
 - **Placement is by bundle path**: `media/<lang>/<slug>-<n>.webp` is the nth sense of
   `<lang>/<slug>.yaml`, as for any exported picture, so nothing is matched again after import.
   `placement.json` says which shared picture each path takes.
