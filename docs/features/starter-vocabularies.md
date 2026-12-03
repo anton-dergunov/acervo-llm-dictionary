@@ -111,7 +111,10 @@ run picks up wherever the last one stopped.
 5. **Judge and correct.** Gemini 4 Argon listed each article's serious faults (a closed set of kinds,
    no score) and returned it corrected. A correction replaces its draft only if it passes compose's
    check; the few the check refused, and those the judge never answered, were corrected by hand
-   ([`../../experiments/compose-judge/`](../../experiments/compose-judge/README.md)).
+   ([`../../experiments/compose-judge/`](../../experiments/compose-judge/README.md)). A judge of
+   another family (Claude) read a sample of 200 of the 2,563 serious non-IPA claims: it disagreed
+   with 10, and only 2 of those were real errors of the first judge, so the corrections stand and no
+   full second pass was made ([`../../experiments/second-judge/`](../../experiments/second-judge/README.md)).
 
 When compose's checks change, `build.py revet` applies them to what is already composed: their
 coercions land in the drafts, and a word whose reply they now refuse is set aside with its topic's

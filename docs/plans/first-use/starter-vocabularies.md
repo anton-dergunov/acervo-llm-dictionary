@@ -1,63 +1,29 @@
 # Starter vocabularies · what is left
 
-**Status:** open. All twenty vocabularies are written, corrected, pictured and bundled, and nothing is
-published yet. How they are designed and made is
+**Status:** open. All twenty vocabularies are written, corrected, pictured and bundled; what is left
+before they ship is the release. How they are designed and made is
 [`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md); the folder is
 [`vocabularies/`](../../../vocabularies/README.md). Items leave this list as they are done.
 
-## Before the preview
+## The release
 
-First the first two parts of (3), since a preview puts the transcriptions in people's hands and nothing
-can replace an installed starter yet (5); then:
+The checks end here: the starters ship machine-written and machine-checked, labelled as such, and the
+owner reads only the result. There is no preview pre-release; a scratch server does its job.
 
-1. **Read the matches where a picture lands**, per vocabulary: the uncovered concepts
-   (`build.py status` counts 1–12 a vocabulary), the words with no matched sense, and a sample of the
-   senses matched to no concept.
-2. **Publish the preview pre-release.** Build with `--tag vocabularies-YYYY.MM.N-preview`, commit, and
-   create the release with the zips and `SHA256SUMS`
+1. **Re-bundle** (`web/scripts/starter-bundle.ts`) and run `build.py status`; its counts of
+   uncovered concepts (1–12 a vocabulary) go into `vocabularies/README.md`.
+2. **`vocabularies/README.md`**: "preview" out; the licence, **CC BY-SA 4.0** for the text and the
+   pictures (Wiktionary's transcriptions are folded in, and share-alike covers them; Google claims
+   nothing of what Gemini makes); one line that the articles were written and checked by models and
+   not reviewed by a native speaker; and what nothing has checked: the IPA of 41 Thai words (eSpeak
+   NG cannot speak Thai), 536 words with no IPA (ja 328 and ko 203 on purpose, as Wiktionary has only
+   a narrow form there; id *orang dewasa*, *rekan kerja*; th สีเหลือง, สีเขียว, พาสต้า) and the seven
+   phrases transcribed in part
+   ([`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md)).
+3. **Install a changed bundle headless on a scratch server**, then, with the owner's go-ahead,
+   `starter-bundle.ts --tag vocabularies-YYYY.MM.N` and the release with the zips and `SHA256SUMS`
    ([`vocabularies/README.md`](../../../vocabularies/README.md) has the commands). Check that one link
-   there downloads, and import that zip by hand in a fresh profile.
-
-## Before the final release
-
-3. **What the Wiktionary pass left** (measured, read blind and applied:
-   [`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md)).
-   - **Words that nothing has checked**: 41 Thai words (eSpeak NG cannot speak Thai, and no other pronouncer has been
-     tried), and whatever eSpeak cannot see in the 469 words of the others it agrees with: tr stress and vowel quality,
-     ru reduced vowels, id ə/ɛ. The eSpeak pass read its 162 disagreements blind and applied 13 errors and 14 fills; it caught
-     fewer than half of the errors known beforehand
-     ([`experiments/starter-wiktionary/`](../../../experiments/starter-wiktionary/README.md), "Round 4").
-   - **536 words have no IPA**: ja 328 and ko 203, left empty on purpose because Wiktionary has only a narrow form there
-     (the owner's decision), and 5 others: id *orang dewasa* and *rekan kerja* (the two readers split on e against ə)
-     and th สีเหลือง, สีเขียว, พาสต้า.
-   - **Seven phrases transcribed in part** (listed in the experiment's README): fix or leave, the owner's decision.
-   - **Words that agree with Wiktionary can still be wrong**: both readers marked 2 of 304 sampled, so
-     somewhere between 0.2% and 2.4% of 7,405. Nothing compares them with anything else; the pronouncer
-     would, as a third source, and only the words where it disagrees with both need reading.
-   - The readers were one model, so their 97% agreement is steadiness and not correctness. The owner can
-     check es, en and ru in `results/fixes.json`, and гостиница, which the judge never saw.
-   - Thai *ช็อกโกแลต* has no note any more: the one it had contradicted the corrected transcription.
-4. **A second judge from another family** (Claude), on the severity-3 claims only: about 2,100
-   corrected articles, 2,567 claims, most in ja-JP (269). The first judge is the composer's own
-   family, and whoever corrects does not judge the corrections
-   ([`../quality/article-quality.md`](../quality/article-quality.md) §5). It sees the original, the
-   correction and each claim, and answers per claim: true, and fixed rightly; or not true, so the
-   original part stands; or fixed wrongly, with the right text. Its answers are applied like the
-   session's own (`experiments/compose-judge/apply.py`, a run of its own), and what it rejects is a
-   measure of the first judge's error rate.
-5. **Replacing an installed starter** with a rebuilt one, which 3 and 4 will call for. An import leaves
-   a word already held as it is, and a vocabulary's words cannot be deleted together, so today the
-   corrected one installs only under another name. Whatever does it must leave alone any word the owner
-   added to that vocabulary.
-6. **The language audit** ([`../languages/language-support.md`](../languages/language-support.md) §1)
-   for the starter languages the owner cannot check (all but Spanish, English and Russian): they are
-   machine-checked and labelled so, and each ships as final only once it passes. Check in it which
-   variety the Vietnamese voices speak, since `region` cannot say Hanoi.
-7. **A licence** for the text and the pictures, stated in `vocabularies/README.md`. Google does not
-   claim what Gemini generates, and machine-made content may carry no copyright at all, so the licence
-   mostly says what is allowed: CC BY 4.0 is the likely choice, or CC BY-SA if Wiktionary
-   transcriptions are folded in (3).
-8. **The final release**, and "preview" out of `vocabularies/README.md`.
+   there downloads.
 
 ## Install from inside the app
 
@@ -88,12 +54,17 @@ design, so it adds a source and not a second import:
 
 ## Later
 
+- **Replacing an installed starter** with a rebuilt one. An import leaves a word already held as it
+  is, and a vocabulary's words cannot be deleted together, so today a rebuilt one installs only under
+  another name. Whatever does it must leave alone any word the owner added to that vocabulary. Not
+  needed while no starter is installed anywhere.
 - **Support-language variants:** translate definitions, glosses and notes. The translation sees the
   target word and its sense, never the English alone: *conocer* glossed *know* would become
   Russian знать, which is wrong.
 - **Recordings** for every headword and example in the target language, made once, with clear voices,
   in an account with the starters installed, and carried in the bundle; an import never records
-  anything. They come free under WaveNet's 4M characters a month.
+  anything. They come free under WaveNet's 4M characters a month. Check which variety the Vietnamese
+  voices speak, since `region` cannot say Hanoi.
 - **Three stories and three loops per vocabulary**, once bundles carry them. The release zip then
   becomes an export of those vocabularies.
 - **The audio lives in the release, never in Git**: it is per language (twenty copies, where a picture
@@ -105,7 +76,7 @@ design, so it adds a source and not a second import:
 
 ## Money
 
-What is left that costs anything is the second judge, the stories (about $2 for ten shared ones) and
+What is left that costs anything is the stories (about $2 for ten shared ones) and
 any more pictures. The $280 on the `digest` Google Cloud project is **trial credit**: used or lost,
 lasting roughly until mid-February 2027 but possibly less, so spend it early. **Do not ask Google for
 a higher quota, or contact Google about these credits at all**: they are on a reduced tier, and a
