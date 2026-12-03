@@ -11,8 +11,10 @@
  *   and `git log` of its file is its history. Written by `bundleFiles`, the function export uses, so
  *   each file is byte for byte what exporting the same words writes, but for the directory's name;
  * - `vocabularies/<id>/placement.json`: which shared picture each bundle picture path takes;
- * - `vocabularies/out/acervo-starter-<id>.zip` (ignored): the text and the placed pictures, for a
- *   GitHub release. Deterministic: rebuilt from the same inputs it has the same digest;
+ * - `vocabularies/out/acervo-starter-<id>.zip` (ignored): the text, the placed pictures and the
+ *   recordings `scripts/starter/record.py` made (`data/starter/<id>/audio/`, ignored), for a GitHub
+ *   release. Deterministic: rebuilt from the same inputs it has the same digest. The recordings and
+ *   their `clips.yaml` are in the zip only, never in the tracked text;
  * - `vocabularies/catalogue.json`: every starter, its size and digest, and the release to fetch it
  *   from; and `vocabularies/out/SHA256SUMS`.
  *
@@ -29,7 +31,8 @@ import { parse } from "yaml";
 import type { VocabularyInput, TopicInput } from "../src/domain";
 import { automaticFlag, languageOf } from "../src/languages";
 import { starterUrl } from "../src/starters";
-import { bundleFiles, namedWords, picturePath, readBundle, type BundleFile } from "../src/transfer";
+import { bundleFiles, namedWords, picturePath, readBundle, spokenFields, wordClips, type BundleClip, type BundleFile,
+  type ClipEntry } from "../src/transfer";
 import type { ArticleDraft, ImagePromptDraft } from "../src/yaml";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -88,6 +91,7 @@ interface Starter {
   level: string | null;
   words: number;
   pictured: number;
+  recorded: number;
   file: string;
   bytes: number;
   sha256: string;
@@ -173,6 +177,8 @@ function build(entry: Config["vocabularies"][number], config: Config, pictures: 
     .map((name) => readJson<Composed>(join(folder, "compose", name)));
 
   const placement: Record<string, string> = {};
+  const recordings: BundleFile[] = [];
+  const clips: BundleClip[] = [];
   const lexemes = composed.map((one) => ({
     id: one.word.key, headword: one.draft.headword, lemma: one.draft.lemma, reading: one.draft.reading, one
   }));
@@ -187,6 +193,13 @@ function build(entry: Config["vocabularies"][number], config: Config, pictures: 
       placement[picturePath(directory, name, index)] = concept;
       return { ...sense, images: [pictureEntry(pictures[concept])] };
     });
+    const said = recorded(join(folder, "audio", lexeme.id));
+    const word = wordClips(directory, name, spokenFields({ ...draft, id: null, senses }), (field) => {
+      const clip = said.entries.find((entry) => entry.target === field.target && entry.text === field.text);
+      return clip ? { ...clip, reference: join(said.folder, clip.file) } : undefined;
+    });
+    recordings.push(...word.files);
+    clips.push(...word.clips);
     return { directory, name, draft: { ...draft, senses } };
   });
 
@@ -200,26 +213,37 @@ function build(entry: Config["vocabularies"][number], config: Config, pictures: 
   ]);
   const files = bundleFiles({ exportedAt, vocabularies: [vocabulary], topics, words });
 
-  const plan = readBundle(files);
-  if (plan.problems.length || plan.articles.length !== words.length) {
+  const plan = readBundle([...files, ...recordings]);
+  const described = [...plan.clips.values()].reduce((sum, entries) => sum + entries.length, 0);
+  if (plan.problems.length || plan.articles.length !== words.length || described !== clips.length) {
     const shown = plan.problems.slice(0, 5).map((problem) => `${problem.path}: ${problem.message}`).join("\n  ");
     throw new Error(`${id}: the bundle does not read back (${plan.problems.length} problems)\n  ${shown}`);
   }
 
   writeText(join(PACKAGE, id), files, placement);
   const file = `acervo-starter-${id}.zip`;
-  const bytes = zipped(files, placement, exportedAt);
+  const bytes = zipped([...files, ...recordings], placement, clips, exportedAt);
   writeFileSync(join(OUT, file), bytes);
   const pictured = new Set(Object.keys(placement).map((path) => path.replace(/-\d+\.webp$/, ""))).size;
-  console.log(`${id}: ${words.length} words, ${pictured} with a picture, ${(bytes.length / 1e6).toFixed(1)} MB`
+  console.log(`${id}: ${words.length} words, ${pictured} with a picture, ${clips.length} recordings, `
+    + `${(bytes.length / 1e6).toFixed(1)} MB`
     + (tag ? "" : " (no --tag: the catalogue keeps its release)"));
   return {
     id, language, region: vocabulary.region, displayName: vocabulary.displayName ?? language,
     flag: vocabulary.flag ?? automaticFlag(language, vocabulary.region),
     definitionLang: vocabulary.definitionLang, glossLangs: vocabulary.glossLangs, level: vocabulary.level,
-    words: words.length, pictured, file, bytes: bytes.length,
+    words: words.length, pictured, recorded: clips.length, file, bytes: bytes.length,
     sha256: createHash("sha256").update(bytes).digest("hex")
   };
+}
+
+/**
+ * What `record.py` recorded of one word, or nothing where it has not run: a bundle's clip entries,
+ * each `file` named in that folder rather than as the bundle names it.
+ */
+function recorded(folder: string): { folder: string; entries: ClipEntry[] } {
+  const path = join(folder, "clips.json");
+  return { folder, entries: existsSync(path) ? readJson<ClipEntry[]>(path) : [] };
 }
 
 /** The tracked text: rewritten whole, so a word the builder dropped leaves with its file. */
@@ -233,13 +257,16 @@ function writeText(directory: string, files: BundleFile[], placement: Record<str
   writeFileSync(join(directory, "placement.json"), `${JSON.stringify(placement, null, 2)}\n`);
 }
 
-/** Same inputs, same bytes: every entry carries the bundle's own date, and pictures are stored. */
-function zipped(files: BundleFile[], placement: Record<string, string>, exportedAt: string): Uint8Array {
+/** Same inputs, same bytes: every entry carries the bundle's own date; pictures and recordings are stored. */
+function zipped(files: BundleFile[], placement: Record<string, string>, clips: BundleClip[], exportedAt: string): Uint8Array {
   const mtime = new Date(exportedAt);
   const entries: Zippable = {};
   files.forEach((file) => { entries[file.path] = [new TextEncoder().encode(file.text), { mtime, level: 9 }]; });
   Object.entries(placement).sort(([left], [right]) => left.localeCompare(right)).forEach(([path, concept]) => {
     entries[path] = [readFileSync(join(PICTURES, `${concept}.webp`)), { mtime, level: 0 }];
+  });
+  clips.slice().sort((left, right) => left.path.localeCompare(right.path)).forEach((clip) => {
+    entries[clip.path] = [readFileSync(clip.reference), { mtime, level: 0 }];
   });
   return zipSync(entries);
 }
@@ -287,11 +314,11 @@ function writeTable(starters: Starter[], release: string | null): void {
     const size = `${Math.round(starter.bytes / 1e6)} MB`;
     const download = release ? `[${size}](${starterUrl(REPOSITORY, release, starter.file)})` : `${size}, not published yet`;
     return `| ${starter.flag} ${starter.displayName} | ${languageOf(starter.definitionLang).name} | ${starter.words} | `
-      + `${starter.pictured} | [words](${starter.id}/) | ${download} |`;
+      + `${starter.pictured} | ${starter.recorded ?? 0} | [words](${starter.id}/) | ${download} |`;
   });
   const table = [
-    "| Vocabulary | Defined in | Words | With a picture | Read | Download |",
-    "| --- | --- | ---: | ---: | --- | --- |",
+    "| Vocabulary | Defined in | Words | With a picture | Recordings | Read | Download |",
+    "| --- | --- | ---: | ---: | ---: | --- | --- |",
     ...rows
   ].join("\n");
   writeFileSync(readme, `${text.slice(0, begin + TABLE_BEGIN.length)}\n${table}\n${text.slice(end)}`);

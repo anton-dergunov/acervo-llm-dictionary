@@ -335,14 +335,68 @@ export interface ClipEntry {
 
 const extensionOf = (reference: string) => reference.split(".").pop() || "mp3";
 
+/** One thing a word says aloud, and the name its clip takes in a bundle. */
+export interface SpokenField {
+  target: PronunciationTarget;
+  /** The record's id; null in a draft that names no stored entry. */
+  id: string | null;
+  text: string;
+  name: string;
+}
+
+/** A word as far as its recordings go: what a stored article and a draft both say. */
+export interface SpokenWord {
+  id: string | null;
+  headword: string;
+  senses: Array<{ id: string | null; definition: string; examples: Array<{ id: string | null; text: string }> }>;
+  attestations: Array<{ id: string | null; text: string }>;
+}
+
 /**
- * Which clips a bundle would carry, and the per-word `clips.yaml` that describes them.
- *
- * Under `audio/<directory>/<slug>/`, beside the word file of the same slug, and named for what they
- * read — `headword.mp3`, `example-2-1.mp3` — so the directory can be browsed and played by ear.
- * Only a clip that still says what its record says: a stale one is a recording of words the word no
- * longer has, and carrying it would import it as current.
+ * What a word says aloud, in its order, each under the name its clip takes — `headword`,
+ * `definition-2`, `example-2-1`, `attestation-1` — so the directory can be browsed and played by ear.
+ * Senses as given: an article's are already in order, and a draft's are sorted by the caller.
  */
+export function spokenFields(word: SpokenWord): SpokenField[] {
+  return [
+    { target: "lexeme", id: word.id, text: word.headword, name: "headword" },
+    ...word.senses.flatMap((sense, index): SpokenField[] => [
+      { target: "sense", id: sense.id, text: sense.definition, name: `definition-${index + 1}` },
+      ...sense.examples.map((example, position): SpokenField =>
+        ({ target: "example", id: example.id, text: example.text, name: `example-${index + 1}-${position + 1}` }))
+    ]),
+    ...word.attestations.map((attestation, index): SpokenField =>
+      ({ target: "attestation", id: attestation.id, text: attestation.text, name: `attestation-${index + 1}` }))
+  ];
+}
+
+/** A recording to carry: where its bytes come from, and who made it. */
+export type HeldClip = { reference: string } & Pick<ClipEntry, "lang" | "emotion" | "providerId" | "modelId" | "voice">;
+
+/**
+ * One word's clips and its `clips.yaml`, under `audio/<directory>/<slug>/` beside the word file of the
+ * same slug. `find` answers the recording of a field's words, or nothing: only a clip that still says
+ * what its record says is carried, since a stale one would import as current.
+ */
+export function wordClips(home: string, name: string, fields: SpokenField[],
+                          find: (field: SpokenField) => HeldClip | undefined): { files: BundleFile[]; clips: BundleClip[] } {
+  const directory = `${AUDIO_DIRECTORY}/${home}/${name}`;
+  const clips: BundleClip[] = [];
+  const entries: ClipEntry[] = [];
+  fields.forEach((field) => {
+    const clip = find(field);
+    if (!clip) return;
+    const file = `${field.name}.${extensionOf(clip.reference)}`;
+    clips.push({ path: `${directory}/${file}`, reference: clip.reference });
+    entries.push({
+      file, target: field.target, text: field.text, lang: clip.lang, emotion: clip.emotion,
+      providerId: clip.providerId, modelId: clip.modelId, voice: clip.voice
+    });
+  });
+  return { files: entries.length ? [{ path: `${directory}/${CLIPS_FILE}`, text: document(entries) }] : [], clips };
+}
+
+/** Which clips a bundle would carry, and the per-word `clips.yaml` that describes them (`wordClips`). */
 export function pronunciationsIn(graph: VocabularyGraph, options: ExportOptions): { files: BundleFile[]; clips: BundleClip[] } {
   const articleOf = articleReader(graph);
   const files: BundleFile[] = [];
@@ -353,26 +407,16 @@ export function pronunciationsIn(graph: VocabularyGraph, options: ExportOptions)
     namedWords(lexemesIn(graph, vocabulary.id)).forEach(({ lexeme, name }) => {
       const article = articleOf(lexeme.id);
       if (!article) return;
-      const directory = `${AUDIO_DIRECTORY}/${home}/${name}`;
-      const entries: ClipEntry[] = [];
-      const carry = (target: PronunciationTarget, id: string, text: string, name: string) => {
-        const clip = live.find((one) => one.targetKind === target && one.targetId === id && one.text === text);
-        if (!clip) return;
-        const file = `${name}.${extensionOf(clip.audioRef)}`;
-        clips.push({ path: `${directory}/${file}`, reference: clip.audioRef });
-        entries.push({
-          file, target, text: clip.text, lang: clip.lang, emotion: clip.emotion,
-          providerId: clip.providerId, modelId: clip.modelId, voice: clip.voice
-        });
-      };
-      carry("lexeme", lexeme.id, lexeme.headword, "headword");
-      article.senses.forEach(({ sense, examples }, index) => {
-        carry("sense", sense.id, sense.definition, `definition-${index + 1}`);
-        examples.forEach((example, position) => carry("example", example.id, example.text, `example-${index + 1}-${position + 1}`));
+      const fields = spokenFields({
+        id: lexeme.id, headword: lexeme.headword, attestations: article.attestations,
+        senses: article.senses.map(({ sense, examples }) => ({ id: sense.id, definition: sense.definition, examples }))
       });
-      article.attestations.forEach((attestation, index) =>
-        carry("attestation", attestation.id, attestation.text, `attestation-${index + 1}`));
-      if (entries.length) files.push({ path: `${directory}/${CLIPS_FILE}`, text: document(entries) });
+      const word = wordClips(home, name, fields, (field) => {
+        const clip = live.find((one) => one.targetKind === field.target && one.targetId === field.id && one.text === field.text);
+        return clip ? { ...clip, reference: clip.audioRef } : undefined;
+      });
+      files.push(...word.files);
+      clips.push(...word.clips);
     });
   });
   return { files, clips };

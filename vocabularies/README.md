@@ -89,6 +89,14 @@ vocabulary's words, composes their articles and matches each sense to a meaning.
 [`experiments/starter-pictures/`](../experiments/starter-pictures/README.md) holds the record of how
 the pictures were drawn.
 
+The recordings are made first, once, into `data/starter/<id>/audio/` (ignored by Git); a second run
+records only what is missing:
+
+```bash
+.venv/bin/python scripts/starter/record.py plan --chain vertex:Wavenet,vertex:Standard   # who reads each, what is left
+.venv/bin/python scripts/starter/record.py run --chain vertex:Wavenet,vertex:Standard [--only es-MX]
+```
+
 To rebuild this folder and the zips from the builder's files:
 
 ```bash

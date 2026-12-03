@@ -9,7 +9,7 @@ import { SPANISH, testGraph, TEST_OWNER } from "./testGraph";
 import { fakeRemote } from "./testRemote";
 import {
   BUNDLE_FORMAT, bundleName, defaultTargets, exportBundle, filed, IMPORT_RUNNING, importBundle, intoChoices, MANIFEST_FILE, picturesIn,
-  pronunciationsIn, readBundle, remintIds, targetProblems, slugFor, TOPICS_FILE, VOCABULARIES_FILE, type BundleFile, type BundlePlan,
+  pronunciationsIn, readBundle, remintIds, spokenFields, targetProblems, slugFor, TOPICS_FILE, wordClips, VOCABULARIES_FILE, type BundleFile, type BundlePlan,
   type ExportOptions, type ImportTarget
 } from "./transfer";
 import { imagePromptId } from "./ids";
@@ -939,6 +939,32 @@ describe("the pronunciations a bundle carries", () => {
     expect(report.pronunciationsRestored).toBe(1);
     const lexeme = lexemesIn(repository.snapshot(), spanishIn(repository.snapshot())).find((one) => one.headword === "picar")!;
     expect(restored).toEqual([{ target: "lexeme", id: lexeme.id, voice: "es-ES-Wavenet-F" }]);
+  });
+
+  it("names a draft's clips as an export would, matched by their words where it has no ids", () => {
+    const fields = spokenFields({
+      id: null, headword: "abrazar", attestations: [],
+      senses: [
+        { id: null, definition: "to hold close", examples: [{ id: null, text: "Te abrazo." }, { id: null, text: "Nos abrazamos." }] },
+        { id: null, definition: "to take up", examples: [{ id: null, text: "Abrazó la causa." }] }
+      ]
+    });
+    expect(fields.map((field) => field.name)).toEqual(
+      ["headword", "definition-1", "example-1-1", "example-1-2", "definition-2", "example-2-1"]);
+    const recorded = new Map([["Te abrazo.", "/rec/example-aa.ogg"], ["abrazar", "/rec/headword-bb.ogg"]]);
+    const { files, clips } = wordClips("es", "abrazar", fields, (field) => {
+      const reference = recorded.get(field.text);
+      return reference
+        ? { reference, lang: "es", emotion: null, providerId: "google-cloud", modelId: "Wavenet", voice: "es-US-Wavenet-A" }
+        : undefined;
+    });
+    expect(clips).toEqual([
+      { path: "audio/es/abrazar/headword.ogg", reference: "/rec/headword-bb.ogg" },
+      { path: "audio/es/abrazar/example-1-1.ogg", reference: "/rec/example-aa.ogg" }
+    ]);
+    const plan = readBundle([...bundle(testGraph(), withClips).filter((file) => !file.path.startsWith("audio/")), ...files]);
+    expect(plan.clips.get("es/abrazar.yaml")?.map((entry) => [entry.file, entry.target, entry.text]))
+      .toEqual([["headword.ogg", "lexeme", "abrazar"], ["example-1-1.ogg", "example", "Te abrazo."]]);
   });
 
   it("puts nothing back when the bundle carries no recordings", async () => {

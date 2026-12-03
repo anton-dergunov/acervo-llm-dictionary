@@ -151,14 +151,45 @@ picture can carry. Together they reach 95% of the words and two thirds of the 14
 - **One picture of a meaning per word.** Two senses of a word matched to one concept show it once, on
   the first.
 
+## Recordings
+
+Every headword and every example is recorded once, in the target language, and carried in the zip the
+way any export carries recordings (`audio/<lang>/<slug>/clips.yaml`, [`export.md`](export.md)), so the
+import puts each back on the record that says its words and a starter plays offline from the first
+day. Definitions are in the support language and are spoken on demand, like any selection.
+
+- **Made on the laptop, not by an import.** `scripts/starter/record.py` reads the builder's final
+  drafts and asks the pronunciation package to say each text, with the providers in the gitignored
+  `providers.local.json`; no account and no server. Its files go to `data/starter/<id>/audio/`,
+  ignored, and reach only the release: they are per language, megabytes each, and regenerable.
+  Run twice, it records only what is missing, and drops the recording of a sentence a draft no
+  longer says.
+- **One clear voice per vocabulary, in its variety.** The plain order's voices (WaveNet, then Standard,
+  given as `--chain`), because a headword's recording is a reference ([`pronunciation.md`](pronunciation.md),
+  "Two orders, four uses"). The vocabulary's `region` picks the voice through `Provider.voice_options`,
+  as on the server: Mexico gets a US Spanish voice, the nearest Google offers, and Thai, which has no
+  WaveNet voice, a Standard one. The first voice is pinned for the whole vocabulary: a busy provider is
+  waited out rather than passed to a backup, so a voice never changes partway through. `record.py plan`
+  prints each vocabulary's voice and what is left, spending nothing.
+- **Vietnamese is meant to be Hanoi's**, and `region: VN` cannot say so. Google labels no `vi-VN` voice
+  by region; a third-party voice directory lists all four WaveNet voices as northern. Nobody who
+  speaks Vietnamese has listened to them.
+- **The bundle writer names them.** `record.py` keys a word's clips by the builder's word key and the
+  text spoken; `starter-bundle.ts` gives each the name an export would (`spokenFields`, `wordClips` in
+  `transfer.ts`), so the layout has one writer.
+- **What it took:** 26,770 clips and 607,000 characters for the twenty, inside Cloud TTS's free
+  monthly allowance. es-MX: 1,405 clips, 20 MB, under two minutes.
+
 ## The package
 
 The package is the top-level [`vocabularies/`](../../vocabularies/README.md), which says how to rebuild
 and publish it. It is kept apart from the builder's record in `data/starter/`.
 
 - **One writer.** `web/scripts/starter-bundle.ts` reads each word's final draft and its senses'
-  concepts, places the pictures, and writes the bundle with `bundleFiles`, the function export uses. It
-  reads every bundle back through `readBundle` and refuses one that does not parse.
+  concepts, places the pictures and the recordings, and writes the bundle with `bundleFiles` and
+  `wordClips`, the functions export uses. It reads every bundle back through `readBundle` and refuses
+  one that does not parse or describes fewer recordings than it carries. The recordings and their
+  `clips.yaml` are in the zip only.
 - **What is tracked:** the shared pictures (`pictures/`, with `pictures.json`: brief, style, template
   checksum, and the models that wrote the brief and drew it) and each vocabulary's bundle text,
   unzipped, one file per word, readable on GitHub. The pictures are the only original content: chosen

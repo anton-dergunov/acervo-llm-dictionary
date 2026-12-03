@@ -1,8 +1,9 @@
 # Starter vocabularies · what is left
 
 **Status:** open. The twenty vocabularies are released (`vocabularies/catalogue.json` names the
-release) as words and pictures. They are listed in Settings ▸ Data ▸ Import. What is left is
-recordings, stories and loops in them, shipped in one more release. How they are designed and made is
+release) as words and pictures. They are listed in Settings ▸ Data ▸ Import. Their recordings are
+made (the feature doc's "Recordings"), so far for es-MX only. What is left is stories and loops in
+them, and one more release carrying all three. How they are designed and made is
 [`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md); the folder is
 [`vocabularies/`](../../../vocabularies/README.md).
 
@@ -10,33 +11,11 @@ Each step below is sized to be done in one go from a cold start: it names what t
 else needs reading. A step that grows past that is split at the boundary it names. When a step is
 done, its reasoning goes into the topic doc and the step leaves this list.
 
-**The owner installs the starters once, from the release in step 6.** A rebuilt starter installs only
+**The owner installs the starters once, from the release in step 5.** A rebuilt starter installs only
 under another name (the feature doc, "The package"), so installing earlier means missing the
 recordings, stories and loops.
 
-## 1 · Recordings, made by a laptop script
-
-Every headword and example recorded once in the target language with a clear voice, and carried in
-the zip as any export carries recordings (`audio/<dir>/<name>/clips.yaml`). Made by a one-off laptop
-script straight from the builder's files, with no account and no install: it calls the pronunciation
-pipeline package with a provider from the gitignored `providers.local.json`, as
-`scripts/generate_images.py` does. An import never records anything.
-
-- **Read:** `docs/features/pronunciation.md` "A recording is a record", "What a recording is stored
-  as", "Accent, and which voice reads first"; `web/src/transfer.ts` `pronunciationsIn` (the
-  `clips.yaml` entry: file, target, text, lang, emotion, providerId, modelId, voice);
-  `web/scripts/starter-bundle.ts`.
-- **Do:** `scripts/starter/record.py`, writing Opus files and `clips.yaml` under an ignored folder,
-  one vocabulary per run, skipping what exists; `starter-bundle.ts` adds them to the zip (not to the
-  tracked `vocabularies/<id>/`: audio lives in the release, never in Git, being per language and
-  regenerable). Voice by the vocabulary's `region`; check which variety the Vietnamese voices speak,
-  since `region` cannot say Hanoi. Try it on one vocabulary and install that zip on a scratch server
-  (the release procedure in the feature doc).
-- **Hand to the owner:** the run over all twenty, in their terminal (about 30,000 clips, ~1.3M
-  characters, inside WaveNet's free 4M a month). Rates measured before: a headword 5.7 KB, an example
-  34 KB, so +20–37 MB a zip.
-
-## 2 · Bundles carry stories
+## 1 · Bundles carry stories
 
 A story moves between servers in a bundle: its record, parts, pictures and narration, as files a
 person can read beside the words it was made from. Useful beyond starters. An import writes a finished
@@ -51,17 +30,17 @@ story and queues no job, like every import.
   then import. `transfer.ts`'s `upgradeBundle` covers an older bundle only if the change is an easy
   adaptation.
 
-## 3 · Bundles carry loops
+## 2 · Bundles carry loops
 
 The same for a loop: its records and its rendered MP3, never re-rendered on import, so a server
 without LexiBeat's samples can still play it. This reverses `export.md`'s "left out on purpose" for
 loops: the reason there (megabytes in a text archive) gives way to starters needing them.
 
-- **Read:** step 2's result; `docs/features/loops.md` §2.9 (a loop is three collections), §2.11 (MP3,
+- **Read:** step 1's result; `docs/features/loops.md` §2.9 (a loop is three collections), §2.11 (MP3,
   stored untouched); `web/src/transfer.ts`.
-- **Do:** as step 2, reusing its shape.
+- **Do:** as step 1, reusing its shape.
 
-## 4 · Choosing the words for the stories and loops
+## 3 · Choosing the words for the stories and loops
 
 Three stories and three loops per starter, made to show the starter at its best, so their words are
 chosen by us and not drawn by the app. Everything else is the app's own: the words go in exactly as
@@ -78,7 +57,7 @@ a person's selection would.
   twenty where the languages allow, so they can be compared. Drafted by the agent, settled with the
   owner on a few languages they read (es, en, ru) before the rest are filled in the same way.
 
-## 5 · Making the stories and loops
+## 4 · Making the stories and loops
 
 Made by the app's own routes and jobs, unchanged, on the owner's server, where the providers and
 LexiBeat are, in an account of its own (not the owner's): the twenty installed into it headless by
@@ -87,7 +66,7 @@ the agent with `install-bundle.ts` (an import spends nothing). A one-off script 
 ids in that account. Then the account is exported and `starter-bundle.ts` takes the stories and loops
 from the export.
 
-- **Read:** step 4's file; `docs/operations/deployment.md` "Installing the starter vocabularies";
+- **Read:** step 3's file; `docs/operations/deployment.md` "Installing the starter vocabularies";
   the routes in `stories.md` and `loops.md` §2.10 (a render is an operation).
 - **Hand to the owner:** the run (jobs for hours; `admin jobs` to watch it). Stories are measured on
   the first vocabulary before the rest are asked for.
@@ -95,8 +74,17 @@ from the export.
   Try again, never edited by hand. Three loops are ~13 MB and three stories ~7 MB a vocabulary, so a
   zip comes to ~150–180 MB.
 
-## 6 · The release
+## 5 · The release
 
-As the feature doc's "The package" says: re-bundle, install one changed zip on a scratch server, the
+First the recordings of the other nineteen, in the owner's terminal (a few minutes a vocabulary,
+inside the free allowance; re-running carries on where it stopped):
+
+```bash
+.venv/bin/python scripts/starter/record.py run --chain vertex:Wavenet,vertex:Standard
+```
+
+Then as the feature doc's "The package" says: re-bundle, install one changed zip on a scratch server, the
 owner's go-ahead, `--tag vocabularies-YYYY.MM.N`, `gh release create`, one link checked. The README's
-"Importing costs nothing" paragraph then says what arrives with the words.
+"Importing costs nothing" paragraph then says what arrives with the words (recordings included, so
+"Recordings are made only when you play a word" goes), its "Each one is the vocabulary's folder plus
+its pictures" names the recordings, and the feature doc's zip sizes (~125 MB) are updated.
