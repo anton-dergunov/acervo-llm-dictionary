@@ -1,0 +1,522 @@
+# The words of each starter's stories and loops (docs/features/starter-vocabularies.md, "Stories and loops").
+#
+# Chosen by us, not drawn by the app; everything else is the app's own: each selection is asked for
+# through the routes the story and loop dialogs call, with the words' ids in the account the starters
+# are installed into (docs/plans/first-use/starter-vocabularies.md, step 2).
+#
+# Fields
+#   words    by lemma, each naming exactly one word of the vocabulary; a lemma two words share (a noun
+#            and a verb) is written {lemma, pos}. No word in two selections of one vocabulary. The
+#            comment beside them is their English meaning.
+#   kind     a story's kind, by id from config/story-types.yaml
+#   style    a story's picture style, by id from config/image-styles.yaml
+#   note     the story dialog's "Anything else?" box: what a Cultures or Myth story is about
+#   format   a loop's format, by id from LexiBeat's schema; its switches are the format's defaults
+#   idea     our name for the selection; the story and the loop are named by their writers
+#
+# Two stories and the three loops are the same in all twenty, so the starters can be compared; the
+# third story is the language's own.
+
+parts: 4   # every story's number of parts
+
+vocabularies:
+  es-MX:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [perro, boda, pastel, invitado, correr, sorprendido]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [abeja, flor, sol, volar, bailar, dulce]   # bee, flower, sun, fly, dance, sweet
+      - idea: Día de Muertos
+        kind: cultures
+        style: folk-naive
+        note: A family builds an ofrenda for Día de Muertos.
+        words: [abuela, abuelo, foto, recordar, extrañar, familia]   # grandmother, grandfather, photo, remember, miss (someone), family
+    loops:
+      - idea: At the table
+        format: classic
+        words: [pan, huevo, arroz, manzana, agua, café, plato, cuchillo, cuchara, comer, tener hambre, delicioso]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [camión, taxi, bicicleta, carro, avión, puente, calle, parque, llegar, salir, rápido, lento]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [feliz, triste, enojado, asustado, cansado, aburrido, emocionado, orgulloso, llorar, sonreír, abrazar, solo]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  en-US:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [dog, wedding, cake, guest, run, surprised]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [bee, flower, sun, fly, dance, sweet]   # bee, flower, sun, fly, dance, sweet
+      - idea: Thanksgiving dinner
+        kind: cultures
+        style: golden-hour
+        note: An American family's Thanksgiving.
+        words: [family, dinner, potato, table, thank you, grandmother]   # family, dinner, potato, table, thank you, grandmother
+    loops:
+      - idea: At the table
+        format: classic
+        words: [bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  ru:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [собака, свадьба, торт, гость, бегать, удивлённый]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [пчела, цветок, солнце, летать, танцевать, сладкий]   # bee, flower, sun, fly, dance, sweet
+      - idea: Summer at the dacha
+        kind: cultures
+        style: golden-hour
+        note: A weekend at a Russian dacha.
+        words: [деревня, сад, картофель, помидор, выходной, бабушка]   # village, garden, potato, tomato, weekend, grandmother
+    loops:
+      - idea: At the table
+        format: classic
+        words: [хлеб, яйцо, рис, яблоко, вода, кофе, тарелка, нож, ложка, есть, хотеть есть, вкусный]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [автобус, такси, велосипед, машина, самолёт, мост, улица, парк, приезжать, уходить, быстрый, медленный]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [счастливый, грустный, злой, испуганный, усталый, спокойный, взволнованный, гордый, плакать, улыбаться, обнимать, одинокий]   # happy, sad, angry, afraid, tired, calm, excited, proud, cry, smile, hug, lonely
+  es-ES:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [perro, boda, tarta, invitado, correr, sorprendido]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [abeja, flor, sol, volar, bailar, dulce]   # bee, flower, sun, fly, dance, sweet
+      - idea: La Tomatina
+        kind: funny
+        style: comic-book
+        note: The tomato fight in Buñol.
+        words: [tomate, lanzar, rojo, sucio, reír, lavar]   # tomato, throw, red, dirty, laugh, wash
+    loops:
+      - idea: At the table
+        format: classic
+        words: [pan, huevo, arroz, manzana, agua, café, plato, cuchillo, cuchara, comer, tener hambre, delicioso]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [autobús, taxi, bicicleta, coche, avión, puente, calle, parque, llegar, ir, rápido, lento]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [feliz, triste, enfadado, asustado, cansado, aburrido, emocionado, orgulloso, llorar, sonreír, abrazar, solo]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  de-DE:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [Hund, Hochzeit, Kuchen, Gast, rennen, überrascht]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [Biene, Blume, Sonne, fliegen, tanzen, süß]   # bee, flower, sun, fly, dance, sweet
+      - idea: Hansel and Gretel
+        kind: mythology
+        style: folk-naive
+        note: The Brothers Grimm's version.
+        words: [Wald, Bruder, Schwester, Vogel, Haus, Stein]   # forest, brother, sister, bird, house, stone
+    loops:
+      - idea: At the table
+        format: classic
+        words: [Brot, Ei, Reis, Apfel, Wasser, Kaffee, Teller, Messer, Löffel, essen, hungrig, lecker]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [Bus, Taxi, Fahrrad, Auto, Flugzeug, Brücke, Straße, Park, ankommen, verlassen, schnell, langsam]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [glücklich, traurig, wütend, ängstlich, müde, gelangweilt, aufgeregt, stolz, weinen, lächeln, umarmen, einsam]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  zh-CN:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [狗, 婚礼, 蛋糕, 客人, 跑, 吃惊]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [蜜蜂, 花, 太阳, 飞, 跳舞, 甜]   # bee, flower, sun, fly, dance, sweet
+      - idea: Chang'e flies to the moon
+        kind: mythology
+        style: watercolour-storybook
+        note: Chang'e, who drank the elixir and flew to the moon.
+        words: [月亮, 兔子, 药, 天空, 妻子, 丈夫]   # moon, rabbit, medicine, sky, wife, husband
+    loops:
+      - idea: At the table
+        format: classic
+        words: [面包, 鸡蛋, 米饭, 苹果, 水, 咖啡, 盘子, 刀, 勺子, 吃, 饿, 好吃]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [公共汽车, 出租车, 自行车, 汽车, 飞机, 桥, 街道, 公园, 到, 离开, 快, 慢]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [高兴, 难过, 生气, 害怕, 累, 无聊, 兴奋, 骄傲, 哭, 微笑, 抱, 孤独]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  fr-FR:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [chien, mariage, gâteau, invité, courir, surpris]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [abeille, fleur, soleil, voler, danser, sucré]   # bee, flower, sun, fly, dance, sweet
+      - idea: The Mona Lisa vanishes
+        kind: historical
+        style: charcoal-sketch
+        note: The theft from the Louvre, August 1911.
+        words: [tableau, musée, mur, policier, secret, vide]   # painting, museum, wall, police officer, secret, empty
+    loops:
+      - idea: At the table
+        format: classic
+        words: [pain, œuf, riz, pomme, eau, café, assiette, couteau, cuillère, manger, avoir faim, délicieux]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [bus, taxi, vélo, voiture, avion, pont, rue, parc, arriver, partir, rapide, lent]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [heureux, triste, en colère, calme, fatigué, s'ennuyer, enthousiaste, fier, pleurer, sourire, serrer dans ses bras, inquiet]   # happy, sad, angry, calm, tired, bored, excited, proud, cry, smile, hug, worried
+  it-IT:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [cane, matrimonio, torta, ospite, correre, sorpreso]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [ape, fiore, sole, volare, ballare, dolce]   # bee, flower, sun, fly, dance, sweet
+      - idea: Pizza Margherita
+        kind: food
+        style: golden-hour
+        note: Naples, 1889, and whether the story is true.
+        words: [formaggio, pomodoro, olio, rosso, bianco, verde]   # cheese, tomato, oil (cooking), red, white, green
+    loops:
+      - idea: At the table
+        format: classic
+        words: [pane, uovo, riso, mela, acqua, caffè, piatto, coltello, cucchiaio, mangiare, avere fame, delizioso]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [autobus, taxi, bicicletta, auto, aereo, ponte, semaforo, parco, arrivare, partire, veloce, lento]   # bus, taxi, bicycle, car, plane, bridge, traffic light, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [felice, triste, arrabbiato, spaventato, stanco, annoiato, emozionato, orgoglioso, piangere, sorridere, abbracciare, solo]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  pt-BR:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [cachorro, casamento, bolo, convidado, correr, surpreso]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [abelha, flor, sol, voar, dançar, doce]   # bee, flower, sun, fly, dance, sweet
+      - idea: Carnival night in Rio
+        kind: cultures
+        style: gouache-poster
+        note: A night of Carnival in Rio de Janeiro.
+        words: [cantar, vestido, noite, amigo, praia, verão]   # sing, dress, night, friend, beach, summer
+    loops:
+      - idea: At the table
+        format: classic
+        words: [pão, ovo, arroz, maçã, água, café, prato, faca, colher, comer, com fome, gostoso]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [ônibus, táxi, bicicleta, carro, avião, ponte, rua, parque, chegar, sair, rápido, lento]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [feliz, triste, bravo, com medo, cansado, entediado, animado, orgulhoso, chorar, sorrir, abraçar, sozinho]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  ja-JP:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [犬, 結婚式, ケーキ, 客, 走る, 驚く]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [蜂, 花, 太陽, 飛ぶ, 踊る, 甘い]   # bee, flower, sun, fly, dance, sweet
+      - idea: Urashima Tarō
+        kind: mythology
+        style: ukiyo-e
+        note: The tale of Urashima Tarō, the fisherman and the box.
+        words: [海, 砂浜, 箱, 古い, 若い, 年]   # sea, beach, box, old, young, year
+    loops:
+      - idea: At the table
+        format: classic
+        words: [パン, 卵, ご飯, りんご, 水, コーヒー, 皿, ナイフ, スプーン, 食べる, お腹がすく, おいしい]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [バス, タクシー, 自転車, 車, 飛行機, 橋, 通り, 公園, 着く, 出る, 速い, 遅い]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [うれしい, 悲しい, 怒る, 落ち着く, 疲れる, 退屈, ワクワクする, 誇らしい, 泣く, 微笑む, 抱きしめる, 寂しい]   # happy, sad, angry, calm, tired, bored, excited, proud, cry, smile, hug, lonely
+  ko-KR:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [개, 결혼식, 케이크, 손님, 달리다, 놀라다]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [꿀벌, 꽃, 해, 날다, 춤추다, 달다]   # bee, flower, sun, fly, dance, sweet
+      - idea: Kimjang
+        kind: cultures
+        style: folk-naive
+        note: Neighbours making the winter's kimchi together.
+        words: [채소, 소금, 겨울, 돕다, 맵다, 빨간색]   # vegetable, salt, winter, help, spicy, red
+    loops:
+      - idea: At the table
+        format: classic
+        words: [빵, 달걀, 밥, 사과, 물, 커피, 접시, 칼, 숟가락, 먹다, 배고프다, 맛있다]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [버스, 택시, 자전거, 자동차, 비행기, 다리, 거리, 공원, 도착하다, 떠나다, 빠르다, 느리다]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [기쁘다, 슬프다, 화나다, 무섭다, 피곤하다, 심심하다, 신나다, 자랑스럽다, 울다, 미소 짓다, 안다, 외롭다]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  ar:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [كَلْب, زِفَاف, كَعْكَة, ضَيْف, جَرَى, مُتَفَاجِئ]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [نَحْلَة, زَهْرَة, شَمْس, طَارَ, رَقَصَ, حُلْو]   # bee, flower, sun, fly, dance, sweet
+      - idea: Iftar at sunset
+        kind: cultures
+        style: golden-hour
+        note: Breaking the fast in Ramadan.
+        words: [مساء, عَائِلَة, وَجْبَة, انتظر, عَطْشَان, قَمَر]   # evening, family, meal, wait, thirsty, moon
+    loops:
+      - idea: At the table
+        format: classic
+        words: [خُبْز, بَيْضَة, أَرُزّ, تُفَّاحَة, مَاء, قَهْوَة, طَبَق, سِكِّين, مِلْعَقَة, أَكَلَ, جَائِع, لَذِيذ]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [حَافِلَة, سَيَّارَة أُجْرَة, دراجة هوائية, سيارة, طَائِرَة, جِسْر, شارع, حَدِيقَة عَامَّة, وَصَلَ, غَادَرَ, سَرِيع, بَطِيء]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [سعيد, حَزِين, غَاضِب, خَائِف, مُتْعَب, ضَجِر, مُتَحَمِّس, فَخُور, بَكَى, ابْتَسَمَ, حَضَنَ, وَحِيد]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  hi-IN:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [कुत्ता, शादी, केक, मेहमान, दौड़ना, हैरान]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [मधुमक्खी, फूल, सूरज, उड़ना, नाचना, मीठा]   # bee, flower, sun, fly, dance, sweet
+      - idea: Holi
+        kind: cultures
+        style: gouache-poster
+        note: Holi, the festival of colours.
+        words: [लाल, हरा, पीला, नीला, बसंत, फेंकना]   # red, green, yellow, blue, spring, throw
+    loops:
+      - idea: At the table
+        format: classic
+        words: [ब्रेड, अंडा, चावल, सेब, पानी, कॉफ़ी, थाली, चाकू, चम्मच, {lemma: खाना, pos: verb}, भूखा, स्वादिष्ट]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [बस, टैक्सी, साइकिल, कार, हवाई जहाज़, पुल, गली, पार्क, पहुँचना, निकलना, तेज़, धीमा]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [खुश, उदास, नाराज़, डरा हुआ, थका हुआ, बोर, उत्साहित, गर्वित, रोना, मुस्कुराना, गले लगाना, अकेला]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  tr-TR:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [köpek, düğün, kek, misafir, koşmak, şaşırmış]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [arı, çiçek, güneş, uçmak, dans etmek, tatlı]   # bee, flower, sun, fly, dance, sweet
+      - idea: Eat, my coat!
+        kind: mythology
+        style: folk-naive
+        note: The Nasreddin Hodja tale of the coat at the feast.
+        words: [kaban, akşam yemeği, zengin, eski, giysi, kibar]   # coat, dinner, rich, old, clothes, polite
+    loops:
+      - idea: At the table
+        format: classic
+        words: [ekmek, yumurta, pirinç, elma, su, kahve, tabak, bıçak, kaşık, {lemma: yemek, pos: verb}, aç, lezzetli]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [otobüs, taksi, bisiklet, araba, uçak, köprü, sokak, park, varmak, ayrılmak, hızlı, yavaş]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [mutlu, üzgün, kızgın, korkmuş, yorgun, sıkılmak, heyecanlı, gururlu, ağlamak, gülmek, sarılmak, yalnız]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  vi-VN:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [chó, đám cưới, bánh ngọt, khách, chạy, ngạc nhiên]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [ong, hoa, mặt trời, bay, nhảy, ngọt]   # bee, flower, sun, fly, dance, sweet
+      - idea: Phở at a street stall
+        kind: everyday
+        style: watercolour-storybook
+        note: Morning in Hanoi.
+        words: [súp, buổi sáng, ghế, nhỏ, chanh, hành tây]   # soup, morning, chair, small, lemon, onion
+    loops:
+      - idea: At the table
+        format: classic
+        words: [bánh mì, trứng, cơm, táo, nước, cà phê, đĩa, dao, thìa, ăn, đói, ngon]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [xe buýt, taxi, xe đạp, xe ô tô, máy bay, cầu, phố, công viên, đến nơi, rời đi, nhanh, chậm]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [vui, buồn, tức giận, sợ, mệt, bình tĩnh, hào hứng, tự hào, khóc, cười, ôm, cô đơn]   # happy, sad, angry, afraid, tired, calm, excited, proud, cry, smile, hug, lonely
+  id-ID:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [anjing, pernikahan, kue, tamu, lari, terkejut]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [lebah, bunga, matahari, terbang, menari, manis]   # bee, flower, sun, fly, dance, sweet
+      - idea: The rice terraces of Bali
+        kind: cultures
+        style: golden-hour
+        note: Subak, the shared water of the terraces.
+        words: [petani, gunung, hijau, sungai, bekerja, rumput]   # farmer, mountain, green, river, work (verb), grass
+    loops:
+      - idea: At the table
+        format: classic
+        words: [roti, telur, nasi, apel, air, kopi, piring, pisau, sendok, makan, lapar, enak]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [bus, taksi, sepeda, mobil, pesawat, jembatan, lampu lalu lintas, taman, tiba, berangkat, cepat, lambat]   # bus, taxi, bicycle, car, plane, bridge, traffic light, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [senang, sedih, marah, takut, lelah, bosan, bersemangat, bangga, menangis, senyum, peluk, kesepian]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  pl-PL:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [pies, wesele, ciasto, gość, biegać, zaskoczony]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [pszczoła, kwiat, słońce, latać, tańczyć, słodki]   # bee, flower, sun, fly, dance, sweet
+      - idea: An empty chair for a stranger
+        kind: cultures
+        style: golden-hour
+        note: Wigilia, the Christmas Eve supper.
+        words: [stół, krzesło, pusty, nieznajomy, gwiazda, śnieg]   # table, chair, empty, stranger, star, snow
+    loops:
+      - idea: At the table
+        format: classic
+        words: [chleb, jajko, ryż, jabłko, woda, kawa, talerz, nóż, łyżka, jeść, głodny, pyszny]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [autobus, taksówka, rower, samochód, samolot, most, ulica, park, plac, wychodzić, szybki, wolny]   # bus, taxi, bicycle, car, plane, bridge, street, park, square, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [szczęśliwy, smutny, zły, przestraszony, zmęczony, znudzony, podekscytowany, dumny, płakać, uśmiechać się, przytulać, samotny]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  nl-NL:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [hond, bruiloft, taart, gast, rennen, verrast]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [bij, bloem, zon, vliegen, dansen, zoet]   # bee, flower, sun, fly, dance, sweet
+      - idea: Tulip mania
+        kind: historical
+        style: oil-painting
+        note: Holland, 1637, and how much of the story is true.
+        words: [duur, geld, verkopen, kopen, huis, rijk]   # expensive, money, sell, buy, house, rich
+    loops:
+      - idea: At the table
+        format: classic
+        words: [brood, ei, rijst, appel, water, koffie, bord, mes, lepel, eten, honger hebben, heerlijk]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [bus, taxi, fiets, auto, vliegtuig, brug, straat, park, aankomen, vertrekken, snel, langzaam]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [blij, verdrietig, boos, bang, moe, verveeld, enthousiast, trots, huilen, glimlachen, knuffelen, eenzaam]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  el-GR:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [σκύλος, γάμος, κέικ, καλεσμένος, τρέχω, έκπληκτος]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [μέλισσα, λουλούδι, ήλιος, πετώ, χορεύω, γλυκός]   # bee, flower, sun, fly, dance, sweet
+      - idea: Icarus
+        kind: mythology
+        style: oil-painting
+        note: Daedalus and Icarus, as Ovid tells it.
+        words: [πατέρας, γιος, θάλασσα, πουλί, πέφτω, ουρανός]   # father, son, sea, bird, fall, sky
+    loops:
+      - idea: At the table
+        format: classic
+        words: [ψωμί, αυγό, ρύζι, μήλο, νερό, καφές, πιάτο, μαχαίρι, κουτάλι, τρώω, πεινασμένος, νόστιμος]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [λεωφορείο, ταξί, ποδήλατο, αυτοκίνητο, αεροπλάνο, γέφυρα, δρόμος, πάρκο, φτάνω, φεύγω, γρήγορος, αργός]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [ευτυχισμένος, λυπημένος, θυμωμένος, φοβισμένος, κουρασμένος, βαριεστημένος, ενθουσιασμένος, περήφανος, κλαίω, χαμογελώ, αγκαλιάζω, μοναχικός]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely
+  th-TH:
+    stories:
+      - idea: A dog at the wedding
+        kind: funny
+        style: pixar-3d
+        words: [หมา, งานแต่งงาน, เค้ก, แขก, วิ่ง, แปลกใจ]   # dog, wedding, cake, guest, run, surprised
+      - idea: Why bees dance
+        kind: nature
+        style: vintage-botanical
+        words: [ผึ้ง, ดอกไม้, ดวงอาทิตย์, บิน, เต้น, หวาน]   # bee, flower, sun, fly, dance, sweet
+      - idea: Songkran
+        kind: cultures
+        style: golden-hour
+        note: The Thai New Year water festival.
+        words: [โยน, ร้อน, หัวเราะ, ปี, ใหม่, เย็น]   # throw, hot (weather), laugh, year, new, cold (touch)
+    loops:
+      - idea: At the table
+        format: classic
+        words: [ขนมปัง, ไข่, ข้าว, แอปเปิล, น้ำ, กาแฟ, จาน, มีด, ช้อน, กิน, หิว, อร่อย]   # bread, egg, rice, apple, water, coffee, plate, knife, spoon, eat, hungry, delicious
+      - idea: Getting around town
+        format: radio-lesson
+        words: [รถเมล์, แท็กซี่, จักรยาน, รถยนต์, เครื่องบิน, สะพาน, ถนน, สวนสาธารณะ, ถึง, ออก, เร็ว, ช้า]   # bus, taxi, bicycle, car, plane, bridge, street, park, arrive, leave, fast, slow
+      - idea: How do you feel?
+        format: story
+        words: [มีความสุข, เสียใจ, โกรธ, กลัว, เหนื่อย, เบื่อ, ตื่นเต้น, ภูมิใจ, ร้องไห้, ยิ้ม, กอด, เหงา]   # happy, sad, angry, afraid, tired, bored, excited, proud, cry, smile, hug, lonely

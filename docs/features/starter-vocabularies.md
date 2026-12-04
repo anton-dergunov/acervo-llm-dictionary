@@ -180,6 +180,33 @@ day. Definitions are in the support language and are spoken on demand, like any 
 - **What it took:** 26,770 clips and 607,000 characters for the twenty, inside Cloud TTS's free
   monthly allowance. es-MX: 1,405 clips, 20 MB, under two minutes.
 
+## Stories and loops
+
+Each starter carries three stories and three loops, so its Stories and Loops lists show what the app
+makes on the first day. **Their words are chosen by us, not drawn by the app**, because they are made
+to show the starter at its best; everything else is the app's own, and each selection goes in exactly
+as a person's would. The choice is `scripts/starter/showcase.yaml`, settled with the owner.
+
+- **Five of the six are the same in all twenty**, so the starters can be compared: two stories (a
+  funny one at a wedding, and a nature one on why bees dance, each in a picture style its kind suggests)
+  and three loops, one of each kind (a drill, a radio lesson, a story), over the food on a table,
+  getting around a town, and feelings. The scenes are concepts, so each language says them in its own
+  words.
+- **The third story is the language's own**: a custom, a myth or a piece of history from where it is
+  spoken (Día de Muertos, the dacha, Urashima Tarō, Wigilia). This is what shows a language at its
+  best, and it replaced the plainest shared story, an everyday one. It carries a **note**, the dialog's
+  "Anything else?" box, because the kind alone leaves the writer free to pick any custom.
+- **Every word has a picture, and no word is in two of a starter's six**, so the six cover 54 words
+  and each one is shown at its best. A word is named by its lemma; the few lemmas that two words share,
+  a noun and a verb (Hindi खाना, Turkish *yemek*), are named with their part of speech.
+- **Six words to a story and twelve to a loop.** A story takes one to eight; six carry it without
+  forcing it, in the default four parts. Twelve is the loop dialog's default.
+- **Where a language lacks the word, the next concept stands in.** A scene's concepts come with
+  spares. A starter with no pictured word for a concept, or whose word for it is already used (Vietnamese
+  *buồn* is both *sad* and *bored*), takes the next spare. One was taken for what a loop says aloud: a
+  loop speaks a word's `primaryGloss`, and Russian *скучать*'s is "to miss", so Russian's feelings
+  loop has *спокойный*, "calm", in place of "bored".
+
 ## The package
 
 The package is the top-level [`vocabularies/`](../../vocabularies/README.md), which says how to rebuild
