@@ -1,0 +1,299 @@
+"""`scripts/starter/make_showcase.py`: what is asked for, what counts as made, and whose credentials.
+
+None of it needs a server, a provider or the network: the launcher's decisions are functions.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+_spec = importlib.util.spec_from_file_location("make_showcase", REPO_ROOT / "scripts" / "starter" / "make_showcase.py")
+make = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = make
+_spec.loader.exec_module(make)
+
+ACCOUNT, PROJECT = "learner@account.example.com", "acervo-example"
+VOCABULARY = "vocabulary00001"
+
+
+def lexeme(identifier: str, lemma: str, pos: str = "noun", gloss: str | None = "gloss", **more: Any) -> dict[str, Any]:
+    return {"id": identifier, "vocabularyId": VOCABULARY, "lemma": lemma, "pos": pos, "primaryGloss": gloss,
+            "deleted": False, **more}
+
+
+# ── what is asked for ──
+
+
+def test_the_showcase_asks_for_three_stories_and_three_loops_of_four_parts_in_every_starter() -> None:
+    parts, selections = make.load_showcase()
+    assert parts == 4
+    assert len(selections) == 20
+    assert all(len(one.stories) == 3 and len(one.loops) == 3 for one in selections.values())
+    assert {loop.format for one in selections.values() for loop in one.loops} == {"classic", "radio-lesson", "story"}
+
+
+def test_a_word_is_named_by_its_lemma_and_by_its_part_of_speech_where_two_share_one() -> None:
+    _, selections = make.load_showcase()
+    words = [word for loop in selections["hi-IN"].loops for word in loop.words]
+    assert make.Word("खाना", "verb") in words
+    assert make.Word("ब्रेड") in words
+
+
+def test_words_are_found_in_the_order_asked_and_only_in_their_vocabulary() -> None:
+    lexemes = [lexeme("aaaaaaaaaaaaaaa", "perro"), lexeme("bbbbbbbbbbbbbbb", "boda"),
+               {**lexeme("ccccccccccccccc", "perro"), "vocabularyId": "other0000000000"}]
+    assert make.word_ids([make.Word("boda"), make.Word("perro")], lexemes, VOCABULARY) == ["bbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaa"]
+
+
+def test_a_missing_word_a_shared_lemma_and_a_deleted_word_are_each_refused_by_name() -> None:
+    lexemes = [lexeme("aaaaaaaaaaaaaaa", "yemek", "noun"), lexeme("bbbbbbbbbbbbbbb", "yemek", "verb"),
+               lexeme("ccccccccccccccc", "su", deleted=True)]
+    with pytest.raises(make.ShowcaseError, match=r"2 words are yemek; name the part of speech"):
+        make.word_ids([make.Word("yemek")], lexemes, VOCABULARY)
+    assert make.word_ids([make.Word("yemek", "verb")], lexemes, VOCABULARY) == ["bbbbbbbbbbbbbbb"]
+    with pytest.raises(make.ShowcaseError, match=r"there is no word su; .*there is no word ekmek|there is no word su"):
+        make.word_ids([make.Word("su"), make.Word("ekmek")], lexemes, VOCABULARY)
+
+
+def test_a_loop_refuses_a_word_it_cannot_say_and_a_story_does_not() -> None:
+    lexemes = [lexeme("aaaaaaaaaaaaaaa", "pan", gloss="  ")]
+    with pytest.raises(make.ShowcaseError, match="no primaryGloss"):
+        make.word_ids([make.Word("pan")], lexemes, VOCABULARY, glossed=True)
+    assert make.word_ids([make.Word("pan")], lexemes, VOCABULARY) == ["aaaaaaaaaaaaaaa"]
+
+
+def test_composed_and_decomposed_letters_are_the_same_word() -> None:
+    lexemes = [lexeme("aaaaaaaaaaaaaaa", "camión")]                       # composed
+    assert make.word_ids([make.Word("camión")], lexemes, VOCABULARY) == ["aaaaaaaaaaaaaaa"]   # decomposed
+
+
+def test_a_story_is_asked_for_as_the_dialog_asks_and_its_note_only_when_there_is_one() -> None:
+    plain = make.StoryAsk("A dog", "funny", "pixar-3d", None, ())
+    noted = make.StoryAsk("Muertos", "cultures", "folk-naive", "An ofrenda.", ())
+    body = make.story_request(plain, 4, VOCABULARY, ["aaaaaaaaaaaaaaa"])
+    assert body == {"deviceId": make.DEVICE, "vocabularyId": VOCABULARY, "lexemeIds": ["aaaaaaaaaaaaaaa"],
+                    "typeId": "funny", "styleId": "pixar-3d", "parts": 4}
+    assert make.story_request(noted, 4, VOCABULARY, [])["guidance"] == "An ofrenda."
+
+
+SCHEMA = {"writerAvailable": True, "mixesLanguages": True, "formats": [
+    {"id": "classic", "switches": {}, "requires": [], "fallback": None},
+    {"id": "radio-lesson", "requires": ["writer", "multilingual_voice"], "fallback": "classic",
+     "switches": {"repetitions": {"default": "3", "choices": ["2", "3", "4"]}, "quiz": {"default": True}}},
+]}
+
+
+def test_a_loop_is_asked_for_with_its_formats_own_defaults_and_no_music_chosen() -> None:
+    body = make.loop_request(make.LoopAsk("Around town", "radio-lesson", ()), VOCABULARY, ["aaaaaaaaaaaaaaa"], SCHEMA)
+    assert body["switches"] == {"repetitions": "3", "quiz": True}
+    assert body["format"] == "radio-lesson"
+    assert "family" not in body and "seed" not in body
+
+
+def test_a_format_that_would_fall_back_is_refused_rather_than_made_as_another() -> None:
+    assert make.format_problem("classic", SCHEMA) is None
+    assert make.format_problem("radio-lesson", SCHEMA) is None
+    assert "needs writer" in make.format_problem("radio-lesson", {**SCHEMA, "writerAvailable": False})
+    assert "no format echo" in make.format_problem("echo", SCHEMA)
+
+
+# ── what counts as made ──
+
+
+def test_a_story_is_whole_when_every_part_is_written_drawn_and_read() -> None:
+    whole = [{"imageRef": f"p{n}.webp", "audioSegments": [{"audioRef": "a"}]} for n in range(4)]
+    assert make.story_problem(whole, 4, True) is None
+    assert make.story_problem(whole[:3], 4, True) == "3 of 4 parts written"
+    undrawn = [{**whole[0], "imageRef": None}, *whole[1:]]
+    assert make.story_problem(undrawn, 4, True) == "no picture for part 1"
+    unread = [*whole[:3], {**whole[3], "audioSegments": []}]
+    assert make.story_problem(unread, 4, True) == "no narration for part 4"
+    assert make.story_problem(unread, 4, False) is None
+
+
+def test_a_loop_is_whole_when_it_has_a_track_and_is_the_format_that_was_asked_for() -> None:
+    assert make.loop_problem({"audioRef": "t.mp3", "format": "classic", "fallbackFrom": None}, "classic") is None
+    assert make.loop_problem({"audioRef": None, "format": "classic"}, "classic") == "no track"
+    fallen = {"audioRef": "t.mp3", "format": "classic", "fallbackFrom": "radio-lesson"}
+    assert make.loop_problem(fallen, "radio-lesson") == "made as classic instead of radio-lesson"
+
+
+# ── whose credentials ──
+
+
+ENTRY = {"id": "vertex", "family": "google-cloud", "settings": {"project": PROJECT}, "credentials": "~/x.json"}
+FILE = {"type": "authorized_user", "quota_project_id": PROJECT, "account": ACCOUNT, "refresh_token": "secret"}
+
+
+def test_credentials_of_the_named_account_and_project_pass() -> None:
+    assert make.credential_problems(ENTRY, FILE, ACCOUNT, PROJECT) == []
+
+
+def test_credentials_of_another_account_project_or_kind_are_each_named() -> None:
+    assert make.credential_problems(ENTRY, {**FILE, "account": "other@account.example.com"}, ACCOUNT, PROJECT) == [
+        f"the credentials are other@account.example.com's, not {ACCOUNT}'s"]
+    assert "quota project" in make.credential_problems(ENTRY, {**FILE, "quota_project_id": "elsewhere"}, ACCOUNT, PROJECT)[0]
+    assert "bills project elsewhere" in make.credential_problems(
+        {**ENTRY, "settings": {"project": "elsewhere"}}, FILE, ACCOUNT, PROJECT)[0]
+    assert "a person's sign-in was expected" in make.credential_problems(
+        ENTRY, {**FILE, "type": "service_account"}, ACCOUNT, PROJECT)[0]
+
+
+def test_credentials_are_refused_unless_the_file_or_google_says_whose_they_are() -> None:
+    assert make.identity_problems(ACCOUNT, ACCOUNT, ACCOUNT) == []
+    assert make.identity_problems(None, ACCOUNT, ACCOUNT) == []          # a file that names no one, Google does
+    assert make.identity_problems(ACCOUNT, None, ACCOUNT) == []          # Google reveals no email, the file does
+    assert "cannot be checked" in make.identity_problems(None, None, ACCOUNT)[0]
+    assert "Google says these credentials are other@account.example.com's" in make.identity_problems(
+        ACCOUNT, "other@account.example.com", ACCOUNT)[0]
+
+
+def test_a_refresh_token_google_attributes_to_another_account_is_caught(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Held:
+        token = "access"
+
+        @classmethod
+        def from_authorized_user_info(cls, _info: dict) -> "Held":
+            return cls()
+
+        def refresh(self, _request: object) -> None:
+            return None
+
+    monkeypatch.setattr("google.oauth2.credentials.Credentials", Held)
+
+    class Answer:
+        status_code = 200
+
+        def json(self) -> dict:
+            return {"email": "other@account.example.com"}
+
+    assert make.token_account(FILE, http=lambda *_a, **_k: Answer()) == "other@account.example.com"
+    Answer.json = lambda self: {"scope": "cloud-platform"}                               # type: ignore[method-assign]
+    assert make.token_account(FILE, http=lambda *_a, **_k: Answer()) is None
+
+
+WRITER = "gemini-api"
+
+
+def view(*, providers: list[str] | None = None, account: str | None = ACCOUNT, project: str = PROJECT,
+         ok: bool = True, chains: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    return {
+        "providers": [{"id": one, "settings": {"project": project}, "credential": {"account": account},
+                       "check": {"ok": ok, "said": "Works"}} for one in (providers or ["vertex", WRITER])],
+        "chains": {kind: {"pairs": [{"provider": one, "model": "m"} for one in pairs]}
+                   for kind, pairs in (chains or {"text": [WRITER], "quick": [WRITER], "image": ["vertex"],
+                                                  "audioExpressive": ["vertex"]}).items()},
+    }
+
+
+def test_a_server_holding_the_two_providers_each_for_its_own_orders_is_accepted() -> None:
+    assert make.provider_problems(view(), ACCOUNT, PROJECT) == []
+
+
+def test_an_extra_provider_another_account_a_failed_check_or_a_wandering_order_is_refused() -> None:
+    assert "not only vertex and gemini-api" in make.provider_problems(
+        view(providers=["vertex", WRITER, "groq"]), ACCOUNT, PROJECT)[0]
+    assert "not only vertex and gemini-api" in make.provider_problems(view(providers=["vertex"]), ACCOUNT, PROJECT)[0]
+    assert "credentials are other@account.example.com's" in make.provider_problems(
+        view(account="other@account.example.com"), ACCOUNT, PROJECT)[0]
+    assert make.provider_problems(view(account=None), ACCOUNT, PROJECT) == []   # a file that names no one
+    assert "bills elsewhere" in make.provider_problems(view(project="elsewhere"), ACCOUNT, PROJECT)[0]
+    assert "did not pass" in make.provider_problems(view(ok=False), ACCOUNT, PROJECT)[0]
+    # the writing may not leave for Vertex nor the pictures and voices for the key-billed provider
+    assert "text order reaches vertex" in make.provider_problems(
+        view(chains={"text": [WRITER, "vertex"]}), ACCOUNT, PROJECT)[0]
+    assert "image order reaches gemini-api" in make.provider_problems(
+        view(chains={"image": ["vertex", WRITER]}), ACCOUNT, PROJECT)[0]
+
+
+def test_every_order_is_pinned_to_its_own_provider_and_expressive_voices_take_a_direction() -> None:
+    chains = make.chains_for(
+        {"image": [{"id": "i1"}], "audio": [{"id": "Wavenet"}, {"id": "tts-a", "direction": True}], "text": [{"id": "x"}]},
+        {"text": [{"id": "t1"}, {"id": "t2"}], "audio": [{"id": "never"}]}, accepts=lambda _provider, _model: True)
+    assert chains["text"] == chains["quick"] == [{"provider": "gemini-api", "model": "t1"},
+                                                  {"provider": "gemini-api", "model": "t2"}]
+    assert chains["image"] == [{"provider": "vertex", "model": "i1"}]
+    assert [pair["model"] for pair in chains["audioPlain"]] == ["Wavenet", "tts-a"]
+    assert [pair["model"] for pair in chains["audioExpressive"]] == ["tts-a"]
+    assert {pair["provider"] for kind in ("audioPlain", "audioExpressive") for pair in chains[kind]} == {"vertex"}
+
+
+def test_a_writing_model_litellm_refuses_a_temperature_is_left_out_of_the_orders() -> None:
+    writer = {"text": [{"id": "refused"}, {"id": "taken"}]}
+    chains = make.chains_for({}, writer, accepts=lambda _provider, model: model == "taken")
+    assert chains["text"] == chains["quick"] == [{"provider": "gemini-api", "model": "taken"}]
+
+
+def test_litellm_is_asked_which_models_take_a_temperature() -> None:
+    # What its table says changes with its version, so only that it answers, for each route.
+    assert isinstance(make.accepts_temperature("gemini-api", "gemini-3.1-flash-lite"), bool)
+    assert isinstance(make.accepts_temperature("vertex", "gemini-3.5-flash"), bool)
+
+
+def log_line(pair: str, caller: str = "story") -> str:
+    return f"2026-12-05 10:00:00 INFO {caller} {pair} ok in 1.20s in=10 out=5"
+
+
+def test_the_call_log_is_audited_for_any_pair_that_is_not_the_one_provider() -> None:
+    rows, elsewhere = make.call_audit([log_line("gemini-api:gemini-3.5-flash-lite"), log_line("vertex:Wavenet", "take")])
+    assert len(rows) == 2 and elsewhere == []
+    _, elsewhere = make.call_audit([log_line("vertex:Wavenet"), log_line("groq:openai/gpt-oss-120b")])
+    assert elsewhere == ["groq:openai/gpt-oss-120b"]
+
+
+# ── the scratch directory ──
+
+
+def test_a_scratch_directory_begun_for_one_account_refuses_another(tmp_path: Path) -> None:
+    expectation = {"account": ACCOUNT, "project": PROJECT, "credentials": "abc"}
+    expectation = {**expectation, "writing key": "k1"}
+    make.Scratch(tmp_path).open(expectation)
+    again = make.Scratch(tmp_path)
+    again.open(expectation)                                         # the same: carries on
+    assert again.state["email"].endswith("@scratch.example.com")
+    with pytest.raises(make.ShowcaseError, match="account"):
+        make.Scratch(tmp_path).open({**expectation, "account": "other@account.example.com"})
+    with pytest.raises(make.ShowcaseError, match="credentials"):
+        make.Scratch(tmp_path).open({**expectation, "credentials": "changed"})
+    with pytest.raises(make.ShowcaseError, match="writing key"):
+        make.Scratch(tmp_path).open({**expectation, "writing key": "another"})
+    assert (tmp_path / "state.json").stat().st_mode & 0o077 == 0     # it holds a password: owner only
+
+
+def test_the_writing_key_is_remembered_as_a_digest_and_never_as_itself() -> None:
+    digest = make.key_digest({"id": "gemini-api", "key": "AIza-secret"})
+    assert "AIza" not in digest and len(digest) == 64
+    with pytest.raises(make.ShowcaseError, match="has no key"):
+        make.key_digest({"id": "gemini-api"})
+
+
+def test_what_is_made_is_remembered_across_runs(tmp_path: Path) -> None:
+    scratch = make.Scratch(tmp_path)
+    scratch.open({"account": ACCOUNT, "project": PROJECT, "credentials": "abc"})
+    scratch.made = {"es-MX": {"vocabularyId": VOCABULARY, "stories": {"A dog": {"id": "s", "jobId": "j"}}, "loops": {}}}
+    scratch.save_made()
+    later = make.Scratch(tmp_path)
+    later.open({"account": ACCOUNT, "project": PROJECT, "credentials": "abc"})
+    assert later.made == scratch.made
+
+
+def test_the_children_see_no_credential_of_this_shell(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/somewhere.json")
+    monkeypatch.setenv("GEMINI_API_KEY", "key")
+    monkeypatch.setenv("PATH", "/usr/bin")
+    environment = make.scrubbed({"ACERVO_DB_PATH": "/scratch/db"})
+    assert environment["ACERVO_DB_PATH"] == "/scratch/db" and environment["PATH"] == "/usr/bin"
+    assert not [name for name in environment if "GOOGLE" in name or "KEY" in name]
+
+
+def test_the_launcher_names_no_account_project_or_path_of_the_owners() -> None:
+    text = (REPO_ROOT / "scripts" / "starter" / "make_showcase.py").read_text(encoding="utf-8")
+    assert "@gmail" not in text and "/Users/" not in text and "acervo-5" not in text
+    json.loads(json.dumps(make.chains_for({}, {})))                  # importable without side effects

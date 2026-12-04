@@ -207,6 +207,48 @@ as a person's would. The choice is `scripts/starter/showcase.yaml`, settled with
   loop speaks a word's `primaryGloss`, and Russian *скучать*'s is "to miss", so Russian's feelings
   loop has *спокойный*, "calm", in place of "bored".
 
+### How they are made
+
+`scripts/starter/make_showcase.py` asks for each selection through the routes the story and loop
+dialogs call, so a starter's stories and loops are what the app makes, not something built beside it.
+Nothing is deployed and no account is made on the owner's server: the script starts the app's own
+server and LexiBeat on 127.0.0.1 against a scratch directory (`data/starter/showcase-run/`, ignored),
+makes an account there, and installs each starter into it with the app's own import, headless
+(`web/scripts/install-bundle.ts`). The jobs are the app's: the runner, its pacing, its rests, its
+checks (Whisper judges a directed passage, as in use).
+
+- **Two providers, each for its own orders, and checked to be the ones named.** The scratch server
+  holds only two providers of `providers.local.json`, added through `POST /providers` (which checks each
+  with a call that spends nothing): the Google Cloud credentials for pictures and voices, and the Gemini
+  API key for the writing. Every order is pinned to the one meant for it. The writing models are those
+  litellm will send a temperature to, because a story is written at 1.0 and a model refused one is a
+  configuration error, which a chain does not fall through on (the newest Vertex model and
+  `gemini-3.5-flash-lite` were both refused, and every story failed in two seconds). The run takes the
+  Google account and project it must be as arguments and never writes them in a tracked file. It refuses
+  to start unless the credentials' type, quota project and account agree with them, where the account is
+  what the file says or, failing that, what Google says of a token it gives for them (neither: refused,
+  never guessed); unless the server then reports the same providers, account and project, passing
+  checks, and every order reaching only its own provider; and unless every started process has an
+  environment with no other credential in it (no Google variable, no other provider's key, an empty
+  gcloud configuration), so that nothing can fall through to another account. After each vocabulary the
+  call log is read: a call to any other provider stops the run. A scratch directory begun for one account,
+  credentials file and writing key refuses another, so a set is never made half under each.
+- **Judged by what exists, not by the job.** A refused picture still ends a story's job `done`, so a
+  story is whole when every part has its picture and its narration, and a loop when it has its track
+  and is the format that was asked for: a radio lesson that fell back to a drill because a writer or a
+  multilingual voice was missing is a failure, since the showcase would otherwise hold two kinds of
+  loop. A failed one is queued again only on request, by the route the app's Try again uses.
+- **Words are found before anything is asked for.** Each word is named by lemma (and part of speech
+  where two share one) and must be found exactly once in the starter, and a loop's must have its
+  `primaryGloss`; `--check` installs the starters and finds every word without asking for a story, so a
+  misnamed word costs nothing.
+- **Taken out, then carried.** `web/scripts/starter-showcase-collect.ts` takes each whole vocabulary's
+  stories and loops out of the scratch server with `storiesIn` and `loopsIn`, the code export runs, and
+  `web/scripts/starter-bundle.ts` carries them into the starter. A story or loop names its words by
+  word file, and the scratch account's numbering of two words with one slug is its own, so the builder
+  finds each word again by lemma and part of speech (`web/src/starterShowcase.ts`) and refuses one that
+  names none or several, or a file that was not collected.
+
 ## The package
 
 The package is the top-level [`vocabularies/`](../../vocabularies/README.md), which says how to rebuild
@@ -221,7 +263,8 @@ and publish it. It is kept apart from the builder's record in `data/starter/`.
   checksum, and the models that wrote the brief and drew it) and each vocabulary's bundle text,
   unzipped, one file per word, readable on GitHub. The pictures are the only original content: chosen
   by hand and drawn without a seed, so they are never treated as a cache. They ship at full size.
-- **What is not:** the zips, rebuilt byte for byte from the tracked files and attached to a GitHub
+- **What is not:** the zips, rebuilt byte for byte from the tracked files (and the recordings, and the
+  showcase's pictures, narration and tracks under `data/starter/`, which are ignored like them) and attached to a GitHub
   release (`vocabularies-YYYY.MM.N`, a series apart from the app's), because twenty of them at
   ~125 MB, nearly all pictures, do not belong in Git. `catalogue.json` names the release and each
   zip's size and SHA-256.

@@ -15,6 +15,10 @@
  *   recordings `scripts/starter/record.py` made (`data/starter/<id>/audio/`, ignored), for a GitHub
  *   release. Deterministic: rebuilt from the same inputs it has the same digest. The recordings and
  *   their `clips.yaml` are in the zip only, never in the tracked text;
+ * - its stories and loops, where `scripts/starter/make_showcase.py` made them
+ *   (`data/starter/showcase/<id>/`, whose `media/` is ignored): their text beside the words', their
+ *   pictures, narration and tracks in the zip only. Each names its words by file, found again in the
+ *   starter by lemma and part of speech (`web/src/starterShowcase.ts`);
  * - `vocabularies/catalogue.json`: every starter, its size and digest, and the release to fetch it
  *   from; and `vocabularies/out/SHA256SUMS`.
  *
@@ -24,13 +28,14 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zipSync, type Zippable } from "fflate";
 import { parse } from "yaml";
 import type { VocabularyInput, TopicInput } from "../src/domain";
 import { automaticFlag, languageOf } from "../src/languages";
 import { starterUrl } from "../src/starters";
+import { carryShowcase, starterWord, type Carried, type Showcase, type WordIdentity } from "../src/starterShowcase";
 import { bundleFiles, namedWords, picturePath, readBundle, spokenFields, wordClips, type BundleClip, type BundleFile,
   type ClipEntry } from "../src/transfer";
 import type { ArticleDraft, ImagePromptDraft } from "../src/yaml";
@@ -40,6 +45,7 @@ const BUILDER = join(ROOT, "data", "starter");
 const CONFIG = join(ROOT, "scripts", "starter", "vocabularies.yaml");
 const PACKAGE = join(ROOT, "vocabularies");
 const PICTURES = join(PACKAGE, "pictures");
+const SHOWCASE = join(BUILDER, "showcase");
 const OUT = join(PACKAGE, "out");
 const CATALOGUE = join(PACKAGE, "catalogue.json");
 const REPOSITORY = "https://github.com/anton-dergunov/acervo-llm-dictionary";
@@ -206,27 +212,34 @@ function build(entry: Config["vocabularies"][number], config: Config, pictures: 
   const topics: TopicInput[] = Object.entries(config.topics).map(([key, name], order) => ({
     name, icon: config.topicIcons[key] ?? null, order
   }));
+  const showcase = carried(id, directory, words);
   const exportedAt = latest([
     ...composed.flatMap((one) => [one.at, ...(one.corrected ? [one.corrected.at] : [])]),
     ...matchedAt,
-    ...Object.values(placement).map((concept) => pictures[concept].drawnAt)
+    ...Object.values(placement).map((concept) => pictures[concept].drawnAt),
+    ...(showcase ? [showcase.at] : [])
   ]);
-  const files = bundleFiles({ exportedAt, vocabularies: [vocabulary], topics, words });
+  const files = bundleFiles({
+    exportedAt, vocabularies: [vocabulary], topics, words,
+    stories: showcase?.stories ?? [], loops: showcase?.loops ?? []
+  });
+  const showcaseMedia: BundleClip[] = (showcase?.media ?? []).map(({ path, from }) => ({ path, reference: join(SHOWCASE, id, "media", from) }));
 
   const plan = readBundle([...files, ...recordings]);
   const described = [...plan.clips.values()].reduce((sum, entries) => sum + entries.length, 0);
-  if (plan.problems.length || plan.articles.length !== words.length || described !== clips.length) {
+  if (plan.problems.length || plan.articles.length !== words.length || described !== clips.length
+    || plan.stories.length !== (showcase?.stories.length ?? 0) || plan.loops.length !== (showcase?.loops.length ?? 0)) {
     const shown = plan.problems.slice(0, 5).map((problem) => `${problem.path}: ${problem.message}`).join("\n  ");
     throw new Error(`${id}: the bundle does not read back (${plan.problems.length} problems)\n  ${shown}`);
   }
 
   writeText(join(PACKAGE, id), files, placement);
   const file = `acervo-starter-${id}.zip`;
-  const bytes = zipped([...files, ...recordings], placement, clips, exportedAt);
+  const bytes = zipped([...files, ...recordings], placement, [...clips, ...showcaseMedia], exportedAt);
   writeFileSync(join(OUT, file), bytes);
   const pictured = new Set(Object.keys(placement).map((path) => path.replace(/-\d+\.webp$/, ""))).size;
   console.log(`${id}: ${words.length} words, ${pictured} with a picture, ${clips.length} recordings, `
-    + `${(bytes.length / 1e6).toFixed(1)} MB`
+    + `${showcase?.stories.length ?? 0} stories, ${showcase?.loops.length ?? 0} loops, ${(bytes.length / 1e6).toFixed(1)} MB`
     + (tag ? "" : " (no --tag: the catalogue keeps its release)"));
   return {
     id, language, region: vocabulary.region, displayName: vocabulary.displayName ?? language,
@@ -235,6 +248,27 @@ function build(entry: Config["vocabularies"][number], config: Config, pictures: 
     words: words.length, pictured, recorded: clips.length, file, bytes: bytes.length,
     sha256: createHash("sha256").update(bytes).digest("hex")
   };
+}
+
+/**
+ * The stories and loops `make_showcase.py` made for a starter, carried into its own bundle: none where
+ * it has not run. A showcase that does not hold together stops the build (`carryShowcase`).
+ */
+function carried(id: string, directory: string, words: Array<{ directory: string; name: string; draft: ArticleDraft }>):
+  (Carried & { at: string }) | null {
+  const folder = join(SHOWCASE, id);
+  if (!existsSync(join(folder, "showcase.json"))) return null;
+  const showcase = readJson<Showcase>(join(folder, "showcase.json"));
+  const accountWords = readJson<Record<string, WordIdentity>>(join(folder, "words.json"));
+  const media = (readdirSync(join(folder, "media"), { recursive: true }) as string[])
+    .map((path) => path.split(sep).join("/"))
+    .filter((path) => /\.[a-z0-9]+$/i.test(path));
+  const starterWords = words.map((word) => starterWord(word.directory, word.name, word.draft));
+  try {
+    return { ...carryShowcase(showcase, accountWords, starterWords, directory, media), at: showcase.at };
+  } catch (error) {
+    throw new Error(`${id}: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 /**

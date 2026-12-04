@@ -73,7 +73,7 @@ Gemini models and the pictures drawn by them; Google claims no rights in what th
 | --- | --- |
 | `pictures/<concept>.webp` | the pictures, one for each meaning, shared by all twenty vocabularies: a picture shows a meaning, and a meaning is the same in every language |
 | `pictures.json` | how each picture was made: the scene it shows, its style, and the models that wrote the scene and drew it |
-| `<id>/` | one vocabulary as its download holds it, unzipped: one file per word under `<language>/`, readable here on GitHub |
+| `<id>/` | one vocabulary as its download holds it, unzipped: one file per word under `<language>/`, and each story and loop as its file, readable here on GitHub |
 | `<id>/placement.json` | which picture each sense takes |
 | `catalogue.json` | every vocabulary, its size and checksum, and the release its zip is attached to |
 
@@ -95,6 +95,14 @@ records only what is missing:
 ```bash
 .venv/bin/python scripts/starter/record.py plan --chain vertex:Wavenet,vertex:Standard   # who reads each, what is left
 .venv/bin/python scripts/starter/record.py run --chain vertex:Wavenet,vertex:Standard [--only es-MX]
+```
+
+Their stories and loops are made next, into `data/starter/showcase/<id>/`
+([`docs/plans/first-use/starter-vocabularies.md`](../docs/plans/first-use/starter-vocabularies.md), step 1):
+
+```bash
+.venv/bin/python scripts/starter/make_showcase.py --expect-account ACCOUNT --expect-project PROJECT \
+    --lexibeat-bundle DIR [--check] [--only es-MX,ru] [--retry]
 ```
 
 To rebuild this folder and the zips from the builder's files:

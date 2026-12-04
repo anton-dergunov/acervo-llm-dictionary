@@ -1,0 +1,902 @@
+#!/usr/bin/env python3
+"""Make the starters' stories and loops on this laptop, through the app's own routes and jobs.
+
+    .venv/bin/python scripts/starter/make_showcase.py --expect-account ACCOUNT --expect-project PROJECT \\
+        --lexibeat-bundle DIR --check
+    .venv/bin/python scripts/starter/make_showcase.py ... --only es-MX            # measure the first
+    .venv/bin/python scripts/starter/make_showcase.py ...                         # the rest; rerun to resume
+
+The design is `docs/features/starter-vocabularies.md`, "Stories and loops", and the plan is
+`docs/plans/first-use/starter-vocabularies.md`. No account on the deployed server is touched, and
+nothing is deployed: this starts the app's own server and LexiBeat on 127.0.0.1, against a scratch
+directory, with **two providers from `providers.local.json`**: the Google Cloud credentials (pictures and
+voices, billed to the project that is named) and the Gemini API key (the writing), and asks them
+for `scripts/starter/showcase.yaml`'s stories and loops exactly as the Story and Loop dialogs do.
+
+What it does, in order (a miss at any step stops it before a paid call):
+
+1. **Checks**, spending nothing: the showcase against the app's story kinds and picture styles, the
+   zips, the Whisper weights, LexiBeat's samples, and that the Google credentials are the ones named.
+2. **Starts** LexiBeat and the server (a scrubbed environment, so no other credential is in reach),
+   makes an account in the scratch database, adds those two through `POST /providers` and
+   pins every order to the one meant for it through `PUT /models/selection`.
+3. **Installs** each starter with the app's own import (`web/scripts/install-bundle.ts`; an import
+   spends nothing), resolves the showcase words to ids, and asks for the stories and loops.
+4. **Waits** and judges each from the replica, not from the job's state alone (a refused picture still
+   ends a job `done`), and audits the model-call log: every call must have gone to one of the two.
+5. **Collects** the complete ones into `data/starter/showcase/<id>/` (`web/scripts/starter-showcase-collect.ts`),
+   which `web/scripts/starter-bundle.ts` carries into the zips.
+
+Everything is under the scratch directory (`data/starter/showcase-run/`, ignored: it holds a copy of
+the credentials) and the run is resumable: a story or loop already asked for is never asked for twice,
+and one whose job was interrupted by stopping is queued again. A failed one is reported, and queued
+again only with `--retry` (the app's own Try again).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import secrets
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Iterable
+
+import httpx
+import yaml
+
+from acervo.client import API_PATH, AcervoClient, AcervoError
+from acervo.models import journal
+from acervo.models.local import LOCAL_PATH
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+SHOWCASE = HERE / "showcase.yaml"
+CATALOGUE = ROOT / "vocabularies" / "catalogue.json"
+ZIPS = ROOT / "vocabularies" / "out"
+COLLECTED = ROOT / "data" / "starter" / "showcase"
+SCRATCH = ROOT / "data" / "starter" / "showcase-run"
+LEXIBEAT_PIN = ROOT / "deploy" / "acervo" / "lexibeat" / "pin.json"
+LEXIBEAT_WHEEL = ROOT / "vendor" / "lexibeat"
+HEARING_PIN = ROOT / "models" / "hearing.json"
+WEB = ROOT / "web"
+
+PROVIDER = "vertex"          # pictures and voices, billed to the Google Cloud project that is named
+TEXT_PROVIDER = "gemini-api"  # the writing: litellm refuses a story's temperature on Vertex's newest model
+# Which provider may answer each order. A call to any other pair stops the run.
+ALLOWED = {"text": TEXT_PROVIDER, "quick": TEXT_PROVIDER, "image": PROVIDER,
+           "audioPlain": PROVIDER, "audioExpressive": PROVIDER, "ocr": PROVIDER}
+DEVICE = "showcase0000000"           # the one device that asks; any [a-z0-9]{1,32}
+POLL_SECONDS = 20.0
+SINGULAR = {"stories": "story", "loops": "loop"}
+# What a started process may see of this shell. Nothing else: not another provider's key, not a
+# Google variable that would let a library find another account's credentials.
+KEPT_ENVIRONMENT = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "HF_HOME", "SSL_CERT_FILE")
+
+
+class ShowcaseError(RuntimeError):
+    """Something that stops the run, in a sentence the person running it can act on."""
+
+
+# ── what is asked for ────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Word:
+    lemma: str
+    pos: str | None = None
+
+    def label(self) -> str:
+        return f"{self.lemma} ({self.pos})" if self.pos else self.lemma
+
+
+@dataclass(frozen=True)
+class StoryAsk:
+    idea: str
+    kind: str
+    style: str
+    note: str | None
+    words: tuple[Word, ...]
+
+
+@dataclass(frozen=True)
+class LoopAsk:
+    idea: str
+    format: str
+    words: tuple[Word, ...]
+
+
+@dataclass(frozen=True)
+class Selection:
+    stories: tuple[StoryAsk, ...]
+    loops: tuple[LoopAsk, ...]
+
+
+def _words(entries: Iterable[Any]) -> tuple[Word, ...]:
+    return tuple(Word(str(one["lemma"]), one.get("pos")) if isinstance(one, dict) else Word(str(one))
+                 for one in entries)
+
+
+def load_showcase(path: Path = SHOWCASE) -> tuple[int, dict[str, Selection]]:
+    """The number of parts of every story and, for each vocabulary, what to ask for."""
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    chosen = {
+        identifier: Selection(
+            stories=tuple(StoryAsk(str(one["idea"]), str(one["kind"]), str(one["style"]),
+                                   (str(one["note"]).strip() or None) if one.get("note") else None,
+                                   _words(one["words"])) for one in entry.get("stories", [])),
+            loops=tuple(LoopAsk(str(one["idea"]), str(one["format"]), _words(one["words"]))
+                        for one in entry.get("loops", [])),
+        )
+        for identifier, entry in document["vocabularies"].items()
+    }
+    return int(document["parts"]), chosen
+
+
+def word_ids(words: Iterable[Word], lexemes: Iterable[dict[str, Any]], vocabulary_id: str, *,
+             glossed: bool = False) -> list[str]:
+    """The ids of the words asked for, in the order asked, in one vocabulary.
+
+    A word is named by its lemma, and by its part of speech where two words share the lemma; naming
+    one that is missing, or one that two words share, is refused, since a story about the wrong word
+    cannot be told from the right one afterwards. A loop speaks a word's `primaryGloss`, and the
+    route refuses a word without one, so that is said here, before anything is written.
+    """
+    live = [one for one in lexemes if one.get("vocabularyId") == vocabulary_id and not one.get("deleted")]
+    found: list[str] = []
+    problems: list[str] = []
+    for word in words:
+        lemma = unicodedata.normalize("NFC", word.lemma)
+        matches = [one for one in live if unicodedata.normalize("NFC", one.get("lemma") or "") == lemma
+                   and (word.pos is None or one.get("pos") == word.pos)]
+        if not matches:
+            problems.append(f"there is no word {word.label()}")
+        elif len(matches) > 1:
+            problems.append(f"{len(matches)} words are {word.label()}; name the part of speech")
+        elif glossed and not (matches[0].get("primaryGloss") or "").strip():
+            problems.append(f"{word.label()} has no primaryGloss, so a loop cannot say it")
+        else:
+            found.append(matches[0]["id"])
+    if len(set(found)) != len(found):
+        problems.append("a word is named twice")
+    if problems:
+        raise ShowcaseError("; ".join(problems))
+    return found
+
+
+def story_request(ask: StoryAsk, parts: int, vocabulary_id: str, ids: list[str]) -> dict[str, Any]:
+    """The body the Story dialog sends (`web/src/StoryDialog.tsx`): its "Anything else?" only when
+    something was typed."""
+    body: dict[str, Any] = {"deviceId": DEVICE, "vocabularyId": vocabulary_id, "lexemeIds": ids,
+                            "typeId": ask.kind, "styleId": ask.style, "parts": parts}
+    if ask.note:
+        body["guidance"] = ask.note
+    return body
+
+
+def format_problem(format_id: str, schema: dict[str, Any]) -> str | None:
+    """Why this server cannot make the format as itself, or None. A format that lacks something it
+    needs falls back to a plainer one, and a showcase of three kinds must not quietly hold two."""
+    found = next((one for one in schema.get("formats", []) if one.get("id") == format_id), None)
+    if found is None:
+        return f"the generator has no format {format_id}"
+    lacking = [need for need in found.get("requires", [])
+               if (need == "writer" and not schema.get("writerAvailable"))
+               or (need == "multilingual_voice" and not schema.get("mixesLanguages"))]
+    return f"{format_id} needs {', '.join(lacking)}, which these providers lack" if lacking else None
+
+
+def loop_request(ask: LoopAsk, vocabulary_id: str, ids: list[str], schema: dict[str, Any]) -> dict[str, Any]:
+    """The body the Loop dialog sends: the format's own defaults, and no music chosen (surprise me)."""
+    found = next(one for one in schema["formats"] if one["id"] == ask.format)
+    switches = {name: spec["default"] for name, spec in found.get("switches", {}).items()}
+    return {"deviceId": DEVICE, "vocabularyId": vocabulary_id, "lexemeIds": ids, "format": ask.format,
+            "switches": switches}
+
+
+# ── what counts as made ──────────────────────────────────────────────────
+
+
+def story_problem(parts: list[dict[str, Any]], expected: int, narrated: bool) -> str | None:
+    """What a story still lacks, or None when it is whole. A refused picture ends its job `done`, so
+    this reads the parts themselves."""
+    if len(parts) < expected:
+        return f"{len(parts)} of {expected} parts written"
+    undrawn = [index + 1 for index, part in enumerate(parts) if not part.get("imageRef")]
+    if undrawn:
+        return f"no picture for part {', '.join(map(str, undrawn))}"
+    unread = [index + 1 for index, part in enumerate(parts) if narrated and not part.get("audioSegments")]
+    if unread:
+        return f"no narration for part {', '.join(map(str, unread))}"
+    return None
+
+
+def loop_problem(loop: dict[str, Any], asked: str) -> str | None:
+    if not loop.get("audioRef"):
+        return "no track"
+    if loop.get("fallbackFrom") or loop.get("format") != asked:
+        return f"made as {loop.get('format')} instead of {asked}"
+    return None
+
+
+# ── whose credentials ────────────────────────────────────────────────────
+
+
+def credential_file(entry: dict[str, Any]) -> Path:
+    named = entry.get("credentials")
+    if not isinstance(named, str):
+        raise ShowcaseError(f"the {PROVIDER} entry of {LOCAL_PATH.name} must name its credentials file")
+    return Path(named).expanduser()
+
+
+def credential_problems(entry: dict[str, Any], file: dict[str, Any], account: str, project: str) -> list[str]:
+    """What is wrong with the credentials, measured against the account and project that were named."""
+    problems = []
+    if file.get("type") != "authorized_user":
+        problems.append(f"the credentials are a {file.get('type')} file; a person's sign-in was expected")
+    if (entry.get("settings") or {}).get("project") != project:
+        problems.append(f"the {PROVIDER} entry bills project {(entry.get('settings') or {}).get('project')}, "
+                        f"not {project}")
+    if file.get("quota_project_id") != project:
+        problems.append(f"the credentials' quota project is {file.get('quota_project_id')}, not {project}")
+    named = file.get("account")
+    if named and named != account:
+        problems.append(f"the credentials are {named}'s, not {account}'s")
+    return problems
+
+
+def identity_problems(named: str | None, revealed: str | None, account: str) -> list[str]:
+    """Whose the credentials are, from the two places that can say: the file's own `account`, and what
+    Google says of the token it gives for them. Neither is a guess to fill in for the other, so where
+    neither says, the credentials are refused: they cannot be checked."""
+    problems = []
+    if not named and not revealed:
+        problems.append("neither the credentials nor Google say whose they are, so they cannot be checked")
+    if revealed and revealed != account:
+        problems.append(f"Google says these credentials are {revealed}'s, not {account}'s")
+    return problems
+
+
+def token_account(file: dict[str, Any], http: Callable[..., httpx.Response] = httpx.get) -> str | None:
+    """Whose sign-in Google says this is, where it says: the refresh token is exchanged for an access
+    token and asked about. A sign-in granted only cloud scopes does not reveal an email, and then None
+    is the answer, never a guess."""
+    from google.auth.transport.requests import Request
+    from google.oauth2 import credentials as user
+
+    found = user.Credentials.from_authorized_user_info(file)
+    found.refresh(Request())
+    answer = http("https://oauth2.googleapis.com/tokeninfo", params={"access_token": found.token}, timeout=20)
+    email = answer.json().get("email") if answer.status_code == 200 else None
+    return str(email) if email else None
+
+
+def provider_problems(view: dict[str, Any], account: str, project: str) -> list[str]:
+    """What the server itself says it holds: the two providers and no other, the Google one as the one
+    expected, both checks passed, and every order reaching only the provider it is meant for."""
+    rows = view.get("providers", [])
+    problems = []
+    held = sorted(one.get("id") for one in rows)
+    if held != sorted({PROVIDER, TEXT_PROVIDER}):
+        problems.append(f"the server holds providers {held}, not only {PROVIDER} and {TEXT_PROVIDER}")
+    for row in rows:
+        if not (row.get("check") or {}).get("ok"):
+            problems.append(f"the server's check of {row.get('id')} did not pass: {(row.get('check') or {}).get('said')}")
+        if row.get("id") != PROVIDER:
+            continue
+        if (row.get("settings") or {}).get("project") != project:
+            problems.append(f"the server's {PROVIDER} bills {(row.get('settings') or {}).get('project')}")
+        named = (row.get("credential") or {}).get("account")
+        # A file that names no account is not one, and the identity was checked with Google instead.
+        if named and named != account:
+            problems.append(f"the server's {PROVIDER} credentials are {named}'s")
+    for kind, chain in view.get("chains", {}).items():
+        elsewhere = sorted({pair["provider"] for pair in chain.get("pairs", [])} - {ALLOWED.get(kind, PROVIDER)})
+        if elsewhere:
+            problems.append(f"the {kind} order reaches {', '.join(elsewhere)}")
+    return problems
+
+
+def call_audit(lines: Iterable[str]) -> tuple[list[journal.Timing], list[str]]:
+    """The call log's rows, and every pair whose provider is neither of the two."""
+    rows = journal.summarise(lines)
+    return rows, sorted({row.pair for row in rows if row.pair.split(":", 1)[0] not in (PROVIDER, TEXT_PROVIDER)})
+
+
+WIRE = {PROVIDER: "vertex_ai", TEXT_PROVIDER: "gemini"}   # litellm's name for each route
+
+
+def accepts_temperature(provider: str, model: str) -> bool:
+    """Whether litellm, the one the server runs on, will send a temperature to this model on this route.
+
+    A story is written at 1.0 and translated at 0.2, and a model that does not take one is refused as a
+    configuration error, which a chain does not fall through on: listed first it would fail every
+    story. litellm's own table says which; this laptop's refuses it for `gemini-3.8-flash` on Vertex and
+    for `gemini-3.5-flash-lite` on the Gemini API, and takes it for `gemini-3.1-flash-lite`."""
+    import litellm
+
+    return "temperature" in (litellm.get_supported_openai_params(model=model, custom_llm_provider=WIRE[provider]) or [])
+
+
+def chains_for(vertex: dict[str, list[dict[str, Any]]], writer: dict[str, list[dict[str, Any]]],
+               accepts: Callable[[str, str], bool] = accepts_temperature) -> dict[str, list[dict[str, str]]]:
+    """The orders to pin, each to the one provider meant for it: the writing to the key-billed Gemini
+    API's text models that take a temperature, pictures and voices to Vertex's, every model in the
+    provider's own order, and for the expressive voices only the models that take a direction (the only
+    ones that can be told how)."""
+    def pairs(provider: str, models: dict[str, list[dict[str, Any]]], kind: str,
+              keep: Callable[[dict[str, Any]], bool] = lambda _: True) -> list[dict[str, str]]:
+        return [{"provider": provider, "model": one["id"]} for one in models.get(kind, []) if keep(one)]
+
+    writing = pairs(TEXT_PROVIDER, writer, "text", lambda one: accepts(TEXT_PROVIDER, one["id"]))
+    return {"text": writing, "quick": writing,
+            "image": pairs(PROVIDER, vertex, "image"), "audioPlain": pairs(PROVIDER, vertex, "audio"),
+            "audioExpressive": pairs(PROVIDER, vertex, "audio", lambda one: bool(one.get("direction")))}
+
+
+# ── the scratch directory ────────────────────────────────────────────────
+
+
+class Scratch:
+    """Everything a run keeps: the database, the media, the logs, who it is, and what has been asked."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.server = root / "server"
+        self.media = root / "media"
+        self.logs = root / "logs"
+        self.state_path = root / "state.json"
+        self.made_path = root / "showcase-made.json"
+        self.state: dict[str, Any] = {}
+        self.made: dict[str, Any] = {}
+
+    def open(self, expectation: dict[str, str]) -> None:
+        for folder in (self.server, self.media, self.logs):
+            folder.mkdir(parents=True, exist_ok=True)
+        if self.state_path.exists():
+            self.state = json.loads(self.state_path.read_text(encoding="utf-8"))
+            changed = {name: value for name, value in expectation.items() if self.state.get(name) != value}
+            if changed:
+                raise ShowcaseError(
+                    f"this scratch directory was begun for {', '.join(sorted(changed))} as "
+                    f"{', '.join(repr(self.state.get(name)) for name in sorted(changed))}; a set made half "
+                    f"under one account and half under another is not one set. Use another --scratch, or "
+                    f"delete {self.root} to begin again.")
+        else:
+            self.state = {**expectation, "email": f"starters-{secrets.token_hex(3)}@scratch.example.com",
+                          "password": secrets.token_urlsafe(24), "created": False}
+            self.save_state()
+        if self.made_path.exists():
+            self.made = json.loads(self.made_path.read_text(encoding="utf-8"))
+
+    def save_state(self) -> None:
+        self.state_path.write_text(json.dumps(self.state, indent=2) + "\n", encoding="utf-8")
+        self.state_path.chmod(0o600)
+
+    def save_made(self) -> None:
+        self.made_path.write_text(json.dumps(self.made, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+# ── processes ────────────────────────────────────────────────────────────
+
+
+def scrubbed(extra: dict[str, str]) -> dict[str, str]:
+    environment = {name: os.environ[name] for name in KEPT_ENVIRONMENT if name in os.environ}
+    return {**environment, **extra}
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+def wait_for(url: str, process: subprocess.Popen[bytes], what: str, seconds: float = 120.0) -> None:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise ShowcaseError(f"{what} stopped on start (exit {process.returncode}); see its log in the scratch logs")
+        try:
+            if httpx.get(url, timeout=3).status_code == 200:
+                return
+        except httpx.HTTPError:
+            pass
+        time.sleep(1)
+    raise ShowcaseError(f"{what} did not answer at {url} within {int(seconds)} s")
+
+
+SERVER_ENTRY = (
+    "import uvicorn\n"
+    "from acervo.api.app import create_app\n"
+    "from acervo.settings import settings\n"
+    "app = create_app(settings())\n"
+    # A run makes loops and stories, not the nightly's or the samples' housekeeping: the music
+    # samples would otherwise render every style's sample between the loops.
+    "app.state.runner.ticks.clear()\n"
+    "uvicorn.run(app, host='127.0.0.1', port=PORT, log_level='warning')\n"
+)
+
+
+class Stack:
+    """LexiBeat and the app's server, on 127.0.0.1, until `stop`."""
+
+    def __init__(self, scratch: Scratch, bundle: Path) -> None:
+        self.scratch = scratch
+        self.bundle = bundle
+        self.processes: list[subprocess.Popen[bytes]] = []
+        self.port = free_port()
+        self.lexibeat_port = free_port()
+        self.url = f"http://127.0.0.1:{self.port}"
+
+    def server_environment(self) -> dict[str, str]:
+        logs, server = self.scratch.logs, self.scratch.server
+        return scrubbed({
+            "ACERVO_DB_PATH": str(server / "acervo.db"),
+            "ACERVO_MEDIA_PATH": str(self.scratch.media),
+            "ACERVO_PROMPTS_PATH": str(ROOT / "prompts"),
+            "ACERVO_STROKES_PATH": str(ROOT / "vendor" / "strokes"),
+            "ACERVO_DOWNLOADS_PATH": str(self.scratch.root / "downloads"),
+            "ACERVO_DICTIONARIES_PATH": str(self.scratch.root / "dictionaries"),
+            "ACERVO_WEB_PATH": str(self.scratch.root / "web"),
+            "ACERVO_CALL_LOG_PATH": str(server / "model-calls.log"),
+            "ACERVO_JOB_LOG_PATH": str(server / "jobs.log"),
+            "ACERVO_ACTIVITY_LOG_PATH": str(server / "activity.log"),
+            "ACERVO_LEXIBEAT_URL": f"http://127.0.0.1:{self.lexibeat_port}/api/v1",
+            "HF_HUB_OFFLINE": "1",
+            # A Google library that looked for a default sign-in would find nothing here.
+            "CLOUDSDK_CONFIG": str(self.scratch.root / "no-gcloud"),
+        })
+
+    def admin_command(self) -> str:
+        """What reads this run's logs as the app's own `admin log` does: the server's settings, pointed
+        at the scratch directory."""
+        names = ("ACERVO_DB_PATH", "ACERVO_CALL_LOG_PATH", "ACERVO_JOB_LOG_PATH", "ACERVO_ACTIVITY_LOG_PATH")
+        environment = self.server_environment()
+        return " ".join([*(f"{name}={environment[name]}" for name in names),
+                         f"{Path(sys.executable).relative_to(ROOT) if Path(sys.executable).is_relative_to(ROOT) else sys.executable}",
+                         "-m acervo.admin log --failed"])
+
+    def create_account(self) -> None:
+        if self.scratch.state.get("created"):
+            return
+        done = subprocess.run(
+            [sys.executable, "-m", "acervo.admin", "accounts", "create", "--email", self.scratch.state["email"]],
+            input=self.scratch.state["password"] + "\n", text=True, capture_output=True,
+            env=self.server_environment(), check=False)
+        if done.returncode != 0:
+            raise ShowcaseError(f"the scratch account was not made: {done.stderr.strip() or done.stdout.strip()}")
+        self.scratch.state["created"] = True
+        self.scratch.save_state()
+
+    def start(self) -> None:
+        python = lexibeat_python(self.scratch)
+        entry = Path(self.scratch.root / "lexibeat-serve.py")
+        shutil.copyfile(ROOT / "deploy" / "acervo" / "lexibeat" / "serve.py", entry)
+        lexibeat_log = (self.scratch.logs / "lexibeat.log").open("ab")
+        # Politely: this machine has 16 GB and two heavy jobs would make it unusable.
+        self.processes.append(subprocess.Popen(
+            ["nice", "-n", "15", str(python), str(entry)], stdout=lexibeat_log, stderr=lexibeat_log,
+            env=scrubbed({
+                "ACERVO_API_URL": f"{self.url}{API_PATH}",
+                "LEXIBEAT_BUNDLE_ROOT": str(self.bundle),
+                "LEXIBEAT_SERVICE_OUT": str(self.scratch.root / "lexibeat-out"),
+                "LEXIBEAT_SERVICE_HOST": "127.0.0.1",
+                "LEXIBEAT_SERVICE_PORT": str(self.lexibeat_port),
+                "LEXIBEAT_SERVICE_QUEUE": "4",
+                "LEXIBEAT_SERVICE_RETAIN": "32",
+            })))
+        self.create_account()
+        server_log = (self.scratch.logs / "server.log").open("ab")
+        self.processes.append(subprocess.Popen(
+            ["nice", "-n", "15", sys.executable, "-c", SERVER_ENTRY.replace("PORT", str(self.port))],
+            stdout=server_log, stderr=server_log, env=self.server_environment(), cwd=ROOT))
+        wait_for(f"http://127.0.0.1:{self.lexibeat_port}/api/v1/health", self.processes[0], "LexiBeat")
+        wait_for(f"{self.url}{API_PATH}/health", self.processes[1], "the server")
+
+    def stop(self) -> None:
+        for process in reversed(self.processes):
+            if process.poll() is None:
+                process.send_signal(signal.SIGINT)
+        for process in self.processes:
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+        self.processes.clear()
+
+
+def lexibeat_python(scratch: Scratch) -> Path:
+    """LexiBeat's own interpreter: the pinned wheel and what its service needs, made once under the
+    scratch directory, so the project's own environment stays as it is."""
+    venv = scratch.root / "lexibeat-venv"
+    python = venv / "bin" / "python"
+    pin = json.loads(LEXIBEAT_PIN.read_text(encoding="utf-8"))
+    wheel = LEXIBEAT_WHEEL / pin["artifacts"]["wheel"]["file"]
+    if not wheel.exists():
+        raise ShowcaseError(f"{wheel} is missing; run scripts/fetch_lexibeat.sh")
+    if hashlib.sha256(wheel.read_bytes()).hexdigest() != pin["artifacts"]["wheel"]["sha256"]:
+        raise ShowcaseError(f"{wheel.name} is not the pinned wheel (deploy/acervo/lexibeat/pin.json)")
+    stamp = venv / "installed-for"
+    if python.exists() and stamp.exists() and stamp.read_text() == pin["version"]:
+        return python
+    shutil.rmtree(venv, ignore_errors=True)
+    print(f"making LexiBeat's environment ({pin['version']}), once …", flush=True)
+    subprocess.run(["uv", "venv", "--python", "3.12", str(venv)], check=True, capture_output=True)
+    subprocess.run(["uv", "pip", "install", "--python", str(python), str(wheel),
+                    "fastapi>=0.116,<1", "uvicorn>=0.35,<1", "pydantic>=2.9,<3", "httpx>=0.28,<1"], check=True)
+    stamp.write_text(pin["version"])
+    return python
+
+
+# ── the checks that need nothing running ─────────────────────────────────
+
+
+def local_entry(identifier: str = PROVIDER) -> dict[str, Any]:
+    try:
+        document = json.loads(LOCAL_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ShowcaseError(f"{LOCAL_PATH.name} does not exist; it lists the providers this laptop may call") from None
+    entry = next((one for one in document.get("providers", []) if one.get("id") == identifier), None)
+    if entry is None:
+        raise ShowcaseError(f"{LOCAL_PATH.name} has no provider called {identifier}")
+    return entry
+
+
+def key_digest(entry: dict[str, Any]) -> str:
+    """Which key the writing is billed to, as a digest: remembered beside the credentials' so a set is
+    never made half with one key and half with another. The key itself is never kept or printed."""
+    if not isinstance(entry.get("key"), str) or not entry["key"]:
+        raise ShowcaseError(f"the {entry.get('id')} entry of {LOCAL_PATH.name} has no key")
+    return hashlib.sha256(entry["key"].encode()).hexdigest()
+
+
+def preflight(account: str, project: str, bundle: Path, selections: dict[str, Selection],
+              only: list[str]) -> dict[str, Any]:
+    """Everything that can be known without a server: the showcase, the files, the credentials."""
+    problems: list[str] = []
+    catalogue = {one["id"]: one for one in json.loads(CATALOGUE.read_text(encoding="utf-8"))["starters"]}
+    from acervo.images.styles import load_styles
+    from acervo.stories.types import load_types
+
+    kinds, known_styles = load_types(), load_styles()
+    for identifier in only:
+        selection = selections[identifier]
+        if identifier not in catalogue:
+            problems.append(f"{identifier} is not a starter in catalogue.json")
+        if not (ZIPS / f"acervo-starter-{identifier}.zip").exists():
+            problems.append(f"vocabularies/out/acervo-starter-{identifier}.zip is missing; run web/scripts/starter-bundle.ts")
+        for story in selection.stories:
+            if story.kind not in kinds:
+                problems.append(f"{identifier}: no story kind {story.kind}")
+            if story.style not in known_styles:
+                problems.append(f"{identifier}: no picture style {story.style}")
+    pin = json.loads(LEXIBEAT_PIN.read_text(encoding="utf-8"))["bundle"]
+    try:
+        manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+        if manifest.get("asset_count") != pin["assets"] or not str(pin["root"]).endswith(f"v{manifest.get('version')}"):
+            problems.append(f"{bundle} is not the pinned sample bundle ({pin['root']}, {pin['assets']} assets)")
+    except (OSError, ValueError):
+        problems.append(f"{bundle} holds no sample bundle manifest")
+    try:
+        from huggingface_hub import snapshot_download
+
+        pinned = json.loads(HEARING_PIN.read_text(encoding="utf-8"))
+        snapshot_download(pinned["model"], revision=pinned["revision"], allow_patterns=pinned["files"],
+                          local_files_only=True)
+    except Exception:  # noqa: BLE001 — whatever the reason, the check that listens would be let through
+        problems.append("the Whisper weights are not in the Hugging Face cache; a directed take would go unchecked")
+    writer = local_entry(TEXT_PROVIDER)
+    key_digest(writer)
+    entry = local_entry()
+    path = credential_file(entry)
+    try:
+        file = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ShowcaseError("the credentials file named by the provider cannot be read") from None
+    problems += credential_problems(entry, file, account, project)
+    if not problems:
+        try:
+            revealed = token_account(file)
+        except Exception as refused:  # noqa: BLE001 — a sign-in that does not refresh is a reason to stop
+            problems.append(f"Google would not give a token for these credentials: {type(refused).__name__}")
+        else:
+            problems += identity_problems(file.get("account") or None, revealed, account)
+    if problems:
+        raise ShowcaseError("\n  ".join(["not ready:", *problems]))
+    return {"entry": entry, "file": file, "writer": writer}
+
+
+# ── the server, as the app's own client ──────────────────────────────────
+
+
+class Run:
+    """One account on the scratch server and what is asked of it."""
+
+    def __init__(self, scratch: Scratch, stack: Stack, parts: int, account: str, project: str) -> None:
+        self.scratch, self.stack, self.parts = scratch, stack, parts
+        self.account, self.project = account, project
+        self.client = AcervoClient(stack.url)
+        self.records: dict[str, dict[str, dict[str, Any]]] = {}
+        self.cursor = 0
+
+    def sign_in(self) -> None:
+        self.client.sign_in(self.scratch.state["email"], self.scratch.state["password"])
+
+    def pull(self) -> None:
+        answer = self.client.pull_graph(self.cursor)
+        for table, rows in (answer.get("changes") or {}).items():
+            held = self.records.setdefault(table, {})
+            for row in rows:
+                held[row["id"]] = row
+        self.cursor = answer.get("cursor", self.cursor)
+
+    def table(self, name: str) -> list[dict[str, Any]]:
+        return list(self.records.get(name, {}).values())
+
+    # Vertex, and nothing else.
+
+    def seed_provider(self, prepared: dict[str, Any]) -> None:
+        view = self.client.models()
+        held = {one["id"] for one in view["providers"]}
+        if PROVIDER not in held:
+            entry = {name: value for name, value in prepared["entry"].items()
+                     if name not in ("key", "credentials", "position")}
+            view = self.client.call("POST", f"{API_PATH}/providers", body={**entry, "credentials": prepared["file"]})
+        if TEXT_PROVIDER not in held:
+            # Its text models only: whatever else the entry lists (a voice) must not be reachable.
+            entry = {name: value for name, value in prepared["writer"].items()
+                     if name not in ("key", "credentials", "position")}
+            entry["models"] = {"text": (entry.get("models") or {}).get("text", [])}
+            view = self.client.call("POST", f"{API_PATH}/providers", body={**entry, "key": prepared["writer"]["key"]})
+        models = {one["id"]: one["models"] for one in view["providers"]}
+        wanted = chains_for(models[PROVIDER], models[TEXT_PROVIDER])
+        empty = [kind for kind, pairs in wanted.items() if not pairs]
+        if empty:
+            raise ShowcaseError(f"the providers offer nothing for {', '.join(empty)} (the writing models must take a "
+                                f"temperature, which litellm refuses for some: "
+                                f"{', '.join(one['id'] for one in models[TEXT_PROVIDER].get('text', []))})")
+        left_out = [one["id"] for one in models[TEXT_PROVIDER].get("text", [])
+                    if one["id"] not in {pair["model"] for pair in wanted["text"]}]
+        if left_out:
+            print(f"writing: {', '.join(left_out)} left out, litellm refuses them a temperature", flush=True)
+        view = self.client.call("PUT", f"{API_PATH}/models/selection", body={"chains": wanted})
+        problems = provider_problems(view, self.account, self.project)
+        if problems:
+            raise ShowcaseError("the server does not hold what was named:\n  " + "\n  ".join(problems))
+        print(f"providers: {PROVIDER} for {self.account} in {self.project} (pictures, voices), "
+              f"{TEXT_PROVIDER} (writing)", flush=True)
+        for kind, chain in view["chains"].items():
+            print(f"  {kind:16} {', '.join(f'{pair['provider']}:{pair['model']}' for pair in chain['pairs']) or '—'}", flush=True)
+
+    def narrated(self) -> bool:
+        """Whether a story's narration is made by its job: the pregenerate switch, on by default."""
+        settings = self.client.call("GET", f"{API_PATH}/pronunciations/settings")
+        return bool((settings.get("pregenerate") or {}).get("stories", True))
+
+    # Starters in, stories and loops asked for.
+
+    def install(self, identifier: str) -> str:
+        """The vocabulary a starter is in the account: the one it was installed as before, else the
+        one the app's import adds. Found by what is new rather than by its name, which the import
+        decides."""
+        known = self.scratch.made.get(identifier, {}).get("vocabularyId")
+        self.pull()
+        if known and known in self.records.get("vocabularies", {}):
+            return str(known)
+        before = set(self.records.get("vocabularies", {}))
+        print(f"{identifier}: installing the starter …", flush=True)
+        subprocess.run(
+            ["npx", "tsx", "scripts/install-bundle.ts", "--server", self.stack.url,
+             "--email", self.scratch.state["email"], str(ZIPS / f"acervo-starter-{identifier}.zip")],
+            cwd=WEB, input=self.scratch.state["password"] + "\n", text=True, check=True)
+        self.pull()
+        added = [one for key, one in self.records["vocabularies"].items() if key not in before and not one.get("deleted")]
+        if len(added) != 1:
+            raise ShowcaseError(f"{identifier}: installing it added {len(added)} vocabularies, not one")
+        self.scratch.made.setdefault(identifier, {"stories": {}, "loops": {}})["vocabularyId"] = added[0]["id"]
+        self.scratch.save_made()
+        return str(added[0]["id"])
+
+    def make(self, identifier: str, selection: Selection, vocabulary_id: str, schema: dict[str, Any],
+             wanted: tuple[bool, bool]) -> None:
+        entry = self.scratch.made.setdefault(identifier, {"vocabularyId": vocabulary_id, "stories": {}, "loops": {}})
+        entry["vocabularyId"] = vocabulary_id
+        lexemes = self.table("lexemes")
+        if wanted[0]:
+            for story in selection.stories:
+                if f"{story.idea}" in entry["stories"]:
+                    continue
+                ids = word_ids(story.words, lexemes, vocabulary_id)
+                made = self.client.call("POST", f"{API_PATH}/stories",
+                                        body=story_request(story, self.parts, vocabulary_id, ids))
+                entry["stories"][story.idea] = {"id": made["story"]["id"], "jobId": made["job"]["id"]}
+                self.scratch.save_made()
+                print(f"{identifier}: asked for the story “{story.idea}”", flush=True)
+        if wanted[1]:
+            for loop in selection.loops:
+                if loop.idea in entry["loops"]:
+                    continue
+                ids = word_ids(loop.words, lexemes, vocabulary_id, glossed=True)
+                made = self.client.call("POST", f"{API_PATH}/loops",
+                                        body=loop_request(loop, vocabulary_id, ids, schema))
+                entry["loops"][loop.idea] = {"id": made["loop"]["id"], "jobId": made["job"]["id"]}
+                self.scratch.save_made()
+                print(f"{identifier}: asked for the loop “{loop.idea}”", flush=True)
+
+    # Waiting, and judging.
+
+    def judge(self, identifier: str, selection: Selection, narrated: bool, retry: bool) -> dict[str, str | None]:
+        """Every item of one vocabulary asked for: None when whole, else what it lacks or is doing."""
+        entry = self.scratch.made[identifier]
+        asked = [(kind, ask, entry[kind][ask.idea]) for kind, asks in
+                 (("stories", selection.stories), ("loops", selection.loops))
+                 for ask in asks if ask.idea in entry[kind]]
+        # The jobs first, then the replica: a job that has ended has written everything it will, so
+        # a replica read after it cannot be older than what the job's state says.
+        jobs = {held["jobId"]: self.client.job(held["jobId"]) for _, _, held in asked}
+        self.pull()
+        verdicts: dict[str, str | None] = {}
+        for kind, ask, held in asked:
+            if kind == "stories":
+                parts = sorted((one for one in self.table("storyParts")
+                                if one["storyId"] == held["id"] and not one.get("deleted")),
+                               key=lambda one: one["position"])
+                lacking = story_problem(parts, self.parts, narrated)
+            else:
+                loop = self.records.get("loops", {}).get(held["id"])
+                lacking = loop_problem(loop, ask.format) if loop else "not found"
+            verdicts[f"{SINGULAR[kind]}: {ask.idea}"] = (
+                None if lacking is None else self.what_next(held, SINGULAR[kind], lacking, retry, jobs[held["jobId"]]))
+        return verdicts
+
+    def what_next(self, held: dict[str, Any], kind: str, lacking: str, retry: bool, job: dict[str, Any]) -> str:
+        state = job.get("state")
+        if state in ("queued", "running"):
+            return f"{state}: {lacking}"
+        again = state == "interrupted" or (retry and state in ("failed", "cancelled", "done"))
+        if again:
+            queued = self.client.call("POST", f"{API_PATH}/jobs", body={"kind": kind, "subject": {"kind": kind, "id": held["id"]}})
+            held["jobId"] = queued["id"]
+            self.scratch.save_made()
+            return f"queued again ({state}): {lacking}"
+        return f"FAILED ({state}): {lacking}. {job.get('message') or job.get('error') or ''}".rstrip()
+
+    def wait(self, identifier: str, selection: Selection, narrated: bool, retry: bool) -> bool:
+        """Until every item is whole or has failed for good. True when all are whole."""
+        shown: dict[str, str | None] = {}
+        while True:
+            verdicts = self.judge(identifier, selection, narrated, retry)
+            for key, verdict in verdicts.items():
+                if shown.get(key, "") != verdict:
+                    print(f"{identifier}: {key} — {verdict or 'made'}", flush=True)
+            shown = verdicts
+            if all(v is None or v.startswith("FAILED") for v in verdicts.values()):
+                return all(v is None for v in verdicts.values())
+            time.sleep(POLL_SECONDS)
+
+    # The audit.
+
+    def audit(self) -> None:
+        lines: list[str] = []
+        for path in sorted(self.scratch.server.glob("model-calls.log*")):
+            lines += path.read_text(encoding="utf-8", errors="replace").splitlines()
+        rows, elsewhere = call_audit(lines)
+        if elsewhere:
+            raise ShowcaseError(f"calls went to {', '.join(elsewhere)}, not only {PROVIDER} and {TEXT_PROVIDER}; see model-calls.log")
+        print(f"calls: {sum(r.answered for r in rows)} answered, {sum(r.failed for r in rows)} failed, "
+              f"all {PROVIDER} or {TEXT_PROVIDER}", flush=True)
+
+    def collect(self, identifier: str) -> None:
+        made = {identifier: self.scratch.made[identifier]}
+        path = self.scratch.root / f"collect-{identifier}.json"
+        path.write_text(json.dumps(made, ensure_ascii=False), encoding="utf-8")
+        subprocess.run(
+            ["npx", "tsx", "scripts/starter-showcase-collect.ts", "--server", self.stack.url,
+             "--email", self.scratch.state["email"], "--made", str(path), "--out", str(COLLECTED / identifier)],
+            cwd=WEB, input=self.scratch.state["password"] + "\n", text=True, check=True)
+
+
+def settle(identifier: str, ok: bool) -> None:
+    if not ok:
+        print(f"{identifier}: not all made; fix what failed (--retry makes it again) and rerun", flush=True)
+
+
+# ── the command ──────────────────────────────────────────────────────────
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--expect-account", default=os.environ.get("STARTER_EXPECT_ACCOUNT"),
+                        help="the Google account the credentials must be (or STARTER_EXPECT_ACCOUNT)")
+    parser.add_argument("--expect-project", default=os.environ.get("STARTER_EXPECT_PROJECT"),
+                        help="the Google Cloud project that is billed (or STARTER_EXPECT_PROJECT)")
+    parser.add_argument("--lexibeat-bundle", default=os.environ.get("LEXIBEAT_BUNDLE_ROOT"),
+                        help="the pinned LexiBeat sample bundle's directory (or LEXIBEAT_BUNDLE_ROOT)")
+    parser.add_argument("--scratch", default=str(SCRATCH), help="where the run keeps its database, media and logs")
+    parser.add_argument("--only", help="comma-separated starter ids, in showcase order")
+    parser.add_argument("--stories", action="store_true", help="only the stories")
+    parser.add_argument("--loops", action="store_true", help="only the loops")
+    parser.add_argument("--check", action="store_true", help="start everything, check it, install the starters and find every word; ask for nothing")
+    parser.add_argument("--retry", action="store_true", help="queue a failed story or loop again (the app's Try again)")
+    parser.add_argument("--no-collect", action="store_true", help="do not write data/starter/showcase/")
+    arguments = parser.parse_args(argv)
+    for name in ("expect_account", "expect_project", "lexibeat_bundle"):
+        if not getattr(arguments, name):
+            parser.error(f"--{name.replace('_', '-')} is required")
+
+    parts, selections = load_showcase()
+    only = [one.strip() for one in arguments.only.split(",")] if arguments.only else list(selections)
+    unknown = [one for one in only if one not in selections]
+    if unknown:
+        parser.error(f"not in showcase.yaml: {', '.join(unknown)}")
+    wanted = (not arguments.loops or arguments.stories, not arguments.stories or arguments.loops)
+    scratch = Scratch(Path(arguments.scratch))
+    stack = Stack(scratch, Path(arguments.lexibeat_bundle).expanduser())
+    try:
+        scratch.open({"account": arguments.expect_account, "project": arguments.expect_project,
+                      "credentials": hashlib.sha256(credential_file(local_entry()).read_bytes()).hexdigest(),
+                      "writing key": key_digest(local_entry(TEXT_PROVIDER))})
+        prepared = preflight(arguments.expect_account, arguments.expect_project, stack.bundle, selections, only)
+        stack.start()
+        run = Run(scratch, stack, parts, arguments.expect_account, arguments.expect_project)
+        run.sign_in()
+        run.seed_provider(prepared)
+        narrated = run.narrated()
+        schema = run.client.call("GET", f"{API_PATH}/loops/schema")
+        if not schema.get("productionBundle"):
+            raise ShowcaseError("the generator does not hold the whole sample bundle")
+        refused = [why for ask in {one.format for s in selections.values() for one in s.loops}
+                   if (why := format_problem(ask, schema))]
+        if refused:
+            raise ShowcaseError("; ".join(refused))
+        if not narrated:
+            raise ShowcaseError("the account does not narrate stories as they are made")
+        print("checks passed", flush=True)
+        print(f"why something failed: {stack.admin_command()}", flush=True)
+        failed = False
+        for identifier in only:
+            selection = selections[identifier]
+            vocabulary_id = run.install(identifier)
+            run.pull()
+            # Every word is resolved before any is asked for, so a misnamed word stops this vocabulary
+            # at no cost.
+            for story in selection.stories:
+                word_ids(story.words, run.table("lexemes"), vocabulary_id)
+            for loop in selection.loops:
+                word_ids(loop.words, run.table("lexemes"), vocabulary_id, glossed=True)
+            if arguments.check:
+                print(f"{identifier}: installed, and every word of its {len(selection.stories)} stories and "
+                      f"{len(selection.loops)} loops is found", flush=True)
+                continue
+            run.make(identifier, selection, vocabulary_id, schema, wanted)
+            ok = run.wait(identifier, selection, narrated, arguments.retry)
+            run.audit()
+            settle(identifier, ok)
+            failed = failed or not ok
+            if ok and not arguments.no_collect:
+                run.collect(identifier)
+        return 1 if failed else 0
+    except ShowcaseError as stopped:
+        print(f"make_showcase: {stopped}", file=sys.stderr)
+        return 2
+    except AcervoError as refused:
+        print(f"make_showcase: the server said: {refused}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("stopped; run it again to carry on", file=sys.stderr)
+        return 130
+    finally:
+        stack.stop()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
