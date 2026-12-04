@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
@@ -82,6 +83,14 @@ def _pattern(text: str) -> re.Pattern[str]:
     return re.compile(r"\s+".join(re.escape(token) for token in text.split()))
 
 
+def _marks(text: str) -> str:
+    """`text` with every punctuation mark as one and the same, character for character, so offsets
+    found in it are offsets in `text`. A model that keeps every word may still swap the marks between
+    them: Gemini 3.1 Flash Lite ended every Hindi sentence with `。` where the text has `।` (4 Dec
+    2026), and each passage then went unfound. What is spoken is the text's own mark either way."""
+    return "".join("." if unicodedata.category(c).startswith("P") else c for c in text)
+
+
 def _spoken(gap: str) -> bool:
     return bool(_WORD.search(gap))
 
@@ -89,7 +98,8 @@ def _spoken(gap: str) -> bool:
 def tile(text: str, returned: Sequence[Segment]) -> Tiled:
     """Cut `text` into segments that join back to exactly `text`.
 
-    Each returned segment is looked for after the end of the last one found. One that is not there
+    Each returned segment is looked for after the end of the last one found, any punctuation mark
+    matching any other (`_marks`); the text cut is always the original's. One that is not there
     is dropped — its words are still in the text, and they surface as a gap. A gap with a word in it
     becomes a segment of its own with no direction; a gap with none (a quote mark the model left
     off, the space between two sentences) is glued to a neighbour so it is never sent to a voice on
@@ -98,8 +108,9 @@ def tile(text: str, returned: Sequence[Segment]) -> Tiled:
     found: list[tuple[int, int, str]] = []
     cursor = 0
     dropped = 0
+    marked = _marks(text)
     for segment in returned:
-        match = _pattern(segment.text).search(text, cursor)
+        match = _pattern(_marks(segment.text)).search(marked, cursor)
         if match is None:
             dropped += 1
             continue

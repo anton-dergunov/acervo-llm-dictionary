@@ -118,6 +118,24 @@ def test_a_story_is_whole_when_every_part_is_written_drawn_and_read() -> None:
     assert make.story_problem(unread, 4, False) is None
 
 
+def test_a_story_part_read_by_a_voice_that_takes_no_direction_is_named() -> None:
+    directed = {("vertex", "gemini-3.1-flash-tts-preview"), ("vertex", "gemini-2.5-flash-tts")}
+    read = {"audioSegments": [{"audioRef": "a"}], "audioProviderId": "vertex"}
+    parts = [{**read, "audioModelId": "Wavenet"}, {**read, "audioModelId": "gemini-2.5-flash-tts"},
+             {**read, "audioModelId": "gemini-3.1-flash-tts-preview"}, {"audioSegments": []}]
+    assert make.plain_parts(parts, directed) == [1], "an unread part is not a plain one"
+
+
+def test_a_remake_is_named_by_starter_and_idea_and_refused_when_either_is_unknown() -> None:
+    _, selections = make.load_showcase()
+    story, loop = selections["ru"].stories[0].idea, selections["ru"].loops[0].idea
+    assert make.remakes([f"ru:{story}", f"ru: {loop}"], selections) == {"ru": [("stories", story), ("loops", loop)]}
+    with pytest.raises(make.ShowcaseError, match="no starter 'xx'"):
+        make.remakes(["xx:anything"], selections)
+    with pytest.raises(make.ShowcaseError, match="has no story or loop 'Nothing'"):
+        make.remakes(["ru:Nothing"], selections)
+
+
 def test_a_loop_is_whole_when_it_has_a_track_and_is_the_format_that_was_asked_for() -> None:
     assert make.loop_problem({"audioRef": "t.mp3", "format": "classic", "fallbackFrom": None}, "classic") is None
     assert make.loop_problem({"audioRef": None, "format": "classic"}, "classic") == "no track"
@@ -282,6 +300,39 @@ def test_what_is_made_is_remembered_across_runs(tmp_path: Path) -> None:
     later = make.Scratch(tmp_path)
     later.open({"account": ACCOUNT, "project": PROJECT, "credentials": "abc"})
     assert later.made == scratch.made
+
+
+class Deleting:
+    """A client that answers every job as done and remembers what it was asked to delete."""
+
+    def __init__(self) -> None:
+        self.deleted: list[str] = []
+
+    def job(self, identifier: str) -> dict[str, Any]:
+        return {"id": identifier, "state": "done"}
+
+    def call(self, method: str, path: str, **options: Any) -> Any:
+        assert method == "DELETE" and options["headers"] == {"X-Acervo-Device": make.DEVICE}
+        self.deleted.append(path.rsplit("/", 1)[-1])
+        return {}
+
+
+def test_a_remake_deletes_once_and_a_repeated_command_resumes_instead_of_deleting_again(tmp_path: Path) -> None:
+    scratch = make.Scratch(tmp_path)
+    scratch.open({"account": ACCOUNT})
+    scratch.made = {"ru": {"vocabularyId": VOCABULARY, "stories": {"Dog": {"id": "story1", "jobId": "j1"}}, "loops": {}}}
+    run = make.Run.__new__(make.Run)
+    run.scratch, run.client = scratch, Deleting()
+
+    run.remake("ru", [("stories", "Dog")], again=False)
+    assert run.client.deleted == ["story1"] and "Dog" not in scratch.made["ru"]["stories"]
+    scratch.made["ru"]["stories"]["Dog"] = {"id": "story2", "jobId": "j2"}  # asked for afresh
+
+    run.remake("ru", [("stories", "Dog")], again=False)
+    assert run.client.deleted == ["story1"], "the same command run again keeps the new one"
+    run.remake("ru", [("stories", "Dog")], again=True)
+    assert run.client.deleted == ["story1", "story2"]
+    assert json.loads((tmp_path / "showcase-made.json").read_text())["ru"]["remade"] == {"stories:Dog": "story2"}
 
 
 def test_the_children_see_no_credential_of_this_shell(monkeypatch: pytest.MonkeyPatch) -> None:

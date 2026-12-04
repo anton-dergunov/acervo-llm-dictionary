@@ -312,12 +312,15 @@ def _google_voice_list(provider: "Provider", model: str) -> tuple["Voice", ...]:
 
 
 def locales(provider: "Provider") -> tuple[str, ...]:
-    """Every locale the provider's voices are listed under, in BCP-47. For a voice that speaks any
-    locale, these are the ones it can be sent — Gemini's refuse `es-AR` and accept `es-US`."""
+    """Every locale the provider's voices are listed under, in BCP-47, as a voice that speaks any
+    locale may be sent them — Gemini's refuse `es-AR` and accept `es-US`. Where the family knows such
+    a voice is refused a listed locale (`anyVoice`: Arabic's `ar-XA`), it is offered the one it takes."""
     if provider.family.lister != "google-cloud":
         return ()
+    instead = provider.family.audio.get("anyVoice") or {}
     return tuple(dict.fromkeys(
-        _bcp47(provider, code) for one in _google_voices(provider) for code in one.get("languageCodes") or ()
+        _bcp47(provider, instead.get(code, code))
+        for one in _google_voices(provider) for code in one.get("languageCodes") or ()
     ))
 
 

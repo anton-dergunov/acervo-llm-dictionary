@@ -105,6 +105,7 @@ GOOGLE_VOICES: tuple[dict[str, Any], ...] = (
     {"name": "ru-RU-Wavenet-A", "languageCodes": ["ru-RU"], "ssmlGender": "FEMALE"},
     {"name": "cmn-CN-Wavenet-A", "languageCodes": ["cmn-CN"], "ssmlGender": "FEMALE"},
     {"name": "cmn-TW-Wavenet-A", "languageCodes": ["cmn-TW"], "ssmlGender": "FEMALE"},
+    {"name": "ar-XA-Wavenet-A", "languageCodes": ["ar-XA"], "ssmlGender": "FEMALE"},
     {"name": "es-ES-Standard-F", "languageCodes": ["es-ES"], "ssmlGender": "FEMALE"},
     {"name": "es-ES-Standard-E", "languageCodes": ["es-ES"], "ssmlGender": "MALE"},
     {"name": "en-US-Standard-C", "languageCodes": ["en-US"], "ssmlGender": "FEMALE"},

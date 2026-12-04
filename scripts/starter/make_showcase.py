@@ -5,6 +5,7 @@
         --lexibeat-bundle DIR --check
     .venv/bin/python scripts/starter/make_showcase.py ... --only es-MX            # measure the first
     .venv/bin/python scripts/starter/make_showcase.py ...                         # the rest; rerun to resume
+    .venv/bin/python scripts/starter/make_showcase.py ... --remake "es-MX:A dog at the wedding"
 
 The design is `docs/features/starter-vocabularies.md`, "Stories and loops", and the plan is
 `docs/plans/first-use/starter-vocabularies.md`. No account on the deployed server is touched, and
@@ -21,16 +22,23 @@ What it does, in order (a miss at any step stops it before a paid call):
    makes an account in the scratch database, adds those two through `POST /providers` and
    pins every order to the one meant for it through `PUT /models/selection`.
 3. **Installs** each starter with the app's own import (`web/scripts/install-bundle.ts`; an import
-   spends nothing), resolves the showcase words to ids, and asks for the stories and loops.
+   spends nothing), resolves the showcase words to ids, and asks for the stories, waits for them,
+   and only then asks for the loops. Asked together, the first story was read while the loops were
+   rendering, the two ran the Gemini voices out of their quota, and 14 stories of 39 were read, in
+   part or whole, by a plain voice.
 4. **Waits** and judges each from the replica, not from the job's state alone (a refused picture still
    ends a job `done`), and audits the model-call log: every call must have gone to one of the two.
+   A whole story with a part read by a voice that takes no direction is named, with the `--remake`
+   that makes it again.
 5. **Collects** the complete ones into `data/starter/showcase/<id>/` (`web/scripts/starter-showcase-collect.ts`),
    which `web/scripts/starter-bundle.ts` carries into the zips.
 
 Everything is under the scratch directory (`data/starter/showcase-run/`, ignored: it holds a copy of
 the credentials) and the run is resumable: a story or loop already asked for is never asked for twice,
 and one whose job was interrupted by stopping is queued again. A failed one is reported, and queued
-again only with `--retry` (the app's own Try again).
+again only with `--retry` (the app's own Try again). A whole one the owner does not want is deleted
+through the app and asked for afresh with `--remake ID:IDEA`; re-recording cannot replace it, because
+a story keeps the voice its first part was read in.
 """
 
 from __future__ import annotations
@@ -226,6 +234,31 @@ def loop_problem(loop: dict[str, Any], asked: str) -> str | None:
     if loop.get("fallbackFrom") or loop.get("format") != asked:
         return f"made as {loop.get('format')} instead of {asked}"
     return None
+
+
+def plain_parts(parts: list[dict[str, Any]], directed: set[tuple[str, str]]) -> list[int]:
+    """The parts (from 1) of a read story whose voice is not one that takes a direction: the ones the
+    Gemini voices ran out on, read by Wavenet in another speaker."""
+    return [index + 1 for index, part in enumerate(parts) if part.get("audioSegments")
+            and (part.get("audioProviderId"), part.get("audioModelId")) not in directed]
+
+
+def remakes(names: Iterable[str], selections: dict[str, Selection]) -> dict[str, list[tuple[str, str]]]:
+    """`ID:IDEA` names to remake, by starter, each as (kind, idea). An idea is one in showcase.yaml."""
+    wanted: dict[str, list[tuple[str, str]]] = {}
+    for name in names:
+        identifier, _, idea = name.partition(":")
+        selection = selections.get(identifier.strip())
+        if selection is None:
+            raise ShowcaseError(f"--remake {name!r}: no starter {identifier.strip()!r} in showcase.yaml")
+        idea = idea.strip()
+        kind = ("stories" if any(one.idea == idea for one in selection.stories)
+                else "loops" if any(one.idea == idea for one in selection.loops) else None)
+        if kind is None:
+            raise ShowcaseError(f"--remake {name!r}: {identifier.strip()} has no story or loop {idea!r}; "
+                                f"its ideas are {', '.join(one.idea for one in (*selection.stories, *selection.loops))}")
+        wanted.setdefault(identifier.strip(), []).append((kind, idea))
+    return wanted
 
 
 # ── whose credentials ────────────────────────────────────────────────────
@@ -627,6 +660,8 @@ class Run:
         self.client = AcervoClient(stack.url)
         self.records: dict[str, dict[str, dict[str, Any]]] = {}
         self.cursor = 0
+        # The pairs that read with a direction, from the expressive order the run pinned.
+        self.directed: set[tuple[str, str]] = set()
 
     def sign_in(self) -> None:
         self.client.sign_in(self.scratch.state["email"], self.scratch.state["password"])
@@ -669,6 +704,8 @@ class Run:
         if left_out:
             print(f"writing: {', '.join(left_out)} left out, litellm refuses them a temperature", flush=True)
         view = self.client.call("PUT", f"{API_PATH}/models/selection", body={"chains": wanted})
+        self.directed = {(pair["provider"], pair["model"])
+                         for pair in view["chains"].get("audioExpressive", {}).get("pairs", [])}
         problems = provider_problems(view, self.account, self.project)
         if problems:
             raise ShowcaseError("the server does not hold what was named:\n  " + "\n  ".join(problems))
@@ -783,6 +820,49 @@ class Run:
                 return all(v is None for v in verdicts.values())
             time.sleep(POLL_SECONDS)
 
+    def remake(self, identifier: str, items: list[tuple[str, str]], again: bool) -> None:
+        """Delete each named story or loop through the app and forget it, so it is asked for afresh.
+
+        Once per item: what was deleted is remembered under `remade`, so running the same command
+        again after a stop resumes rather than throwing away what the first one paid for. `again`
+        makes one already remade once more."""
+        entry = self.scratch.made.get(identifier, {})
+        remade = entry.setdefault("remade", {})
+        for kind, idea in items:
+            held = entry.get(kind, {}).get(idea)
+            if held is None:
+                print(f"{identifier}: {SINGULAR[kind]} “{idea}” is not made; it will be asked for now", flush=True)
+                continue
+            if f"{kind}:{idea}" in remade and not again:
+                print(f"{identifier}: the {SINGULAR[kind]} “{idea}” was made again already; "
+                      f"--remake-again makes it once more", flush=True)
+                continue
+            state = self.client.job(held["jobId"]).get("state")
+            if state in ("queued", "running"):
+                raise ShowcaseError(f"{identifier}: the {SINGULAR[kind]} “{idea}” is still being made ({state}); "
+                                    f"let it finish, then remake it")
+            self.client.call("DELETE", f"{API_PATH}/{kind}/{held['id']}", headers={"X-Acervo-Device": DEVICE})
+            remade[f"{kind}:{idea}"] = held["id"]
+            del entry[kind][idea]
+            self.scratch.save_made()
+            print(f"{identifier}: deleted the {SINGULAR[kind]} “{idea}” to make it again", flush=True)
+
+    def voices(self, identifier: str, selection: Selection) -> None:
+        """Name every story read in part by a voice that takes no direction, and how to remake it."""
+        entry = self.scratch.made[identifier]
+        for story in selection.stories:
+            held = entry["stories"].get(story.idea)
+            if held is None:
+                continue
+            parts = sorted((one for one in self.table("storyParts")
+                            if one["storyId"] == held["id"] and not one.get("deleted")),
+                           key=lambda one: one["position"])
+            plain = plain_parts(parts, self.directed)
+            if plain:
+                print(f"{identifier}: the story “{story.idea}” is read by a plain voice in part "
+                      f"{', '.join(map(str, plain))}; --remake \"{identifier}:{story.idea}\" makes it again",
+                      flush=True)
+
     # The audit.
 
     def audit(self) -> None:
@@ -828,16 +908,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="start everything, check it, install the starters and find every word; ask for nothing")
     parser.add_argument("--retry", action="store_true", help="queue a failed story or loop again (the app's Try again)")
     parser.add_argument("--no-collect", action="store_true", help="do not write data/starter/showcase/")
+    parser.add_argument("--remake", action="append", default=[], metavar="ID:IDEA",
+                        help="delete this story or loop and make it again (repeatable; without --only, "
+                             "only the starters named here are visited)")
+    parser.add_argument("--remake-again", action="store_true",
+                        help="remake one that --remake has already made again in this scratch directory")
     arguments = parser.parse_args(argv)
     for name in ("expect_account", "expect_project", "lexibeat_bundle"):
         if not getattr(arguments, name):
             parser.error(f"--{name.replace('_', '-')} is required")
 
     parts, selections = load_showcase()
-    only = [one.strip() for one in arguments.only.split(",")] if arguments.only else list(selections)
+    try:
+        remaking = remakes(arguments.remake, selections)
+    except ShowcaseError as wrong:
+        parser.error(str(wrong))
+    only = ([one.strip() for one in arguments.only.split(",")] if arguments.only
+            else [one for one in selections if one in remaking] if remaking else list(selections))
     unknown = [one for one in only if one not in selections]
     if unknown:
         parser.error(f"not in showcase.yaml: {', '.join(unknown)}")
+    if arguments.check and remaking:
+        parser.error("--check asks for nothing, so it remakes nothing")
     wanted = (not arguments.loops or arguments.stories, not arguments.stories or arguments.loops)
     scratch = Scratch(Path(arguments.scratch))
     stack = Stack(scratch, Path(arguments.lexibeat_bundle).expanduser())
@@ -877,8 +969,17 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{identifier}: installed, and every word of its {len(selection.stories)} stories and "
                       f"{len(selection.loops)} loops is found", flush=True)
                 continue
-            run.make(identifier, selection, vocabulary_id, schema, wanted)
-            ok = run.wait(identifier, selection, narrated, arguments.retry)
+            if remaking.get(identifier):
+                run.remake(identifier, remaking[identifier], arguments.remake_again)
+            # The stories first, whole, and only then the loops: asked together, the loops' takes and
+            # the first story's narration ran the Gemini voices out of their quota at once.
+            ok = True
+            for stage in ((True, False), (False, True)):
+                if not wanted[0 if stage[0] else 1]:
+                    continue
+                run.make(identifier, selection, vocabulary_id, schema, stage)
+                ok = run.wait(identifier, selection, narrated, arguments.retry) and ok
+            run.voices(identifier, selection)
             run.audit()
             settle(identifier, ok)
             failed = failed or not ok

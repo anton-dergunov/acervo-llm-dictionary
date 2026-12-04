@@ -12,9 +12,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from acervo.hearing.ear import Transcriber, shared, use
-from acervo.hearing.rule import added, leaked
+from acervo.hearing.rule import added, leaked, scripts
 
-__all__ = ["Heard", "Transcriber", "check", "shared", "use"]
+__all__ = ["Heard", "OtherScript", "Transcriber", "check", "shared", "use"]
+
+
+class OtherScript(Exception):
+    """The transcript is written in a script the text is not, so the two cannot be compared: Whisper,
+    told Hindi, writes what it hears in Urdu's script as often as not. Comparing them would find every
+    word outside the text. It is a check that could not run, and the caller lets the take through."""
 
 
 @dataclass(frozen=True)
@@ -26,9 +32,12 @@ class Heard:
 
 def check(transcriber: Transcriber, audio: bytes, language: str, text: str, direction: str) -> Heard:
     """Transcribe `audio` and apply the rule. `language` may be a full tag; Whisper is told its
-    primary subtag. Raises whatever the transcriber raises: a check that cannot run is the caller's
-    to report."""
+    primary subtag. Raises whatever the transcriber raises, and `OtherScript` for a transcript that
+    cannot be compared with the text: a check that cannot run is the caller's to report."""
     primary = language.split("-")[0].lower()
     heard = transcriber.hear(audio, primary)
+    said, wanted = scripts(heard), scripts(text)
+    if said and wanted and not said & wanted:
+        raise OtherScript(f"heard in {', '.join(sorted(said))}, the text is in {', '.join(sorted(wanted))}")
     return Heard(heard=heard, leaked=tuple(leaked(heard, text, direction, primary)),
                  added=tuple(added(heard, text, primary)))

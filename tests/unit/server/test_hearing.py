@@ -76,6 +76,17 @@ def test_the_check_tells_whisper_the_primary_language_and_applies_the_rule():
     assert found == hearing.Heard(heard="to provide more.", leaked=("more",))
 
 
+def test_a_transcript_in_another_script_cannot_be_compared_and_says_so():
+    # Whisper, told Hindi, wrote the starter's Holi passage (4 Dec 2026) in Urdu's script, and every
+    # word of it then counted as said beyond the text.
+    text = "दिल्ली में बसंत का मौसम आया है। आज होली है और सब बहुत खुश हैं।"
+    with pytest.raises(hearing.OtherScript, match="ARABIC.*DEVANAGARI"):
+        hearing.check(Stub("دلی بہت سارے رنگ رکھی ہیں"), b"audio", "hi-IN", text, "Bright and cheerful.")
+    # The same script, or a transcript in a script the text also uses, is compared as before.
+    assert hearing.check(Stub(text), b"audio", "hi-IN", text, "Bright and cheerful.").added == ()
+    assert hearing.check(Stub("コーヒーを飲みます"), b"audio", "ja", "珈琲を飲みます", "Warm.").heard
+
+
 # ── a story passage: anything said outside it ───────────────────────────────
 #
 # The transcripts are Whisper base's, from `experiments/story-fragments/`: the take the server kept

@@ -80,6 +80,17 @@ def test_a_line_break_turned_into_a_space_still_matches():
     assert (tiled.dropped, tiled.filled) == (0, 0)
 
 
+def test_a_mark_the_model_swapped_for_another_still_matches_and_the_texts_own_is_kept():
+    # Gemini 3.1 Flash Lite's answer for a starter's Holi story (4 Dec 2026): every danda a `。`.
+    text = "दिल्ली में बसंत का मौसम आया है। आज होली है और सब बहुत खुश हैं।"
+
+    tiled = tile(text, said("दिल्ली में बसंत का मौसम आया है。", "आज होली है और सब बहुत खुश हैं。"))
+
+    assert joined(tiled) == text
+    assert (tiled.dropped, tiled.filled) == (0, 0)
+    assert [segment.text for segment in tiled.segments] == ["दिल्ली में बसंत का मौसम आया है। ", "आज होली है और सब बहुत खुश हैं।"]
+
+
 def test_a_quotation_mark_the_model_left_off_is_glued_on_not_sent_to_a_voice_alone():
     text = "Dijo: «Hola». Luego se fue."
 

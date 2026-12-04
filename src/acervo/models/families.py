@@ -143,7 +143,8 @@ class Family:
     # What the image route does with the parameters it is sent (see `call.image`).
     image: Mapping[str, Any] = _EMPTY
     # What the speech route needs: `inputField`, `encoding`, and `wire`, the provider's own spelling
-    # of a locale where it differs (`cmn-CN` for `zh-Hans-CN`).
+    # of a locale where it differs (`cmn-CN` for `zh-Hans-CN`); `anyVoice`, a listed locale a voice
+    # that speaks any is sent another in place of.
     audio: Mapping[str, Any] = _EMPTY
     # Which listing code asks this provider for its models and checks its key (`listing.py`), and
     # the base it asks when that differs from `base_url`.
@@ -289,7 +290,10 @@ FAMILIES: tuple[Family, ...] = (
         # Cloud TTS facts: `LINEAR16` is the uncompressed master, because Google's MP3 is 32 kbps
         # for a Gemini voice and a listener picked that out every time
         # (`experiments/pronunciation-encoding/`); Chinese is spelled `cmn-` on the wire; and a
-        # Gemini voice is named once (`Kore`) and selected with `voice.modelName`.
+        # Gemini voice is named once (`Kore`) and selected with `voice.modelName`. `anyVoice` is a
+        # locale Cloud TTS lists that a voice speaking any locale is refused, and what it takes in its
+        # place: Arabic is listed only as `ar-XA`, and a Gemini voice answers "Requested language code
+        # 'ar-XA' is not supported for Gemini voices" and speaks `ar-EG` (4 Dec 2026).
         id="google-cloud", label="Google Cloud", group="Popular",
         hint="Voices and reading photos; text and pictures too",
         credential="key-or-file",
@@ -314,7 +318,8 @@ FAMILIES: tuple[Family, ...] = (
         timeouts=MappingProxyType({"text": 90, "image": 180, "audio": 30, "ocr": 15}),
         image=_frozen({"responseFormat": None, "size": "fixed", "seed": "ignored", "references": 14}),
         audio=_frozen({"encoding": "LINEAR16",
-                       "wire": {"zh-Hans-CN": "cmn-CN", "zh-Hant-TW": "cmn-TW"}}),
+                       "wire": {"zh-Hans-CN": "cmn-CN", "zh-Hant-TW": "cmn-TW"},
+                       "anyVoice": {"ar-XA": "ar-EG"}}),
         lister="google-cloud",
         # The set the owner runs: everything Acervo does, from one account. Vertex lists nothing a
         # key or a file can read cheaply, and Cloud TTS lists no Gemini voice, so those are kept as

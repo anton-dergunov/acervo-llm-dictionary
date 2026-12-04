@@ -58,6 +58,13 @@ def plain(text: str) -> list[str]:
 _UNSPACED = frozenset({"CJK", "HIRAGANA", "KATAKANA", "THAI", "LAO", "KHMER", "MYANMAR", "TIBETAN"})
 
 
+def scripts(text: str) -> set[str]:
+    """The scripts `text`'s letters are written in, by the first word of each letter's Unicode name
+    (`LATIN`, `DEVANAGARI`, `ARABIC`, `CJK`), so a transcript can be told apart from a text it
+    cannot be compared with. Decided by the letters, as `by_character` is, never by a language list."""
+    return {unicodedata.name(c, "").split(" ")[0] for c in text if c.isalpha()} - {""}
+
+
 def by_character(text: str, language: str) -> bool:
     """Whether `text` is compared character by character: Chinese, and any text written mostly in a
     script with no spaces between its words. Decided by the script rather than by a list of

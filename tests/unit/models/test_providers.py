@@ -202,6 +202,14 @@ def test_an_accent_ranks_voices_made_for_it_and_sends_the_nearest_locale_listed(
     assert {match for _, match in google.voice_options("gemini-2.5-flash-tts", "es-AR")} == {"any"}
 
 
+def test_a_gemini_voice_is_sent_the_arabic_it_takes_and_a_wavenet_voice_its_own():
+    google = provider(GOOGLE)
+    # Cloud TTS lists Arabic only as `ar-XA`, which a Gemini voice refuses.
+    assert google.locale_for("gemini-2.5-flash-tts", "ar") == "ar-EG"
+    assert google.locale_for("gemini-2.5-flash-tts", "ar-EG") == "ar-EG"
+    assert google.locale_for("Wavenet", "ar") == "ar-XA"
+
+
 def test_a_voice_type_speaks_only_the_languages_it_has_voices_for():
     google = provider(GOOGLE)
     assert google.speaks("Wavenet", "es-AR") and not google.speaks("Wavenet", "fr")

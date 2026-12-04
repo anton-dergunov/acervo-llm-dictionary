@@ -129,7 +129,10 @@ carrying no direction; that is simpler than throwing the passages away and re-re
 
 - **The model is never trusted with the words.** `narrate.tile` finds each returned passage in the
   original, in order, and whatever it left out, changed or reworded stays in the story as a passage with
-  no direction — so what is spoken always joins back to the text exactly.
+  no direction — so what is spoken always joins back to the text exactly. A punctuation mark matches
+  any other, one for one, because the words are what is checked and the text's own mark is what is
+  spoken: Flash Lite ended every Hindi sentence with `。` where the text had `।`, and every passage of
+  a Hindi part went unfound until it did.
   [`experiments/story-audio-segmentation/`](../../experiments/story-audio-segmentation/) measured 25 clean
   answers in 25; `tile` is why the 26th would not be a wrong sentence.
 - **Each passage is its own file, and nothing is ever seeked.** A browser seeks a compressed stream to a
@@ -167,6 +170,10 @@ carrying no direction; that is simpler than throwing the passages away and re-re
   some scripts and not others. A take found in the take store is heard like a new one, so recording a
   part again replaces a bad passage rather than reusing it
   ([`experiments/story-fragments/`](../../experiments/story-fragments/README.md)).
+  A transcript in a script the passage does not use cannot be compared with it, so the check counts as
+  not run (`result=unchecked check=OtherScript: …`) and the take is kept: Whisper, told Hindi, writes
+  what it hears in Urdu's script, and every Hindi passage was otherwise "said more" and recorded three
+  times.
 - The job step and `POST /stories/{id}/parts/{part}/audio` are the **same function** (`narrate_part`):
   the step reads the `stories` switch in the pronunciation settings (on by default) and the route is
   what runs when it is off. Settings ▸ Stories writes the stories delivery order and that switch.

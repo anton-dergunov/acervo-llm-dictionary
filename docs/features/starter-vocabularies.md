@@ -238,6 +238,19 @@ checks (Whisper judges a directed passage, as in use).
   and is the format that was asked for: a radio lesson that fell back to a drill because a writer or a
   multilingual voice was missing is a failure, since the showcase would otherwise hold two kinds of
   loop. A failed one is queued again only on request, by the route the app's Try again uses.
+- **Stories first, then loops.** A vocabulary's loops are asked for only once its stories are whole.
+  Asked together, the first story was read while the three loops rendered, the two ran the Gemini
+  voices out of their quota, and the story fell through to a plain voice: 14 of the first 39 stories
+  were read in part or whole by Wavenet, most changing speaker between parts. Such a story is still
+  *whole*, so the run names it after its vocabulary ("read by a plain voice in part 1, 2"), with the
+  argument that makes it again.
+- **A whole one that is not wanted is made again, not mended.** `--remake ID:IDEA` deletes the story
+  or loop through the app's own route and asks for it afresh, once: the scratch directory remembers
+  what was remade, so repeating a stopped command resumes it (`--remake-again` remakes one once more).
+  Recording a story's parts again cannot
+  replace its voice, since a story keeps the voice its first part was read in
+  ([`stories.md`](stories.md)), and Try again re-derives what is missing, which for a whole story is
+  nothing.
 - **Words are found before anything is asked for.** Each word is named by lemma (and part of speech
   where two share one) and must be found exactly once in the starter, and a loop's must have its
   `primaryGloss`; `--check` installs the starters and finds every word without asking for a story, so a

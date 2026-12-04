@@ -110,7 +110,8 @@ locale's accent. A voice that speaks any has no locale of its own, and when its 
 direction it is *told* the accent — "as a native speaker from Argentina", in the same field as the
 emotion, so it is never read aloud — and sent the nearest locale the model accepts: the ones typed on
 it, else the ones the provider lists voices under. Gemini voices refuse `es-AR`, so for Argentina
-they are sent `es-US`. Which locales are near is CLDR's answer, read through Babel in
+they are sent `es-US`. A listed locale such a voice is refused is a family fact (`anyVoice`): Google
+lists Arabic only as `ar-XA`, which a Gemini voice refuses, so it is sent `ar-EG` in its place. Which locales are near is CLDR's answer, read through Babel in
 `models/locales.py`: `es-AR`, `es-MX` and `es-US` share `es-419`, so for Argentina a US Spanish voice
 outranks a Castilian one, which is still offered. `Provider.voice_options` ranks a model's voices for a locale — made for it, told it, near, the
 language's main locale, another — and that ranking is the only place accent is matched. A test holds
