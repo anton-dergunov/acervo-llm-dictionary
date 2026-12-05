@@ -5,6 +5,8 @@
 # wherever it is: a story part's text, translation and headings, or any line of a loop's script (never
 # a `direction`). A translation is its own entry. `why` is the one line the owner checks by ear.
 # `form: [old, new]` is for a story whose taught word changes its surface form, so it stays marked.
+# `quoted: [...]` is for a loop's intro, outro or remark whose `to` quotes words of the language being
+# learnt, so they are said in its voice; it replaces the line's list (a loop's own words are found anyway).
 #
 # The bar is an error, not a preference: wrong grammar, a wrong fact, a contradiction, a translation
 # that says something else, a word forced in so the sentence is unnatural. A `to` keeps the word the
@@ -40,6 +42,12 @@ ru:
     - from: Все думали, что он просто хочет играть.
       to: Все думали, что он просто хочет поиграть.
       why: «хочет поиграть» is what Russian says here
+    - from: Оказалось, что это был лучший друг жениха, который просто немного опоздал.
+      to: "Жених только рассмеялся: «Знакомьтесь, это Рекс, мой лучший друг. Опаздывает он всегда, но только не к торту»."
+      why: "«лучший друг жениха, который опоздал» read as a person; now the groom introduces his dog, and the joke is the cake"
+    - from: It turned out that this was the groom's best friend, who was simply a little late.
+      to: "The groom just laughed: “Meet Rex, my best friend. He's always late, just never for cake.”"
+      why: its translation
 
   Summer at the dacha:
     - from: потому что городская жизнь очень быстрая.
@@ -85,7 +93,8 @@ ru:
   Getting around town:
     - from: It sounds like 'park', but don't park your car here; it is strictly for walking.
       to: "Careful: парк is also a fleet of vehicles, so a таксопарк is a taxi depot."
-      why: «парк» is no false friend for a park; its other meaning, a fleet, is
+      quoted: [парк, таксопарк]
+      why: «парк» is no false friend for a park; its other meaning, a fleet, is; «таксопарк» said in Russian, not read by the guide
     - from: Друзья должны приезжать без предупреждения.
       to: Друзья могут приезжать к нам без предупреждения.
       why: '"friends should arrive without warning" says the opposite of what is meant'
@@ -122,10 +131,16 @@ ru:
       to: A mean dog is barking outside. Frightened, Misha hides behind Mom.
       why: its translation
     - from: Он взволнованный. Папа очень гордый.
-      to: Папа прогоняет пса. Взволнованный Миша всем рассказывает, а папа ходит гордый.
+      to: Папа прогоняет пса. Взволнованный Миша всем рассказывает, какой папа смелый, а папа ходит гордый.
       why: «он взволнованный» is a long form as a predicate
     - from: He is excited. Dad is very proud.
-      to: Dad chases the dog away. An excited Misha tells everyone, and Dad walks around proud.
+      to: Dad chases the dog away. An excited Misha tells everyone how brave Dad is, and Dad goes around looking proud.
+      why: its translation
+    - from: Взволнованный Миша всем рассказывает, а папа ходит гордый.
+      to: Взволнованный Миша всем рассказывает, какой папа смелый, а папа ходит гордый.
+      why: «всем рассказывает» said nothing about what; now it is how brave Dad was, which is why he is proud
+    - from: An excited Misha tells everyone, and Dad walks around proud.
+      to: An excited Misha tells everyone how brave Dad is, and Dad goes around looking proud.
       why: its translation
     - from: Вечер спокойный. Все очень усталые.
       to: Тихий, спокойный вечер. Усталый Миша засыпает на диване.
@@ -142,3 +157,1975 @@ ru:
     - from: You learned twelve states of mind. Never be lonely. Goodbye.
       to: You learned twelve words for how we feel and what we do. Goodbye.
       why: crying, smiling and hugging are not states of mind; it now says what the intro does
+
+ar:
+  A dog at the wedding:
+    - from: فجأة، دخل كلب يرتدي ربطة عنق حمراء وجلس بجانبي.
+      to: فجأة، دخل كلب يرتدي ربطة عنق حمراء على شكل فراشة وجلس بجانبي.
+      why: «ربطة عنق» alone is a necktie; the picture and the translation have a bow tie
+    - from: لم يكن الكلب ضيفاً عادياً، بل كان ينظر إلى ساعته بجدية.
+      to: لم يكن الكلب ضيفاً عادياً، فقد كان ينظر إلى ساعته بجدية.
+      why: «بل» sets looking at the watch against being a guest, which says nothing; «فقد» gives it as the reason
+    - from: The dog was not an ordinary guest; rather, he was looking at his watch seriously.
+      to: 'The dog was no ordinary guest: he kept looking at his watch seriously.'
+      why: its translation
+    - from: لم أكن متفاجئاً كثيراً لأن المشهد كان يبدو طبيعياً جداً بالنسبة لهم.
+      to: كنت متفاجئاً جداً، لكن المشهد كان يبدو طبيعياً تماماً بالنسبة إليهم.
+      why: «not surprised because it seemed normal to them» is a non sequitur and contradicts «شعرت بالدهشة» in part 2
+    - from: I was not very surprised because the scene seemed very natural to them.
+      to: I was very surprised, but to them the scene seemed perfectly normal.
+      why: its translation
+    - from: قدم لي الكلب قطعة كبيرة من كعكة الشوكولاتة اللذيذة كشكر على حضوري. في تلك اللحظة، عرفت أنني لم أكن الشخص الذي دُعي للحفل، بل كنت أنا الكعكة الوحيدة التي لم تُصنع من الشوكولاتة في هذا الزفاف.
+      to: 'بعد أن قطعت كعكة الشوكولاتة الكبيرة، قدم لي الكلب أول قطعة منها شكراً على حضوري. عندها فهمت لماذا دعاني إلى زفافه: لم يكن بين ضيوفه أحد غيري له يدان يقطع بهما الكعكة!'
+      why: the ending «كنت أنا الكعكة الوحيدة التي لم تُصنع من الشوكولاتة» is baffling; now the dog is the groom and Samir the only guest with hands to cut the cake, as the picture shows him looking at his hand
+    - from: The dog offered me a large piece of delicious chocolate cake as a thank you for my attendance. At that moment, I knew that I was not the person invited to the party, but rather I was the only cake that was not made of chocolate at this wedding.
+      to: 'After I cut the big chocolate cake, the dog offered me the first piece as thanks for coming. Then I understood why he had invited me to his wedding: none of his guests but me had hands to cut the cake with!'
+      why: its translation
+  Why bees dance:
+    - from: تَبْدَأُ الرِّحْلَةُ لِتَجْدَ الطَّعَامَ.
+      to: تَبْدَأُ رِحْلَتَهَا لِتَجِدَ الطَّعَامَ.
+      why: «لِتَجْدَ» is wrongly vowelled (لِتَجِدَ), and «the journey begins to find food» makes the journey the finder
+    - from: The journey begins to find food.
+      to: It begins its journey to find food.
+      why: its translation
+    - from: تَطَارَ النَّحْلَةُ بَيْنَ الْأَزْهَارِ الْمُلَوَّنَةِ فِي الْحَقْلِ.
+      to: تَطِيرُ النَّحْلَةُ بَيْنَ الْأَزْهَارِ الْمُلَوَّنَةِ فِي الْحَقْلِ.
+      form: [تَطَارَ, تَطِيرُ]
+      why: «تَطَارَ» is not a form of طَارَ; the present is «تَطِيرُ»
+    - from: بَدَلاً مِنْ ذَلِكَ، تَقُومُ بِحَرَكَاتٍ خَاصَّةٍ حَيْثُ رَقَصَ النَّحْلُ بِأَشْكَالٍ مُحَدَّدَةٍ.
+      to: بَدَلاً مِنْ ذَلِكَ، تَرْقُصُ رَقْصَةً خَاصَّةً بِحَرَكَاتٍ مُحَدَّدَةٍ.
+      form: [رَقَصَ, تَرْقُصُ]
+      why: «حَيْثُ رَقَصَ النَّحْلُ» switches to the past and to all the bees in the middle of one bee's dance
+    - from: Instead, it performs special movements where the bees danced in specific patterns.
+      to: Instead, it dances a special dance with precise movements.
+      why: its translation
+  Iftar at sunset:
+    - from: هذا اليوم خاص جداً لأن الجد سيشاركنا في هذه الوجبة.
+      to: هذا اليوم خاص جداً لأن الجد سيشاركهم في هذه الوجبة.
+      why: «سيشاركنا» drops into «we» in a story told about Khalid's family
+    - from: This day is very special because the grandfather will join us for this meal.
+      to: This day is very special because the grandfather will join them for this meal.
+      why: its translation
+    - from: فجأة، يظهر هلال قَمَر رمضان الجميل في السماء الصافية.
+      to: فجأة، يظهر في السماء الصافية قَمَر رقيق على شكل هلال.
+      why: «هلال قمر رمضان» is clumsy, and the Ramadan crescent is sighted once, at the month's start, not on an evening of the fast
+    - from: Suddenly, the beautiful crescent moon of Ramadan appears in the clear sky.
+      to: Suddenly, a thin crescent moon appears in the clear sky.
+      why: its translation
+    - from: الصغير لم يعد يشعر أنه عَطْشَان بعد الآن.
+      to: الآن لم يعد الصغير عَطْشَان.
+      why: «لم يعد ... بعد الآن» is a calque of "no longer ... anymore"
+    - from: The little one no longer feels thirsty anymore.
+      to: Now the little one is no longer thirsty.
+      why: its translation
+    - from: نحن ننتظر هذه اللحظة كل عام لنفهم معنى الامتنان والمحبة.
+      to: تنتظر العائلة هذه اللحظة كل عام، ففيها تشعر بمعنى الامتنان والمحبة.
+      why: «نحن» breaks the third-person story, and waiting a year «لنفهم» gratitude is odd logic
+    - from: We wait for this moment every year to understand the meaning of gratitude and love.
+      to: The family waits for this moment every year, because in it they feel what gratitude and love mean.
+      why: its translation
+  Getting around town:
+    - from: Twelve words to help you navigate your way through an Arabic city. Let's get moving.
+      to: Twelve words to help you find your way through an Arab city. Let's get moving.
+      why: a city is Arab, not Arabic; "navigate your way" is redundant
+    - from: You are ready for the road. Keep practicing and until next time.
+      to: You are ready for the road. Keep practicing, and see you next time.
+      why: '"Keep practicing and until next time" is not English'
+    - from: Imagine a giant hippo sitting on the seat of the 'haafilat'.
+      to: 'Picture a bus that is always half full: half-full, haafila.'
+      why: a hippo has no link to the sound of حَافِلَة, and the word is said «haafila»
+    - from: الْوَقْتُ يَمُرُّ بَطِيءٌ.
+      to: الْمُرُورُ بَطِيءٌ الْيَوْمَ.
+      why: '«يَمُرُّ بَطِيءٌ» is wrong: after a verb it needs «بِبُطْءٍ» or «بَطِيئاً»; now «بَطِيء» is a plain predicate'
+    - from: Time passes slowly.
+      to: The traffic is slow today.
+      why: its translation
+  How do you feel?:
+    - from: The Long Walk
+      to: Two Brothers
+      why: no beat has a walk; the beats are about a boy and his brother
+    - from: أَنَا سَعِيد. لَا تَكُنْ حَزِين.
+      to: أَنَا سَعِيدٌ، فَلَا تَكُنْ حَزِيناً يَا أَخِي.
+      why: 'after «لَا تَكُنْ» the adjective is accusative: «حَزِيناً», not «حَزِين»'
+    - from: I am happy. Do not be sad.
+      to: I am happy, so don't be sad, brother.
+      why: its translation
+    - from: ابْتَسَمَ، فَلَا تَبْكِي.
+      to: بَكَى أَخِي قَلِيلاً، ثُمَّ ابْتَسَمَ.
+      why: «لَا تَبْكِي» addresses a woman (to a man it is «لَا تَبْكِ»), and "he smiled, so do not cry" makes no sense; it also hid بَكَى
+    - from: He smiled, so do not cry.
+      to: My brother cried a little, then he smiled.
+      why: its translation
+    - from: أَنْتَ مُتْعَب؟ لَا تَكُنْ ضَجِر.
+      to: أَنْتَ مُتْعَبٌ أَمْ ضَجِرٌ؟
+      why: «لَا تَكُنْ ضَجِر» needs the accusative «ضَجِراً», and "tired? don't be bored" is a non sequitur
+    - from: Are you tired? Do not be bored.
+      to: Are you tired, or bored?
+      why: its translation
+    - from: حَضَنَ أَخَاه. هُوَ وَحِيد.
+      to: 'حَضَنَ أَخَاهُ وَقَالَ: لَسْتَ وَحِيداً.'
+      why: '"he hugged his brother; he is alone" contradicts itself'
+    - from: He hugged his brother. He is only one.
+      to: 'He hugged his brother and said: you are not alone.'
+      why: its translation said "he is only one"
+    - from: Twelve ways to name your feelings. See you next time.
+      to: Twelve words for how we feel and what we do. See you next time.
+      why: crying, smiling and hugging are not feelings; it now says what the intro does
+
+de-DE:
+  A dog at the wedding:
+    - from: Even a strange dog came by and sat quietly on a chair.
+      to: Even a stray dog came by and sat quietly on a chair.
+      why: its translation; «fremder Hund» is an unknown dog, not a weird one (the picture says stray)
+    - from: Der Hund sah das süße Essen und war völlig überrascht von dieser Pracht.
+      to: Der Hund sah die süße Leckerei und war völlig überrascht von dieser Pracht.
+      why: «das süße Essen» is not how German names a cake
+    - from: The dog saw the sweet food and was completely surprised by this splendor.
+      to: The dog saw the sweet treat and was completely surprised by this splendor.
+      why: its translation
+    - from: Plötzlich schnell
+      to: Auf und davon
+      why: «Plötzlich schnell» is not a German heading
+    - from: Suddenly Fast
+      to: Off and Away
+      why: the heading's translation
+    - from: Der Bräutigam, ein anderer Kater namens Tom, wollte den Teller verteidigen.
+      to: Der Bräutigam, ein grauer Kater namens Tom, wollte den Kuchen verteidigen.
+      why: «ein anderer Kater» implies an earlier tomcat (Mizzi is a she-cat), and no plate was ever mentioned
+    - from: The groom, another tomcat named Tom, wanted to defend the plate.
+      to: The groom, a grey tomcat named Tom, wanted to defend the cake.
+      why: its translation
+    - from: Die Rechnung
+      to: Satt und zufrieden
+      why: the heading promised a bill nobody gets
+    - from: The Bill
+      to: Full and Content
+      why: the heading's translation
+    - from: Am Ende saß das Tier satt und zufrieden im Gras. Herr Müller wunderte sich nur kurz, warum sein bester Hund plötzlich so viel Zucker mochte.
+      to: Am Ende lag das Tier satt und zufrieden auf dem Rücken im Gras. Herr Müller kratzte sich am Kopf, denn der beste Gast der Hochzeit war gar nicht eingeladen.
+      why: "the dog lies on its back in the picture; «sein bester Hund» contradicted the stray of part 1 and the joke did not land; now the best guest was never invited"
+    - from: In the end, the animal sat full and content in the grass. Mr. Müller only wondered briefly why his best dog suddenly liked so much sugar.
+      to: In the end, the animal lay on its back in the grass, full and content. Mr. Müller scratched his head, because the best guest at the wedding had not even been invited.
+      why: its translation
+
+  Why bees dance:
+    - from: Eine Biene verlässt das Nest, um Futter zu finden.
+      to: Eine Biene verlässt den Stock, um Futter zu suchen.
+      why: a hive is «der Stock», not «das Nest»; one goes out «um Futter zu suchen»
+    - from: A bee leaves the nest to find food.
+      to: A bee leaves the hive to look for food.
+      why: its translation
+    - from: Wenn sie eine gute Pflanze findet, sammelt sie den süß Nektar ein.
+      to: Wenn sie eine gute Pflanze findet, sammelt sie den süßen Nektar ein.
+      form: [süß, süßen]
+      why: «den süß Nektar» lacks the ending; it is «den süßen Nektar»
+    - from: So sichert diese kleine Kommunikation das Überleben des ganzen Volkes.
+      to: So sichert dieser kleine Tanz das Überleben des ganzen Volkes.
+      why: «diese kleine Kommunikation» is a calque
+    - from: Thus, this small communication ensures the survival of the whole colony.
+      to: Thus, this little dance ensures the survival of the whole colony.
+      why: its translation
+
+  Hansel and Gretel:
+    - from: Ein armer Vater lebte mit seinen Kindern am Rand von einem tiefen Wald.
+      to: Ein armer Vater lebte mit seinen Kindern und ihrer Stiefmutter am Rand eines tiefen Waldes.
+      form: [Wald, Waldes]
+      why: «am Rand von einem Wald» is colloquial in a fairy tale (genitive «eines Waldes»), and the stepmother appeared without being introduced
+    - from: A poor father lived with his children on the edge of a deep forest.
+      to: A poor father lived with his children and their stepmother on the edge of a deep forest.
+      why: its translation
+
+  Getting around town:
+    - from: The bus drives away right in front of my nose.
+      to: The bus pulls away right under my nose.
+      why: its translation was a word-for-word calque of «vor der Nase»
+    - from: Das Leben hier ist sehr langsam.
+      to: Hier auf dem Land geht alles sehr langsam.
+      why: «das Leben ist langsam» is a calque of "life is slow"
+    - from: Life here is very slow.
+      to: Out here in the country, everything moves very slowly.
+      why: its translation
+    - from: Think of a slow snail called 'langsam'.
+      to: "Langsam starts with 'lang', long: going slowly takes a long time."
+      why: a snail named langsam linked nothing to the word; this is a real hook (and the real origin)
+
+  How do you feel?:
+    - from: A Day in the Park
+      to: Ups and Downs
+      why: no beat is in a park
+    - from: Today we explore twelve ways to name your feelings. From calm joy to deep sorrow, let’s begin.
+      to: Today we explore twelve words for how you feel and how you show it. From quiet joy to deep sorrow, let’s begin.
+      why: crying, smiling and hugging are actions, not names of feelings
+    - from: That was twelve ways to feel. Keep smiling. Goodbye.
+      to: That was twelve words for feelings and how we show them. Keep smiling. Goodbye.
+      why: '"twelve ways to feel" again counted actions as feelings'
+    - from: Why must you cry?
+      to: Why are you crying?
+      why: its translation; «Warum musst du weinen?» asks why someone is crying
+
+el-GR:
+  A dog at the wedding:
+    - from: "Όλοι οι καλεσμένος καθόντουσαν στα τραπέζια, αλλά ο σκύλος ήταν ήδη εκεί."
+      to: "Στη δεξίωση, ο σκύλος έφτασε πριν από όλους."
+      why: "«οι καλεσμένος» is singular after a plural article («οι καλεσμένοι»); the taught word moves, in its own form, to the guest of the third sentence"
+    - from: "All the guests were sitting at the tables, but the dog was already there."
+      to: "At the reception, the dog arrived before everyone else."
+      why: its translation
+    - from: "Ένας συγγενής του έδωσε μια καρέκλα και ένα ποτήρι νερό."
+      to: "Ένας καλεσμένος του έδωσε μια καρέκλα και ένα ποτήρι νερό."
+      why: "the picture shows a wedding guest; «Ένας συγγενής του» also reads as a relative of the dog's"
+    - from: "A relative gave him a chair and a glass of water."
+      to: "A guest gave him a chair and a glass of water."
+      why: its translation
+    - from: "Τελικά, ο γάμος χρειαζόταν έναν κουμπάρο που δεν μιλούσε καθόλου."
+      to: "Ο Νίκος γέλασε: «Τότε ο γάμος μας έχει τον πιο επίσημο καλεσμένο!»"
+      why: "a best man «που δεν μιλούσε καθόλου» follows from nothing and does not land; now Nikos laughs and the ending meets the title"
+    - from: "In the end, the wedding needed a best man who didn't speak at all."
+      to: "Nikos laughed: “Then our wedding has the most formal guest of all!”"
+      why: its translation
+
+  Why bees dance:
+    - from: "Η μέλισσα πετώ πάνω από τα πράσινα φύλλα."
+      to: "Η μέλισσα πετά πάνω από τα πράσινα φύλλα."
+      form: [πετώ, πετά]
+      why: "«η μέλισσα πετώ» is first person after a third-person subject"
+    - from: "Μετά από λίγο, πετάει πίσω για την αποικία της."
+      to: "Μετά από λίγο, πετάει πίσω στην κυψέλη της."
+      why: "«πετάει πίσω για» is not Greek; she flies back «στην κυψέλη της»"
+    - from: "After a while, she flies back to her colony."
+      to: "After a while, she flies back to her hive."
+      why: its translation
+    - from: "Όλοι λένε ότι η μέλισσα χορεύω για να επικοινωνήσει με τις φίλες της."
+      to: "Η μέλισσα χορεύει για να επικοινωνήσει με τις φίλες της."
+      form: [χορεύω, χορεύει]
+      why: "«η μέλισσα χορεύω» is first person after a third-person subject, and «Όλοι λένε» made a fact a rumour"
+    - from: "Everyone says that the bee dances to communicate with her friends."
+      to: "The bee dances to communicate with her friends."
+      why: its translation
+
+  Icarus:
+    - from: "Ο πατέρας έπρεπε να φύγει από το νησί με τον Ίκαρο, τον αγαπημένο του γιο. Για να πετάξουν, έφτιαξε φτερά με κερί και πούπουλα."
+      to: "Έπρεπε να φύγει από το νησί μαζί με τον Ίκαρο, τον αγαπημένο του γιο. Για να πετάξουν, ο πατέρας έφτιαξε φτερά από πούπουλα και κερί."
+      why: "«Ο πατέρας» named Daedalus a father before we knew of a son; wings are made «από» feathers, not «με»"
+    - from: "The father had to leave the island with Icarus, his beloved son. To fly, he made wings with wax and feathers."
+      to: "He had to leave the island with Icarus, his beloved son. So that they could fly, the father made wings out of feathers and wax."
+      why: its translation
+    - from: "Ο Δαίδαλος είπε στον Ίκαρο να μην πετάξει πολύ κοντά στον λαμπρό ουρανό."
+      to: "Ο Δαίδαλος είπε στον Ίκαρο να μην ανέβει πολύ ψηλά στον ουρανό."
+      why: "they were already in the sky; «κοντά στον λαμπρό ουρανό» makes no sense (the warning is not to climb too high, towards the sun)"
+    - from: "Daedalus told Icarus not to fly too close to the bright sky."
+      to: "Daedalus told Icarus not to climb too high into the sky."
+      why: its translation
+    - from: "Ξαφνικά, άρχισε να πέφτω στο κενό, μακριά από τα χέρια του πατέρα του."
+      to: "Ξαφνικά φώναξε: «Πατέρα, πέφτω!» Όμως ο Δαίδαλος ήταν πολύ μακριά για να τον πιάσει."
+      why: "«άρχισε να πέφτω» mixes persons; Icarus now cries «πέφτω» himself, in the dictionary form"
+    - from: "Suddenly, he began to fall into the void, far from his father's hands."
+      to: "Suddenly he cried: “Father, I'm falling!” But Daedalus was too far away to catch him."
+      why: its translation
+
+  Getting around town:
+    - from: "The road has traffic."
+      to: "There is traffic on the road."
+      why: its translation is not English
+    - from: "Imagine a bus so long it looks like a train; think 'leo-for-train' for `quoted`."
+      to: "Hear `λεωφορείο` as a people carrier: λεώς is an old Greek word for “people”, and a φορείο is something that carries."
+      quoted: [λεωφορείο, λεώς, φορείο]
+      why: "the remark said `quoted` instead of the word, and 'leo-for-train' means nothing; this one is the word's real make-up"
+
+  How do you feel?:
+    - from: "Today we explore 12 words for how we feel. Emotions define our days. Let’s begin."
+      to: "Today we explore 12 words for how we feel and what we do. Emotions define our days. Let’s begin."
+      why: "crying, smiling and hugging are things we do, not feelings"
+    - from: "Είμαι ευτυχισμένος."
+      to: "Είμαι ευτυχισμένος: σήμερα γυρίζει ο μπαμπάς!"
+      why: "the beats were unconnected «Είμαι X» lines under the title The Long Afternoon; now a boy waits all afternoon for Dad"
+    - from: "I am happy."
+      to: "I'm happy: Dad comes home today!"
+      why: its translation
+    - from: "Όχι, είμαι λυπημένος."
+      to: "Όμως θα αργήσει, και είμαι λυπημένος."
+      why: "«Όχι» contradicted the line before it with no reason"
+    - from: "No, I am sad."
+      to: "But he'll be late, and I'm sad."
+      why: its translation
+    - from: "Είμαι φοβισμένος στο σκοτάδι."
+      to: "Έξω έχει καταιγίδα, και ο σκύλος μας είναι φοβισμένος."
+      why: "«είμαι φοβισμένος στο σκοτάδι» is a calque (Greek says «φοβάμαι το σκοτάδι»)"
+    - from: "I am scared in the dark."
+      to: "There's a storm outside, and our dog is frightened."
+      why: its translation
+    - from: "Είμαι ενθουσιασμένος για το ταξίδι."
+      to: "Ο μπαμπάς τηλεφωνεί, ενθουσιασμένος με το ταξίδι του."
+      why: "which trip? now it is Dad's, and it continues the story"
+    - from: "I am excited for the trip."
+      to: "Dad calls, excited about his trip."
+      why: its translation
+    - from: "Είμαι περήφανος για σένα."
+      to: "«Είμαι περήφανος για σένα που προσέχεις τη μαμά», μου λέει."
+      why: "pride needs a reason and a speaker"
+    - from: "I am proud of you."
+      to: "“I'm proud of you for looking after Mom,” he tells me."
+      why: its translation
+    - from: "Είμαι κουρασμένος σήμερα."
+      to: "Περιμένω όλο το απόγευμα και είμαι κουρασμένος."
+      why: "it ties the line to the title"
+    - from: "I am tired today."
+      to: "I wait all afternoon, and I'm tired."
+      why: its translation
+    - from: "Είμαι βαριεστημένος με αυτό."
+      to: "Είμαι βαριεστημένος και κοιτάζω από το παράθυρο."
+      why: "«βαριεστημένος με αυτό» calques \"bored with this\""
+    - from: "I am bored with this."
+      to: "I'm bored, and I look out of the window."
+      why: its translation
+    - from: "Είμαι μοναχικός στο σπίτι."
+      to: "Χωρίς τον μπαμπά νιώθω μοναχικός."
+      why: "«είμαι μοναχικός στο σπίτι» says I am a loner at home; a passing loneliness is «νιώθω μοναχικός»"
+    - from: "I am lonely at home."
+      to: "Without Dad, I feel lonely."
+      why: its translation
+    - from: "Σε αγκαλιάζω τώρα."
+      to: "Επιτέλους ανοίγει η πόρτα και αγκαλιάζω τον μπαμπά!"
+      why: "«Σε αγκαλιάζω τώρα» is a calque of \"I hug you now\""
+    - from: "I hug you now."
+      to: "At last the door opens, and I hug Dad!"
+      why: its translation
+    - from: "Χαμογελώ και δεν κλαίω."
+      to: "Χαμογελώ τόσο πολύ, που σχεδόν κλαίω από χαρά."
+      why: "«Χαμογελώ και δεν κλαίω» answered nothing; now the reunion ends the story"
+    - from: "I smile and I do not cry."
+      to: "I'm smiling so much that I almost cry with joy."
+      why: its translation
+
+en-US:
+  A dog at the wedding:
+    - from: Everyone looked perfect, until a small dog walked down the aisle.
+      to: Everything looked perfect. Then a small dog walked down the aisle.
+      why: '"looked perfect, until" says the dog spoiled how the guests looked, which nobody minds'
+    - from: Todos se veían perfectos, hasta que un perro pequeño caminó por el pasillo central.
+      to: Todo se veía perfecto. Entonces, un perro pequeño caminó por el pasillo central.
+      why: its translation
+    - from: Llevaban tiempo esperándose que hiciera eso.
+      to: Desde el principio sabían que haría eso.
+      why: its translation; «esperándose que» is not Spanish
+    - from: "As the dog left, the groom whispered, 'I hope he likes his own wedding party.' It turns out, the happy couple were actually his owners."
+      to: "As the dog left, the groom whispered, 'Our best man always eats first.' It turns out the happy couple were actually his owners."
+      why: '"his own wedding party" made it sound like the dog''s wedding and the joke did not land; now he is their best man'
+    - from: "Mientras el perro se iba, el novio susurró: «Espero que le guste su propia fiesta de boda». Resulta que la feliz pareja eran en realidad sus dueños."
+      to: "Mientras el perro se iba, el novio susurró: «Nuestro padrino siempre come primero». Resulta que los novios eran, en realidad, sus dueños."
+      why: its translation; «la feliz pareja eran» does not agree
+
+  Why bees dance:
+    - from: Una abeja ocupada sale de la colmena temprano por la mañana.
+      to: Una abeja trabajadora sale de la colmena temprano por la mañana.
+      why: its translation; «abeja ocupada» is a calque of "busy bee"
+    - from: The bee finds a field of wild plants with many petals.
+      to: The bee finds a field full of wildflowers.
+      why: plants do not have petals, flowers do; "wild plants with many petals" is not how English says it
+    - from: La abeja encuentra un campo de plantas silvestres con muchos pétalos.
+      to: La abeja encuentra un campo lleno de flores silvestres.
+      why: its translation
+
+  Thanksgiving dinner:
+    - from: Se sentía especial preparar todo con tanto cuidado.
+      to: Era algo especial prepararlo todo con tanto cuidado.
+      why: its translation; «se sentía especial preparar» is a calque of "it felt special"
+    - from: 'Susurré: "Gracias", a mi abuela por enseñarme su receta secreta.'
+      to: Le susurré «gracias» a mi abuela por enseñarme su receta secreta.
+      why: its translation; the colon and comma around «Gracias» broke the sentence
+
+  Getting around town:
+    - from: Imagina a un caracol con una 'slow' señal sobre su concha.
+      to: Piensa en «slow motion», la cámara lenta de las películas.
+      quoted: [slow motion]
+      why: "the remark had wrong Spanish word order («una 'slow' señal») and a snail with a sign is no mnemonic; «slow motion» is one Spanish speakers know"
+
+  How do you feel?:
+    - from: Un día en el parque
+      to: Un día de emociones
+      why: no beat is in a park
+    - from: This walk is bored.
+      to: I am bored with this walk.
+      why: a walk is boring; only a person is bored
+    - from: Este paseo es aburrido.
+      to: Estoy aburrido de este paseo.
+      why: its translation
+    - from: The sad day ends.
+      to: Don't be sad.
+      why: '"The sad day ends" is not something anyone says; it now leads into the hug'
+    - from: El día triste termina.
+      to: No estés triste.
+      why: its translation
+    - from: I give you a hug.
+      to: Come here, let me give you a hug.
+      why: the simple present "I give you a hug" is not how English offers a hug
+    - from: Te doy un abrazo.
+      to: Ven, déjame darte un abrazo.
+      why: its translation
+
+es-ES:
+  A dog at the wedding:
+    - from: Los camareros lo miraron con normalidad y le ofrecieron agua.
+      to: Los camareros lo miraron como si nada y le ofrecieron agua.
+      why: "«lo miraron con normalidad» is not idiomatic; Spanish says «como si nada»"
+    - from: The waiters looked at it normally and offered it water.
+      to: The waiters looked at it as if nothing were unusual and offered it water.
+      why: its translation
+    - from: Nadie se sintió sorprendido por su presencia.
+      to: Nadie parecía sorprendido por su presencia.
+      why: "«se sintió sorprendido» is a calque; the guests looked unsurprised, «parecía sorprendido»"
+    - from: No one felt surprised by its presence.
+      to: No one seemed surprised by its presence.
+      why: its translation
+    - from: "El perro tomó una carta de su collar y se la dio al novio. Era la invitación oficial: él no era un intruso, sino el organizador de la fiesta que llegaba tarde."
+      to: El perro se puso de pie y le dio al novio una nota que llevaba en la boca. Era una invitación para Toby, el perro de la novia. Todos lo sabían, menos el novio.
+      why: "the picture has the note in its mouth, and «el organizador de la fiesta que llegaba tarde» baffled (an invitation makes it a guest, and it came early); now the bride invited the dog and only the groom did not know, which is why nobody was surprised"
+    - from: "The dog took a letter from its collar and gave it to the groom. It was the official invitation: it was not an intruder, but the party planner arriving late."
+      to: The dog stood up and handed the groom a note it was carrying in its mouth. It was an invitation for Toby, the bride's dog. Everyone knew, except the groom.
+      why: its translation
+
+  Why bees dance:
+    - from: Cuando la abeja localiza una fuente importante, debe volver rápido a casa para avisar a las otras.
+      to: Cuando la abeja encuentra muchas flores con néctar, debe volver rápido a casa para avisar a las otras.
+      why: "«una fuente importante» says nothing (a fountain?); a source of what"
+    - from: When the bee locates an important source, it must return home quickly to warn the others.
+      to: When the bee finds many flowers with nectar, it must return home quickly to tell the others.
+      why: its translation; «avisar» here is to tell, not to warn
+    - from: Empieza a volar directamente hacia el centro de la colmena con toda la información necesaria.
+      to: Empieza a volar directamente hacia la colmena con toda la información necesaria.
+      why: "it is still outside, flying to the hive's entrance (the picture), not to «el centro de la colmena»"
+    - from: It begins to fly directly toward the center of the hive with all the necessary information.
+      to: It begins to fly straight toward the hive with all the necessary information.
+      why: its translation
+    - from: Las demás observan con atención sus giros y repiten la trayectoria con precisión.
+      to: Las demás observan con atención sus giros y después siguen la ruta con precisión.
+      why: "the others do not «repiten la trayectoria» of the dance; they fly the route it shows"
+    - from: The others watch its turns with attention and repeat the trajectory with precision.
+      to: The others watch its turns closely and then follow the route precisely.
+      why: its translation
+    - from: Gracias a este lenguaje, pronto todas regresan con el néctar para convertirlo en un producto muy dulce.
+      to: Gracias a este lenguaje, pronto todas regresan con néctar para convertirlo en miel, un alimento muy dulce.
+      why: "«un producto muy dulce» dodges the word a native would say: honey"
+    - from: Thanks to this language, soon all return with the nectar to turn it into a very sweet product.
+      to: Thanks to this language, they all soon return with nectar to turn it into honey, a very sweet food.
+      why: its translation
+
+  La Tomatina:
+    - from: De repente, un vecino pasó corriendo y decidió lanzar un tomate contra el aire.
+      to: De repente, un vecino pasó corriendo y decidió lanzar un tomate al aire.
+      why: "«lanzar contra el aire» is not Spanish; one throws «al aire»"
+    - from: La fruta aterrizó directamente en la camisa blanca de Mateo.
+      to: El tomate cayó justo en la camiseta blanca de Mateo.
+      why: "the picture is a T-shirt, «camiseta» in Spain («camisa» is a button shirt); «la fruta aterrizó» is stilted"
+    - from: The fruit landed directly on Mateo's white shirt.
+      to: The tomato landed right on Mateo's white T-shirt.
+      why: its translation
+    - from: La gente seguía lanzando proyectiles y todo el pueblo parecía una pintura roja.
+      to: La gente seguía lanzando tomates y todo el pueblo parecía pintado de rojo.
+      why: "«proyectiles» is stilted, and «una pintura roja» reads as red paint"
+    - from: People kept throwing projectiles, and the whole town looked like a red painting.
+      to: People kept throwing tomatoes, and the whole town looked painted red.
+      why: its translation
+    - from: Miró su camisa, ahora limpia, y sonrió al recordar el caos.
+      to: Miró su camiseta, ahora limpia, y sonrió al recordar el caos.
+      why: "the T-shirt of the picture and of part 2: «camiseta»"
+    - from: He looked at his shirt, now clean, and smiled as he remembered the chaos.
+      to: He looked at his T-shirt, now clean, and smiled as he remembered the chaos.
+      why: its translation
+    - from: Por eso, él siempre decía que la mejor forma de limpiar es ensuciarse primero.
+      to: Ya sabía que el año que viene volvería, con otra camiseta blanca.
+      why: "«por eso» follows from nothing and the saying does not land; now he plans to come back"
+    - from: That is why he always said that the best way to clean is to get dirty first.
+      to: He already knew he would be back next year, in another white T-shirt.
+      why: its translation
+
+  Getting around town:
+    - from: Cruce el puente ahora.
+      to: Cruza el puente y gira a la derecha.
+      why: "«cruce» is formal «usted» (and sounds like the noun «cruce») in a loop that says «tú»; «ahora» left the order bare"
+    - from: Cross the bridge now.
+      to: Cross the bridge and turn right.
+      why: its translation
+    - from: I have to arrive soon.
+      to: I have to get there early.
+      why: in Spain «llegar pronto» is to arrive early, not soon
+
+  How do you feel?:
+    - from: The Park Bench
+      to: Two Friends
+      why: no beat is on a park bench
+    - from: Ella va a abrazar a él.
+      to: Ella va a abrazarlo.
+      why: "«abrazar a él» is ungrammatical; the pronoun is a clitic, «abrazarlo»"
+
+es-MX:
+  A dog at the wedding:
+    - from: Todo estaba preparado con flores blancas y música suave.
+      to: Todo estaba listo, con flores blancas y música suave.
+      why: "music is not something a garden is «preparado con»"
+    - from: Everything was prepared with white flowers and soft music.
+      to: Everything was ready, with white flowers and soft music.
+      why: its translation
+    - from: De repente, un perro grande y marrón entró en la fiesta sin invitación.
+      to: De repente, un perro grande de color café entró a la fiesta sin invitación.
+      why: "in Mexico a brown dog is «café», not «marrón», and one «entra a» a party"
+    - from: Sin avisar, empezó a correr hacia la mesa con mucha velocidad.
+      to: Sin avisar, empezó a correr a toda velocidad hacia la mesa.
+      why: "«con mucha velocidad» is unidiomatic; «a toda velocidad»"
+    - from: Without warning, it started to run toward the table with great speed.
+      to: Without warning, it started to run toward the table at full speed.
+      why: its translation
+    - from: Todos se quedaron sorprendido al ver al animal saltar sobre los dulces.
+      to: Nadie se quedó tan sorprendido como los novios al ver al animal saltar sobre los dulces.
+      why: "«todos se quedaron sorprendido» does not agree; now the couple of the picture, «sorprendido» kept"
+    - from: Everyone was surprised to see the animal jump onto the sweets.
+      to: Nobody was as surprised as the bride and groom to see the animal jump onto the sweets.
+      why: its translation
+    - from: El perro comió la mitad del pastel en pocos segundos y salió corriendo por la puerta.
+      to: El perro se comió la mitad del pastel en pocos segundos y salió corriendo.
+      why: "eating up a whole amount is «se comió»; there is no door in a garden"
+    - from: The dog ate half the cake in a few seconds and ran out the door.
+      to: The dog gobbled up half the cake in a few seconds and ran off.
+      why: its translation
+    - from: Menos mal que el fotógrafo llegó antes de la boda.
+      to: Menos mal que el fotógrafo ya le había tomado fotos al pastel.
+      why: "«el fotógrafo llegó antes de la boda» did not land; the relief is that the cake was already photographed"
+    - from: Good thing the photographer arrived before the wedding.
+      to: Good thing the photographer had already taken pictures of the cake.
+      why: its translation
+
+  Why bees dance:
+    - from: Tiene información vital para todo su grupo.
+      to: Tiene información muy importante para toda la colmena.
+      why: "bees are a hive, not «su grupo»; «información vital» is stiff"
+    - from: She has vital information for her whole group.
+      to: She has very important information for the whole hive.
+      why: its translation
+
+  Día de Muertos:
+    - from: A su lado, coloco otra foto donde aparece la abuela con una sonrisa.
+      to: A su lado, coloco otra foto de mi abuela, sonriendo.
+      why: "after «mi abuelo», «la abuela» reads as someone else's; «donde aparece ... con una sonrisa» is stiff"
+    - from: Next to it, I place another photo where my grandmother appears with a smile.
+      to: Next to it, I place another photo of my grandmother, smiling.
+      why: its translation
+
+  Getting around town:
+    - from: Use `el carro` for a car, not the word for a truck.
+      to: In Mexico a car is `el carro`; `el camión` is a bus or a truck.
+      why: "\"the word for a truck\" named nothing; the contrast is with «camión»"
+    - from: I hate waiting in the airplane.
+      to: I hate waiting on the plane.
+      why: its translation; English waits on a plane
+
+  How do you feel?:
+    - from: Debes sonreír ahora mismo.
+      to: Tienes que sonreír para la foto.
+      why: "«debes sonreír ahora mismo» is an order out of nowhere"
+    - from: You must smile right now.
+      to: You have to smile for the photo.
+      why: its translation
+    - from: No quiero llorar de alegría.
+      to: ¡Voy a llorar de alegría!
+      why: "«no quiero llorar de alegría» is odd at a happy party; one is about to cry for joy"
+    - from: I don't want to cry from joy.
+      to: I'm going to cry with joy!
+      why: its translation
+    - from: From being happy to standing alone, you have twelve new words. See you next time.
+      to: From happy to proud, you have twelve new words. See you next time.
+      why: the story ends with nobody alone
+
+fr-FR:
+  A dog at the wedding:
+    - from: Suddenly, a large dog arrived running across the square.
+      to: Suddenly, a large dog came running across the square.
+      why: the translation; "arrived running" is not English
+    - from: Quand le maire a ouvert la boîte, il a découvert un énorme gâteau au chocolat.
+      to: "Quand le maire a ouvert la boîte, il a été bien surpris : dedans, il y avait un énorme gâteau au chocolat."
+      form: [surpris, surpris]
+      why: the taught word «surpris» was missing from the story; the mayor opening the box is where it belongs (nobody finds the dog odd)
+    - from: When the mayor opened the box, he discovered a huge chocolate cake.
+      to: "When the mayor opened the box, he was quite surprised: inside was a huge chocolate cake."
+      why: its translation
+    - from: Le voisin élégant
+      to: Le visiteur élégant
+      why: the heading called the dog a neighbour; the text calls him «le nouveau visiteur»
+    - from: The elegant neighbor
+      to: The elegant visitor
+      why: the heading's translation
+    - from: Le vrai client
+      to: Le témoin
+      why: «le vrai client» meant nothing in the story; the dog turns out to be the witness who signs
+    - from: The real client
+      to: The witness
+      why: the heading's translation
+    - from: "Le chien a mangé sa part très vite, puis il a signé le registre officiel avec une patte pleine de crème. Le maire a tamponné le papier en souriant : « Voilà, c'est officiel, monsieur le maire est marié avec votre chien »."
+      to: "Le chien a mangé sa part très vite, puis il a signé le registre officiel avec une patte pleine de chocolat. Le maire a tamponné le papier en riant : « Félicitations, madame, votre témoin est enfin arrivé ! »"
+      why: "«monsieur le maire est marié avec votre chien» was baffling (the mayor talking of himself, married to whose dog?); now the dog is the late witness who signs the register, and the paw is chocolate as in the picture"
+    - from: "The dog ate its slice very quickly, then it signed the official register with a paw full of cream. The mayor stamped the paper, smiling: \"There you go, it's official, Mr. Mayor is married to your dog\"."
+      to: "The dog ate its slice very quickly, then it signed the official register with a paw covered in chocolate. The mayor stamped the paper, laughing: \"Congratulations, madam, your witness has finally arrived!\""
+      why: its translation
+
+  Why bees dance:
+    - from: Elle cherche activement une fleur avec beaucoup de nectar.
+      to: Il lui faut une fleur riche en nectar.
+      why: "«cherche activement … avec beaucoup de nectar» is a calque of \"actively searching\", right after «chercher»"
+    - from: It is actively searching for a flower with plenty of nectar.
+      to: It needs a flower rich in nectar.
+      why: its translation
+    - from: Elle remplit son corps pour rapporter ce précieux repas à la maison.
+      to: Elle en fait le plein pour rapporter ce précieux repas à la ruche.
+      why: «remplit son corps» is not French, and a bee goes back «à la ruche», not «à la maison»
+    - from: It fills its body to bring this precious meal back home.
+      to: It fills up on it to bring this precious meal back to the hive.
+      why: its translation
+    - from: Ces mouvements expliquent aux autres la direction exacte du champ.
+      to: Ces mouvements indiquent aux autres la direction exacte des fleurs.
+      why: movements «indiquent» a direction, they do not «expliquent» it; and «du champ» is a field never mentioned (part 1 is a garden)
+    - from: These movements explain the exact direction of the field to the others.
+      to: These movements show the others the exact direction of the flowers.
+      why: its translation
+    - from: C'est ainsi que la colonie travaille dans une harmonie totale.
+      to: C'est ainsi que la colonie travaille en parfaite harmonie.
+      why: «dans une harmonie totale» is a calque; French says «en parfaite harmonie»
+    - from: That is how the colony works in total harmony.
+      to: That is how the colony works in perfect harmony.
+      why: its translation
+
+  The Mona Lisa vanishes:
+    - from: Il s'approche de la Joconde, retire le tableau de son cadre, et le cache sous son manteau.
+      to: Il s'approche de la Joconde, retire le tableau de son cadre et le cache sous sa blouse de travail.
+      why: the picture (and history) has him hide it in his worker's smock, not a coat; no comma before «et» in a French list
+    - from: He approaches the Mona Lisa, removes the painting from its frame, and hides it under his coat.
+      to: He approaches the Mona Lisa, removes the painting from its frame, and hides it under his work smock.
+      why: its translation
+    - from: Finalement, Peruggia essaie de la vendre en Italie. Ce vol a rendu la Joconde plus célèbre dans le monde entier.
+      to: En 1913, Peruggia essaie enfin de la vendre en Italie et se fait arrêter. La Joconde rentre au Louvre, plus célèbre que jamais.
+      why: the heading «Le retour inattendu» promised a return the text never told, and «plus célèbre» compared with nothing
+    - from: Finally, Peruggia tries to sell it in Italy. This theft made the Mona Lisa more famous throughout the world.
+      to: In 1913, Peruggia finally tries to sell it in Italy and is arrested. The Mona Lisa returns to the Louvre, more famous than ever.
+      why: its translation
+
+  Getting around town:
+    - from: I'm arriving right away.
+      to: I'll be right there.
+      why: the translation of «J'arrive tout de suite» was not English
+
+  How do you feel?:
+    - from: A Day at the Park
+      to: Ups and Downs
+      why: no beat is in a park
+    - from: From joy to a tight hug, you have twelve new ways to speak your mind. See you next time.
+      to: From joy to a tight hug, you have twelve new ways to say how you feel. See you next time.
+      why: '"speak your mind" means saying frankly what you think, not naming feelings'
+    - from: He starts to be bored.
+      to: He is starting to get bored.
+      why: the translation of «Il commence à s'ennuyer» was not English
+    - from: Il va serrer dans ses bras.
+      to: Il va serrer sa fille dans ses bras.
+      why: «serrer dans ses bras» hangs without whom; now he hugs his daughter, which follows «Il est fier»
+    - from: He is going to hug.
+      to: He is going to hug his daughter.
+      why: its translation
+
+hi-IN:
+  A dog at the wedding:
+    - from: तभी कुत्ता केक का एक बड़ा टुकड़ा मुँह में दबाकर बाहर की तरफ दौड़ना शुरू हो गया।
+      to: तभी कुत्ते ने केक का एक बड़ा टुकड़ा मुँह में दबाया और बाहर की तरफ़ दौड़ना शुरू कर दिया।
+      why: «दौड़ना शुरू हो गया» is wrong; it is «कुत्ते ने … दौड़ना शुरू कर दिया» (or «दौड़ने लगा»)
+    - from: समीर समझ गया कि उसका कुत्ता केक नहीं, बल्कि अपनी शादी की दावत लेकर दौड़ना चाहता था।
+      to: 'कुत्ते ने केक का टुकड़ा अपनी दुल्हन के सामने रख दिया। समीर हँस पड़ा: आज सिर्फ़ उसकी नहीं, उसके कुत्ते की भी शादी थी!'
+      why: «केक नहीं, बल्कि अपनी शादी की दावत लेकर दौड़ना चाहता था» is muddled and the joke does not land; now the dog has a bride too
+    - from: Sameer understood that his dog did not want to run with the cake, but rather wanted to take his wedding feast.
+      to: 'The dog set the piece of cake down in front of his bride. Sameer burst out laughing: today was not only his own wedding, but his dog''s too!'
+      why: its translation
+  Why bees dance:
+    - from: इस नृत्य से दूसरी मक्खियों को पता चल जाता है कि खाना कहाँ है।
+      to: इस नृत्य से दूसरी मधुमक्खियों को पता चल जाता है कि खाना कहाँ है।
+      why: «मक्खी» alone is a housefly; the bees are «मधुमक्खियाँ»
+  Holi:
+    - from: एक थाली में चमकीला लाल पाउडर है और दूसरी में ताज़ा हरा रंग है।
+      to: एक थाली में चमकीला लाल गुलाल है और दूसरी में चटक हरा।
+      why: «पाउडर» is needless English for गुलाल, and «ताज़ा हरा रंग» (fresh green colour) is not said
+    - from: In one plate is bright red powder and in the other is fresh green color.
+      to: One plate holds bright red gulal, the other vivid green.
+      why: its translation
+    - from: मेरे भाई ने मस्ती में मुझ पर पीला रंग डाला।
+      to: मेरे भाई ने मस्ती में मेरे गाल पर पीला रंग लगा दिया।
+      why: «मुझ पर रंग डाला» is pouring; the picture has the brother smearing powder on Arjun's cheek
+    - from: My brother playfully threw yellow color on me.
+      to: My brother playfully smeared yellow color on my cheek.
+      why: its translation
+    - from: फिर मेरी सहेली ने हवा में नीला गुलाल उड़ाया।
+      to: फिर मेरी दोस्त ने हवा में नीला गुलाल उड़ाया।
+      why: «सहेली» is a girl's friend; the narrator is Arjun, a boy
+  How do you feel?:
+    - from: बच्चा मुस्कुराना जानता है।
+      to: बच्चे को मुस्कुराना अच्छा लगता है।
+      why: «मुस्कुराना जानता है» (knows how to smile) is the word forced in
+    - from: The child knows how to smile.
+      to: The child loves to smile.
+      why: its translation
+    - from: मगर वह क्यों रोना चाहता है?
+      to: मगर गिरते ही उसे रोना आ जाता है।
+      why: «रोना चाहता है» is forced, and nothing has happened to make him cry
+    - from: But why does he want to cry?
+      to: But the moment he falls, he starts to cry.
+      why: its translation
+    - from: खेलने के लिए उत्साहित हैं।
+      to: सब बच्चे खेलने को उत्साहित हैं।
+      why: 'the line has no subject: who is excited?'
+    - from: They are excited to play.
+      to: All the children are excited to play.
+      why: its translation
+    - from: अंत में सब थका हुआ है।
+      to: अंत में हर कोई थका हुआ है।
+      why: «सब थका हुआ है» breaks agreement (सब थके हुए हैं); «हर कोई» keeps «थका हुआ»
+    - from: क्या वह बोर है?
+      to: क्या वह बोर हो रहा है?
+      why: «वह बोर है» reads as "he is boring"; bored is «बोर हो रहा है»
+    - from: नहीं, उसे गर्वित महसूस होता है।
+      to: नहीं, वह अपनी बनाई पतंग पर गर्वित है।
+      why: «उसे गर्वित महसूस होता है» is not Hindi (it is «उसे गर्व महसूस होता है»), and proud of nothing
+    - from: No, he feels proud.
+      to: No, he is proud of the kite he made.
+      why: its translation
+  Getting around town:
+    - from: Don't confuse `बस` with the English word 'bus'; it also means 'enough' or 'stop' in many contexts.
+      to: 'Careful: on its own, `बस` often means ''enough'' or ''that''s all'', not a bus: बस, बहुत हो गया!'
+      quoted: [बस, "बस, बहुत हो गया"]
+      why: '`बस` the vehicle is the English ''bus'', so there is nothing to confuse; the trap is its other meaning'
+    - from: We want to reach on time.
+      to: We want to get there on time.
+      why: '"reach" needs an object in English'
+    - from: कृपया थोड़ा धीमा चलिए।
+      to: आज ट्रैफ़िक बहुत धीमा है।
+      why: walking slowly is «धीरे चलिए»; «धीमा चलिए» is not how it is said, so the line now uses «धीमा» as an adjective
+    - from: Please walk a bit slow.
+      to: The traffic is very slow today.
+      why: its translation
+
+id-ID:
+  A dog at the wedding:
+    - from: Meja yang kosong
+      to: Lompatan tiba-tiba
+      why: 'the table is not empty: the picture has it full of cakes and the dog leaping at it'
+    - from: The empty table
+      to: A sudden leap
+      why: the heading's translation
+    - from: Budi baru sadar bahwa anjing itu adalah maskot kesayangan pengantin wanita.
+      to: Budi baru sadar bahwa anjing itu adalah anjing kesayangan pengantin wanita.
+      why: a pet is not a «maskot»
+    - from: Budi just realized that the dog was the bride's beloved mascot.
+      to: Only then did Budi realize that the dog was the bride's beloved pet.
+      why: its translation
+    - from: Budi akhirnya tertawa melihat pengantin wanita memberi makan anjing itu potongan kue lainnya.
+      to: Budi akhirnya tertawa melihat pengantin wanita menyuapi anjing itu sepotong kue lagi.
+      why: «memberi makan anjing itu potongan kue lainnya» is clumsy; feeding by hand is «menyuapi», another piece «sepotong kue lagi»
+  Why bees dance:
+    - from: Ia menghisap cairan manis di dalamnya untuk dibawa pulang.
+      to: Ia mengisap cairan manis di dalamnya untuk dibawa pulang.
+      why: the standard spelling is «mengisap», not «menghisap»
+  The rice terraces of Bali:
+    - from: Setiap pagi, dia melihat ladang padinya yang berwarna hijau dengan sangat indah.
+      to: Setiap pagi, dia memandangi sawahnya yang hijau dan indah.
+      why: «dengan sangat indah» modifies the looking, not the fields; and Bali's terraces are «sawah», a «ladang» is a dry field
+    - from: Di sini, air tidak datang dari satu sungai saja untuk satu orang.
+      to: Di sini, air sungai bukan milik satu orang saja.
+      why: «air tidak datang dari satu sungai saja untuk satu orang» is garbled; the point is that the water belongs to no one alone
+    - from: Here, water does not come from just one river for one person.
+      to: Here, the river's water does not belong to just one person.
+      why: its translation
+    - from: Mereka menggunakan sistem subak untuk membagi air dengan adil ke setiap ladang.
+      to: Mereka menggunakan sistem subak untuk membagi air dengan adil ke setiap sawah.
+      why: subak waters «sawah», not «ladang»
+    - from: They use the subak system to share the water fairly among every field.
+      to: They use the subak system to share the water fairly among all the fields.
+      why: '"among every field" is not English'
+    - from: Bapak Wayan membuka gerbang air kecil agar air mengalir ke tanaman padinya.
+      to: Bapak Wayan membuka pintu air kecil agar air mengalir ke sawahnya.
+      why: «gerbang air» is a calque; a sluice gate is «pintu air»
+    - from: Mr. Wayan opens a small water gate so that the water flows to his rice plants.
+      to: Mr. Wayan opens a small sluice gate so that the water flows into his paddy.
+      why: its translation
+    - from: Mereka tidak hanya membersihkan rumput di pinggir jalan.
+      to: Mereka tidak hanya membersihkan rumput di pematang sawah.
+      why: clearing grass «di pinggir jalan» (by the road) is not subak work; it is the dikes between the paddies
+    - from: They do not just clear the grass on the side of the path.
+      to: They do not just clear the grass on the dikes between the paddies.
+      why: its translation
+  How do you feel?:
+    - from: Tapi saya bersemangat.
+      to: Lalu teman saya menelepon, dan saya bersemangat lagi.
+      why: '"I am tired, I am bored, but I am excited" contradicts itself with no reason'
+    - from: But I am enthusiastic.
+      to: Then my friend calls, and I am excited again.
+      why: its translation
+    - from: Saya bangga.
+      to: Dia lulus ujian, dan saya bangga padanya.
+      why: proud of nothing; now of the friend
+    - from: I am proud.
+      to: She passed her exam, and I am proud of her.
+      why: its translation
+    - from: Teman datang memeluk saya.
+      to: Teman saya datang dan memeluk saya.
+      why: «Teman datang memeluk saya» lacks whose friend and the «dan»
+    - from: A friend comes to hug me.
+      to: My friend comes and hugs me.
+      why: its translation
+    - from: That is twelve ways to express yourself. Never be kesepian. Goodbye.
+      to: Those are twelve words for how you feel and what you do. Goodbye.
+      why: '"That is twelve ways" is ungrammatical, and "Never be kesepian" is a slogan the loop does not say'
+
+it-IT:
+  A dog at the wedding:
+    - from: Matteo era molto sorpreso quando ha aperto la porta e ha visto un cane nero con un piccolo papillon nero.
+      to: "Quando ha aperto la porta, Matteo è rimasto molto sorpreso: davanti a lui c'era un cane nero con un piccolo papillon nero."
+      why: "a surprise at one moment is «è rimasto sorpreso», not the imperfect «era sorpreso»"
+    - from: Matteo was very surprised when he opened the door and saw a black dog with a small black bow tie.
+      to: "When he opened the door, Matteo was very surprised: in front of him stood a black dog with a small black bow tie."
+      why: its translation
+    - from: Il cane ha guardato l'orologio, ha iniziato a correre verso la strada e ha fatto cenno a Matteo di seguirlo subito.
+      to: "Il cane aveva fretta: ha indicato la strada con la zampa, poi ha iniziato a correre, come per dire a Matteo di seguirlo subito."
+      why: "a dog with no watch «ha guardato l'orologio»; the picture has it pointing a paw at the street"
+    - from: The dog looked at his watch, started to run towards the street and motioned for Matteo to follow him immediately.
+      to: "The dog was in a hurry: it pointed a paw at the street, then started to run, as if telling Matteo to follow it at once."
+      why: its translation
+    - from: Matteo ha capito solo in quel momento che non era un semplice ospite, ma lo sposo che aspettava la sua festa.
+      to: "Solo in quel momento Matteo ha capito: «Spuntino» era il cane, l'ospite d'onore, e lui era soltanto il suo accompagnatore."
+      why: "«lo sposo» made the dog the groom, which baffles; now the invitation to «Spuntino» pays off"
+    - from: Matteo understood only at that moment that he was not a simple guest, but the groom waiting for his party.
+      to: "Only then did Matteo understand: “Snack” was the dog, the guest of honor, and he was only its plus-one."
+      why: its translation
+
+  Why bees dance:
+    - from: Sembra quasi ballare in cerchio o fare una linea retta.
+      to: Sembra quasi ballare, ora in cerchio, ora in linea retta.
+      why: "«fare una linea retta» is not how a movement is described"
+    - from: It almost seems to dance in a circle or make a straight line.
+      to: It almost seems to dance, now in a circle, now in a straight line.
+      why: its translation
+
+  Pizza Margherita:
+    - from: Non sappiamo se sia tutta realtà, ma la pizza Margherita resta un simbolo dell'Italia nel mondo.
+      to: Non sappiamo se sia tutto vero, ma la pizza Margherita resta un simbolo dell'Italia nel mondo.
+      why: "«se sia tutta realtà» is a calque; Italian says «se sia tutto vero»"
+    - from: We do not know if it is all reality, but the Margherita pizza remains a symbol of Italy in the world.
+      to: We do not know if it is all true, but the Margherita pizza remains a symbol of Italy in the world.
+      why: its translation
+
+  Getting around town:
+    - from: Imagine a bright red traffic light shining like a 'sema-fire' at the crossroads.
+      to: "Think of a 'semaphore': a signal that tells you when to stop and when to go."
+      why: "'sema-fire' links to nothing in «semaforo»; English has the same word, semaphore"
+    - from: Partire presto è l'unico modo.
+      to: Partire presto è l'unico modo per evitare il traffico.
+      why: "«l'unico modo» was left hanging: the only way to do what"
+    - from: Leaving early is the only way.
+      to: Leaving early is the only way to avoid the traffic.
+      why: its translation
+
+  How do you feel?:
+    - from: A Day at the Park
+      to: A Day with the Dog
+      why: no beat is in a park; the dog is in two beats
+    - from: Inizia a sorridere.
+      to: Dai, prova a sorridere.
+      why: "«inizia a sorridere» is not said as encouragement"
+    - from: Start to smile.
+      to: Come on, try to smile.
+      why: its translation
+    - from: You learned twelve words for your feelings. Don't ever feel alone, or solo. Goodbye.
+      to: You learned twelve words for how we feel and what we do. Don't ever feel alone, or solo. Goodbye.
+      why: crying, smiling and hugging are not feelings; the intro says feelings and actions
+
+ja-JP:
+  A dog at the wedding:
+    - from: 新郎の犬は、そのおいしそうな匂いに我慢できなくなりました。
+      to: 新郎役の犬は、そのおいしそうな匂いに我慢できなくなりました。
+      why: «新郎の犬» reads as “the groom's dog”; the dog is standing in as the groom, «新郎役の犬»
+    - from: The groom dog could not resist its delicious aroma.
+      to: The dog playing the groom could not resist the delicious smell.
+      why: its translation
+    - from: 真実の姿
+      to: 本物の新郎
+      why: «真実の姿» (“true form”) fits a monster, not this reveal; the heading now names it
+    - from: The True Form
+      to: The Real Groom
+      why: the heading's translation
+    - from: 犬がケーキに飛びつくと、その体から着ぐるみが脱げ落ちました。中から出てきたのは、結婚式を忘れていた新郎本人でした。実は、この式は新郎が遅刻をごまかすための驚きの作戦だったのです。
+      to: 犬がケーキに飛びつくと、ケーキは床に落ち、小さなタキシードも脱げてしまいました。そのとき、テーブルの下から、しわくちゃのシャツを着た男の人がはい出してきました。結婚式に寝坊した新郎本人が、自分の犬を代わりに座らせて、そこに隠れていたのです。
+      why: a real dog cannot be a costume with the groom inside, and a groom who “forgot the wedding” cannot have run it as a plan; now he overslept, sat his dog in his place and hid under the table, as the picture shows
+    - from: When the dog leaped at the cake, a costume slipped off its body. Emerging from inside was the groom himself, who had forgotten about the wedding. In truth, this ceremony was a surprising strategy by the groom to cover up his tardiness.
+      to: 'When the dog leaped at the cake, the cake fell to the floor and the little tuxedo came off. Just then, a man in a crumpled shirt crawled out from under the table. It was the groom himself: he had overslept on his wedding day, sat his dog in his place and hidden there.'
+      why: its translation
+
+  Why bees dance:
+    - from: 甘い蜜を見つけると、体の中に集めます。
+      to: 甘い蜜を見つけると、たっぷり吸って体の中にためます。
+      why: «体の中に集めます» is not said; a bee drinks nectar and stores it, «ためます»
+    - from: When it finds sweet nectar, it gathers it inside its body.
+      to: When it finds sweet nectar, it drinks its fill and stores it inside its body.
+      why: its translation
+    - from: With the direction of its body and its movements, it teaches the location of the flowers.
+      to: With the direction of its body and its movements, it shows the others where the flowers are.
+      why: “teaches the location” is not English; the translation only
+    - from: 言葉を使わなくても、彼らはしっかり情報を伝えます。
+      to: 言葉を使わなくても、ミツバチたちはしっかり情報を伝え合います。
+      why: «彼ら» is not used for insects
+    - from: Even without using words, they reliably communicate information.
+      to: Even without using words, the bees reliably pass information to one another.
+      why: its translation
+
+  Urashima Tarō:
+    - from: ある日、彼は海で亀を助けました。
+      to: ある日、太郎は砂浜でいじめられていた亀を助けました。
+      why: «海で» put the rescue out at sea; in the legend and the picture it is on the beach
+    - from: One day, he saved a turtle in the sea.
+      to: One day, on the beach, Taro saved a turtle that was being tormented.
+      why: its translation
+    - from: 帰る時、乙姫様は「決して開けてはいけません」と言って、一つの古い箱をくれました。太郎は砂浜に戻りましたが、村の様子はすっかり変わっていました。
+      to: 帰る時、乙姫様は「決して開けてはいけません」と言って、美しい玉手箱をくれました。太郎は砂浜に戻りましたが、村には見たことのない古い家が並び、知っている人は一人もいませんでした。
+      why: a princess's parting gift is not «古い箱» (the picture shows a lacquered box, the heading names the «玉手箱»); «古い» moves to the village that has grown old
+    - from: When it was time to return, Princess Otohime gave him an old box, saying, "You must never open this." Taro returned to the sandy beach, but the village had completely changed.
+      to: When it was time to return, Princess Otohime gave him a beautiful treasure box, saying, "You must never open this." Taro returned to the sandy beach, but the village was full of old houses he had never seen, and there was no one he knew.
+      why: its translation
+
+  Getting around town:
+    - from: It sounds like a bath, but you won't get clean on a `バス`.
+      to: 'Careful: `バス` also means bath, but only in loanwords like バスタオル, a bath towel; a bath on its own is お風呂.'
+      quoted: [バス, バスタオル, お風呂]
+      why: to an English ear バス sounds like “bus”; the real trap is that it also means bath in loanwords
+    - from: 車を売りました。
+      to: 車を売った。
+      why: the only polite lines among plain ones; the examples keep one register
+    - from: あの橋を渡ります。
+      to: あの橋を渡る。
+      why: the only polite lines among plain ones; the examples keep one register
+    - from: I'm crossing that bridge.
+      to: I'll cross that bridge.
+      why: its translation
+    - from: 時計が遅い。
+      to: このバスは遅い。
+      why: a clock running slow is «時計が遅れている»; «時計が遅い» is not said; the bus is slow, as «この電車は速い» is fast
+    - from: The clock is slow.
+      to: This bus is slow.
+      why: its translation
+
+  How do you feel?:
+    - from: うれしい。でも、悲しい。
+      to: 友だちが遊びに来て、うれしい。でも、すぐに帰って、悲しい。
+      why: bare «うれしい。でも、悲しい。» contradicted itself; now each feeling has its reason, and the beats tell one afternoon
+    - from: I am happy. But, I am sad.
+      to: My friend comes over to play, and I'm happy. But my friend leaves right away, and I'm sad.
+      why: its translation
+    - from: 微笑む。そして泣く。
+      to: 私は少し泣く。母がやさしく微笑む。
+      why: two bare verbs in a row are not a sentence a speaker says
+    - from: I smile. And then I cry.
+      to: I cry a little. Mom gives me a gentle smile.
+      why: its translation
+    - from: 怒る。落ち着く。
+      to: 弟がおもちゃを壊して、私は怒る。でも、深呼吸して落ち着く。
+      why: two bare verbs in a row are not a sentence a speaker says
+    - from: I get angry. I calm down.
+      to: My little brother breaks my toy, and I get angry. But I take a deep breath and calm down.
+      why: its translation
+    - from: 疲れる。退屈な午後。
+      to: 泣いたり怒ったりすると、疲れる。何もすることがない、退屈な午後。
+      why: bare «疲れる。» says nothing; it now follows from the crying and anger
+    - from: I get tired. A boring afternoon.
+      to: Crying and getting angry wear you out. A boring afternoon with nothing to do.
+      why: its translation
+    - from: ワクワクする。誇らしい。
+      to: 壊れたおもちゃを自分で直せて、誇らしい。明日は遠足だ。ワクワクする。
+      why: two bare words with nothing to be excited or proud about
+    - from: I feel excited. I am proud.
+      to: I fixed the broken toy myself, and I'm proud. Tomorrow is a school trip. I'm excited.
+      why: its translation
+    - from: 抱きしめる。寂しい。
+      to: 夜、父は出張でいない。少し寂しい。だから、弟をぎゅっと抱きしめる。
+      why: «抱きしめる。寂しい。» (hugging, then lonely) contradicted itself; now the hug answers the loneliness
+    - from: I hug. I feel lonely.
+      to: At night, Dad is away on a business trip. I'm a little lonely. So I give my little brother a big hug.
+      why: its translation
+
+ko-KR:
+  A dog at the wedding:
+    - from: 그때 정장 지갑을 물고 있는 개 한 마리가 턱 하니 나타났습니다.
+      to: 그때 나비넥타이를 맨 개 한 마리가 검은 가죽 지갑을 물고 떡하니 나타났습니다.
+      why: «정장 지갑» (“suit wallet”) is not a thing; the dog in the picture wears a bow tie and carries a leather wallet
+    - from: At that moment, a dog appeared out of nowhere holding a formal wallet in its mouth.
+      to: Just then, a dog in a bow tie appeared, as calm as you like, with a black leather wallet in its mouth.
+      why: its translation
+    - from: 개가 갑자기 밖으로 달리다니 믿을 수 없었습니다.
+      to: 개는 지갑을 문 채 갑자기 밖으로 달리기 시작했습니다.
+      form:
+      - 달리다
+      - 달리기
+      why: «달리다니 믿을 수 없었습니다» is bent around the dictionary form; the dog simply starts to run
+    - from: It was unbelievable that a dog suddenly started running outside.
+      to: With the wallet in its mouth, the dog suddenly started running outside.
+      why: its translation
+    - from: 신부의 예복과 거대한 케이크가 기다리고 있는 예식장으로 향하는 길목이었습니다.
+      to: 개가 향한 곳은 신부와 커다란 케이크가 기다리는 예식장이었습니다.
+      why: the sentence had no subject (what was «길목»?), and a bride's gown does not wait
+    - from: It was the path heading toward the wedding hall where the bride's attire and a giant cake were waiting.
+      to: The dog was heading for the wedding hall, where the bride and a huge cake were waiting.
+      why: its translation
+    - from: 직원들은 그를 귀한 손님 대하듯 반갑게 맞이했습니다.
+      to: 직원들은 개를 귀한 손님 대하듯 반갑게 맞이했습니다.
+      why: «그» is not used for a dog
+    - from: 주인의 등장
+      to: 특별한 임무
+      why: no owner appears in the part or the picture; the dog is the ring bearer
+    - from: The Owner's Appearance
+      to: A Special Job
+      why: the heading's translation
+    - from: 예식의 모든 반지가 그 개의 목걸이에 단단히 매달려 있었던 것입니다.
+      to: 목걸이에는 결혼반지가 단단히 묶여 있었고, 입에 물고 온 지갑은 신랑이 집에 두고 온 것이었습니다. 민수는 웃으며 오늘의 가장 특별한 손님을 쓰다듬었습니다.
+      why: the ending never explained the wallet, and «예식의 모든 반지» is odd; now the dog brings the rings and the groom's forgotten wallet
+    - from: All the rings for the ceremony were firmly tied to the dog's collar.
+      to: The wedding rings were tied firmly to its collar, and the wallet in its mouth was one the groom had left at home. Minsu smiled and stroked the most special guest of the day.
+      why: its translation
+
+  Why bees dance:
+    - from: 꿀벌은 꽃에서 달다 싶은 꿀을 발견합니다.
+      to: 꿀벌은 꽃에서 꿀을 맛보고 아주 달다고 느낍니다.
+      form:
+      - 달다
+      - 달다고
+      why: «달다 싶은 꿀» is not Korean, bent around the dictionary form
+    - from: The honeybee discovers nectar that tastes sweet on a flower.
+      to: On a flower, the honeybee tastes the nectar and finds it very sweet.
+      why: its translation
+    - from: 꿀벌은 벌집 위에서 몸을 흔들며 춤추다 멈추기를 반복합니다.
+      to: 꿀벌은 벌집 안에서 몸을 흔들며 춤추다 멈추기를 반복합니다.
+      why: the dance is inside the hive (heading, picture), not «벌집 위» on top of it
+    - from: The honeybee repeats shaking its body and stopping while it dances on the hive.
+      to: Inside the hive, the honeybee shakes its body as it dances, stops, and dances again.
+      why: its translation
+    - from: 말을 하지 않아도 꿀벌은 서로의 위치를 정확하게 공유합니다.
+      to: 말을 하지 않아도 꿀벌은 꽃이 있는 곳을 서로 정확하게 알려 줍니다.
+      why: bees share where the flowers are, not «서로의 위치», each other's location
+    - from: Even without speaking, honeybees share each other's locations accurately.
+      to: Even without speaking, honeybees tell one another exactly where the flowers are.
+      why: its translation
+
+  Kimjang:
+    - from: 김치가 조금 맵다며 웃지만, 정성이 가득 담겨 있습니다.
+      to: 김치가 조금 맵다며 다들 웃습니다. 한 포기 한 포기에 정성이 가득 담겨 있습니다.
+      form:
+      - 맵다
+      - 맵다며
+      why: «웃지만» set the laughter against the care as if they contradicted each other
+    - from: They laugh, saying the kimchi is a bit spicy, but it is filled with sincerity.
+      to: Everyone laughs that the kimchi is a little spicy. Every head of cabbage is made with loving care.
+      why: its translation
+
+  Getting around town:
+    - from: Places and body parts
+      to: Places in the city
+      why: here «다리» is the bridge, not a body part
+    - from: 다리가 너무 아파요.
+      to: 이 다리를 건너면 시장이 나와요.
+      why: the example taught «다리» “leg” in a loop about getting around town; here it is the bridge
+    - from: My legs hurt so much.
+      to: Cross this bridge and you'll come to the market.
+      why: its translation
+    - from: Imagine a `비행기` being flown by a pig with wings.
+      to: '`비행기` is `비행`, flight, plus `기`, machine: a flying machine.'
+      quoted: [비행기, 비행, 기]
+      why: the pig has no link to the word's sound or meaning; the word's own parts make the mnemonic
+
+  How do you feel?:
+    - from: 나는 기뻐요.
+      to: 아침에 친구한테 편지를 받아서 기뻐요.
+      why: «나는 기뻐요. 갑자기 슬퍼요.» contradicted itself with no reason; the beats now tell one day, in one register (no «나는» with «-요»)
+    - from: I am happy.
+      to: I got a letter from my friend this morning, so I'm happy.
+      why: its translation
+    - from: 갑자기 슬퍼요.
+      to: 그런데 친구가 이사를 간대요. 슬퍼요.
+      why: sad “suddenly”, for no reason, right after happy
+    - from: Suddenly, I am sad.
+      to: But my friend is moving away. I'm sad.
+      why: its translation
+    - from: 나는 미소 지어요.
+      to: 친구는 괜찮다며 미소 지어요.
+      why: smiling and crying at once had no reason; the friend smiles, I cry
+    - from: I smile.
+      to: My friend smiles and says it's okay.
+      why: its translation
+    - from: Tears come, I cry.
+      to: Tears well up, and I cry.
+      why: the translation was a comma splice
+    - from: I am too tired.
+      to: I'm so tired.
+      why: «너무» here is “so”, not “too”; the translation
+    - from: I am too bored.
+      to: I'm so bored.
+      why: «너무» here is “so”, not “too”; the translation
+    - from: 화가 나요.
+      to: 동생이 제 과자를 몰래 먹어서 너무 화나요.
+      why: angry and then excited with no reason between
+    - from: I get angry.
+      to: My little brother secretly ate my snack, and I'm so angry.
+      why: its translation
+    - from: 이제 신나요!
+      to: 그런데 아빠가 주말에 놀이공원에 가재요. 신나요!
+      why: excited about nothing
+    - from: Now I am excited!
+      to: But Dad says we're going to the amusement park this weekend. I'm excited!
+      why: its translation
+    - from: 성적이 자랑스러워요.
+      to: 시험을 잘 봐서 제 자신이 자랑스러워요.
+      why: a bare «성적이» came from nowhere; now it is my test
+    - from: I am proud of the grades.
+      to: I did well on my test, so I'm proud of myself.
+      why: its translation
+    - from: 하지만 이 밤은 무서워요.
+      to: 하지만 밤에 혼자 자는 건 무서워요.
+      why: «이 밤은» (“this night”) came from nowhere
+    - from: But this night is scary.
+      to: But sleeping alone at night is scary.
+      why: its translation
+    - from: 당신을 안아요.
+      to: 엄마를 꼭 안아요.
+      why: «당신» is not how you address someone you hug; it is for a spouse or a quarrel
+    - from: I hug you.
+      to: I hug Mom tight.
+      why: its translation
+
+nl-NL:
+  A dog at the wedding:
+    - from: Iedereen bleef stil staan en keek toe.
+      to: Iedereen bleef stilstaan en keek toe.
+      why: «stilstaan» (stop moving) is one word
+    - from: De hond begon te rennen, sprong op de tafel en nam de taart in zijn mond.
+      to: De hond begon te rennen, sprong op de tafel en nam de taart in zijn bek.
+      why: a dog has a «bek», not a «mond» (part 4 says «bek» too)
+    - from: Niemand stopte hem, want hij zag er erg officieel uit.
+      to: Niemand hield hem tegen, want hij zag er erg officieel uit.
+      why: «iemand stoppen» is a calque of "stop someone"; Dutch says «tegenhouden»
+    - from: "Met de taart in zijn bek liep de hond naar een boom en gaf deze aan een andere hond. Toen begreep iedereen het: het was de bruiloft van de honden uit de buurt."
+      to: "Met de taart in zijn bek liep de hond naar een grote eik en legde hem neer voor een andere hond. Die had een witte bloem in haar halsband. Toen begreep iedereen het: er waren vandaag twee bruiloften in het park."
+      why: "«de bruiloft van de honden uit de buurt» was a baffling ending; now the dog brings the cake to his bride, as in the picture, and the joke is two weddings"
+    - from: "With the cake in his mouth, the dog walked to a tree and gave it to another dog. Then everyone understood: it was the wedding of the dogs from the neighborhood."
+      to: "With the cake in his mouth, the dog walked to a big oak and set it down in front of another dog. She had a white flower in her collar. Then everyone understood: there were two weddings in the park today."
+      why: its translation
+
+  Why bees dance:
+    - from: Ze zoekt naar een kleurrijke bloem voor nectar.
+      to: Ze zoekt een kleurrijke bloem vol nectar.
+      why: «een bloem voor nectar» is not Dutch
+    - from: She searches for a colorful flower for nectar.
+      to: She is looking for a colorful flower full of nectar.
+      why: its translation
+    - from: Het is een harde dag werken voor de hele groep.
+      to: Het is hard werken, maar het hele volk heeft dit voedsel nodig.
+      why: «een harde dag werken» is a calque of "a hard day's work", and one bee was working, not «de hele groep»
+    - from: It is a hard day of work for the whole group.
+      to: It is hard work, but the whole colony needs this food.
+      why: its translation
+    - from: Ze vertelt de anderen precies waar ze moet zijn.
+      to: Ze vertelt de anderen precies waar ze naartoe moeten.
+      why: «de anderen … ze moet» does not agree; the others «moeten»
+    - from: She tells the others exactly where to be.
+      to: She tells the others exactly where to go.
+      why: its translation
+    - from: Samen maken ze daar de heerlijke, zoete honing van.
+      to: Samen maken ze van de nectar heerlijke, zoete honing.
+      why: «daar … van» pointed back to «de weg»; honey is made from the nectar
+    - from: Together they make the delicious, sweet honey from it.
+      to: Together they turn the nectar into delicious, sweet honey.
+      why: its translation
+
+  Tulip mania:
+    - from: Een duur verlies
+      to: Een dure koop
+      why: the heading announced a loss in the part where he makes the sale; the loss is part 4
+    - from: An expensive loss
+      to: An expensive deal
+      why: the heading's translation
+    - from: Het is ongelooflijk duur, maar de koper betaalt zonder te twijfelen.
+      to: Het is ongelooflijk duur, maar de koper zegt meteen ja.
+      why: a buyer who had paid could not leave Pieter ruined in part 4; in 1637 buyers agreed, then refused to pay
+    - from: It is incredibly expensive, but the buyer pays without hesitation.
+      to: It is incredibly expensive, but the buyer says yes at once.
+      why: its translation
+    - from: Kort daarna stort de markt in en verliest iedereen alles. De tulpenbol was plotseling niets meer waard.
+      to: Kort daarna stort de markt in en wil de koper niet meer betalen. De tulpenbol is plotseling niets meer waard.
+      why: "«iedereen verliest alles» contradicted the historians' doubt in the next sentence, and the tense jumped to the past"
+    - from: Shortly thereafter, the market collapses and everyone loses everything. The tulip bulb was suddenly worth nothing anymore.
+      to: Shortly afterwards, the market collapses and the buyer no longer wants to pay. The tulip bulb is suddenly worth nothing.
+      why: its translation
+
+  Getting around town:
+    - from: Mijn fiets staat weer eens lek.
+      to: Mijn fiets heeft weer eens een lekke band.
+      why: a bike does not «lek staan»; it has «een lekke band»
+    - from: We aankomen over precies tien minuten.
+      to: Hoe laat moet de trein aankomen?
+      why: «we aankomen» does not split the separable verb (it is «we komen aan»); a question keeps «aankomen» whole
+    - from: We arrive in exactly ten minutes.
+      to: What time is the train supposed to arrive?
+      why: its translation
+    - from: Doe maar wat langzaam aan.
+      to: Rij maar langzaam, we hebben tijd.
+      why: «langzaam aandoen» is not Dutch; the idiom is «rustig aan doen»
+    - from: Just take it a bit slow.
+      to: Drive slowly, we have time.
+      why: its translation
+
+  How do you feel?:
+    - from: A Day at the Park
+      to: Ups and Downs
+      why: no beat is in a park
+    - from: Today, we learn 12 words to describe your feelings. Let's find the right way to say how you are.
+      to: Today, we learn 12 words for your feelings and how you show them. Let's find the right way to say how you are.
+      why: crying, smiling and hugging are actions, not feelings
+    - from: Why must you cry?
+      to: Why are you crying?
+      why: its translation; «Waarom moet je huilen?» asks why someone is crying
+    - from: Het weer is verveeld.
+      to: Hij kijkt verveeld naar buiten.
+      why: weather cannot be «verveeld» (bored); only a person can
+    - from: The weather is boring.
+      to: He looks out the window, bored.
+      why: its translation
+    - from: Kom, we knuffelen.
+      to: Kom, even knuffelen.
+      why: «Kom, we knuffelen» is not how Dutch invites a hug
+    - from: Come, we cuddle.
+      to: Come here, let's have a cuddle.
+      why: its translation, which was not English
+
+pl-PL:
+  A dog at the wedding:
+    - from: "Kelnerzy podeszli do niego z profesjonalnym spokojem, jakby pies był zwykłym klientem."
+      to: "Kelner podszedł do niego z profesjonalnym spokojem, jakby pies był zwykłym gościem."
+      why: "the picture and «Kelner ukłonił się» have one waiter; at a wedding he serves «gości», not «klientów»"
+    - from: "The waiters approached it with professional calm, as if the dog were a regular customer."
+      to: "The waiter approached it with professional calm, as if the dog were an ordinary guest."
+      why: its translation
+    - from: "Zwierzę wskazało łapą na duże, czekoladowe ciasto."
+      to: "Zwierzę wskazało łapą na duże czekoladowe ciasto."
+      why: "«duże» and «czekoladowe» are not coordinate adjectives, so no comma (and no pause) between them"
+    - from: "Byłem bardzo zaskoczony, dopóki nie zobaczyłem na ścianie zdjęcia psa z napisem: „Właściciel sali weselnej”."
+      to: "Jeden z gości był bardzo zaskoczony, dopóki nie zobaczył na ścianie portretu psa z napisem: „Właściciel sali weselnej”."
+      why: "«Byłem» brings in a narrator nobody met in three parts; now it is a guest, as in the picture, and the picture is a framed portrait"
+    - from: "I was very surprised, until I saw a picture of the dog on the wall with the inscription: “Owner of the wedding hall”."
+      to: "One of the guests was very surprised, until he saw a portrait of the dog on the wall with the inscription: “Owner of the wedding hall”."
+      why: its translation
+
+  An empty chair for a stranger:
+    - from: "Mama starannie przygotowała stół, kładąc na nim biały obrus i siano. Wiedzieliśmy, że najważniejszym zwyczajem jest dodatkowe nakrycie. Obok każdego domownika stało przygotowane krzesło."
+      to: "Mama starannie przygotowała stół i pod biały obrus włożyła trochę siana. Pamiętaliśmy też o ważnym zwyczaju: dodatkowym nakryciu dla niespodziewanego gościa. Przy tym nakryciu czekało odsunięte krzesło."
+      why: "hay goes under the cloth, not on it (as the picture shows); the extra place is not «najważniejszy» custom (the wafer is); «krzesło obok każdego domownika» made no sense and missed the empty chair"
+    - from: "Mom carefully prepared the table, laying a white tablecloth and hay on it. We knew that the most important custom is the extra place setting. Next to each family member stood a prepared chair."
+      to: "Mom carefully prepared the table and put a little hay under the white tablecloth. We also remembered an important custom: an extra place setting for an unexpected guest. By that place, a chair stood pulled out, waiting."
+      why: its translation
+    - from: "Mimo wielkiej radości, jedno miejsce przy stole pozostało zupełnie puste."
+      to: "Wieczerza była gotowa, ale jedno miejsce przy stole pozostało zupełnie puste."
+      why: "«Mimo wielkiej radości» opposes joy to an empty place, which do not clash (and takes no comma)"
+    - from: "Despite the great joy, one place at the table remained completely empty."
+      to: "Supper was ready, but one place at the table remained completely empty."
+      why: its translation
+
+  Getting around town:
+    - from: "Ta ulica jest zawsze zamknięta."
+      to: "Ta ulica jest zawsze zakorkowana."
+      why: "a street that is «zawsze zamknięta» is no street; now it is always jammed"
+    - from: "This street is always closed."
+      to: "This street is always jammed."
+      why: its translation
+    - from: "Muszę dzisiaj wychodzić wcześniej."
+      to: "Przepraszam, muszę już wychodzić."
+      why: "one early departure takes the perfective («wyjść wcześniej»); «muszę już wychodzić» is where Polish says «wychodzić»"
+    - from: "I have to go out earlier today."
+      to: "Sorry, I have to get going."
+      why: its translation
+
+  How do you feel?:
+    - from: "Jestem szczęśliwy."
+      to: "Siedzę w parku na ławce i jestem szczęśliwy."
+      why: "the beats were twelve unconnected «Jestem X» lines under the title The Park Bench; now they tell what happens on the bench"
+    - from: "I am happy."
+      to: "I'm sitting on a bench in the park, and I'm happy."
+      why: its translation
+    - from: "On jest smutny."
+      to: "Ale pan obok mnie jest smutny."
+      why: "«On» was nobody; now it is the man on the bench"
+    - from: "He is sad."
+      to: "But the man next to me is sad."
+      why: its translation
+    - from: "Jestem podekscytowany."
+      to: "Nagle podbiega jego pies, bardzo podekscytowany."
+      why: "excited and frightened at once, for no reason; now the dog is excited"
+    - from: "I am excited."
+      to: "Suddenly his dog runs up, very excited."
+      why: its translation
+    - from: "Jestem przestraszony."
+      to: "Skacze na mnie, a ja jestem trochę przestraszony."
+      why: "now the fright has a cause"
+    - from: "I am frightened."
+      to: "It jumps on me, and I'm a little frightened."
+      why: its translation
+    - from: "On jest zmęczony."
+      to: "Pan mówi, że jest zmęczony i nie ma siły na długie spacery."
+      why: "«On» was nobody; it continues the story"
+    - from: "He is tired."
+      to: "The man says he is tired and has no strength for long walks."
+      why: its translation
+    - from: "On jest znudzony."
+      to: "Dlatego jego pies jest ciągle znudzony."
+      why: "it continues the story"
+    - from: "He is bored."
+      to: "That's why his dog is always bored."
+      why: its translation
+    - from: "Ten pies jest zły."
+      to: "Ten pies wcale nie jest zły."
+      why: "an angry dog followed by «Jestem dumny z psa» contradicted itself; the item is angry, not bad"
+    - from: "This dog is bad."
+      to: "This dog isn't angry at all."
+      why: "its translation; «zły» here teaches angry, and the line said bad"
+    - from: "Jestem dumny z psa."
+      to: "Przynosi mi patyk, a pan jest z niego dumny."
+      why: "being proud of a dog needs a reason, and it is the owner who is proud"
+    - from: "I am proud of the dog."
+      to: "It brings me a stick, and the man is proud of his dog."
+      why: its translation
+    - from: "Muszę się uśmiechać."
+      to: "Nie mogę przestać się uśmiechać."
+      why: "«muszę się uśmiechać» is a word forced in"
+    - from: "I must smile."
+      to: "I can't stop smiling."
+      why: its translation
+    - from: "Chcę go przytulać."
+      to: "Ten pies jest kochany, uwielbiam go przytulać."
+      why: "one wish to hug takes «przytulić»; «uwielbiam go przytulać» is where Polish says «przytulać»"
+    - from: "I want to hug him."
+      to: "This dog is a sweetheart; I love hugging it."
+      why: its translation
+    - from: "Nie chcę płakać."
+      to: "Obiecuję, że jutro też przyjdę, a pan zaczyna płakać ze wzruszenia."
+      why: "«Nie chcę płakać» came from nowhere; now the story ends"
+    - from: "I do not want to cry."
+      to: "I promise to come again tomorrow, and the man starts to cry, deeply moved."
+      why: its translation
+    - from: "Pies nie jest samotny."
+      to: "Od dziś pan nie jest już samotny."
+      why: "the lonely one is the tired, sad man, not the dog"
+    - from: "The dog is not lonely."
+      to: "From today on, the man is no longer lonely."
+      why: its translation
+
+pt-BR:
+  A dog at the wedding:
+    - from: Era para o casamento da sua vizinha Cláudia e do seu noivo Bruno.
+      to: Era um convite para o casamento da vizinha dele, Cláudia, com o noivo, Bruno.
+      why: "«do seu noivo» reads as João's own fiancé"
+    - from: It was for the wedding of his neighbor Cláudia and her fiancé Bruno.
+      to: It was an invitation to the wedding of his neighbor Cláudia and her fiancé Bruno.
+      why: its translation
+    - from: O que deixou João surpreso foi ver o nome do seu cachorro escrito no cartão com a mesma importância.
+      to: O que deixou João surpreso foi ver no cartão, logo abaixo do nome dele, o nome do seu cachorro.
+      why: "«com a mesma importância» does not say as what"
+    - from: What left João surprised was seeing his dog's name written on the card with the same importance.
+      to: What surprised João was seeing his dog's name on the card, right below his own.
+      why: its translation
+    - from: João tentou explicar que o bilhete era um erro do correio.
+      to: João tentou explicar que só podia ser um engano.
+      why: "it is an invitation, not a «bilhete», and a mail error explains nothing about a name"
+    - from: João tried to explain that the note was a mail error.
+      to: João tried to explain that it had to be a mistake.
+      why: its translation
+    - from: No fim da noite, o garçom entregou a fatura final diretamente a João.
+      to: No fim da noite, o garçom entregou a conta diretamente a João.
+      why: "«fatura final» is an invoice; at a party it is «a conta»"
+    - from: At the end of the night, the waiter handed the final bill directly to João.
+      to: At the end of the night, the waiter handed the bill directly to João.
+      why: its translation
+    - from: O valor estava altíssimo porque o cachorro comeu três pratos de carne e começou a correr atrás dos noivos.
+      to: "O valor era altíssimo: o cachorro comeu três pratos de carne, e os garçons tiveram que correr para trazer mais."
+      why: "chasing the couple does not make a bill high"
+    - from: The amount was very high because the dog ate three plates of meat and started to run after the bride and groom.
+      to: "The amount was very high: the dog ate three plates of meat, and the waiters had to run to bring more."
+      why: its translation
+    - from: João pagou rindo, lembrando que nunca recusaria um bom casamento.
+      to: "João pagou rindo: o convidado de honra era o cachorro, mas a conta era dele."
+      why: "«nunca recusaria um bom casamento» did not land; now the guest of honour is the dog, and the bill is João's"
+    - from: João paid while laughing, remembering that he would never refuse a good wedding.
+      to: "João paid, laughing: the guest of honor was the dog, but the bill was his."
+      why: its translation
+
+  Why bees dance:
+    - from: Ela voar de um lado para o outro sobre o jardim.
+      to: Ela começa a voar de um lado para o outro sobre o jardim.
+      why: "«ela voar» is an infinitive where a finite verb is needed; «voar» kept"
+    - from: She flies from one side to the other over the garden.
+      to: She starts flying back and forth over the garden.
+      why: its translation
+
+  Carnival night in Rio:
+    - from: Eles combinam que o samba não é apenas uma música, é a alma do lugar.
+      to: Os dois concordam que o samba não é apenas música, é a alma do lugar.
+      why: "«combinar» is to arrange a plan; sharing an opinion is «concordar»"
+    - from: O desfile das cores
+      to: Samba na rua
+      why: there is no parade; the picture is a street party in Lapa
+    - from: The parade of colors
+      to: Samba in the street
+      why: the heading's translation
+
+  Getting around town:
+    - from: A ponte está bloqueada pela chuva.
+      to: A ponte está fechada por causa da chuva.
+      why: "rain does not «bloquear» a bridge; it is closed because of it"
+    - from: The bridge is blocked by the rain.
+      to: The bridge is closed because of the rain.
+      why: its translation
+    - from: Este café é muito rápido.
+      to: O metrô é muito rápido.
+      why: "a coffee is not «rápido»; the line belongs with getting around"
+    - from: This coffee is very quick.
+      to: The subway is very fast.
+      why: its translation
+
+  How do you feel?:
+    - from: A Day at the Park
+      to: A Day of Ups and Downs
+      why: no beat is in a park
+    - from: O dia não é entediado.
+      to: Ninguém fica entediado.
+      why: "«entediado» is a person who is bored; a day cannot be"
+    - from: The day is not boring.
+      to: Nobody gets bored.
+      why: its translation
+    - from: Eu prefiro ficar sozinho.
+      to: Não quero ficar sozinho.
+      why: "preferring to be alone contradicts the hug in the next beat"
+    - from: I prefer to be alone.
+      to: I don't want to be alone.
+      why: its translation
+
+th-TH:
+  A dog at the wedding:
+    - from: จู่ๆ หมาสีขาวตัวหนึ่งก็เดินเข้ามาในงาน
+      to: จู่ๆ หมาสีขาวตัวหนึ่งก็เดินตรงมาที่โต๊ะอาหาร
+      why: "«เดินเข้ามาในงาน» makes it a stranger arriving, yet in part 4 it has photographed the wedding all day"
+    - from: Suddenly, a white dog walked into the event.
+      to: Suddenly, a white dog walked straight up to the buffet table.
+      why: its translation
+    - from: มันเดินไปที่โต๊ะอาหารและนั่งลงอย่างสุภาพเหมือนแขกคนหนึ่ง
+      to: มันกระโดดขึ้นนั่งบนเก้าอี้อย่างสุภาพเหมือนแขกคนหนึ่ง
+      why: the table moved to the previous sentence; the picture shows it sitting upright on a chair
+    - from: It walked to the dining table and sat down politely like a guest.
+      to: It hopped up onto a chair and sat there politely like a guest.
+      why: its translation
+    - from: เมื่อทุกคนไม่ทันมอง มันก็คาบเค้กแล้ววิ่งออกไปอย่างรวดเร็ว
+      to: พอแขกเผลอ มันก็คาบเค้กแล้ววิ่งออกไปอย่างรวดเร็ว
+      why: "«เมื่อทุกคนไม่ทันมอง» is not Thai; and Somchai does see it, so not «ทุกคน»"
+    - from: When no one was looking, it grabbed the cake and ran away quickly.
+      to: The moment the guests looked away, it grabbed the cake in its mouth and ran off.
+      why: its translation
+
+  Why bees dance:
+    - from: มันมองหาแหล่งอาหารเพื่อนำกลับไปบอกเพื่อนในรัง
+      to: มันออกตามหาแหล่งอาหาร เพื่อกลับไปบอกเพื่อนๆ ในรัง
+      why: "«เพื่อนำกลับไปบอก» says it brings the food source back in order to tell; it goes back to tell"
+    - from: It looked for a food source to bring back to tell its friends in the hive.
+      to: It went looking for food, so it could go back and tell its friends in the hive.
+      why: its translation
+    - from: นี่คือวิธีที่น่าอัศจรรย์ซึ่งธรรมชาติสร้างให้ผึ้งสื่อสารกันได้โดยไม่ต้องใช้เสียง
+      to: นี่คือวิธีอันน่าอัศจรรย์ที่ผึ้งใช้บอกทางกันโดยไม่ต้องพูดสักคำ
+      why: "«วิธี...ซึ่งธรรมชาติสร้างให้» is translationese, and \"without sound\" is false: a dancing bee buzzes, and the others feel it"
+    - from: This is an amazing way that nature has created for bees to communicate without using sound.
+      to: This is the amazing way bees show each other the way without saying a word.
+      why: its translation
+
+  Songkran:
+    - from: อากาศที่ร้อน
+      to: อากาศร้อน
+      why: "«อากาศที่ร้อน» is a calque of \"the weather that is hot\""
+    - from: ในเดือนเมษายน อากาศในกรุงเทพฯ ร้อน มาก
+      to: ในเดือนเมษายน อากาศในกรุงเทพฯ ร้อนมาก
+      why: "a stray space splits «ร้อนมาก» and is read as a pause"
+    - from: บางคนถือขันและโยน น้ำใส่เพื่อนที่เดินผ่านมา
+      to: บางคนใช้ขันสาดน้ำ บางคนก็โยนลูกโป่งน้ำใส่เพื่อนที่เดินผ่านมา
+      why: "water is «สาด», never «โยน»; «โยน» now throws water balloons (and the stray space goes)"
+    - from: Some held bowls and threw water at friends walking by.
+      to: Some splashed water from bowls, and others threw water balloons at friends walking by.
+      why: its translation
+    - from: สมชายได้รับน้ำเย็น จากเพื่อนข้างบ้านที่สาดมาโดนตัวเขาทันที
+      to: เพื่อนข้างบ้านสาดน้ำเย็นใส่สมชายจนเปียกทั้งหน้าและตัว
+      why: "«ได้รับน้ำเย็น» (\"received cold water\") is a calque, with a stray space; the picture has it hit his face and chest"
+    - from: Somchai received cold water that his neighbor splashed onto him immediately.
+      to: His neighbor splashed cold water on Somchai, soaking his face and chest.
+      why: its translation
+    - from: ความรู้สึกที่เย็น สบายทำให้เขาลืมความเหนื่อยล้าไปจนหมดสิ้น
+      to: ความรู้สึกเย็นสบายทำให้เขาลืมความเหนื่อยล้าไปจนหมดสิ้น
+      why: "a stray space splits «เย็นสบาย»"
+    - from: ผู้คนรอบข้างต่างหัวเราะ กันเสียงดังอย่างมีความสุข
+      to: ผู้คนรอบข้างต่างหัวเราะกันเสียงดังอย่างมีความสุข
+      why: "a stray space splits «หัวเราะกัน»"
+    - from: นี่คือประเพณีที่แสดงถึงการเริ่มต้นใหม่ในปี นี้ได้อย่างงดงามที่สุด
+      to: นี่คือประเพณีต้อนรับปีใหม่ไทยที่งดงามที่สุด
+      why: "«การเริ่มต้นใหม่ในปี นี้» is garbled, with a space inside «ปีนี้»; Songkran welcomes the Thai New Year"
+    - from: This is a tradition that represents the beginning of this new year in the most beautiful way.
+      to: This is the most beautiful way to welcome the Thai New Year.
+      why: its translation
+
+  Getting around town:
+    - from: Imagine the 'bus' at the stop, crowded with passengers like a 'may' festival.
+      to: "Think of the old mail coach: the 'mee' in 'rot mee' comes from the English 'mail', since early coaches carried both post and passengers."
+      why: the mnemonic made no sense; it now gives the real origin of «เมล์»
+    - from: ผมขอเรียกแท็กซี่ไปสนามบิน
+      to: ผมจะเรียกแท็กซี่ไปสนามบิน
+      why: "«ขอเรียก» asks permission to call; the line, and its translation, mean \"I'll call\""
+    - from: I need to call a taxi to the airport.
+      to: I'll call a taxi to the airport.
+      why: its translation
+    - from: I have reached work already.
+      to: I've arrived at work.
+      why: its translation; "reached work already" is not English
+
+  How do you feel?:
+    - from: แต่วันนี้ฉันเสียใจ
+      to: แต่ฝนตกหนัก ฉันเสียใจที่ไปเที่ยวไม่ได้
+      why: "happy, then sad \"today\" with no reason contradicts the line before; the rain now cancels the outing"
+    - from: But today I am sad.
+      to: But it is pouring, and I am sad I can't go out.
+      why: its translation
+    - from: ฉันยิ้มให้แมว
+      to: ฉันพยายามยิ้มให้น้องสาว
+      why: the next line needs someone who can cry; the cat becomes a little sister
+    - from: I smile at the cat.
+      to: I try to smile at my little sister.
+      why: its translation
+    - from: แมวร้องไห้
+      to: แต่น้องยังร้องไห้อยู่
+      why: "«แมวร้องไห้»: cats do not cry"
+    - from: The cat cries.
+      to: But she is still crying.
+      why: its translation
+    - from: ฉันโกรธฝน
+      to: ฉันโกรธฝนที่ทำให้วันหยุดพัง
+      why: "«ฉันโกรธฝน» alone is left hanging; it now says why"
+    - from: I am angry at the rain.
+      to: I am angry at the rain for ruining our day off.
+      why: its translation
+    - from: ฉันตื่นเต้นที่บ้าน
+      to: แล้วฉันก็ตื่นเต้นขึ้นมา เราจะสร้างป้อมผ้าห่มกัน
+      why: "«ตื่นเต้นที่บ้าน» (\"excited at home\") means nothing; now there is something to be excited about"
+    - from: I am excited at home.
+      to: "Then I get excited: we will build a blanket fort!"
+      why: its translation
+    - from: ฉันเหนื่อยและเบื่อ
+      to: สร้างเสร็จ ฉันเหนื่อย แต่ไม่เบื่ออีกแล้ว
+      why: tired and bored right after the excitement contradicts it
+    - from: I am tired and bored.
+      to: When it is done, I am tired, but not bored anymore.
+      why: its translation
+    - from: ฉันเหงาคนเดียว
+      to: น้องหลับไปแล้ว ฉันเลยเหงานิดหน่อย
+      why: "«ฉันเหงาคนเดียว» (\"lonely alone\") is not Thai"
+    - from: I am lonely alone.
+      to: My sister has fallen asleep, so I feel a little lonely.
+      why: its translation
+    - from: ฉันภูมิใจในตัวเอง
+      to: แต่ฉันภูมิใจในตัวเองที่ทำให้น้องหายเศร้า
+      why: "proud of myself, for nothing; it now says what for"
+    - from: I am proud of myself.
+      to: But I am proud of myself for cheering her up.
+      why: its translation
+    - from: มากอดกันนะ
+      to: พอแม่กลับถึงบ้าน เรากอดกันแน่น
+      why: "«มากอดกันนะ» has no one to hug; the day now ends with Mom coming home"
+    - from: Let’s hug.
+      to: When Mom gets home, we all hug tight.
+      why: its translation
+
+tr-TR:
+  A dog at the wedding:
+    - from: "At eight o'clock in the evening, the door knocked again and the same dog walked inside."
+      to: "At eight o'clock in the evening, there was another knock at the door, and the same dog walked in."
+      why: its translation; a door does not knock
+    - from: "Hayvan salonun ortasına geçti ve sessizce oturmaya başladı."
+      to: "Hayvan salonun ortasına geçti ve sessizce oturdu."
+      why: "«oturmaya başladı» calques \"started to sit\"; a dog sits down, «oturdu»"
+    - from: "The animal walked to the middle of the living room and quietly started to sit."
+      to: "The animal walked to the middle of the living room and quietly sat down."
+      why: its translation
+    - from: "Köpek bu tatlıyı görünce birden mutfağa doğru koşmak istedi."
+      to: "Köpek bu tatlıyı görünce birden masaya doğru koşmak istedi."
+      why: "the cake is on the table, and the picture shows the dog pulling towards it, not «mutfağa»"
+    - from: "When the dog saw this dessert, it suddenly wanted to run towards the kitchen."
+      to: "When the dog saw this dessert, it suddenly wanted to run towards the table."
+      why: its translation
+
+  Why bees dance:
+    - from: "Çiçeğin içindeki tatlı özü bulmak için üzerine kondu."
+      to: "Çiçeğin içindeki tatlı nektarı bulmak için üzerine kondu."
+      why: "«tatlı öz» is not what Turkish calls nectar; the next part says «nektar» too"
+    - from: "İnsanların gözünde garip görünen bir hareket başlattı."
+      to: "İnsanlara garip görünebilecek hareketler yapmaya başladı."
+      why: "«bir hareket başlattı» reads as launching a movement, a campaign"
+    - from: "It started a movement that looked strange in the eyes of humans."
+      to: "It began to make movements that might look strange to humans."
+      why: its translation
+    - from: "Arı, karanlıkta sekiz rakamına benzer bir şekilde dans etmek suretiyle yönü gösterdi."
+      to: "Arının yönü göstermek için tek bir yolu vardı: karanlıkta sekiz rakamı çizerek dans etmek."
+      why: "«dans etmek suretiyle» is the register of an official document, not a children's story"
+    - from: "In the dark, the bee showed the direction by dancing in a manner similar to the number eight."
+      to: "The bee had only one way to show the direction: to dance in the dark, tracing the number eight."
+      why: its translation
+
+  Eat, my coat!:
+    - from: "Kabanın hikmeti"
+      to: "Kürkün hikmeti"
+      why: "the part is about the fur he went home to put on, not the old «kaban»"
+    - from: "The wisdom of the coat"
+      to: "The wisdom of the fur coat"
+      why: its translation
+    - from: "Bu sefer herkes ona çok kibar davrandı ve onu en başköşeye oturttular."
+      to: "Bu sefer herkes ona çok kibar davrandı ve ev sahibi onu başköşeye oturttu."
+      why: "«herkes ... oturttular» does not agree, and «başköşe» is already the best seat, so no «en»"
+    - from: "This time, everyone treated him very politely and seated him at the place of honor."
+      to: "This time, everyone treated him very politely, and the host seated him in the place of honor."
+      why: its translation
+    - from: "Hoca masaya oturduğunda ise ceketinin kolunu çorbaya daldırdı."
+      to: "Hoca masaya oturduğunda ise kürkünün kolunu çorbaya daldırdı."
+      why: "he is wearing the fur, not a «ceket»; the joke needs the fur sleeve"
+    - from: "When the Hodja sat at the table, he dipped the sleeve of his jacket into the soup."
+      to: "When the Hodja sat at the table, he dipped the sleeve of his fur coat into the soup."
+      why: its translation
+    - from: "Ye kabanım ye"
+      to: "Ye kürküm ye"
+      why: "the saying is «Ye kürküm ye», and it is the fur he feeds, not the old «kaban»"
+    - from: "Eat, my coat, eat"
+      to: "Eat, my fur coat, eat"
+      why: its translation
+    - from: "Nasreddin Hoca gülerek, 'İzzet ikram bu kabanaymış, yemeği yiyen de o, o zaman yesin' dedi."
+      to: "Nasreddin Hoca gülerek, 'Eski kabanımla gelince kapıda kaldım, kürkümle gelince başköşeye oturdum. Ye kürküm ye!' dedi."
+      form: [kabanaymış, kabanımla]
+      why: "the honour went to the fur, not to the old «kaban» that was turned away, so the punchline named the wrong coat; now he says so and ends with the saying"
+    - from: "Nasreddin Hodja laughed and said, 'The hospitality is for this coat; it is the one eating the food, so let it eat.'"
+      to: "Nasreddin Hodja laughed and said, 'In my old coat I was kept at the door; in my fur I got the seat of honor. Eat, my fur coat, eat!'"
+      why: its translation
+
+  Getting around town:
+    - from: "It sounds like a tax, but you pay it for the ride."
+      to: "Taksim Square in Istanbul has nothing to do with a `taksi`: taksim means “distribution”, after the old water reservoir there."
+      quoted: [taksi, Taksim]
+      why: "«taksi» is the English taxi, no false friend, and it does not sound like tax; Taksim is the real trap"
+
+  How do you feel?:
+    - from: "Twelve words to describe how you feel. We start now."
+      to: "Twelve words for how you feel and what you do. We start now."
+      why: "laughing, crying and hugging are things we do, not feelings"
+    - from: "Çok mutlu bir gün."
+      to: "Bugün çok mutlu bir gün: babam eve dönüyor!"
+      why: "the beats were unconnected lines under the title The Long Wait; now a child waits for Dad's delayed plane"
+    - from: "It is a very happy day."
+      to: "Today is a very happy day: Dad is coming home!"
+      why: its translation
+    - from: "Ama şimdi üzgünüm."
+      to: "Ama uçağı rötar yaptı, şimdi üzgünüm."
+      why: "the sadness had no reason"
+    - from: "But now I am sad."
+      to: "But his plane is delayed, and now I'm sad."
+      why: its translation
+    - from: "Herkes gülmek istiyor."
+      to: "Kardeşim beni güldürmeye çalışıyor ama gülmek istemiyorum."
+      why: "«Herkes gülmek istiyor» and «Neden ağlamak zorundayım?» came from nowhere"
+    - from: "Everyone wants to laugh."
+      to: "My little brother tries to make me laugh, but I don't feel like laughing."
+      why: its translation
+    - from: "Neden ağlamak zorundayım?"
+      to: "Annem “Ağlamak yok, az kaldı” diyor."
+      why: "nobody makes him cry; now Mom comforts him"
+    - from: "Why must I cry?"
+      to: "Mom says, “No crying, it won't be long now.”"
+      why: its translation
+    - from: "Karanlıkta korkmuş bir çocuğum."
+      to: "Kardeşim fırtınadan korkmuş, elimi sıkı sıkı tutuyor."
+      why: "«korkmuş bir çocuğum» right after «Çok heyecanlıyım» contradicted it with no cause"
+    - from: "I am a frightened child in the dark."
+      to: "My little brother is scared of the storm and holds my hand tight."
+      why: its translation
+    - from: "Ona kızgın değilim."
+      to: "Babama kızgın değilim, rötar onun suçu değil."
+      why: "«Ona» was nobody"
+    - from: "I am not angry at him."
+      to: "I'm not angry at Dad; the delay isn't his fault."
+      why: its translation
+    - from: "Lütfen bana sarılmak ister misin?"
+      to: "İşte babam! Ona sarılmak için koşuyorum."
+      why: "«Lütfen» does not go with «ister misin?», and the hug now ends the wait"
+    - from: "Please, do you want to hug me?"
+      to: "There's Dad! I run to hug him."
+      why: its translation
+    - from: "Gururlu bir gülüşü var."
+      to: "Babam gururlu bir gülümsemeyle “Ne kadar büyümüşsünüz!” diyor."
+      why: "«Gururlu bir gülüşü var» was about nobody"
+    - from: "He has a proud smile."
+      to: "With a proud smile, Dad says, “Look how you've grown!”"
+      why: its translation
+
+vi-VN:
+  A dog at the wedding:
+    - from: Chú chó không sủa, nó chỉ nhìn ông rồi đẩy cửa bước vào.
+      to: Chú chó không sủa, nó chỉ nhìn ông rồi thong thả bước vào.
+      why: "«đẩy cửa» contradicts the picture, where the door is already open"
+    - from: The dog did not bark; it just looked at him and then pushed the door open to walk in.
+      to: The dog did not bark; it just looked at him and then calmly walked in.
+      why: its translation
+    - from: Chú chó đi thẳng đến quầy và đặt một tờ tiền cũ lên mặt bàn.
+      to: Chú chó đi thẳng đến quầy và đặt một tờ tiền cũ lên mặt quầy.
+      why: "it walks to the counter («quầy») and then puts the money on a table («mặt bàn»)"
+    - from: The dog walked straight to the counter and placed an old banknote on the table.
+      to: The dog walked straight to the counter and placed an old banknote on it.
+      why: its translation
+    - from: Ông gói một chiếc bánh kem ngon nhất để làm quà cho nó.
+      to: Ông cẩn thận cho chiếc bánh kem đẹp nhất vào hộp cho nó.
+      why: "the dog has just paid, so the cake is no gift («làm quà»); the picture shows it boxed"
+    - from: He wrapped up the best cream cake as a gift for it.
+      to: He carefully put the finest cream cake in a box for it.
+      why: its translation
+    - from: Nó chạy qua ba con phố rồi dừng lại ở một ngôi nhà lớn đang trang trí rực rỡ.
+      to: Nó chạy qua ba con phố rồi dừng lại ở một ngôi nhà lớn được trang trí rực rỡ.
+      why: "«đang trang trí» makes the house the one decorating; it is «được trang trí»"
+    - from: Thì ra, nó chỉ là một người giao hàng tận tụy cho ngày trọng đại của chủ mình.
+      to: Thì ra cô dâu chính là chủ của nó, và chú chó đã tự đi mua bánh cho ngày trọng đại của cô.
+      why: "«nó chỉ là một người giao hàng» calls the dog a person and undersells the ending; now the bride is its owner and it bought her cake itself"
+    - from: It turned out that it was just a dedicated delivery dog for its owner's big day.
+      to: It turned out the bride was its owner, and the dog had gone to buy the cake for her big day all by itself.
+      why: its translation
+
+  Why bees dance:
+    - from: Những cánh đồng nở rộ đầy màu sắc là nơi lý tưởng cho chúng.
+      to: Những cánh đồng hoa nở rộ đầy màu sắc là nơi lý tưởng cho chúng.
+      why: "a field does not bloom («cánh đồng nở rộ»); the flowers in it do"
+    - from: Blooming, colorful fields are the ideal place for them.
+      to: Fields of colorful flowers in full bloom are the ideal place for them.
+      why: its translation
+    - from: Thông tin ngọt
+      to: Điệu nhảy chỉ đường
+      why: "«thông tin ngọt» is a calque of \"sweet information\"; the part is about the dance that shows the way"
+    - from: Sweet information
+      to: A dance that shows the way
+      why: the heading's translation
+    - from: Trở về tổ, nó không bay đi chỗ khác.
+      to: Trở về tổ, nó chưa vội nghỉ ngơi.
+      why: "«nó không bay đi chỗ khác» says nothing a reader can follow"
+    - from: Returning to the hive, it does not fly elsewhere.
+      to: Back at the hive, it does not rest yet.
+      why: its translation
+    - from: Nó nhảy một điệu nhảy đặc biệt để chỉ đường cho các bạn.
+      to: Nó nhảy một điệu nhảy đặc biệt để chỉ đường cho những con ong khác.
+      why: "bare «các bạn» reads as \"you all\", addressing the listener"
+    - from: It performs a special dance to show the way for its friends.
+      to: It performs a special dance to show the other bees the way.
+      why: its translation
+    - from: Mỗi bước nhảy của ong mang theo thông tin chính xác về vị trí.
+      to: Mỗi bước nhảy của ong cho biết chính xác hướng bay và khoảng cách đến chỗ có mật.
+      why: "«thông tin về vị trí» leaves out the location of what"
+    - from: Each step of the bee's dance carries precise information about the location.
+      to: Each step of the bee's dance tells exactly which way to fly and how far it is to the nectar.
+      why: its translation
+    - from: Sự phối hợp này giúp chúng sinh tồn một cách kỳ diệu.
+      to: Thế là cả đàn cùng bay về phía cánh đồng hoa.
+      why: "«sinh tồn một cách kỳ diệu» is a calque; the picture shows the colony flying off together"
+    - from: This coordination helps them survive in a magical way.
+      to: And so the whole colony flies off together toward the field of flowers.
+      why: its translation
+
+  Phở at a street stall:
+    - from: Bà chủ quán đặt bát súp nóng hổi xuống bàn rồi vội vàng đi lấy thêm rau thơm.
+      to: Bà chủ quán đặt bát phở nóng hổi xuống bàn. Khách nước ngoài hay gọi phở là súp, nhưng với người Hà Nội, phở chỉ là phở.
+      why: "no one in Hanoi calls phở «bát súp»; «súp» now comes in as what foreigners call it"
+    - from: The shop owner sets the piping hot bowl of soup down on the table and then hurries off to get more herbs.
+      to: The owner set the piping hot bowl of pho down on the table. Foreigners often call pho a soup, but to people in Hanoi, pho is simply pho.
+      why: its translation, in the past like the rest of the story
+    - from: On the table, there is already a small plate containing fresh chili and slices of vibrant green lime.
+      to: On the table, there was already a small plate of fresh chili and slices of bright green lime.
+      why: its translation, in the past like the rest of the story
+    - from: Sự nhầm lẫn nhỏ
+      to: Một cử chỉ nhỏ
+      why: "the heading promises a mix-up («nhầm lẫn») that never happens; the part is a kind gesture"
+    - from: A small mix-up
+      to: A small gesture
+      why: the heading's translation
+    - from: Tôi định gắp thêm vài lát hành tây nhưng bát gia vị lại để quá xa tầm tay.
+      to: Tôi định gắp thêm vài lát hành tây nhưng đĩa hành tây lại để quá xa tầm tay.
+      why: "«bát gia vị» is a bowl, but the man pushes a plate («đĩa hành tây») over, as in the picture"
+    - from: I intended to pick up a few more onion slices, but the condiment bowl was placed too far out of reach.
+      to: I wanted to take a few more onion slices, but the plate of onions was out of my reach.
+      why: its translation
+    - from: Ông ấy cười rồi đẩy đĩa hành tây về phía tôi một cách lịch sự.
+      to: Ông ấy mỉm cười rồi lịch sự đẩy đĩa hành tây về phía tôi.
+      why: "«một cách lịch sự» tacked on at the end is translationese"
+    - from: The simple breakfast was just that, but the sour taste of the lime blending with the sweetness of the broth was truly unforgettable.
+      to: It was just a simple breakfast, but the sour lime blending with the sweet broth was truly unforgettable.
+      why: its translation; "The simple breakfast was just that" is not English
+
+  Getting around town:
+    - from: It sounds like a bus, but don't get 'xe buýt' mixed up with the English word. It's just a loan word.
+      to: Not a false friend at all. 'Xe buýt' comes from the French 'bus' and means exactly a bus; 'xe' just marks it as a vehicle.
+      why: the remark warned about a false friend that is none and contradicted itself
+    - from: Gọi cho tôi một chiếc taxi.
+      to: Gọi giúp tôi một chiếc taxi nhé.
+      why: "«gọi cho tôi» first reads as \"phone me\"; asking someone to call a taxi is «gọi giúp tôi»"
+    - from: Call me a taxi.
+      to: Please call a taxi for me.
+      why: its translation
+
+  How do you feel?:
+    - from: Tôi sợ nhưng lại hào hứng.
+      to: Sấm làm tôi sợ, nhưng nghe bạn sắp đến chơi, tôi lại hào hứng.
+      why: "«sợ nhưng lại hào hứng» with no cause is baffling; now thunder scares and a friend's visit excites"
+    - from: I am afraid but also excited.
+      to: The thunder scares me, but hearing my friend is coming over, I get excited again.
+      why: its translation
+    - from: Tôi tự hào và ôm bạn.
+      to: Bạn đến, tôi ôm bạn thật chặt, tự hào vì đã vượt qua ngày mưa.
+      why: "«tự hào» about nothing, and «ôm bạn» reads as \"hug you\"; the ending now closes the rainy day"
+    - from: I am proud and hug you.
+      to: My friend arrives; I hug them tight, proud to have got through the rainy day.
+      why: its translation
+
+zh-CN:
+  A dog at the wedding:
+    - from: 今天是一个盛大的婚礼，大家都在忙碌。
+      to: 今天有一场盛大的婚礼，大家都在忙碌。
+      why: «今天是一个婚礼» says today *is* a wedding; a wedding is «有一场»
+    - from: Today is a grand wedding, and everyone is busy.
+      to: Today there is a grand wedding, and everyone is busy.
+      why: its translation
+    - from: 一只金毛狗穿着小领带走进了大厅，大家都觉得很正常。
+      to: 一只金毛狗系着小领带走进了大厅，大家都觉得很正常。
+      why: a tie is «系», not «穿»
+    - from: 新的真相
+      to: 真相大白
+      why: «新的真相» (“the new truth”) is not said
+    - from: The New Truth
+      to: The Truth Comes Out
+      why: the heading's translation
+    - from: 原来，那只狗是新郎的朋友，它刚才跑去外面接真正的客人。新郎笑着说，它只是在确认蛋糕有没有被送错。
+      to: 原来，那只狗是新郎养的。它看到蛋糕上的小新郎，才发现真正的新郎还没到，就跑出去把他接了回来。新郎笑着说：“连我的狗都知道，自己的婚礼不能迟到。”
+      why: «新郎的朋友» reads as a person, and fetching guests and checking the cake were two baffling explanations; now the cake's little groom shows it the real one is missing
+    - from: Turns out, that dog is a friend of the groom; it had just run outside to welcome the real guests. The groom smiled and said it was only checking whether the cake had been delivered to the wrong place.
+      to: 'It turned out the dog was the groom''s own. Seeing the little groom on the cake, it realized the real groom had not arrived yet, so it ran out and brought him back. The groom laughed: “Even my dog knows you can''t be late for your own wedding.”'
+      why: its translation
+
+  Why bees dance:
+    - from: 它发现了一大片开满鲜花的草地，那里有非常甜的蜂蜜原料。
+      to: 它发现了一大片开满鲜花的草地，那里的花蜜非常甜。
+      why: «蜂蜜原料» (“honey raw material”) is not said; it is nectar, «花蜜»
+    - from: It discovered a large meadow full of blooming flowers, where there was very sweet honey material.
+      to: It discovered a large meadow full of blooming flowers, where the nectar was very sweet.
+      why: its translation
+    - from: 精确的跳舞
+      to: 精确的舞蹈
+      why: «跳舞» is a verb and does not take «精确的»; the noun is «舞蹈»
+    - from: Precise dancing
+      to: A precise dance
+      why: the heading's translation
+
+  Chang'e flies to the moon:
+    - from: 为了保护药，嫦娥喝下了它，身体立刻变得轻盈。
+      to: 为了不让药落到坏人手里，嫦娥自己把药喝了下去，身体立刻变得轻盈。
+      why: '«为了保护药，喝下了它» is unidiomatic: she drinks it so the villain cannot have it'
+    - from: To protect it, Chang'e drank it, and her body immediately became light.
+      to: So that the elixir would not fall into the villain's hands, Chang'e drank it herself, and her body immediately became light.
+      why: its translation
+
+  Getting around town:
+    - from: The car won't start.
+      to: The car won't move.
+      why: «开不动了» is “cannot be driven any further”, not “won't start”; the translation
+    - from: 生活太慢了。
+      to: 他开车开得太慢了。
+      why: «生活太慢了» is not said (the pace of life is «节奏»); a slow driver fits the loop
+    - from: Life is too slow.
+      to: He drives too slowly.
+      why: its translation
+    - from: Imagine a sloth eating 'man'—it's very slow.
+      to: '`慢` sounds like “man”: picture an old man shuffling along very slowly.'
+      why: a sloth eating “man” made no picture of the sound
+
+  How do you feel?:
+    - from: 他很高兴。
+      to: 放学了，小雨很高兴。
+      why: the lines were unrelated people, and the end contradicted itself (hugged, then crying for loneliness); the beats now tell one afternoon
+    - from: He is happy.
+      to: School is out, and Xiaoyu is happy.
+      why: its translation
+    - from: 她很难过。
+      to: 可是同学弄脏了她的画，她心里很难过。
+      why: sad for no reason
+    - from: She is sad.
+      to: But a classmate got her drawing dirty, and she feels very sad.
+      why: its translation
+    - from: 老师很生气。
+      to: 老师知道后很生气。
+      why: follows the drawing now
+    - from: The teacher is angry.
+      to: When the teacher finds out, she is angry.
+      why: its translation
+    - from: 学生很害怕。
+      to: 那个同学很害怕，赶紧道了歉。
+      why: follows the teacher's anger now
+    - from: The student is afraid.
+      to: That classmate is scared and quickly says sorry.
+      why: its translation
+    - from: 工作很累。
+      to: 回家的路很长，小雨很累。
+      why: work did not belong in a child's afternoon
+    - from: Work is tiring.
+      to: The way home is long, and Xiaoyu is tired.
+      why: its translation
+    - from: 书很无聊。
+      to: 家里没人陪她玩，她觉得很无聊。
+      why: follows the story now
+    - from: The book is boring.
+      to: No one at home plays with her, and she feels bored.
+      why: its translation
+    - from: 大家都兴奋。
+      to: 爸爸说周末去动物园，大家都很兴奋。
+      why: 'an adjective predicate needs «很»: «大家都很兴奋»'
+    - from: Everyone is excited.
+      to: Dad says they will go to the zoo at the weekend, and everyone is excited.
+      why: its translation
+    - from: 他很骄傲。
+      to: 小雨重新画了一幅画，爸爸为她感到骄傲。
+      why: «他很骄傲» alone reads as “he is arrogant”; pride is «为她感到骄傲»
+    - from: He is proud.
+      to: Xiaoyu draws a new picture, and Dad is proud of her.
+      why: its translation
+    - from: 她微笑。
+      to: 妈妈看着画，脸上露出了微笑。
+      why: a bare «她微笑。» is not a sentence a speaker says
+    - from: She smiles.
+      to: Mom looks at the drawing and smiles.
+      why: its translation
+    - from: 他抱她。
+      to: 爸爸紧紧地抱住了她。
+      why: a bare «他抱她。» is not a sentence a speaker says
+    - from: He hugs her.
+      to: Dad gives her a big hug.
+      why: its translation
+    - from: 她哭。
+      to: 小雨感动得哭了。
+      why: a bare «她哭。» is not a sentence; and crying from loneliness right after a hug contradicted it
+    - from: She cries.
+      to: Xiaoyu is so moved that she cries.
+      why: its translation
+    - from: 因为她很孤独。
+      to: 有家人在身边，她一点也不孤独。
+      why: the hug now ends the loneliness instead of being followed by it
+    - from: Because she is lonely.
+      to: With her family around her, she is not lonely at all.
+      why: its translation

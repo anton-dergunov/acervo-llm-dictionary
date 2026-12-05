@@ -366,6 +366,26 @@ def test_a_script_is_corrected_in_its_words_and_never_in_how_a_line_is_said():
     assert "Он взволнованный." not in list(make.strings_of(corrected))
 
 
+def test_a_correction_sets_what_a_guide_line_quotes_once():
+    remark = "Careful: парк is also a fleet, so a таксопарк is a taxi depot."
+    script = {"words": [{"remark": {"kind": "false_friend", "text": "It sounds like park.", "quoted": ["park"]}}]}
+    revisions = [make.Revision("It sounds like park.", remark, "a fleet", quoted=("парк", "таксопарк"))]
+    applied: set[int] = set()
+    corrected = make.revised_script(script, revisions, applied)
+    assert corrected["words"][0]["remark"] == {"kind": "false_friend", "text": remark, "quoted": ["парк", "таксопарк"]}
+    assert applied == {0}
+
+    # A run before this one corrected the words but not what they quote: only the list changes.
+    applied = set()
+    before = {"words": [{"remark": {"kind": "false_friend", "text": remark, "quoted": ["парк"]}}]}
+    assert make.revised_script(before, revisions, applied) == corrected
+    assert applied == {0}
+
+    again: set[int] = set()
+    assert make.revised_script(corrected, revisions, again) == corrected
+    assert [verdict for verdict, _ in make.outcomes(revisions, again, make.strings_of(corrected))] == ["already"]
+
+
 def test_revisions_name_a_made_idea_and_a_form_only_in_a_story(tmp_path):
     _, selections = make.load_showcase()
     path = tmp_path / "revisions.yaml"
@@ -376,6 +396,14 @@ def test_revisions_name_a_made_idea_and_a_form_only_in_a_story(tmp_path):
 
     path.write_text("ru:\n  How do you feel?:\n    - {from: a, to: b, form: [a, b]}\n", encoding="utf-8")
     with pytest.raises(make.ShowcaseError, match="only in a story"):
+        make.load_revisions(selections, path)
+    path.write_text("ru:\n  How do you feel?:\n    - {from: a, to: a b, quoted: [b]}\n", encoding="utf-8")
+    assert make.load_revisions(selections, path)["ru"][("loops", "How do you feel?")][0].quoted == ("b",)
+    path.write_text("ru:\n  How do you feel?:\n    - {from: a, to: b, quoted: [c]}\n", encoding="utf-8")
+    with pytest.raises(make.ShowcaseError, match="does not say 'c'"):
+        make.load_revisions(selections, path)
+    path.write_text("ru:\n  A dog at the wedding:\n    - {from: a, to: b, quoted: [b]}\n", encoding="utf-8")
+    with pytest.raises(make.ShowcaseError, match="only in a loop"):
         make.load_revisions(selections, path)
     path.write_text("ru:\n  No such idea:\n    - {from: a, to: b}\n", encoding="utf-8")
     with pytest.raises(make.ShowcaseError, match="no story or loop"):

@@ -275,11 +275,14 @@ def remakes(names: Iterable[str], selections: dict[str, Selection]) -> dict[str,
 class Revision:
     """One correction: `before` replaced by `after` wherever it is, and why, for the list to check
     by ear. `form` is a taught word's surface form in a story, (old, new), when the correction
-    changes it, so the reader still marks it."""
+    changes it, so the reader still marks it. `quoted` is, in a loop, the words of the language being
+    learnt that the guide line (intro, outro, remark) saying `after` quotes, so they are said in that
+    language's voice rather than read by the guide; it replaces the line's list."""
     before: str
     after: str
     why: str
     form: tuple[str, str] | None = None
+    quoted: tuple[str, ...] | None = None
 
 
 def load_revisions(selections: dict[str, Selection], path: Path = REVISIONS) -> dict[str, dict[tuple[str, str], list[Revision]]]:
@@ -299,6 +302,13 @@ def load_revisions(selections: dict[str, Selection], path: Path = REVISIONS) -> 
             for index, entry in enumerate(entries or []):
                 where = f"{path.name}: {identifier} “{idea}” #{index + 1}"
                 before, after = (str(entry.get(key) or "").strip() for key in ("from", "to"))
+                quoted = entry.get("quoted")
+                if quoted is not None:
+                    if kind != "loops" or not (isinstance(quoted, list) and all(quoted)):
+                        raise ShowcaseError(f"{where}: `quoted` is a list of words, and only in a loop")
+                    missing = [str(one) for one in quoted if str(one) not in after]
+                    if missing:
+                        raise ShowcaseError(f"{where}: `to` does not say {', '.join(map(repr, missing))} of `quoted`")
                 if not before or not after or before == after:
                     raise ShowcaseError(f"{where}: needs a `from` and a different `to`")
                 form = entry.get("form")
@@ -308,7 +318,8 @@ def load_revisions(selections: dict[str, Selection], path: Path = REVISIONS) -> 
                     if str(form[1]) not in after:
                         raise ShowcaseError(f"{where}: the new form {form[1]!r} is not in `to`")
                 listed.append(Revision(before, after, str(entry.get("why") or "").strip(),
-                                       (str(form[0]), str(form[1])) if form else None))
+                                       (str(form[0]), str(form[1])) if form else None,
+                                       tuple(map(str, quoted)) if quoted is not None else None))
             found.setdefault(identifier, {})[(kind, idea)] = listed
     return found
 
@@ -330,8 +341,17 @@ def revised_script(value: Any, revisions: list[Revision], applied: set[int]) -> 
     if isinstance(value, list):
         return [revised_script(one, revisions, applied) for one in value]
     if isinstance(value, dict):
-        return {key: one if key == "direction" else revised_script(one, revisions, applied)
-                for key, one in value.items()}
+        corrected = {key: one if key == "direction" else revised_script(one, revisions, applied)
+                     for key, one in value.items()}
+        if isinstance(value.get("text"), str) and "quoted" in value:
+            # A guide line: a correction that names what it quotes sets the list, so a word it
+            # brings in is said in the language being learnt rather than read by the guide.
+            for index, revision in enumerate(revisions):
+                if (revision.quoted is not None and revision.after in corrected["text"]
+                        and list(revision.quoted) != list(corrected["quoted"] or [])):
+                    corrected["quoted"] = list(revision.quoted)
+                    applied.add(index)
+        return corrected
     return value
 
 

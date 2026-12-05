@@ -265,13 +265,18 @@ checks (Whisper judges a directed passage, as in use).
   replaced (`PUT /stories/{id}/parts/{part}`) and the part read again in the story's own voice, with
   `form: [old, new]` where a taught word changes its form so the reader still marks it; a loop's script
   is corrected (`PUT /loops/{id}/script`) and the loop rendered again in its own style and seed, so only
-  the lines change. Loops render one at a time: the first Russian run rendered two at once, ran the
+  the lines change; `quoted` names the words of the language being learnt that a corrected intro, outro
+  or remark quotes, since only a loop's own words are found without it, and a word left out is read by
+  the guide's voice. Loops render one at a time: the first Russian run rendered two at once, ran the
   Gemini voices out of their per-minute quota, and 21 lines fell through to a plain voice. A `from` matches whole sentences, in any of a part's four fields or any line of a
   script but a `direction`. One already replaced reads as `already` and one found nowhere is reported;
   what is pending (a part to read, a loop to render) is remembered, so a stopped run finishes it. The
   vocabulary is then collected again, and the report (each correction and its `why`) is the owner's
-  list to check by ear. The bar is an error, not a preference, and a `to` keeps the word the item
-  teaches, in its dictionary form where the language says it naturally (Russian «Ребёнок счастливый»,
+  list to check by ear. The bar is an error, not a preference: wrong grammar, a calque, a wrong fact
+  or remark, a contradiction (with a neighbour or the picture), a translation that says something
+  else, a word forced in, a line left incomplete (Russian «Миша всем рассказывает» said nothing of
+  what), and a joke that does not land (a dog "who was the groom's best friend, simply a little late"
+  was heard as a drunk guest). A `to` keeps the word the item teaches, in its dictionary form where the language says it naturally (Russian «Ребёнок счастливый»,
   a long form as a predicate, became «Утром Миша — счастливый мальчик», not the short «счастлив» that
   hides the word).
 
