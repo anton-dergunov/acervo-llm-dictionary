@@ -212,6 +212,30 @@ def test_a_take_kept_with_a_fault_is_what_admin_log_failed_shows(logs, server, m
     assert any("pronounce-take outcome" in text and result in text for _, _, _, text in failed), failed
 
 
+def test_a_take_refused_for_the_voices_allowance_says_so_and_is_not_a_failure(logs, server, monkeypatch):
+    """The generator waits and asks again, so the refusal is a line for `admin log calls`; it is
+    only a failure once the generator gives up, and then it is the render's, with this sentence."""
+    from acervo.models.errors import ProviderUnavailable
+
+    server.add_provider(GOOGLE)
+
+    def refuse(row, model, words, **_):
+        raise ProviderUnavailable("rate_limited", "quota", provider_id=row.id, model=model)
+
+    monkeypatch.setattr("acervo.models.google_tts.speech", refuse)
+    server.push({"vocabularies": [vocabulary()]})
+    answer = server.post("/pronunciations/take",
+                         {"text": "asco", "language": "es", "direction": "repulsed", "take": 0})
+    assert answer.status_code == 503, answer.text
+
+    outcome = [line for line in lines(logs["call"]) if "pronounce-take outcome" in line]
+    assert any("result=refused" in line and "code=llm_rate_limited" in line for line in outcome), outcome
+    assert not any("result=undirected" in line for line in outcome), outcome
+    failed = activity.select(activity.entries(logs), failed=True)
+    assert not any("pronounce-take outcome" in text and "result=refused" in text
+                   for _, _, _, text in failed), failed
+
+
 def test_an_id_in_a_token_that_does_not_verify_is_not_taken_up(logs, server):
     token = forged(server, aud=["acervo:pronunciations/take"], rid="jobjobjobjob001",
                    _key=b"another key entirely, long enough to sign with")
@@ -549,3 +573,37 @@ def test_a_capture_with_two_vocabularies_to_choose_from_is_what_admin_log_shows(
     (line,) = refusals(logs)
     assert "code=vocabulary_ambiguous" in line and "vocabstarter001" in line
     assert "you keep 2 vocabularies in it (Spanish, Everyday). Choose which one it goes in." in line
+
+
+def test_a_render_that_gave_up_waiting_for_a_take_is_what_admin_log_failed_shows(logs, server, monkeypatch):
+    """The other half of the line above: once the generator stops asking, the render fails, and the
+    sentence it fails with names the voices that refused."""
+    from test_loop_jobs import LEXIBEAT_URL, Clock, GeneratorStub, a_loop, drive, recorded
+
+    from acervo.work.runner import Runner
+
+    stub = GeneratorStub()
+    monkeypatch.setattr(server.settings, "lexibeat_url", LEXIBEAT_URL)
+
+    class Client:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        def request(self, method, url, **kwargs):
+            return stub.request(method, url, **kwargs)
+
+        def get(self, url, **kwargs):
+            return stub.get(url, **kwargs)
+
+    monkeypatch.setattr("acervo.loops.client.httpx.Client", Client)
+    sentence = ("Acervo refused a take (503): The speech model is temporarily rate limited, so nothing "
+                "was created. Google Cloud is out of allowance for now.")
+    stub.completed = {**recorded("completed"), "status": "failed", "successful": False,
+                      "error": sentence, "result": None}
+    clock = Clock()
+    a_loop(server, 1)
+    drive(Runner(server.settings, clock=clock), clock)
+
+    lines(logs["job"])
+    failed = [text for _, _, _, text in activity.select(activity.entries(logs), failed=True)]
+    assert any("loops_failed" in text and "Acervo refused a take (503)" in text for text in failed), failed

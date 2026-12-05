@@ -33,9 +33,11 @@ DEVICE = "acervorunner"
 # about 3.6 s an utterance, so a twelve-word loop is roughly four and a half minutes. Five seconds
 # puts about fifty progress readings across one, which is what makes the strip move rather than sit.
 POLL_SECONDS = 5.0
-# How many looks before the job stops following: half an hour. The render carries on in the
-# generator either way; this only stops a job staying open for one that never reports an end. A
-# twelve-word loop at the measured rate is a tenth of this.
+# How many looks *without the render moving* before the job stops following: half an hour. The count
+# starts again whenever its progress moves, because a render whose takes wait for the voices'
+# allowance (`deploy/acervo/lexibeat/serve.py`, which gives up after 25 minutes on one take) may run
+# well past half an hour and still be getting somewhere. The render carries on in the generator
+# either way; this only stops a job staying open for one that never reports an end.
 MAX_POLLS = 360
 
 
@@ -59,13 +61,15 @@ def _render(context: JobContext, step: Step, loop_id: str) -> str | None:
                   family=family or "auto", words=len(request["items"]))
 
     if not operation.finished:
-        polls = int(detail.get("polls") or 0) + 1
+        progress = round(operation.fraction, 3)
+        moved = progress != detail.get("progress")
+        polls = 1 if moved else int(detail.get("polls") or 0) + 1
         if polls > MAX_POLLS:
             raise ApiError(504, "loops_timeout",
-                           "The loop has not finished after half an hour; stopped following it.")
+                           "The loop has not moved for half an hour; stopped following it.")
         step.record["state"] = "waiting"
         step.note(operationId=operation.id, status=operation.status, polls=polls,
-                  progress=round(operation.fraction, 3), doing=operation.message)
+                  progress=progress, doing=operation.message)
         raise Requeue(POLL_SECONDS)
 
     step.note(status=operation.status, successful=operation.successful)

@@ -201,7 +201,9 @@ orders, `audioPlain` and `audioExpressive`, both draw from the one `audio` kind
 direction reads the expressive order**: that order exists to carry a direction, and a voice that
 cannot take one recorded as though none had been asked for, silently. Its default is only the voices
 that take one; a saved order is kept as saved and the walk skips the others; and when no directed
-voice can answer, the plain order reads instead, with a log line saying so.
+voice can answer, the plain order reads instead, with a log line saying so — except for a loop's
+line, which waits for a directed voice that is only out of allowance, busy or unreachable
+([`../features/loops.md`](../features/loops.md) §2.4).
 
 **A companion service is given no key.** The clip service calls home to `POST /companion/text` for
 each translation and alignment, authenticated by the operator token the two already share, and

@@ -13,6 +13,15 @@ if it became worth running LiteLLM in here — it is this file that changes and 
 
 There is no startup dependency in either direction. Render requests arrive *from* the server, so the
 server is up whenever a call comes home.
+
+**A take refused for a reason that passes is asked for again** (`Patience`). When the owner's
+directed voices are out of allowance, busy or unreachable, the take route answers that refusal
+rather than reading the line in the plain voice — a loop's line is never in a second speaker
+because of a quota — and this file waits and asks again. It is the one place outside Acervo's job
+runner that does, and on purpose: the render is in this container, so waiting here holds no job and
+no runner thread, and a render failed and started again would re-mix the track and, for a new loop,
+write its lines anew. It is not a rate limiter or a cooldown store: it knows no provider, and waits
+only for the server's answer to change.
 """
 
 from __future__ import annotations
@@ -21,6 +30,7 @@ import io
 import logging
 import os
 import sys
+import threading
 import time
 
 import httpx
@@ -46,6 +56,18 @@ DIRECTED, PLAIN = "directed", "plain"
 TAKE_TIMEOUT = 180.0
 # A whole programme's lines in one model call, over a chain that may walk several pairs.
 WRITE_TIMEOUT = 300.0
+
+# The take route's three refusals that pass on their own (`services/models.PASSING` there): a
+# quota, a busy provider, a dropped connection. Every other refusal is a fact about the request — no
+# voice for the language, a rejected key — and fails the render with Acervo's sentence at once.
+PASSING = frozenset({"llm_rate_limited", "llm_unavailable", "llm_unreachable"})
+# Half a minute usually clears a per-minute allowance (`acervo.models.cooldown`); doubling reaches a
+# longer outage without telling the two apart, and a take that went through starts it again from the
+# first, since that is an allowance refilling. Past PATIENCE of waiting for one take — the runner's
+# own patience for a step — the voices are not having a bad minute, and the render fails saying so.
+FIRST_WAIT = 30.0
+LONGEST_WAIT = 300.0
+PATIENCE = 25 * 60.0
 
 
 def _capabilities(delivery: str) -> BackendCapabilities:
@@ -82,6 +104,47 @@ def _capabilities(delivery: str) -> BackendCapabilities:
                                mixes_languages=True, in_flight=2)
 
 
+class Patience:
+    """One wait shared by every take of a render in flight.
+
+    Shared, because LexiBeat keeps two directed takes in flight: a refusal on one holds the other
+    too, rather than letting it be refused a moment later and the two arrive together again. That
+    is all the pacing a render gets, and all it needs — the allowance is the provider's to know, and
+    the refusal is how it says so.
+    """
+
+    def __init__(self, *, clock=time.monotonic, sleep=time.sleep) -> None:
+        self._clock = clock
+        self._sleep = sleep
+        self._lock = threading.Lock()
+        self._resume_at = 0.0
+        self._wait = FIRST_WAIT
+
+    def hold(self) -> float:
+        """Wait until the render may ask again. Answers how long this call waited."""
+        waited = 0.0
+        while True:
+            with self._lock:
+                delay = self._resume_at - self._clock()
+            if delay <= 0:
+                return waited
+            self._sleep(delay)
+            waited += delay
+
+    def refused(self) -> None:
+        """A passing refusal: every take waits, longer each time it keeps happening."""
+        with self._lock:
+            now = self._clock()
+            if self._resume_at > now:
+                return  # another take was refused in the same breath; one wait covers both
+            self._resume_at = now + self._wait
+            self._wait = min(self._wait * 2, LONGEST_WAIT)
+
+    def answered(self) -> None:
+        with self._lock:
+            self._wait = FIRST_WAIT
+
+
 class AcervoVoice:
     """LexiBeat's `Backend`, satisfied structurally, over one authenticated route."""
 
@@ -96,6 +159,7 @@ class AcervoVoice:
         self._url = base_url.rstrip("/") + "/pronunciations/take"
         self._token = token
         self._http = httpx.Client(timeout=TAKE_TIMEOUT)
+        self.patience = Patience()
 
     def synth(self, request: SpeechRequest) -> SynthesisResult:
         started = time.perf_counter()
@@ -112,9 +176,18 @@ class AcervoVoice:
             # Who says it. Acervo answers a guide line in the owner's guide voice, where one is set.
             "role": request.role,
         }
-        answer = self._http.post(
-            self._url, json=body, headers={"Authorization": f"Bearer {self._token}"}
-        )
+        waited = 0.0
+        while True:
+            waited += self.patience.hold()
+            answer = self._http.post(
+                self._url, json=body, headers={"Authorization": f"Bearer {self._token}"}
+            )
+            if answer.status_code == 200:
+                self.patience.answered()
+                break
+            if _code(answer) not in PASSING or waited >= PATIENCE:
+                break
+            self.patience.refused()
         if answer.status_code != 200:
             # Acervo's own message, which already names what the owner can do about it — a chain with
             # no voice for this language, an exhausted allowance, a rotated key. Re-wording it here
@@ -166,6 +239,16 @@ class AcervoWriter:
         body = answer.json()
         data = body.get("data") if isinstance(body, dict) else None
         return str((data or {}).get("text") or "")
+
+
+def _code(answer: httpx.Response) -> str:
+    """The code of Acervo's error shape, or empty for anything else."""
+    try:
+        body = answer.json()
+    except ValueError:
+        return ""
+    error = body.get("error") if isinstance(body, dict) else None
+    return str(error.get("code") or "") if isinstance(error, dict) else ""
 
 
 def _message(answer: httpx.Response) -> str:

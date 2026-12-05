@@ -108,6 +108,13 @@ REFUSALS: dict[str, tuple[int, str, str]] = {
     ),
 }
 
+# The three codes for a condition that passes on its own — a quota, a busy provider, a dropped
+# connection — and so the three worth asking again about. `work/retry.py` decides the runner's
+# retries on the same three (with the loop generator's two); this is the copy `services/` may read,
+# since it may not know jobs exist (`test_layering.py`). A story steps over a pinned voice for them,
+# and a loop's take is refused with them rather than read plainly, for its caller to ask again.
+PASSING = frozenset({"llm_rate_limited", "llm_unavailable", "llm_unreachable"})
+
 
 def chain_for(
     settings: Settings, owner: str | None, kind: str = "text"

@@ -47,6 +47,8 @@ class GeneratorStub:
         self.polls = 0
         # How many looks before it reports finished, so a test can exercise the requeue.
         self.finish_after = 0
+        # Whether a running render's progress moves between looks, or sits where it is.
+        self.moving = False
         self.completed = recorded("completed")
         self.tracks = 0
 
@@ -60,8 +62,9 @@ class GeneratorStub:
         self.polls += 1
         if self.polls > self.finish_after:
             return httpx.Response(200, json=self._for_words_asked())
+        fraction = self.polls / 1000 if self.moving else 0.3
         return httpx.Response(200, json={**recorded("queued"), "status": "running",
-                                         "progress": {"fraction": 0.3, "message": "Synthesizing"}})
+                                         "progress": {"fraction": fraction, "message": "Synthesizing"}})
 
     def _for_words_asked(self) -> dict:
         """The recorded render, cut to as many words as the loop asked for, as the real one is."""
@@ -220,6 +223,28 @@ def test_an_unfinished_render_waits_and_yields_the_lane_rather_than_holding_it(s
 
     drive(runner, clock)
     assert stored(server, "loops")[0]["audioRef"] is not None
+
+
+def test_a_render_still_moving_is_followed_past_the_limit(server, generator, runner, clock, monkeypatch):
+    """A render whose takes wait for the voices' allowance runs long and is still getting somewhere,
+    so the limit counts looks at a render that has not moved, not looks in all."""
+    monkeypatch.setattr("acervo.work.loop.MAX_POLLS", 3)
+    generator.finish_after = 8
+    generator.moving = True
+    a_loop(server, 1)
+    drive(runner, clock, rounds=12)
+    assert stored(server, "loops")[0]["audioRef"] is not None
+
+
+def test_a_render_that_stopped_moving_is_let_go(server, generator, runner, clock, monkeypatch):
+    monkeypatch.setattr("acervo.work.loop.MAX_POLLS", 3)
+    generator.finish_after = 50
+    a_loop(server, 1)
+    drive(runner, clock, rounds=12)
+    done = [job for job in jobs.recent(server.owner, 50) if job["kind"] == "loop"][0]
+    assert done["state"] == "failed"
+    assert done["steps"][0]["error"] == "loops_timeout"
+    assert stored(server, "loops")[0]["audioRef"] is None
 
 
 def test_a_render_the_generator_failed_leaves_the_loop_asked_for_and_unmade(server, generator, runner, clock):

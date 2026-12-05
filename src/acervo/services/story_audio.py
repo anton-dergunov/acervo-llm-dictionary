@@ -65,7 +65,7 @@ from acervo.pronunciation import encode, speak as speaking, takes as take_store
 from acervo.repository import graph, pronunciation_settings
 from acervo.services import media as media_files
 from acervo.services import pronunciations, stories
-from acervo.services.models import refusal
+from acervo.services.models import PASSING, refusal
 from acervo.settings import Settings
 from acervo.stories import narrate
 from acervo.services.providers import load as load_providers
@@ -78,12 +78,6 @@ SPEAK_TEMPLATE = "acervo_pronounce_story"
 # The two reasons a *model's answer* is refused for being what it is rather than for the weather. A
 # segmentation that fails only this way is not worth waiting for — the part is read whole instead.
 UNUSABLE = frozenset({"unusable", "empty"})
-
-# What is worth stepping over a pinned voice for: a condition that passes on its own. Written out
-# here rather than imported from `work/retry.py`, because `services/` may not know jobs exist
-# (`test_layering.py`) — the same three codes, decided for the same reason, in the layer that may
-# say them.
-PASSING = frozenset({"llm_rate_limited", "llm_unavailable", "llm_unreachable"})
 
 Pin = tuple[str, str, "str | None"]
 

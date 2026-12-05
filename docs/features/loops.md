@@ -114,6 +114,18 @@ the route in §2.4. One rate limiter, one cooldown, one call log, one place the 
 sees only a Protocol, so if the balance ever changes, moving to in-process LiteLLM edits `serve.py`
 and nothing else.
 
+**A take refused for a reason that passes is asked for again, here.** When the directed voices are
+out of allowance, busy or unreachable, the take route answers that refusal (§2.4) and `serve.py`
+waits and asks again: 30 seconds, doubling to five minutes, back to 30 once a take goes through,
+and after 25 minutes of waiting for one take the render fails with the route's sentence, which names
+the voices that refused. **The wait is shared by both takes in flight**, so a refusal on one holds
+the other rather than letting it be refused a moment later — that is all the pacing a render gets,
+and the allowance is the provider's to know. It is the one retry outside the job runner, and it is
+here on purpose: the render runs in this container, so waiting holds no job and no runner thread,
+while a render failed and started again would re-mix the track and, for a new loop, write its lines
+anew. LexiBeat does not hand the backend its cancel signal, so a render cancelled mid-wait may ask
+for one more take before it stops.
+
 **The protocol** `serve.py` satisfies:
 
 ```python
@@ -189,6 +201,13 @@ server, so the server is up whenever a call comes home.
 - **Not uncached.** §2.5.
 - **Not taken on trust.** A new take that was sent a direction is listened to before it is kept, and
   recorded once more when it spoke part of that direction (below).
+- **Not read plainly for want of a minute.** When every directed voice refuses for a reason that
+  passes — `llm_rate_limited`, `llm_unavailable`, `llm_unreachable` — the route answers that refusal
+  instead of handing the line to the plain voice, and the generator asks again (§2.3). In the
+  starters' first run a third of every loop's lines were in a second speaker because two Gemini voices
+  were out of their per-minute allowance; **a loop line is never in the plain voice because of the
+  quota**. The `pronounce-take outcome` line says `result=refused code=llm_rate_limited`, and is not a
+  failure: the render's is, if the generator gives up.
 
 **A take may be recorded twice.** Now and then a directed voice says some of its direction instead
 of, or after, its text: «Seek relief from irritation in the throat» for «cough», «to provide **more**»
@@ -259,8 +278,9 @@ direction.
 
 **The order of the look-up is the order of the reading.** For the directed order: the takes the
 directed voices recorded, then the directed voices themselves, and only when none of them can read —
-none in the order, or every one out of reach — the takes the clear order recorded, then the clear
-order. A take recorded without its direction is a stand-in for a day the directed voice was away, and
+none in the order, or none giving a usable answer — the takes the clear order recorded, then the
+clear order. A directed voice that is only out of allowance, busy or unreachable is waited for
+(§2.4), never stood in for. A take recorded without its direction is a stand-in for a day the directed voice was away, and
 looking for it before asking that voice would make it permanent: every later loop using the same
 words would get the flat reading, with the directed voice back and never asked.
 
@@ -458,8 +478,11 @@ re-enters with everything it needs. `loops_busy` and `loops_unreachable` are tra
 the model codes; `loops_failed` is not, a finished-and-refused render being a fact about that
 request.
 
-A rate limit surfaces as one of the three transient codes and rests as usual; the take cache is why
-the restart is cheap.
+A rate limit on a take does not fail the render: the generator waits and asks again (§2.3), so a
+render can run long while still moving. The job therefore stops following a render only after half an
+hour **without its progress moving**, not half an hour in all (`loops_timeout`). A render that does
+fail — the generator gave up on a take, a restart, a deploy — is begun again by Try again, and the
+take cache is why that is cheap.
 
 **The service's routes**, all written out because the allow-list rule of
 [`spoken-clips.md`](spoken-clips.md) §2.9 applies to them as it does to the corpus:

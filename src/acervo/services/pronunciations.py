@@ -37,7 +37,7 @@ from acervo.pronunciation import takes as take_store
 from acervo.repository import graph, pronunciation_settings
 from acervo.repository.pronunciation_settings import ORDERS, SWITCHES, USES
 from acervo.services import media as media_files
-from acervo.services.models import chain_for, refusal, speech_chain
+from acervo.services.models import PASSING, chain_for, refusal, speech_chain
 from acervo.services.prompts import prompt_text
 from acervo.settings import Settings
 from acervo.services.providers import load as load_providers
@@ -504,6 +504,9 @@ def take(settings: Settings, owner: str, body: dict[str, Any]) -> tuple[bytes, s
     useful answer, not a failure**. LexiBeat falls back to its own pitch and speed variation, so a
     deployment with no instruction-following voice still gets loops, with three distinguishable takes
     and no emotion. That requirement is met by this contract rather than by a branch on either side.
+    **A directed voice that is only out of allowance, busy or unreachable is not a dropped
+    direction**: the route answers that refusal (`llm_rate_limited` and its two siblings), and the
+    caller waits and asks again (`deploy/acervo/lexibeat/serve.py`), so the line keeps its voice.
 
     A stored pronunciation is deliberately not read through. A plain headword take has the same text,
     language, model and voice as the clip the article already holds — but that clip is Opus at about
@@ -773,7 +776,11 @@ def _speak(settings: Settings, owner: str, text: str, language: str, order: str,
 
     `directed_only` stops at that hand-over and raises `Undirected` in its place, for a caller with
     something of its own to try before the plain order reads — a loop's take, which looks for the
-    line already recorded plainly. It changes nothing when `order` is the plain one.
+    line already recorded plainly. It changes nothing when `order` is the plain one. **And it never
+    hands over for a refusal that passes on its own** (`PASSING`: a quota, a busy provider, a dropped
+    connection): that refusal is raised as it is, for the caller to ask again once it has passed. A
+    loop's line is never in a second speaker because the directed voices were out of allowance for a
+    minute — a third of the starters' loop lines were, the one time they were let.
     """
     preferences = preferences or pronunciation_settings.settings(owner)
     chain_name = CHAINS[order]
@@ -801,6 +808,13 @@ def _speak(settings: Settings, owner: str, text: str, language: str, order: str,
         except ChainExhausted as exhausted:
             if reading == "plain":
                 raise
+            if directed_only:
+                passing = refusal(exhausted, chain_name)
+                if passing.code in PASSING:
+                    # Not failed: the caller asks again, and gives up where the owner will see it.
+                    journal.outcome(caller, False, lang=language, result="refused",
+                                    reason=",".join(exhausted.reasons), code=passing.code)
+                    raise passing from None
             journal.outcome(caller, True, lang=language, result="undirected",
                             reason=",".join(exhausted.reasons))
             if directed_only:

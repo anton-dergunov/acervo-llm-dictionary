@@ -173,19 +173,42 @@ def test_a_take_recorded_plainly_is_not_served_once_a_directed_voice_answers_aga
     assert len(server.speech.calls) == calls + 1
 
 
-def test_directed_voices_out_of_reach_serve_the_plain_take_already_recorded(server):
+@pytest.mark.parametrize(("reason", "code"), [
+    ("rate_limited", "llm_rate_limited"),
+    ("unavailable", "llm_unavailable"),
+    ("unreachable", "llm_unreachable"),
+])
+def test_directed_voices_that_only_have_to_wait_are_waited_for_and_never_read_plainly(server, reason, code):
+    """A third of the starters' loop lines were in a second speaker because both directed voices
+    were out of allowance for a minute. A refusal that passes on its own is answered, for the
+    generator to ask again — even with the line's plain take already on disk."""
+    from acervo.models.errors import ProviderUnavailable
+
+    server.put("/pronunciations/settings", {"delivery": {"loops": "plain"}})
+    assert ask(server).status_code == 200
+    server.put("/pronunciations/settings", {"delivery": {"loops": "expressive"}})
+    server.speech.failure = ProviderUnavailable(reason, "quota", provider_id="google-cloud", model="any")
+    calls = len(server.speech.calls)
+
+    answer = ask(server)
+    assert answer.status_code in (502, 503), answer.text
+    assert answer.json()["error"]["code"] == code
+    assert {call["model"] for call in server.speech.calls[calls:]} == {
+        "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-tts"}, "only the directed voices were asked"
+
+
+def test_directed_voices_that_answer_nothing_usable_drop_the_direction_and_serve_the_plain_take(server):
+    """Waiting changes nothing for an answer of the wrong shape, so that is still a dropped
+    direction: the plain take already recorded is served."""
     from acervo.models.errors import ProviderUnavailable
 
     server.put("/pronunciations/settings", {"delivery": {"loops": "plain"}})
     plain = ask(server)
     server.put("/pronunciations/settings", {"delivery": {"loops": "expressive"}})
-    server.speech.failure = ProviderUnavailable("rate_limited", "quota", provider_id="google-cloud", model="any")
-    calls = len(server.speech.calls)
+    server.speech.failure = ProviderUnavailable("unusable", "no audio", provider_id="google-cloud", model="any")
     answer = ask(server)
     assert answer.status_code == 200 and answer.content == plain.content
     assert answer.headers["x-acervo-direction"] == "dropped"
-    assert {call["model"] for call in server.speech.calls[calls:]} == {
-        "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-tts"}, "only the directed voices were asked"
 
 
 def test_an_answer_that_arrived_compressed_is_passed_through_untouched(server):

@@ -106,6 +106,14 @@ the row says "Gemini is overloaded; Cloudflare is out of allowance", never only 
 Exhaustion is recorded where the owner will look — a picture's `failureReason`, a step's error — and
 the word stays usable.
 
+**One retry lives outside the runner: a loop's take.** A render runs in the loop generator's
+container and calls home for each line, and when the directed voices refuse a line for a reason that
+passes, the take route answers that refusal and the generator's adapter (`deploy/acervo/lexibeat/serve.py`)
+waits and asks again, its wait shared by the takes in flight ([`../features/loops.md`](../features/loops.md) §2.3).
+The route still makes one attempt, and nothing in the runner waits: the job only polls. Failing the
+render instead, for the runner to rest and start it again, would re-mix the track for every refusal
+— about forty a starter loop at the quota first met — and write a new loop's lines anew each time.
+
 **The runner** (`src/acervo/work/`) is a thread started from the application's lifespan, running one
 job at a time because the allowances are the owner's own; a job that must wait gives up its turn.
 Cancellation is checked between model calls. **Nothing resumes**: a job still running when the
