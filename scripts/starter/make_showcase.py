@@ -455,7 +455,10 @@ SERVER_ENTRY = (
     # A run makes loops and stories, not the nightly's or the samples' housekeeping: the music
     # samples would otherwise render every style's sample between the loops.
     "app.state.runner.ticks.clear()\n"
-    "uvicorn.run(app, host='127.0.0.1', port=PORT, log_level='warning')\n"
+    # The collector reads the whole graph, takes seconds to load it, then asks again on the same
+    # connection; uvicorn's 5 s keep-alive had closed it by then and Node's fetch failed with
+    # ECONNRESET ("could not be reached"). A browser retries such a request; Node does not.
+    "uvicorn.run(app, host='127.0.0.1', port=PORT, log_level='warning', timeout_keep_alive=600)\n"
 )
 
 
@@ -807,15 +810,17 @@ class Run:
             return f"queued again ({state}): {lacking}"
         return f"FAILED ({state}): {lacking}. {job.get('message') or job.get('error') or ''}".rstrip()
 
-    def wait(self, identifier: str, selection: Selection, narrated: bool, retry: bool) -> bool:
-        """Until every item is whole or has failed for good. True when all are whole."""
-        shown: dict[str, str | None] = {}
+    def wait(self, identifier: str, selection: Selection, narrated: bool, retry: bool,
+             shown: dict[str, str | None] | None = None) -> bool:
+        """Until every item is whole or has failed for good. True when all are whole. `shown` is what
+        was already printed, so the loops' wait does not say the stories again."""
+        shown = {} if shown is None else shown
         while True:
             verdicts = self.judge(identifier, selection, narrated, retry)
             for key, verdict in verdicts.items():
                 if shown.get(key, "") != verdict:
                     print(f"{identifier}: {key} — {verdict or 'made'}", flush=True)
-            shown = verdicts
+            shown.update(verdicts)
             if all(v is None or v.startswith("FAILED") for v in verdicts.values()):
                 return all(v is None for v in verdicts.values())
             time.sleep(POLL_SECONDS)
@@ -875,7 +880,18 @@ class Run:
         print(f"calls: {sum(r.answered for r in rows)} answered, {sum(r.failed for r in rows)} failed, "
               f"all {PROVIDER} or {TEXT_PROVIDER}", flush=True)
 
+    def collected(self, identifier: str) -> bool:
+        """Whether this vocabulary's folder already holds exactly what is made: collecting is a full
+        pull and every file again, so an unchanged vocabulary is not collected twice."""
+        marks = self.scratch.root / "collected.json"
+        held = json.loads(marks.read_text(encoding="utf-8")) if marks.exists() else {}
+        return (held.get(identifier) == collectable(self.scratch.made[identifier])
+                and (COLLECTED / identifier / "showcase.json").exists())
+
     def collect(self, identifier: str) -> None:
+        if self.collected(identifier):
+            print(f"{identifier}: collected already, unchanged", flush=True)
+            return
         made = {identifier: self.scratch.made[identifier]}
         path = self.scratch.root / f"collect-{identifier}.json"
         path.write_text(json.dumps(made, ensure_ascii=False), encoding="utf-8")
@@ -883,6 +899,18 @@ class Run:
             ["npx", "tsx", "scripts/starter-showcase-collect.ts", "--server", self.stack.url,
              "--email", self.scratch.state["email"], "--made", str(path), "--out", str(COLLECTED / identifier)],
             cwd=WEB, input=self.scratch.state["password"] + "\n", text=True, check=True)
+        # Only after the collector has moved a whole folder into place.
+        marks = self.scratch.root / "collected.json"
+        held = json.loads(marks.read_text(encoding="utf-8")) if marks.exists() else {}
+        held[identifier] = collectable(self.scratch.made[identifier])
+        marks.write_text(json.dumps(held, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def collectable(entry: dict[str, Any]) -> dict[str, Any]:
+    """What a collection is of: the vocabulary and the ids of its stories and loops."""
+    return {"vocabularyId": entry.get("vocabularyId"),
+            "stories": {idea: held["id"] for idea, held in entry.get("stories", {}).items()},
+            "loops": {idea: held["id"] for idea, held in entry.get("loops", {}).items()}}
 
 
 def settle(identifier: str, ok: bool) -> None:
@@ -973,12 +1001,12 @@ def main(argv: list[str] | None = None) -> int:
                 run.remake(identifier, remaking[identifier], arguments.remake_again)
             # The stories first, whole, and only then the loops: asked together, the loops' takes and
             # the first story's narration ran the Gemini voices out of their quota at once.
-            ok = True
+            ok, shown = True, {}
             for stage in ((True, False), (False, True)):
                 if not wanted[0 if stage[0] else 1]:
                     continue
                 run.make(identifier, selection, vocabulary_id, schema, stage)
-                ok = run.wait(identifier, selection, narrated, arguments.retry) and ok
+                ok = run.wait(identifier, selection, narrated, arguments.retry, shown) and ok
             run.voices(identifier, selection)
             run.audit()
             settle(identifier, ok)

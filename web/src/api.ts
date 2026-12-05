@@ -371,7 +371,7 @@ export type PushResponse = SyncEnvelope & { records: Partial<VocabularyGraph> };
 export type ArticleSaveResponse = PushResponse & { lexemeId: string; jobId: string | null };
 export type ResetResponse = SyncEnvelope & { deleted: number };
 
-const API_PATH = "/api/acervo/v1";
+export const API_PATH = "/api/acervo/v1";
 // The corpus's own `/api/v1` surface, allow-listed behind Acervo's auth. The packaged typed client
 // is pointed here, so this is a *base URL* rather than a route.
 const SPEECH_PATH = "/speech";

@@ -20,7 +20,7 @@
  * `media/` is ignored by Git, like the starters' recordings; the rest is tracked.
  */
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const stored = new Map<string, string>();
@@ -33,7 +33,7 @@ Object.assign(globalThis, {
   }
 });
 
-const { backendSession } = await import("../src/api");
+const { API_PATH, SCHEMA_VERSION, backendSession } = await import("../src/api");
 const { MemoryDatabase } = await import("../src/localDatabase");
 const { LocalAcervoRepository } = await import("../src/repository");
 const { exportBundle, loopsIn, readBundle, storiesIn } = await import("../src/transfer");
@@ -71,7 +71,13 @@ async function main(): Promise<number> {
   const session = await backendSession.login(server, email, password);
   const repository = new LocalAcervoRepository(new MemoryDatabase());
   await repository.load(session.userId);
-  const response = await backendSession.pullGraph(0);
+  // The whole graph in one answer, with no timeout: the app's 15 s is for a device catching up, and a
+  // scratch account holding every starter (~10,000 words) took longer and was "not reached".
+  const pulled = await fetch(`${server}${API_PATH}/graph?schemaVersion=${SCHEMA_VERSION}&since=0`, {
+    headers: { ...backendSession.mediaHeaders(), Accept: "application/json" }, cache: "no-store"
+  });
+  if (!pulled.ok) throw new Error(`the server answered ${pulled.status} for the graph`);
+  const response = (await pulled.json()).data;
   await repository.applyRemote(response.changes, response.cursor, response.datasetId);
   const graph = repository.snapshot();
 
@@ -103,10 +109,13 @@ async function main(): Promise<number> {
   const words: Record<string, { lemma: string; pos: string }> = {};
   readBundle(files).articles.forEach(({ path, draft }) => { words[path] = { lemma: draft.lemma, pos: draft.pos }; });
 
-  rmSync(out, { recursive: true, force: true });
+  // Written beside `out` and moved into place only when whole, so a run stopped halfway leaves the
+  // last collection as it was rather than a folder with half its files.
+  const partial = `${out}.partial`;
+  rmSync(partial, { recursive: true, force: true });
   const write = (path: string, content: string | Uint8Array) => {
-    mkdirSync(dirname(join(out, path)), { recursive: true });
-    writeFileSync(join(out, path), content);
+    mkdirSync(dirname(join(partial, path)), { recursive: true });
+    writeFileSync(join(partial, path), content);
   };
   for (const { path, reference } of [...storyMedia, ...loopMedia]) {
     const answer = await fetch(backendSession.mediaFileUrl(reference), { headers: backendSession.mediaHeaders() });
@@ -120,6 +129,8 @@ async function main(): Promise<number> {
     loops: loops.map(({ name, loop }) => ({ name, loop }))
   }, null, 2)}\n`);
   write("words.json", `${JSON.stringify(words, null, 2)}\n`);
+  rmSync(out, { recursive: true, force: true });
+  renameSync(partial, out);
   console.log(`${starter}: ${stories.length} stories, ${loops.length} loops, ${storyMedia.length + loopMedia.length} files`);
   return 0;
 }
