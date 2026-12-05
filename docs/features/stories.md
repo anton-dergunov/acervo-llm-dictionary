@@ -71,8 +71,22 @@ empty `forms` rather than dropped, and the prompt says so. `storyWords` records 
 to teach and the surface forms it actually used ([`../architecture/data-model.md`](../architecture/data-model.md)).
 
 **Marks are found, not stored, in both languages.** `forms` are the surface forms the writer used, and
-`translationForms` are the words of the translation that render each one, reported by the translator
-and kept only where they appear verbatim in what it wrote; `storySpans` searches for either. The second
+`translationForms` are the words of the translation that render each one, reported by the translator;
+each is kept only where it is in what was written, and kept as the text spells it, so a stored form is
+always verbatim in its text. `storySpans` searches for either.
+
+**How a form is found.** Case, accents and the optional short vowels of Arabic and Hebrew (with
+Arabic's tatweel) are left out of the comparison: the Arabic writer reported `عَائِلَة` for a text
+saying `العائلة`, and an exact test lost the word. A Thai vowel or a Devanagari matra is spelling and
+is compared. Only whole words are marked, so `pan` never lights up the middle of `panadería`, and the
+browser's word segmenter (`Intl.Segmenter`) says where a word ends: a non-letter on both sides said
+nothing in Thai, Chinese or Japanese, which are written without spaces, and marked none of the Japanese
+and Chinese starters' words and 2 of the Thai's 18. A Korean word may be followed by its particle
+(`고양이가`), and only the word is marked. The segmenter's words are what count, so a one-character
+Chinese word it joins to the next (`甜的`) goes unmarked, rather than marking `天` inside `今天`. The
+server checks a form the same way as near as Python can without a segmenter (`stories/marks.py`): in a
+script without spaces it finds a form wherever it is, so it accepts slightly more than the reader marks.
+`write.is_form_of` also takes a word inflected at its front (Arabic `انتظر`, `ينتظر`). The second
 is a garnish on a good translation, so `stories/translate.parse_reply` reads it leniently: a missing or
 malformed field costs the mark and never the translation, which is not declared unusable and passed to
 the next model over a highlight. Empty is ordinary and marks nothing.
@@ -183,8 +197,8 @@ carrying no direction; that is simpler than throwing the passages away and re-re
   alone; the passages no longer join to the new text, so the reader shows the part unrecorded until
   `POST …/audio` reads it again, which keeps the story's voice and records only the passages that
   changed. Marks follow the text as long as a word's form is still in it; a correction that changes
-  the form sends the new one in `forms` (checked as the writer's are: in the text as a whole word, and
-  a form of the word), and a word that lost its mark is answered as `unmarked`. No interface sends it
+  the form sends the new one in `forms` (checked as the writer's are: where the reader would mark it,
+  and a form of the word), and a word that lost its mark is answered as `unmarked`. No interface sends it
   yet: the starters' corrections do ([`starter-vocabularies.md`](starter-vocabularies.md)).
 - `python -m acervo.admin stories show <id>` prints a story's parts, passages and directions — the one
   way to see whether a passage carries its direction or an empty one.

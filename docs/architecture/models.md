@@ -122,6 +122,13 @@ A month's free credits spent is a 402 `insufficient_credits`, which the bare sta
 table would call a refusal; the adapter says it as an allowance spent, so the expressive order passes
 to the next voice. The free plan allows `wav_24000` as its best master (6 Nov 2026).
 
+Cloud Text-to-Speech has the same kind of answer. A Gemini voice now and then refuses the words as
+against "Vertex AI's usage guidelines", a 400 the status table would call a configuration error,
+and the same request passes a moment later (seven of seven in
+[`experiments/story-fragments/`](../../experiments/story-fragments/README.md)). The adapter says it as
+`unavailable`, keeping Google's sentence, so the order passes to the next voice and a loop's take
+waits it out ([`loops.md`](../features/loops.md) §2.4) instead of failing the whole render.
+
 ### Left out, and why
 
 - **Hume**: it shut down its speech API on 13 Nov 2026.

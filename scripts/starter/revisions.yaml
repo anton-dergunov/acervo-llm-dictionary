@@ -5,6 +5,8 @@
 # wherever it is: a story part's text, translation and headings, or any line of a loop's script (never
 # a `direction`). A translation is its own entry. `why` is the one line the owner checks by ear.
 # `form: [old, new]` is for a story whose taught word changes its surface form, so it stays marked.
+# On its own, with no `from` or `to`, `form: [word, form]` gives a story word a form its text already
+# uses and the writer's report lost, added to the part whose text has it; `word` is the headword.
 # `quoted: [...]` is for a loop's intro, outro or remark whose `to` quotes words of the language being
 # learnt, so they are said in its voice; it replaces the line's list (a loop's own words are found anyway).
 #
@@ -160,6 +162,8 @@ ru:
 
 ar:
   A dog at the wedding:
+    - form: [ضَيْف, ضيفاً]
+      why: the writer reported «ضيف», which the reader cannot mark inside «ضيفاً»
     - from: فجأة، دخل كلب يرتدي ربطة عنق حمراء وجلس بجانبي.
       to: فجأة، دخل كلب يرتدي ربطة عنق حمراء على شكل فراشة وجلس بجانبي.
       why: «ربطة عنق» alone is a necktie; the picture and the translation have a bow tie
@@ -200,6 +204,14 @@ ar:
       to: Instead, it dances a special dance with precise movements.
       why: its translation
   Iftar at sunset:
+    - form: [عَائِلَة, العائلة]
+      why: the story says «العائلة», but the writer's form was dropped for its vowelling, so it was never marked
+    - form: [وَجْبَة, الوجبة]
+      why: the same, «الوجبة»
+    - form: [انْتَظَرَ, يَنتظر]
+      why: the same, «يَنتظر»
+    - form: [انْتَظَرَ, تنتظر]
+      why: «تنتظر», brought in by the correction below
     - from: هذا اليوم خاص جداً لأن الجد سيشاركنا في هذه الوجبة.
       to: هذا اليوم خاص جداً لأن الجد سيشاركهم في هذه الوجبة.
       why: «سيشاركنا» drops into «we» in a story told about Khalid's family

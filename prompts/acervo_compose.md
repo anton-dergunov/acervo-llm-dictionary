@@ -69,7 +69,7 @@ Field rules:
   transcription sound by sound and syllable by syllable against that, and use it only where it fits.
   Where a listed one differs and you are sure of yours, write yours. Where you are unsure, the listed
   one that fits this meaning, form and variety is the better guess. Always transcribe the whole headword.
-- `pos` — exactly one of: noun, verb, adj, adv, phrase, idiom, expression.
+- `pos` — exactly one of: noun, verb, adj, adv, pron (pronoun), det (determiner or article), num (numeral), prep (preposition or postposition), conj (conjunction), particle, phrase, idiom, expression.
 - `gender` — masculine, feminine, common, neuter, or `null` where the language has no gender or the
   part of speech does not carry one.
 - `register` — neutral, formal, colloquial, slang, vulgar. Be honest: a word the learner will

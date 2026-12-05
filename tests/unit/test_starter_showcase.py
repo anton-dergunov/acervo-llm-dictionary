@@ -410,6 +410,28 @@ def test_revisions_name_a_made_idea_and_a_form_only_in_a_story(tmp_path):
         make.load_revisions(selections, path)
 
 
+def test_a_form_on_its_own_adds_a_form_the_text_uses_and_changes_no_words(tmp_path):
+    """The Arabic starter's writer lost three words' forms to their vowelling; the text uses them."""
+    _, selections = make.load_showcase()
+    path = tmp_path / "revisions.yaml"
+    path.write_text("ru:\n  A dog at the wedding:\n    - {form: [свадьба, свадьбе], why: lost}\n", encoding="utf-8")
+    [added] = make.load_revisions(selections, path)["ru"][("stories", "A dog at the wedding")]
+    assert (added.before, added.after, added.form) == ("", "", ("свадьба", "свадьбе"))
+
+    text = "Гости на свадьбе."
+    applied: set[int] = set()
+    assert make.revised_text(text, [added], applied) == text and not applied
+    assert [verdict for verdict, _ in make.outcomes([added], applied, [text])] == ["already"]
+    assert [verdict for verdict, _ in make.outcomes([added], applied, ["Гости."])] == ["nowhere"]
+
+    path.write_text("ru:\n  How do you feel?:\n    - {form: [a, b]}\n", encoding="utf-8")
+    with pytest.raises(make.ShowcaseError, match="only in a story"):
+        make.load_revisions(selections, path)
+    path.write_text("ru:\n  A dog at the wedding:\n    - {from: a, form: [a, b]}\n", encoding="utf-8")
+    with pytest.raises(make.ShowcaseError, match="needs a `from` and a different `to`"):
+        make.load_revisions(selections, path)
+
+
 def test_a_revision_counts_in_what_was_collected():
     entry = {"vocabularyId": "v", "stories": {"S": {"id": "s"}}, "loops": {}}
     assert "revised" not in make.collectable(entry)

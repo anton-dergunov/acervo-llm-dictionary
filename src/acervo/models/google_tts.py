@@ -14,7 +14,11 @@ voices are Google's own list (`listing.voices`), and what to ask for is the fami
 (`families.py`): `LINEAR16`, and `cmn-` for Chinese.
 
 Failures go through `call.classify`, the same table every other provider's do, so a Google 429 is the
-same kind of thing to the chain as a Cloudflare one.
+same kind of thing to the chain as a Cloudflare one. One answer says more than its status: a Gemini
+voice now and then refuses the words as against Vertex AI's usage guidelines, a 400 that the table
+calls a configuration error. It is not one. The same request passes a moment later (seven of seven in
+`experiments/story-fragments/`), so it is said as `unavailable` and the order passes to the next voice,
+and a loop's take waits it out like a quota rather than failing its whole render.
 """
 
 from __future__ import annotations
@@ -24,12 +28,15 @@ from typing import Any
 
 from acervo.models import google_auth
 from acervo.models.providers import Provider
-from acervo.models.errors import ProviderRefused
+from acervo.models.errors import ProviderRefused, ProviderUnavailable
 
 SYNTHESIZE_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
 # What each encoding arrives as. `call.speech` sniffs the bytes rather than trusting this, which is
 # the rule for every adapter — but an adapter that *claimed* the wrong type would still be lying.
 MIMES = {"LINEAR16": "audio/wav", "MP3": "audio/mpeg", "OGG_OPUS": "audio/ogg"}
+# Google's sentences that say more than their status, and what they are: the words refused for a
+# passing reason, which the same request does not meet again a moment later.
+PASSING_REFUSALS = {"usage guidelines": "unavailable"}
 
 
 def speech(
@@ -65,7 +72,14 @@ def speech(
     if style:
         body["input"]["prompt"] = style
 
-    response = google_auth.post(row, model, SYNTHESIZE_URL, body, timeout)
+    try:
+        response = google_auth.post(row, model, SYNTHESIZE_URL, body, timeout)
+    except ProviderRefused as refused:
+        reason = next((one for phrase, one in PASSING_REFUSALS.items() if phrase in refused.detail), None)
+        if refused.status != 400 or reason is None:
+            raise
+        raise ProviderUnavailable(reason, refused.detail, provider_id=row.id, model=model,  # type: ignore[arg-type]
+                                  status=refused.status) from None
     try:
         encoded = response.json().get("audioContent")
     except (ValueError, AttributeError):

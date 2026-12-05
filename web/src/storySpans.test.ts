@@ -67,6 +67,46 @@ describe("marking a story's words", () => {
   });
 });
 
+describe("marking words in other scripts", () => {
+  const whole = (text: string, words: StoryWord[]) =>
+    storySpans(text, words).map((span) => span.text).join("");
+
+  it("marks words in Thai, Chinese and Japanese, written without spaces", () => {
+    // A non-letter on both sides said nothing here, so almost none of these were ever marked.
+    const thai = "ฉันรักหมาตัวนี้มาก";
+    expect(marked(thai, [word("l1", ["หมา"]), word("l2", ["รัก"])])).toEqual(["รัก", "หมา"]);
+    expect(marked("我喜欢吃苹果", [word("l1", ["苹果"]), word("l2", ["喜欢"])])).toEqual(["喜欢", "苹果"]);
+    expect(marked("私は猫が好きです", [word("l1", ["猫"])])).toEqual(["猫"]);
+    expect(whole(thai, [word("l1", ["หมา"])])).toBe(thai);
+  });
+
+  it("marks a form that runs across several of the segmenter's words", () => {
+    expect(marked("หมาตัวนี้น่ารักมาก", [word("l1", ["น่ารัก"])])).toEqual(["น่ารัก"]);
+  });
+
+  it("still marks nothing inside a longer word in a script without spaces", () => {
+    // `ตัว` is a word of its own in `หมาตัวนี้`, and not the end of `ตั`.
+    expect(marked("หมาตัวนี้", [word("l1", ["ตั"])])).toEqual([]);
+  });
+
+  it("marks a Korean word followed by its particle, and only the word", () => {
+    expect(marked("고양이가 좋아요", [word("l1", ["고양이"])])).toEqual(["고양이"]);
+    expect(marked("고양이가 좋아요", [word("l1", ["양이"])])).toEqual([]);
+  });
+
+  it("matches Arabic with or without its short vowels, keeping the text as written", () => {
+    const text = "الصغير عَطْشَانٌ جداً، وهو عطشان دائماً.";
+    expect(marked(text, [word("l1", ["عطشان"])])).toEqual(["عَطْشَانٌ", "عطشان"]);
+    expect(marked(text, [word("l1", ["عَطْشَان"])])).toEqual(["عَطْشَانٌ", "عطشان"]);
+    expect(whole(text, [word("l1", ["عطشان"])])).toBe(text);
+  });
+
+  it("does not end a match before a vowel sign that belongs to the word", () => {
+    // The matra `ा` after `क` is part of `काम`, not a boundary.
+    expect(marked("काम करो", [word("l1", ["क"])])).toEqual([]);
+  });
+});
+
 describe("marking a translation's words", () => {
   const spans = (text: string, words: StoryWord[]) =>
     storySpans(text, words, "translationForms").filter((span) => span.lexemeId).map((span) => span.text);

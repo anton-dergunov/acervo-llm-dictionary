@@ -338,7 +338,7 @@ def test_a_headword_reply_with_an_invented_concept_or_part_of_speech_is_refused(
     with pytest.raises(ValueError, match="unknown concept"):
         build.read_headwords({"words": [{"concept": "leg", "headword": "нога", "pos": "noun"}]}, concepts)
     with pytest.raises(ValueError, match="part of speech"):
-        build.read_headwords({"words": [{"concept": "arm", "headword": "рука", "pos": "prep"}]}, concepts)
+        build.read_headwords({"words": [{"concept": "arm", "headword": "рука", "pos": "preposition"}]}, concepts)
 
 
 def test_the_builder_sends_composes_own_prompt_and_reader_section(tmp_path: Path) -> None:

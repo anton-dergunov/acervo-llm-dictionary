@@ -263,7 +263,9 @@ checks (Whisper judges a directed passage, as in use).
   so a correction is a new text read again. `scripts/starter/revisions.yaml` (tracked) lists, for each
   starter and idea, `{from, to, why}` replacements, and `--revise` makes them: a story part's words are
   replaced (`PUT /stories/{id}/parts/{part}`) and the part read again in the story's own voice, with
-  `form: [old, new]` where a taught word changes its form so the reader still marks it; a loop's script
+  `form: [old, new]` where a taught word changes its form so the reader still marks it, and a `form:
+  [word, form]` on its own, with no `from` or `to`, where the text uses a form the writer's report lost
+  (it is added to the part whose text has it, nothing is read again); a loop's script
   is corrected (`PUT /loops/{id}/script`) and the loop rendered again in its own style and seed, so only
   the lines change; `quoted` names the words of the language being learnt that a corrected intro, outro
   or remark quotes, since only a loop's own words are found without it, and a word left out is read by

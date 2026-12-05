@@ -26,6 +26,7 @@ from typing import Any, Mapping, Sequence
 from acervo.models import call, chain
 from acervo.models.providers import Providers
 from acervo.models.errors import ProviderUnavailable
+from acervo.stories import marks
 
 # The heading the request sits under. Written here rather than ending the template, so a section
 # the binding layer appends to the template — the reader, the standing rules — never lands between
@@ -130,10 +131,13 @@ def is_form_of(form: str, headword: str, lemma: str) -> bool:
     appear" passed it, and the reader would have highlighted a *different word* and taught it as
     the one being learned. That is worse than no mark at all.
 
-    Deliberately shallow: a shared stem, or one containing the other. It is not a morphological
-    analyser and must not become one — this package holds no language data, and the cost of being
-    wrong is asymmetric. A form wrongly **rejected** leaves a word unmarked, which is visible, mild
-    and recorded as unused. A form wrongly **accepted** silently teaches a falsehood.
+    Deliberately shallow: a shared stem, or one containing the other, or the word's stem after its
+    first letter found in the form — the one way the first two miss inflection at the front of a
+    word, as an Arabic verb takes its person (`انتظر`, `ينتظر`, `تنتظر`) and a German participle its
+    `ge-` (`spielen`, `gespielt`). Four letters shared in a row still rule a synonym out. It is not a
+    morphological analyser and must not become one — this package holds no language data, and the
+    cost of being wrong is asymmetric. A form wrongly **rejected** leaves a word unmarked, which is
+    visible, mild and recorded as unused. A form wrongly **accepted** silently teaches a falsehood.
 
     The known false negatives are suppletive forms — Spanish `ir`/`fue`, German `gehen`/`ging` —
     where no stem is shared at all. Those read as an unused word. Accepted, for the reason above.
@@ -149,6 +153,8 @@ def is_form_of(form: str, headword: str, lemma: str) -> bool:
             return True
         need = min(STEM_CHARS, len(target), len(candidate))
         if need and candidate[:need] == target[:need]:
+            return True
+        if len(target) > STEM_CHARS and target[1:1 + STEM_CHARS] in candidate:
             return True
     return False
 
@@ -208,11 +214,13 @@ def parse_reply(payload: Any, wanted: Sequence[Mapping[str, Any]], parts: int | 
             continue
         # Two checks, and both were earned. **In the text**, because this string is what the
         # reader searches for, and one that was never written marks nothing. **A form of this
-        # word**, because the first real call reported a synonym — see `is_form_of`.
+        # word**, because the first real call reported a synonym — see `is_form_of`. In the text
+        # as the reader folds it, so a form reported with other vowel marks than the text has is
+        # still found, and is kept as the text spells it (`marks.spelled`).
         word = allowed[lexeme_id]
         found = tuple(dict.fromkeys(
-            one for one in (str(f).strip() for f in raw_forms)
-            if one and one in whole
+            one for one in (marks.spelled(str(f), whole) for f in raw_forms)
+            if one
             and is_form_of(one, str(word.get("headword") or ""), str(word.get("lemma") or ""))
         ))
         if found:

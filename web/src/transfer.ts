@@ -861,7 +861,7 @@ export interface BundlePlan {
  * the sentence it illustrates and does not get an anchor invented for it — matching by position or
  * by text would be a guess, and a wrong anchor puts the picture under the wrong sentence.
  */
-const READABLE = new Set([SCHEMA_VERSION, 24, 21, 20, 19, 14, 9, 8, 7, 6]);
+const READABLE = new Set([SCHEMA_VERSION, 25, 24, 21, 20, 19, 14, 9, 8, 7, 6]);
 
 /**
  * Version 15 gave a story part a recording. A story is not in a bundle and no word file changed, so
@@ -883,6 +883,9 @@ const READABLE = new Set([SCHEMA_VERSION, 24, 21, 20, 19, 14, 9, 8, 7, 6]);
  * are under. Before it a bundle held at most one vocabulary per language, with its words under the
  * language's code, so each is given `directory: <its language>` — a new field whose value is certain,
  * not guessed.
+ *
+ * Version 26 added parts of speech (`pron`, `det`, `num`, `prep`, `conj`, `particle`). A version 25
+ * bundle uses none of them, so it is read as it stands.
  */
 function upgradeBundle(files: BundleFile[], from: number): BundleFile[] {
   if (from === SCHEMA_VERSION) return files;

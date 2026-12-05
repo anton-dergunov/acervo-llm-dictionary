@@ -78,6 +78,22 @@ def test_a_form_that_was_never_written_is_discarded():
     assert written.unused(["lexemeasombr01"]) == ("lexemeasombr01",)
 
 
+def test_a_form_reported_with_other_vowel_marks_is_kept_as_the_text_spells_it():
+    """The Arabic starter lost three words this way: the writer reported the vowelled spelling and
+    the text had none, so the exact test dropped a form the story really used. The text's spelling
+    is what the reader searches, so it is the one kept."""
+    words = [{"id": "lexemearabic01", "headword": "عَطْشَان", "lemma": "عَطْشَان"}]
+    written = parse_reply(story(
+        parts=[
+            {"heading": "١", "text": "الصغير عطشان جداً."},
+            {"heading": "٢", "text": "يشرب الماء."},
+            {"heading": "٣", "text": "لم يعد عَطْشَانًا."},
+        ],
+        words=[{"lexemeId": "lexemearabic01", "forms": ["عَطْشَان", "عطشانا"]}],
+    ), words)
+    assert written.forms["lexemearabic01"] == ("عطشان", "عَطْشَانًا")
+
+
 def test_inflected_forms_are_kept():
     written = parse_reply(story(
         parts=[
@@ -144,6 +160,12 @@ def test_a_refusal_is_its_own_kind_of_answer():
     ("casa", "hogar", False),
     # Accents are normalised away, so a form differing only in one still matches its word.
     ("panaderias", "panadería", True),
+    # Inflected at the front: an Arabic verb's person, a German participle's `ge-`.
+    ("يَنتظر", "انْتَظَرَ", True),
+    ("تنتظر", "انْتَظَرَ", True),
+    ("gespielt", "spielen", True),
+    # ...which still shares too little with a synonym to pass it.
+    ("ينظر", "انْتَظَرَ", False),
 ])
 def test_whether_a_form_belongs_to_a_word(form, word, expected):
     assert is_form_of(form, word, word) is expected

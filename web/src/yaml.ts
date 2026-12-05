@@ -790,7 +790,7 @@ export function yamlTemplate(vocabulary: Pick<Vocabulary, "language" | "definiti
 language: ${language}
 headword: ""
 lemma: ""              # leave empty to reuse the headword
-pos: noun              # noun verb adj adv phrase idiom expression
+pos: noun              # noun verb adj adv pron det num prep conj particle phrase idiom expression
 register: neutral      # neutral formal colloquial slang vulgar
 emoji: ""
 status: active

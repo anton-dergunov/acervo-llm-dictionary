@@ -41,7 +41,8 @@ import { hanCharacters } from "./writing/strokeData";
 
 /* Plain words rather than a grammarian's abbreviations: "noun, feminine", not "n. · f.". */
 const POS_WORD: Record<string, string> = {
-  noun: "noun", verb: "verb", adj: "adjective", adv: "adverb", phrase: "phrase", idiom: "idiom", expression: "expression"
+  noun: "noun", verb: "verb", adj: "adjective", adv: "adverb", pron: "pronoun", det: "determiner", num: "numeral",
+  prep: "preposition", conj: "conjunction", particle: "particle", phrase: "phrase", idiom: "idiom", expression: "expression"
 };
 const REGISTER_WORD: Record<string, string> = { colloquial: "informal", formal: "formal", slang: "slang", vulgar: "vulgar" };
 /** Origins that came out of your own reading rather than a corpus or a model. */

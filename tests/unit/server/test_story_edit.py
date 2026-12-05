@@ -98,6 +98,6 @@ def test_a_story_still_being_made_is_not_edited(server, models, runner):
 
 
 def test_a_form_counts_as_marked_only_where_the_reader_would_mark_it():
-    from acervo.services.stories import _marks
+    from acervo.stories.marks import marks as _marks
     assert _marks("помидор", "Красный помидор.") and not _marks("помидор", "красные помидоры")
     assert _marks("удивлённый", "Удивленный народ") and not _marks("pan", "panadería")

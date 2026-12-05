@@ -85,5 +85,9 @@ def test_with_checks_off_nothing_is_looked_up_and_no_block_is_sent(monkeypatch, 
 
 
 def test_the_prompt_carries_the_measured_paragraph_word_for_word() -> None:
-    measured = (REPO_ROOT / "experiments" / "dictionary-evidence" / "arms" / "3" / "acervo_compose.md").read_text()
-    assert prompt_text(PROMPTS, "acervo_compose") == measured.strip()
+    """Arm 3's paragraph on a dictionary's transcriptions as evidence, the one thing that arm measured;
+    the rest of the prompt moves on without it (`experiments/dictionary-evidence/`)."""
+    arm = (REPO_ROOT / "experiments" / "dictionary-evidence" / "arms" / "3" / "acervo_compose.md").read_text()
+    start = arm.index("  When the request lists transcriptions")
+    end = arm.index("\n", arm.index("Always transcribe the whole headword.", start))
+    assert arm[start:end] in prompt_text(PROMPTS, "acervo_compose")

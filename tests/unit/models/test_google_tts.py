@@ -153,6 +153,29 @@ def test_failures_are_classified_like_every_other_providers(monkeypatch, status,
     assert "the API is not enabled" in str(caught.value)
 
 
+USAGE_GUIDELINES = ("Cloud Text-to-Speech could not generate audio because the input text or prompt violates "
+                    "Vertex AI's usage guidelines. If you think this was an error, send feedback. "
+                    "Support codes: 54702341")
+
+
+def test_words_refused_as_against_the_usage_guidelines_pass_to_the_next_voice(monkeypatch):
+    """A 400 the status table calls configuration, which stopped a whole loop render, though the
+    same request passes a moment later. It keeps Google's sentence, so the log says what happened."""
+    transport(monkeypatch, httpx.Response(400, json={"error": {"message": USAGE_GUIDELINES}}), [])
+    with pytest.raises(ProviderUnavailable) as caught:
+        google_tts.speech(ROW, "Wavenet", "Тихий, спокойный вечер.", language="ru")
+    assert caught.value.reason == "unavailable"
+    assert caught.value.status == 400
+    assert "usage guidelines" in str(caught.value)
+
+
+def test_only_a_400_saying_so_is_read_as_a_passing_refusal(monkeypatch):
+    transport(monkeypatch, httpx.Response(403, json={"error": {"message": USAGE_GUIDELINES}}), [])
+    with pytest.raises(ProviderRefused) as caught:
+        google_tts.speech(ROW, "Wavenet", "picar", language="es")
+    assert caught.value.reason == "authentication"
+
+
 def test_an_answer_with_no_audio_is_empty_rather_than_a_crash(monkeypatch):
     transport(monkeypatch, httpx.Response(200, json={}), [])
     with pytest.raises(ProviderUnavailable) as caught:

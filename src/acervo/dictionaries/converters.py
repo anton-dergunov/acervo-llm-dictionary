@@ -324,7 +324,8 @@ JMDICT_POS = {
     "n": "noun", "v1": "verb", "v5u": "verb", "v5k": "verb", "v5s": "verb", "v5t": "verb",
     "v5n": "verb", "v5b": "verb", "v5m": "verb", "v5r": "verb", "v5g": "verb", "vs": "verb",
     "vk": "verb", "vi": "verb", "vt": "verb", "adj-i": "adj", "adj-na": "adj", "adj-no": "adj",
-    "adv": "adv", "exp": "expression", "int": "expression",
+    "adv": "adv", "exp": "expression", "int": "expression", "pn": "pron", "adj-pn": "det",
+    "num": "num", "conj": "conj", "prt": "particle",
 }
 JMDICT_DROP = {"priority", "common", "appliesToKanji", "related", "antonym", "field",
                "dialect", "languageSource"}
@@ -385,7 +386,8 @@ def _jmdict_keys(word: dict) -> set[str]:
 TEI_NS = "{http://www.tei-c.org/ns/1.0}"
 TEI_POS = {"n": "noun", "pn": "noun", "v": "verb", "adj": "adj", "adv": "adv",
            "int": "expression", "interjection": "expression",
-           "phraseologicalUnit": "phrase", "proverb": "phrase", "idiom": "idiom"}
+           "phraseologicalUnit": "phrase", "proverb": "phrase", "idiom": "idiom",
+           "pron": "pron", "det": "det", "art": "det", "num": "num", "prep": "prep", "conj": "conj"}
 
 
 def convert_freedict_tei(path: Path, row: CatalogueEntry, report: BuildReport) -> Iterator[Entry]:

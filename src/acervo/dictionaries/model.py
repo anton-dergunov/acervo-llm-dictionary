@@ -20,7 +20,8 @@ from typing import Any
 
 #: `web/src/domain.ts`. An external entry uses this only when the source's own value genuinely lands
 #: in it, and says nothing at all otherwise.
-ACERVO_POS = {"noun", "verb", "adj", "adv", "phrase", "idiom", "expression"}
+ACERVO_POS = {"noun", "verb", "adj", "adv", "pron", "det", "num", "prep", "conj", "particle",
+              "phrase", "idiom", "expression"}
 
 #: Source label -> Acervo's enum. Anything absent keeps its own label and gets no `pos` (§11.3):
 #: bucketing `preposition` into `expression` is a lie and dropping the entry is a worse one.
@@ -32,6 +33,10 @@ POS_MAP = {
     "prepositional phrase": "phrase", "phraseologicalunit": "phrase",
     "idiom": "idiom", "intj": "expression", "interjection": "expression", "int": "expression",
     "exp": "expression", "expression": "expression",
+    "pron": "pron", "pronoun": "pron", "det": "det", "determiner": "det", "article": "det",
+    "num": "num", "numeral": "num", "prep": "prep", "preposition": "prep", "postp": "prep",
+    "postposition": "prep", "adp": "prep", "conj": "conj", "conjunction": "conj", "cconj": "conj",
+    "sconj": "conj", "particle": "particle", "prt": "particle",
 }
 
 REGISTER_TAGS = {

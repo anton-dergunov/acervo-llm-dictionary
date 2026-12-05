@@ -23,8 +23,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import re
-import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -45,7 +43,7 @@ from acervo.services.prompts import prompt_text
 from acervo.services.reader import vocabulary_for, with_reader
 from acervo.services.rules import with_rules
 from acervo.settings import Settings
-from acervo.stories import continuity, illustrate, translate, write
+from acervo.stories import continuity, illustrate, marks, translate, write
 from acervo.stories.types import story_types
 from acervo.services.providers import load as load_providers
 
@@ -399,19 +397,6 @@ def translate_story(settings: Settings, owner: str, device: str, story_id: str) 
 EDITABLE_PART_FIELDS = ("heading", "headingTranslation", "text", "translation")
 
 
-def _folded(value: str) -> str:
-    return "".join(one for one in unicodedata.normalize("NFD", value.casefold())
-                   if unicodedata.category(one) != "Mn")
-
-
-def _marks(form: str, text: str) -> bool:
-    """Whether the reader would mark `form` in `text`: as `storySpans` finds it, ignoring case and
-    accents, and only as a whole word, so `помидор` does not count as found inside `помидоры`."""
-    needle = _folded(form.strip())
-    return bool(needle) and re.search(
-        rf"(?<![^\W_]){re.escape(needle)}(?![^\W_])", _folded(text)) is not None
-
-
 def edit_part(owner: str, device: str, story_id: str, part_id: str,
               body: dict[str, Any]) -> dict[str, Any]:
     """Replace a part's words by hand, as a new revision, and answer with the row.
@@ -422,9 +407,9 @@ def edit_part(owner: str, device: str, story_id: str, part_id: str,
 
     Marks are found, not stored, so they follow the text, **as long as the form a word was written
     in is still there**. A correction that changes it (`свадьба` → `свадьбу`) sends the new form in
-    `forms`, checked the way the writer's are (`write.is_form_of`, and present verbatim). A word
-    that had a mark in this part and has none now is answered as `unmarked`, so the caller sees what
-    it lost rather than finding out from the reader.
+    `forms`, checked the way the writer's are (`write.is_form_of`) and found where the reader would
+    mark it (`marks.marks`). A word that had a mark in this part and has none now is answered as
+    `unmarked`, so the caller sees what it lost rather than finding out from the reader.
     """
     story = _story(owner, story_id)
     part = next((row for row in _parts(owner, story_id) if row["id"] == part_id), None)
@@ -463,7 +448,7 @@ def edit_part(owner: str, device: str, story_id: str, part_id: str,
             if not isinstance(forms, list) or not all(isinstance(one, str) for one in forms):
                 raise ApiError(400, "invalid_input", f"`{field}` maps a story word's id to its new forms.")
             for form in (one.strip() for one in forms):
-                if not form or not _marks(form, within):
+                if not form or not marks.marks(form, within):
                     raise ApiError(422, "invalid_input",
                                    f"“{form}” is not in the part's new "
                                    f"{'text' if field == 'forms' else 'translation'}.")
@@ -475,7 +460,7 @@ def edit_part(owner: str, device: str, story_id: str, part_id: str,
             row[field] = list(dict.fromkeys([*(row.get(field) or []), *(one.strip() for one in forms)]))
 
     def marked(row: dict[str, Any], within: str) -> bool:
-        return any(_marks(form, within) for form in row.get("forms") or [])
+        return any(marks.marks(form, within) for form in row.get("forms") or [])
 
     before = part.get("text") or ""
     unmarked = [

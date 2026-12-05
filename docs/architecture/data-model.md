@@ -107,7 +107,10 @@ pivot Spanish is glossed in. Every language-bearing field names *which* language
 searched on), `reading` (pinyin or another script aid — **required for Chinese**, on a prefix test; Pinyin is
 written with tone marks, one spaced syllable per character, but digits are read too — see
 [`../features/articles.md`](../features/articles.md), "Readings"),
-`ipa`, `pos`, `gender`, `register`, `dialect`, `emoji`, `topicIds`, `status`, `notes`,
+`ipa`, `pos` (one of `noun verb adj adv pron det num prep conj particle phrase idiom expression`:
+Universal Dependencies' word classes as far as a learner meets them, an auxiliary being a `verb`, a
+proper noun a `noun`, an interjection or polite formula an `expression`, and `prep` covering
+postpositions), `gender`, `register`, `dialect`, `emoji`, `topicIds`, `status`, `notes`,
 `clipsSearchedAt`, and three gloss-shaped fields that are not interchangeable:
 
 - **`shortGloss`** — the list line, which may carry several distinct meanings (`house, home`). Null

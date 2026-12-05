@@ -35,9 +35,10 @@ Return one JSON object and nothing else. No prose, no code fences.
   where kana).
 - **`lemma`** is the dictionary form: the headword without its article. Usually the same as the
   headword.
-- **`pos`** is exactly one of: noun, verb, adj, adv, phrase, idiom, expression. A greeting or a
-  polite formula (`hello`, `thank you`, `yes`) is `expression`. A conjunction or a preposition
-  (`but`, `with`) also takes `expression`, because the list has no closer name.
+- **`pos`** is exactly one of: noun, verb, adj, adv, pron (pronoun), det (determiner or article),
+  num (numeral), prep (preposition or postposition), conj (conjunction), particle, phrase, idiom,
+  expression. A greeting or a polite formula (`hello`, `thank you`, `yes`) is `expression`. A
+  concept marked `conj` or `prep` keeps it unless the language says it with another kind of word.
 - **A verb with an aspect pair** (Russian, Polish): give the one a beginner meets first for this
   meaning, usually the imperfective. The article written later names its partner.
 - **When the concept's note speaks about this language,** follow it: it says how languages cut the

@@ -1,4 +1,6 @@
-export const PARTS_OF_SPEECH = ["noun", "verb", "adj", "adv", "phrase", "idiom", "expression"] as const;
+export const PARTS_OF_SPEECH = [
+  "noun", "verb", "adj", "adv", "pron", "det", "num", "prep", "conj", "particle", "phrase", "idiom", "expression"
+] as const;
 export const GENDERS = ["masculine", "feminine", "common", "neuter"] as const;
 export const REGISTERS = ["neutral", "formal", "colloquial", "slang", "vulgar"] as const;
 export const LEXEME_STATUSES = ["inbox", "active", "aside"] as const;

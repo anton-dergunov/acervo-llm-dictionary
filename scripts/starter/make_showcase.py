@@ -275,7 +275,8 @@ def remakes(names: Iterable[str], selections: dict[str, Selection]) -> dict[str,
 class Revision:
     """One correction: `before` replaced by `after` wherever it is, and why, for the list to check
     by ear. `form` is a taught word's surface form in a story, (old, new), when the correction
-    changes it, so the reader still marks it. `quoted` is, in a loop, the words of the language being
+    changes it, so the reader still marks it; with no `before` and `after` it is (the word, a form)
+    the text already uses and the word was never given, added to the part whose text has it. `quoted` is, in a loop, the words of the language being
     learnt that the guide line (intro, outro, remark) saying `after` quotes, so they are said in that
     language's voice rather than read by the guide; it replaces the line's list."""
     before: str
@@ -309,14 +310,16 @@ def load_revisions(selections: dict[str, Selection], path: Path = REVISIONS) -> 
                     missing = [str(one) for one in quoted if str(one) not in after]
                     if missing:
                         raise ShowcaseError(f"{where}: `to` does not say {', '.join(map(repr, missing))} of `quoted`")
-                if not before or not after or before == after:
-                    raise ShowcaseError(f"{where}: needs a `from` and a different `to`")
                 form = entry.get("form")
                 if form is not None:
                     if kind != "stories" or not (isinstance(form, list) and len(form) == 2 and all(form)):
                         raise ShowcaseError(f"{where}: `form` is [old, new], and only in a story")
-                    if str(form[1]) not in after:
-                        raise ShowcaseError(f"{where}: the new form {form[1]!r} is not in `to`")
+                if form is not None and not before and not after:
+                    pass   # a form the story uses and never had: added where the text has it
+                elif not before or not after or before == after:
+                    raise ShowcaseError(f"{where}: needs a `from` and a different `to`")
+                elif form is not None and str(form[1]) not in after:
+                    raise ShowcaseError(f"{where}: the new form {form[1]!r} is not in `to`")
                 listed.append(Revision(before, after, str(entry.get("why") or "").strip(),
                                        (str(form[0]), str(form[1])) if form else None,
                                        tuple(map(str, quoted)) if quoted is not None else None))
@@ -327,7 +330,7 @@ def load_revisions(selections: dict[str, Selection], path: Path = REVISIONS) -> 
 def revised_text(value: str, revisions: Iterable[Revision], applied: set[int]) -> str:
     """`value` with every correction made, noting (by position) the ones that matched."""
     for index, revision in enumerate(revisions):
-        if revision.before in value:
+        if revision.before and revision.before in value:
             value = value.replace(revision.before, revision.after)
             applied.add(index)
     return value
@@ -371,8 +374,10 @@ def outcomes(revisions: list[Revision], applied: set[int], now: Iterable[str]) -
     """What became of each correction: `applied`; `already`, its `from` gone and its `to` there (a
     run before this one made it); or `nowhere`, which is a mistake in `revisions.yaml`."""
     held = list(now)
+    # A form added on its own is `already` once a run gave it, which is wherever its text still is.
     return [("applied" if index in applied
-             else "already" if any(revision.after in one for one in held) else "nowhere", revision)
+             else "already" if any((revision.after or (revision.form or ("", ""))[1]) in one for one in held)
+             else "nowhere", revision)
             for index, revision in enumerate(revisions)]
 
 
@@ -972,8 +977,10 @@ class Run:
                 entry["revised"] = int(entry.get("revised", 0)) + 1
                 self.scratch.save_made()
             for verdict, revision in outcomes(revisions, applied, now):
-                report.append(f"{identifier}: {SINGULAR[kind]} “{idea}” {verdict}: «{revision.before}» → "
-                              f"«{revision.after}»" + (f" ({revision.why})" if revision.why else ""))
+                change = (f"«{revision.before}» → «{revision.after}»" if revision.before
+                          else f"form «{revision.form[1] if revision.form else ''}» of «{revision.form[0] if revision.form else ''}»")
+                report.append(f"{identifier}: {SINGULAR[kind]} “{idea}” {verdict}: {change}"
+                              + (f" ({revision.why})" if revision.why else ""))
         return report
 
     def revise_story(self, identifier: str, idea: str, story_id: str, revisions: list[Revision],
@@ -991,19 +998,30 @@ class Run:
             changed = {field: value for field, value in changed.items() if value != (part.get(field) or "")}
             now += [changed.get(field, part.get(field) or "")
                     for field in ("heading", "headingTranslation", "text", "translation")]
-            if not changed:
-                continue
-            applied |= here
+
+            def word_of(form: str) -> dict[str, Any]:
+                word = next((one for one in words if form in (one.get("forms") or [])
+                             or one.get("sourceText") == form), None)
+                if word is None:
+                    raise ShowcaseError(f"{identifier}: no word of the story “{idea}” has the form {form!r}")
+                return word
+
             forms: dict[str, list[str]] = {}
             for index in here:
                 form = revisions[index].form
-                if form is None:
+                if form is not None:
+                    forms.setdefault(word_of(form[0])["id"], []).append(form[1])
+            text = changed.get("text", part.get("text") or "")
+            for index, revision in enumerate(revisions):
+                if revision.before or revision.form is None or revision.form[1] not in text:
                     continue
-                word = next((one for one in words if form[0] in (one.get("forms") or [])
-                             or one.get("sourceText") == form[0]), None)
-                if word is None:
-                    raise ShowcaseError(f"{identifier}: no word of the story “{idea}” has the form {form[0]!r}")
-                forms.setdefault(word["id"], []).append(form[1])
+                word = word_of(revision.form[0])
+                if revision.form[1] not in [*(word.get("forms") or []), *forms.get(word["id"], [])]:
+                    forms.setdefault(word["id"], []).append(revision.form[1])
+                    here.add(index)
+            if not changed and not forms:
+                continue
+            applied |= here
             if "text" in changed:
                 pending.setdefault(key, [])
                 if part["id"] not in pending[key]:
@@ -1012,7 +1030,8 @@ class Run:
             answer = self.client.call("PUT", f"{API_PATH}/stories/{story_id}/parts/{part['id']}", body={
                 "deviceId": DEVICE, "revision": part["revision"], **changed,
                 **({"forms": forms} if forms else {})})
-            print(f"{identifier}: story “{idea}” part {part['position'] + 1}: {', '.join(changed)} corrected", flush=True)
+            print(f"{identifier}: story “{idea}” part {part['position'] + 1}: "
+                  f"{', '.join(changed) + ' corrected' if changed else 'forms added'}", flush=True)
             if answer.get("unmarked"):
                 print(f"{identifier}:   no longer marked: {', '.join(answer['unmarked'])} "
                       f"(give the new form with `form: [old, new]`)", flush=True)

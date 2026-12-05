@@ -800,13 +800,14 @@ all, not a mapping failure.
 #### Part of speech: keep the source's word, never invent one
 
 An earlier draft of this section reported 95–98 % coverage and a `pos: noun` invented for
-CC-CEDICT. Both were artefacts of forcing every source into Acervo's closed seven-value enum, and
+CC-CEDICT. Both were artefacts of forcing every source into Acervo's closed enum, and
 the fix changes the numbers above.
 
-The enum is `noun verb adj adv phrase idiom expression`. Real sources carry far more:
-`conj`, `prep`, `pron`, `det`, `num`, `particle`, `article`, `character`, `prefix`, `suffix`,
-`contraction`, `abbrev` from wiktextract; 17 further tags from jmdict; `pn`, `pronoun`, `prefix`,
-`suffix` from TEI. **CC-CEDICT carries no part of speech at all.**
+The enum is `noun verb adj adv pron det num prep conj particle phrase idiom expression`, Universal
+Dependencies' word classes as far as a learner meets them. Real sources carry more still:
+`article` (mapped to `det`), `character`, `prefix`, `suffix`, `contraction`, `abbrev` from
+wiktextract; further tags from jmdict; `prefix`, `suffix` from TEI. **CC-CEDICT carries no part of
+speech at all.**
 
 `parseArticle` handles this badly for a source it was never designed for. `reader.choice` (yaml.ts:588)
 **silently substitutes `"noun"` when `pos` is missing**, and hard-fails when it is present but

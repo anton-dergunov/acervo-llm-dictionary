@@ -124,7 +124,7 @@ There are exactly these forms. Every key shown is required unless marked optiona
 | `lexeme` | `reading`, `ipa`, `dialect`, `emoji`, `emotion` | text, or null |
 | `lexeme` | `shortGloss` | **one** text, terms separated by "; " — `"jacket; parka"`. Never a list. |
 | `lexeme` | `primaryGloss` | one text: the single most common translation |
-| `lexeme` | `pos` | one of: `noun`, `verb`, `adj`, `adv`, `phrase`, `idiom`, `expression` |
+| `lexeme` | `pos` | one of: `noun`, `verb`, `adj`, `adv`, `pron`, `det`, `num`, `prep`, `conj`, `particle`, `phrase`, `idiom`, `expression` |
 | `lexeme` | `gender` | one of: `masculine`, `feminine`, `common`, `neuter`, or null |
 | `lexeme` | `register` | one of: `neutral`, `formal`, `colloquial`, `slang`, `vulgar`, or null — "informal" is `colloquial` |
 | `lexeme` | `status` | one of: `inbox`, `active`, `aside` — `aside` is a word the learner has set aside: known well enough, or not wanted |

@@ -207,7 +207,9 @@ server, so the server is up whenever a call comes home.
   starters' first run a third of every loop's lines were in a second speaker because two Gemini voices
   were out of their per-minute allowance; **a loop line is never in the plain voice because of the
   quota**. The `pronounce-take outcome` line says `result=refused code=llm_rate_limited`, and is not a
-  failure: the render's is, if the generator gives up.
+  failure: the render's is, if the generator gives up. A Gemini voice refusing the words as against Vertex's usage
+  guidelines is one of these: it passes when asked again, so it is `llm_unavailable`, not the
+  configuration error its 400 would make it ([`models.md`](../architecture/models.md), "Providers and families").
 
 **A take may be recorded twice.** Now and then a directed voice says some of its direction instead
 of, or after, its text: «Seek relief from irritation in the throat» for «cough», «to provide **more**»

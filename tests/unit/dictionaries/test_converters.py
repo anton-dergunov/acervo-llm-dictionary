@@ -94,12 +94,12 @@ def test_one_look_up_returns_every_part_of_speech(kaikki_file, tmp_path):
 
 
 def test_wiktextract_keeps_the_sources_own_part_of_speech_and_invents_none(kaikki_file):
-    """Acervo's enum has seven values and real dictionaries have far more. A preposition says
-    `preposition`; bucketing it into `expression` would be a lie and dropping it a worse one."""
+    """A preposition is Acervo's `prep`, and the source's own label is kept beside it. A label Acervo
+    has no word for gets none: bucketing it would be a lie and dropping it a worse one."""
     entries, report = convert(kaikki_file, row(format="wiktextract"))
     sobre = next(entry for entry in entries if entry.headword == "sobre")
-    assert sobre.posLabel == "prep" and sobre.pos is None
-    assert "prep" in report.unmapped_pos
+    assert sobre.posLabel == "prep" and sobre.pos == "prep"
+    assert "prep" not in report.unmapped_pos
 
 
 def test_wiktextract_drops_an_entry_with_no_gloss_rather_than_inventing_one(kaikki_file):
@@ -190,7 +190,7 @@ def test_jmdict_uses_kana_as_a_reading_only_when_the_headword_is_kanji(tmp_path)
     assert entries[0].headword == "犬" and entries[0].reading == "いぬ"
     assert entries[0].senses[0].definition == "dog; canine"
     assert entries[1].headword == "そして" and entries[1].reading is None
-    assert entries[1].pos is None and entries[1].posLabel == "conj"
+    assert entries[1].pos == "conj" and entries[1].posLabel == "conj"
     assert "common" in report.dropped_fields
 
 
@@ -237,7 +237,8 @@ def test_restyle_strips_presentation_and_keeps_structure():
 
 @pytest.mark.parametrize("label,expected", [
     ("noun", "noun"), ("Verb", "verb"), ("interjection", "expression"),
-    ("preposition", None), ("conj", None), ("", None), (None, None),
+    ("preposition", "prep"), ("postp", "prep"), ("conj", "conj"), ("pron", "pron"), ("article", "det"),
+    ("particle", "particle"), ("suffix", None), ("character", None), ("", None), (None, None),
 ])
 def test_part_of_speech_maps_only_when_it_genuinely_matches(label, expected):
     mapped, kept = resolve_pos(label)

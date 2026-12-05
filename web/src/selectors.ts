@@ -1302,7 +1302,13 @@ export interface StorySpan {
  *
  * A form that cannot be found simply is not marked — degraded, never broken. Longest forms are
  * matched first so `asombrosos` wins over `asombroso`, and matching is accent- and case-insensitive
- * because a word at the start of a sentence is capitalised and is still the word.
+ * because a word at the start of a sentence is capitalised and is still the word. Arabic and Hebrew
+ * are written with or without their short vowels, so those marks are not compared either (`fold`).
+ *
+ * Only whole words are marked: `pan` must not light up the middle of `panadería`. Where a word ends
+ * is the browser's word segmenter's to say, because a non-letter on both sides says nothing in Thai,
+ * Chinese or Japanese, written without spaces; a Korean word may be followed by its particle
+ * (`고양이가`). The server checks a form the same way, as near as it can (`stories/marks.py`).
  *
  * `field` says which language is being searched: the forms the story was written with, or the words
  * the translator reported for its translation. The same rules serve both, because they are the same
@@ -1320,23 +1326,22 @@ export function storySpans(
   // Longest first, so a longer form is never pre-empted by a shorter one it contains.
   wanted.sort((left, right) => right.form.length - left.form.length);
 
-  const flat = fold(text);
+  const { flat, at } = fold(text);
+  const breaks = wordBreaks(text);
+  // Where each marked run starts in `text`, and how long it is there.
   const claimed: ({ lexemeId: string; length: number } | null)[] = new Array(text.length).fill(null);
   const taken = new Array(text.length).fill(false);
 
   wanted.forEach(({ form, lexemeId }) => {
-    const needle = fold(form);
+    const needle = fold(form).flat;
     if (!needle) return;
-    let from = 0;
-    for (;;) {
-      const at = flat.indexOf(needle, from);
-      if (at < 0) break;
-      from = at + needle.length;
-      // Only on a word boundary: `pan` must not mark the middle of `panadería`.
-      if (isWordish(flat[at - 1]) || isWordish(flat[at + needle.length])) continue;
-      if (taken.slice(at, at + needle.length).some(Boolean)) continue;
-      for (let index = at; index < at + needle.length; index += 1) taken[index] = true;
-      claimed[at] = { lexemeId, length: needle.length };
+    for (let found = flat.indexOf(needle); found >= 0; found = flat.indexOf(needle, found + 1)) {
+      const start = at[found];
+      const end = at[found + needle.length];
+      if (!wholeWord(text, start, end, breaks)) continue;
+      if (taken.slice(start, end).some(Boolean)) continue;
+      for (let index = start; index < end; index += 1) taken[index] = true;
+      claimed[start] = { lexemeId, length: end - start };
     }
   });
 
@@ -1396,18 +1401,78 @@ export function segmentSpans(text: string, words: StoryWord[], segments: AudioSe
   return runs.filter((run) => run.spans.length > 0);
 }
 
-/** Lowercased and stripped of accents, **without changing length**, so offsets still line up. */
-function fold(value: string): string {
-  return Array.from(value).map((character) => {
-    const bare = character.normalize("NFD").replace(/\p{Mn}/gu, "");
-    // A character whose decomposition is not one character would move every later offset, so it is
-    // left exactly as it was. Marking is best-effort; alignment is not negotiable.
-    return (bare.length === 1 ? bare : character).toLowerCase();
-  }).join("");
+// Arabic's tatweel, and the vowel points of Hebrew and the harakat of Arabic: written or left out at
+// will, so never what tells two words apart. A Thai vowel or a Devanagari matra is spelling, and stays.
+const OPTIONAL_MARK = /^(?:\u0640|(?=\p{Mn})[\u0591-\u05C7\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF])$/u;
+
+/**
+ * `value` lowercased, without accents or optional vowel marks, and for each of its UTF-16 units the
+ * index in `value` it came from (one more entry, `value.length`, closes the last) — so a match in the
+ * folded text is cut from the original exactly as it is written there, marks and all.
+ */
+function fold(value: string): { flat: string; at: number[] } {
+  let flat = "";
+  const at: number[] = [];
+  let index = 0;
+  for (const character of value) {
+    if (!OPTIONAL_MARK.test(character)) {
+      const stripped = character.normalize("NFD").replace(/\p{Mn}/gu, "");
+      // A letter that is not one base and its marks is left exactly as it was.
+      const bare = (stripped.length === 1 ? stripped : character).toLowerCase();
+      flat += bare;
+      for (let unit = 0; unit < bare.length; unit += 1) at.push(index);
+    }
+    index += character.length;
+  }
+  at.push(value.length);
+  return { flat, at };
+}
+
+let wordSegmenter: Intl.Segmenter | null | undefined;
+
+/** Where the browser's word segmenter puts a word boundary in `text`, or null where it has none. */
+function wordBreaks(text: string): Set<number> | null {
+  if (wordSegmenter === undefined) {
+    try {
+      wordSegmenter = typeof Intl !== "undefined" && "Segmenter" in Intl
+        ? new Intl.Segmenter(undefined, { granularity: "word" }) : null;
+    } catch {
+      wordSegmenter = null;
+    }
+  }
+  if (!wordSegmenter) return null;
+  const breaks = new Set<number>([text.length]);
+  for (const segment of wordSegmenter.segment(text)) breaks.add(segment.index);
+  return breaks;
+}
+
+const HANGUL = /\p{Script=Hangul}/u;
+
+/** Whether [start, end) of `text` is a whole word, or whole words, rather than part of a longer one. */
+function wholeWord(text: string, start: number, end: number, breaks: Set<number> | null): boolean {
+  const before = characterBefore(text, start);
+  const after = characterAt(text, end);
+  const opens = !isWordish(before) || (breaks?.has(start) ?? false);
+  if (!opens) return false;
+  if (!isWordish(after) || (breaks?.has(end) ?? false)) return true;
+  // A Korean word is followed by its particle or ending with no space between them.
+  return HANGUL.test(after ?? "") && HANGUL.test(characterBefore(text, end) ?? "");
+}
+
+function characterBefore(text: string, index: number): string | undefined {
+  if (index <= 0) return undefined;
+  const low = text.charCodeAt(index - 1);
+  const pair = index >= 2 && low >= 0xdc00 && low <= 0xdfff;
+  return text.slice(pair ? index - 2 : index - 1, index);
+}
+
+function characterAt(text: string, index: number): string | undefined {
+  if (index >= text.length) return undefined;
+  return String.fromCodePoint(text.codePointAt(index) ?? 0);
 }
 
 function isWordish(character: string | undefined): boolean {
-  return character !== undefined && /[\p{L}\p{N}]/u.test(character);
+  return character !== undefined && /[\p{L}\p{M}\p{N}]/u.test(character);
 }
 
 /** What a voice is heard reading in Settings: something of the owner's own, and how it should sound. */

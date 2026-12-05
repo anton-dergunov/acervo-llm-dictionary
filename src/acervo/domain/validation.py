@@ -17,7 +17,10 @@ from typing import Any
 from acervo.domain.ids import is_instant, is_language, is_record_id
 from acervo.errors import RecordRefused
 
-POS_VALUES = ("noun", "verb", "adj", "adv", "phrase", "idiom", "expression")
+# Universal Dependencies' word classes, as far as a learner meets them: an auxiliary is a `verb`, a
+# proper noun a `noun`, an interjection an `expression`. `prep` covers postpositions too.
+POS_VALUES = ("noun", "verb", "adj", "adv", "pron", "det", "num", "prep", "conj", "particle",
+              "phrase", "idiom", "expression")
 GENDER_VALUES = ("masculine", "feminine", "common", "neuter")
 REGISTER_VALUES = ("neutral", "formal", "colloquial", "slang", "vulgar")
 STATUS_VALUES = ("inbox", "active", "aside")

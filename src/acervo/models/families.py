@@ -294,7 +294,9 @@ FAMILIES: tuple[Family, ...] = (
         # Gemini voice is named once (`Kore`) and selected with `voice.modelName`. `anyVoice` is a
         # locale Cloud TTS lists that a voice speaking any locale is refused, and what it takes in its
         # place: Arabic is listed only as `ar-XA`, and a Gemini voice answers "Requested language code
-        # 'ar-XA' is not supported for Gemini voices" and speaks `ar-EG` (4 Dec 2026).
+        # 'ar-XA' is not supported for Gemini voices" and speaks `ar-EG` (4 Dec 2026). A Gemini
+        # voice now and then refuses words as against "Vertex AI's usage guidelines", a 400 that
+        # passes on asking again, so it is said as `unavailable` (`google_tts.PASSING_REFUSALS`).
         id="google-cloud", label="Google Cloud", group="Popular",
         hint="Voices and reading photos; text and pictures too",
         credential="key-or-file",

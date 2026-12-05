@@ -568,7 +568,7 @@ function renderList() {
    learning a word, and what little is worth keeping lives in Details. */
 
 /* Plain words rather than a grammarian's abbreviations: "noun, feminine", not "n. · f.". */
-const POS_WORD = { noun: "noun", verb: "verb", adj: "adjective", adv: "adverb", phrase: "phrase", idiom: "idiom", expression: "expression" };
+const POS_WORD = { noun: "noun", verb: "verb", adj: "adjective", adv: "adverb", pron: "pronoun", det: "determiner", num: "numeral", prep: "preposition", conj: "conjunction", particle: "particle", phrase: "phrase", idiom: "idiom", expression: "expression" };
 const REGISTER_WORD = { colloquial: "informal", formal: "formal", slang: "slang", vulgar: "vulgar" };
 const DIALECT_WORD = { "es-ES": "Spain", "es-MX": "Mexico", "es-AR": "Argentina", "en-GB": "British", "en-US": "American" };
 
@@ -1234,7 +1234,7 @@ const YAML_TEMPLATE = `# New entry — fill in what you know, leave the rest.
 language: es
 headword: ""
 lemma: ""
-pos: noun            # noun verb adj adv phrase idiom expression
+pos: noun            # noun verb adj adv pron det num prep conj particle phrase idiom expression
 gender: null         # masculine feminine — Spanish nouns only
 register: neutral    # neutral formal colloquial slang vulgar
 emoji: ""
@@ -1339,7 +1339,7 @@ function validate(text) {
   const hw = text.match(/^headword:\s*(.*)$/m);
   if (hw && /^(""|''|null)?\s*(#.*)?$/.test(hw[1].trim())) problems.push({ line: lines.findIndex((l) => l.startsWith("headword:")) + 1, msg: "<code>headword</code> is empty" });
   const pos = text.match(/^pos:\s*([\w-]+)/m);
-  if (pos && !["noun", "verb", "adj", "adv", "phrase", "idiom", "expression"].includes(pos[1]))
+  if (pos && !["noun", "verb", "adj", "adv", "pron", "det", "num", "prep", "conj", "particle", "phrase", "idiom", "expression"].includes(pos[1]))
     problems.push({ line: lines.findIndex((l) => l.startsWith("pos:")) + 1, msg: `<code>${esc(pos[1])}</code> is not a valid part of speech` });
   lines.forEach((l, i) => { if (/\t/.test(l)) problems.push({ line: i + 1, msg: "tab character — YAML needs spaces" }); });
   const def = text.match(/definition:\s*(.*)$/m);

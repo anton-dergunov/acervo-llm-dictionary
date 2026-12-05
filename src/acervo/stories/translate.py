@@ -18,6 +18,7 @@ from typing import Any, Mapping, Sequence
 from acervo.models import call, chain
 from acervo.models.providers import Providers
 from acervo.models.errors import ProviderUnavailable
+from acervo.stories import marks
 from acervo.stories.write import Part
 
 # The heading the request sits under. Written here rather than ending the template, so a section
@@ -66,7 +67,8 @@ def _forms_in(payload: Mapping[str, Any], asked: Sequence[str], whole: str) -> d
     never the translation. `write.parse_reply` is stricter about the same field for the opposite
     reason — there it decides whether a word was used at all.
 
-    Only "is it in the text" is checked. `write.is_form_of` compares stems and is written for the
+    Only "is it in the text" is checked, as the reader folds it (`marks.spelled`), keeping the text's
+    spelling. `write.is_form_of` compares stems and is written for the
     story's own language; across two languages a translation shares no stem with its source.
     """
     reported = payload.get("words")
@@ -82,7 +84,7 @@ def _forms_in(payload: Mapping[str, Any], asked: Sequence[str], whole: str) -> d
         if lexeme_id not in asked or not isinstance(raw, list):
             continue
         kept = tuple(dict.fromkeys(
-            one for one in (str(form).strip() for form in raw) if one and one in whole
+            one for one in (marks.spelled(str(form), whole) for form in raw) if one
         ))
         if kept:
             found[lexeme_id] = kept
