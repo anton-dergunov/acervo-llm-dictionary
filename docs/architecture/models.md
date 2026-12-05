@@ -41,6 +41,15 @@ the same call answers in under two seconds on a free tier and takes half a minut
 each is a fact about the provider rather than about anybody's account. The OpenAI-compatible
 services are one family's code with a preset each: a prefix, a base URL and a listing endpoint.
 
+**What a model takes is LiteLLM's table, not a family's.** A caller may ask for a generation setting
+the task wants (a story is written at temperature 1.0 and translated at 0.2), and a family's or the
+owner's value wins over it. Whether a *model* takes such a setting changes model by model — Gemini 3.5
+Flash-Lite and later take no temperature, 3.1 Flash-Lite does — so before a text call the caller's
+wishes are checked against LiteLLM's own list for that model, and one it does not take is left out,
+with a warning on the answer. Sent anyway, LiteLLM refuses it as a rejected configuration, which
+stops the chain (below). A family's or the owner's value is never left out: refused, it is the
+mistake that rule exists to show.
+
 **Two families are written from the provider's reference and not yet tried with a real call**:
 Azure Speech and Forge or A1111. Their requests follow the reference and their unit tests pin it,
 but the quirks a family holds are found by calls that fail, and none has been made. The key check

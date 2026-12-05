@@ -181,7 +181,8 @@ FAMILIES: tuple[Family, ...] = (
         # Two Flash-Lite models at 500 requests a day each, which is why a provider holds several
         # models per kind: they are separate buckets, and the second is reached by the first one's
         # 429. Temperature is deliberately unset: LiteLLM recommends leaving Gemini 3+ at its
-        # default. Speech goes through the Interactions API (`gemini_tts.py`), not LiteLLM: reached
+        # default, and a caller's temperature reaches only the models its table says take one
+        # (3.5 Flash-Lite and later take none; `call._not_taken`). Speech goes through the Interactions API (`gemini_tts.py`), not LiteLLM: reached
         # through LiteLLM a Gemini voice drops its direction before the request is built. The free
         # tier's speech is three requests a minute per model (measured on Flash-Lite TTS,
         # 6 Nov 2026) and ten a day (Google's own 429, 7 Nov 2026), and the 429 says when to come

@@ -203,23 +203,70 @@ def test_a_caller_may_ask_for_generation_settings_and_the_row_still_wins(monkeyp
     monkeypatch.setattr(call, "completion", _recording(calls, reply("{}")))
 
     # Gemini deliberately pins no temperature, so the caller's reaches the provider. This is the
-    # case the argument exists for.
+    # case the argument exists for. (On a model that takes one; see the next test.)
     assert "temperature" not in GEMINI.params_for("text")
-    call.text("write me a story", row=GEMINI, params={"temperature": 1.0})
+    call.text("write me a story", row=GEMINI, model="gemini-3.1-flash-lite", params={"temperature": 1.0})
     assert calls[-1]["temperature"] == 1.0
 
-    call.text("translate it", row=GEMINI, params={"temperature": 0.2})
+    call.text("translate it", row=GEMINI, model="gemini-3.1-flash-lite", params={"temperature": 0.2})
     assert calls[-1]["temperature"] == 0.2
 
     # And a caller cannot reach past what the provider states: Vertex is sent its location, and
     # asking for another one does not move it.
-    call.text("hello", row=VERTEX, params={"vertex_location": "somewhere-else", "temperature": 0.9})
+    call.text("hello", row=VERTEX, model="gemini-3.5-flash",
+              params={"vertex_location": "somewhere-else", "temperature": 0.9})
     assert calls[-1]["vertex_location"] == "global"
     assert calls[-1]["temperature"] == 0.9  # untouched by the row, so it still lands
 
     # Passing nothing changes nothing, so every existing caller is unaffected.
     call.text("hello", row=GEMINI)
     assert "temperature" not in calls[-1]
+
+
+def test_a_wish_the_model_does_not_take_is_left_out_and_said(monkeypatch):
+    """LiteLLM refuses, before sending anything, an OpenAI parameter its table says a model does
+    not take, and that refusal is a rejected configuration, which stops the chain: every story
+    failed on Gemini 3.5 Flash-Lite for asking a temperature. So a caller's wish is checked against
+    LiteLLM's real table for that model. This asserts what the installed LiteLLM says of two real
+    models; if a LiteLLM upgrade changes its table, this is the test that says so.
+    """
+    calls = []
+    monkeypatch.setattr(call, "completion", _recording(calls, reply("{}")))
+
+    told = call.text("write me a story", row=GEMINI, model="gemini-3.5-flash-lite",
+                     params={"temperature": 1.0})
+    assert "temperature" not in calls[-1]
+    assert told.answer.warnings == ("gemini-3.5-flash-lite takes no temperature, so none was sent",)
+
+    kept = call.text("write me a story", row=GEMINI, model="gemini-3.1-flash-lite",
+                     params={"temperature": 1.0})
+    assert calls[-1]["temperature"] == 1.0
+    assert kept.answer.warnings == ()
+
+
+def test_only_the_callers_openai_wishes_are_judged(monkeypatch):
+    """A provider kwarg is not LiteLLM's to judge, and a family's or the owner's value is a fact
+    somebody pinned: neither is left out, so a refusal of one still shows as the mistake it is."""
+    calls = []
+    monkeypatch.setattr(call, "completion", _recording(calls, reply("{}")))
+
+    pinned = provider(GEMINI_DOCUMENT, extra={"temperature": 0.5})
+    call.text("hello", row=pinned, model="gemini-3.5-flash-lite", params={"safety_settings": []})
+    assert calls[-1]["temperature"] == 0.5
+    assert calls[-1]["safety_settings"] == []
+
+
+def test_a_model_litellm_cannot_place_is_sent_every_wish(monkeypatch):
+    calls = []
+    monkeypatch.setattr(call, "completion", _recording(calls, reply("{}")))
+
+    def unknown(**_):
+        raise ValueError("no such model")
+
+    monkeypatch.setattr(litellm, "get_supported_openai_params", unknown)
+    told = call.text("hello", row=GEMINI, model="gemini-3.5-flash-lite", params={"temperature": 1.0})
+    assert calls[-1]["temperature"] == 1.0
+    assert told.answer.warnings == ()
 
 
 def test_litellms_own_retries_are_switched_off_on_every_call(monkeypatch):

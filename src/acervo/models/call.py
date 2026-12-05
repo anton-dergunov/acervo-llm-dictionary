@@ -229,7 +229,10 @@ def text(
     to it, which is the whole design: a value in a family was put there because a provider refused
     something or behaved badly without it, and a caller's preference must not quietly undo a fact
     somebody discovered the hard way. A family that says nothing about temperature lets the
-    caller's through, which is the case this exists for.
+    caller's through, which is the case this exists for — unless LiteLLM's table says the model
+    takes none, when the wish is left out and the answer's `warnings` say so (`_not_taken`). Only the
+    caller's wishes are left out: a family's or the owner's value the model refuses is still a
+    rejected configuration.
 
     `as_json` asks for a JSON object **without naming its shape**, which is the only thing this
     package asks for and the only thing it will ask for. Where the row says it understands that
@@ -248,12 +251,19 @@ def text(
     messages = [{"role": "system", "content": system}] if system else []
     messages.append({"role": "user", "content": prompt})
 
+    wire = row.wire_model("text", model)
+    wishes = dict(params or {})
+    dropped = _not_taken(wire, wishes)
+    for name in dropped:
+        del wishes[name]
+    warnings = [f"{model} takes no {name}, so none was sent" for name in dropped]
+
     request: dict[str, Any] = {
-        "model": row.wire_model("text", model),
+        "model": wire,
         "messages": messages,
         "timeout": row.timeout_for("text", timeout),
         # The caller's wish first, the family's facts second: the family wins. See the docstring.
-        **(params or {}),
+        **wishes,
         **row.params_for("text"),
         **_transport(row, "text"),
     }
@@ -275,7 +285,33 @@ def text(
         except ValueError:
             parsed = None
     return TextResult(text=body, parsed=parsed,
-                      answer=_answer(row, model, started, response, spent=_tokens(response)))
+                      answer=_answer(row, model, started, response, warnings, spent=_tokens(response)))
+
+
+def _not_taken(wire_model: str, wishes: Mapping[str, Any]) -> list[str]:
+    """The caller's generation settings this model does not take, by LiteLLM's own table.
+
+    LiteLLM refuses an OpenAI parameter it believes a model does not take, before anything is sent —
+    Gemini 3.5 Flash-Lite and later take no `temperature` (Google ignores it), and asking for one
+    fails the call as a rejected configuration, which a chain does not fall through on. A caller's
+    wish is a preference about the task, so it is left out rather than allowed to fail the call.
+    Only standard OpenAI parameters are judged, since those are the only ones LiteLLM checks; a
+    model LiteLLM cannot place is sent everything, as before.
+    """
+    if not wishes:
+        return []
+    litellm = _litellm()
+    judged = [name for name in wishes if name in litellm.OPENAI_CHAT_COMPLETION_PARAMS]
+    if not judged:
+        return []
+    try:
+        bare, provider, _, _ = litellm.get_llm_provider(wire_model)
+        taken = litellm.get_supported_openai_params(model=bare, custom_llm_provider=provider)
+    except Exception:  # noqa: BLE001 — a model LiteLLM cannot place is asked as it always was
+        return []
+    if taken is None:
+        return []
+    return [name for name in judged if name not in taken]
 
 
 def image(

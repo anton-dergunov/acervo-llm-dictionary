@@ -38,7 +38,9 @@ def test_it_answers_with_the_parsed_object_and_who_wrote_it(home):
     assert (data["provider"], data["model"]) == ("gemini-api", "gemini-3.5-flash-lite")
     call = home.model.calls[-1]
     assert call["response_format"] == {"type": "json_object"}
-    assert call["temperature"] == 0.2
+    # The companion's temperature is a wish, and 3.5 Flash-Lite takes none (LiteLLM's table), so it
+    # is left out rather than failing the call; `tests/unit/models/test_call.py` holds the rule.
+    assert "temperature" not in call
     assert call["messages"][0]["content"].startswith("Translate it.")
     assert call["messages"][-1]["content"] == "me pica"
 
