@@ -79,7 +79,7 @@ HEARING_PIN = ROOT / "models" / "hearing.json"
 WEB = ROOT / "web"
 
 PROVIDER = "vertex"          # pictures and voices, billed to the Google Cloud project that is named
-TEXT_PROVIDER = "gemini-api"  # the writing: litellm refuses a story's temperature on Vertex's newest model
+TEXT_PROVIDER = "gemini-api"  # the writing, billed to the Gemini API key
 # Which provider may answer each order. A call to any other pair stops the run.
 ALLOWED = {"text": TEXT_PROVIDER, "quick": TEXT_PROVIDER, "image": PROVIDER,
            "audioPlain": PROVIDER, "audioExpressive": PROVIDER, "ocr": PROVIDER}
@@ -345,32 +345,17 @@ def call_audit(lines: Iterable[str]) -> tuple[list[journal.Timing], list[str]]:
     return rows, sorted({row.pair for row in rows if row.pair.split(":", 1)[0] not in (PROVIDER, TEXT_PROVIDER)})
 
 
-WIRE = {PROVIDER: "vertex_ai", TEXT_PROVIDER: "gemini"}   # litellm's name for each route
-
-
-def accepts_temperature(provider: str, model: str) -> bool:
-    """Whether litellm, the one the server runs on, will send a temperature to this model on this route.
-
-    A story is written at 1.0 and translated at 0.2, and a model that does not take one is refused as a
-    configuration error, which a chain does not fall through on: listed first it would fail every
-    story. litellm's own table says which; this laptop's refuses it for `gemini-3.8-flash` on Vertex and
-    for `gemini-3.5-flash-lite` on the Gemini API, and takes it for `gemini-3.1-flash-lite`."""
-    import litellm
-
-    return "temperature" in (litellm.get_supported_openai_params(model=model, custom_llm_provider=WIRE[provider]) or [])
-
-
-def chains_for(vertex: dict[str, list[dict[str, Any]]], writer: dict[str, list[dict[str, Any]]],
-               accepts: Callable[[str, str], bool] = accepts_temperature) -> dict[str, list[dict[str, str]]]:
+def chains_for(vertex: dict[str, list[dict[str, Any]]],
+               writer: dict[str, list[dict[str, Any]]]) -> dict[str, list[dict[str, str]]]:
     """The orders to pin, each to the one provider meant for it: the writing to the key-billed Gemini
-    API's text models that take a temperature, pictures and voices to Vertex's, every model in the
+    API's text models, pictures and voices to Vertex's, every model in the
     provider's own order, and for the expressive voices only the models that take a direction (the only
     ones that can be told how)."""
     def pairs(provider: str, models: dict[str, list[dict[str, Any]]], kind: str,
               keep: Callable[[dict[str, Any]], bool] = lambda _: True) -> list[dict[str, str]]:
         return [{"provider": provider, "model": one["id"]} for one in models.get(kind, []) if keep(one)]
 
-    writing = pairs(TEXT_PROVIDER, writer, "text", lambda one: accepts(TEXT_PROVIDER, one["id"]))
+    writing = pairs(TEXT_PROVIDER, writer, "text")
     return {"text": writing, "quick": writing,
             "image": pairs(PROVIDER, vertex, "image"), "audioPlain": pairs(PROVIDER, vertex, "audio"),
             "audioExpressive": pairs(PROVIDER, vertex, "audio", lambda one: bool(one.get("direction")))}
@@ -699,13 +684,7 @@ class Run:
         wanted = chains_for(models[PROVIDER], models[TEXT_PROVIDER])
         empty = [kind for kind, pairs in wanted.items() if not pairs]
         if empty:
-            raise ShowcaseError(f"the providers offer nothing for {', '.join(empty)} (the writing models must take a "
-                                f"temperature, which litellm refuses for some: "
-                                f"{', '.join(one['id'] for one in models[TEXT_PROVIDER].get('text', []))})")
-        left_out = [one["id"] for one in models[TEXT_PROVIDER].get("text", [])
-                    if one["id"] not in {pair["model"] for pair in wanted["text"]}]
-        if left_out:
-            print(f"writing: {', '.join(left_out)} left out, litellm refuses them a temperature", flush=True)
+            raise ShowcaseError(f"the providers offer nothing for {', '.join(empty)}")
         view = self.client.call("PUT", f"{API_PATH}/models/selection", body={"chains": wanted})
         self.directed = {(pair["provider"], pair["model"])
                          for pair in view["chains"].get("audioExpressive", {}).get("pairs", [])}

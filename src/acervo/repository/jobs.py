@@ -101,6 +101,15 @@ def _insert(
             created_at=now_instant(),
         )
     )
+    if subject_id:
+        # A new job for the same thing answers every earlier failure of it: Try again pressed twice
+        # leaves one row in Activity, not three, and a superseded failure is not kept forever.
+        connection.execute(
+            update(_jobs)
+            .where(_jobs.c.owner == owner, _jobs.c.kind == kind, _jobs.c.subject_id == subject_id,
+                   _jobs.c.state == "failed", _jobs.c.id != identifier)
+            .values(dismissed=True)
+        )
     return project(_row(connection, identifier))  # type: ignore[arg-type]
 
 

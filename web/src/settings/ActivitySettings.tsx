@@ -54,12 +54,23 @@ function when(instant: string | null | undefined): string {
   return Number.isNaN(at.getTime()) ? "" : at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+/* Newest first, without what was dismissed, and without a failure a newer job for the same thing
+ * has answered: the server dismisses those when the newer one is queued, and this shows it at once
+ * rather than after the list is next read, so Try again pressed twice leaves one row. */
 function merged(held: Job[], heard: Iterable<Job>): Job[] {
   const byId = new Map(held.map((job) => [job.id, job]));
   for (const job of heard) byId.set(job.id, job);
+  const seen = new Set<string>();
   return [...byId.values()]
     .filter((job) => !job.dismissed)
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .filter((job) => {
+      if (!job.subject?.id) return true;
+      const key = `${job.kind}:${job.subject.id}`;
+      const superseded = seen.has(key) && job.state === "failed";
+      seen.add(key);
+      return !superseded;
+    });
 }
 
 export default function ActivitySettings({ snapshot, onNotify }: {

@@ -220,10 +220,8 @@ checks (Whisper judges a directed passage, as in use).
 - **Two providers, each for its own orders, and checked to be the ones named.** The scratch server
   holds only two providers of `providers.local.json`, added through `POST /providers` (which checks each
   with a call that spends nothing): the Google Cloud credentials for pictures and voices, and the Gemini
-  API key for the writing. Every order is pinned to the one meant for it. The writing models are those
-  litellm will send a temperature to, because a story is written at 1.0 and a model refused one is a
-  configuration error, which a chain does not fall through on (the newest Vertex model and
-  `gemini-3.5-flash-lite` were both refused, and every story failed in two seconds). The run takes the
+  API key for the writing. Every order is pinned to the one meant for it, every model in the provider's
+  own order. The run takes the
   Google account and project it must be as arguments and never writes them in a tracked file. It refuses
   to start unless the credentials' type, quota project and account agree with them, where the account is
   what the file says or, failing that, what Google says of a token it gives for them (neither: refused,

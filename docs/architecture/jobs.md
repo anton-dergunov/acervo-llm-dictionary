@@ -84,7 +84,8 @@ steps with their progress and error codes, and a parent for the words a capture 
 from the no-uniqueness rule like the other two, and carries one partial constraint: **at most one
 open `enrich` per lexeme**. An enqueue that meets a queued one does nothing; one that meets a running
 one sets `rerun`, and a fresh job is queued when it finishes. Finished jobs are kept 14 days; a
-failure is kept until it is dismissed.
+failure is kept until it is dismissed, or until a new job of its kind for the same subject is queued,
+which dismisses it in the same transaction: Try again pressed twice leaves one row, not three.
 
 **`enrich` is clips, then pictures, then pronunciations.** Clips first because one call covers every
 sense, it is the fastest, and it is the step that changes the example set; pictures second because

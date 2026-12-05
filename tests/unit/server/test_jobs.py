@@ -353,6 +353,28 @@ def test_finished_jobs_are_pruned_but_an_undismissed_failure_is_kept(server, run
     assert jobs.get(server.owner, failed["id"])["state"] == "failed"
 
 
+def test_a_new_job_for_the_same_thing_dismisses_its_earlier_failures(server, runner, script):
+    """Try again pressed twice left three rows of the same failure in Activity, and since a failure
+    is kept until dismissed, they would have stayed there."""
+    plan, _ = script
+    story = {"subject_kind": "story", "subject_id": "storystorysto01"}
+    failures = []
+    for _ in range(2):
+        plan["first"].append(ApiError(502, "llm_failed", "No."))
+        failures.append(queue(server, **story))
+        runner.run_until_idle()
+    plan["first"].append(ApiError(502, "llm_failed", "No."))
+    elsewhere = queue(server, subject_kind="story", subject_id="storystorysto02")
+    runner.run_until_idle()
+
+    again = queue(server, **story)
+
+    assert [jobs.get(server.owner, one["id"])["dismissed"] for one in failures] == [True, True]
+    assert jobs.get(server.owner, elsewhere["id"])["dismissed"] is False
+    assert jobs.get(server.owner, again["id"])["state"] == "queued"
+    assert {job["id"] for job in jobs.recent(server.owner)} == {elsewhere["id"], again["id"]}
+
+
 def test_an_open_job_cannot_be_dismissed(server, script):
     queued = queue(server)
     assert jobs.dismiss(server.owner, queued["id"])["dismissed"] is False

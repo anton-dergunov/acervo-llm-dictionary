@@ -57,6 +57,25 @@ describe("Settings ▸ Activity", () => {
     }));
   });
 
+  it("leaves one row for a failure asked for again, however many times", async () => {
+    const story = { kind: "story", id: "storystorysto01" };
+    vi.spyOn(backendSession, "jobs").mockResolvedValue([
+      job("job000000000001", "failed", { kind: "story", subject: story }),
+      job("job000000000002", "failed", { kind: "story", subject: story })
+    ]);
+    vi.spyOn(backendSession, "enqueueJob")
+      .mockResolvedValue(job("job000000000003", "queued", { kind: "story", subject: story }));
+    const snapshot = { ...repository.snapshot(), lexemes: [] };
+
+    render(<ActivitySettings snapshot={snapshot} onNotify={vi.fn()} />);
+
+    // The older failure is already answered by the newer one.
+    expect(await screen.findAllByRole("button", { name: "Try again" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText("Could not finish")).not.toBeInTheDocument());
+    expect(screen.getAllByText("Making a story")).toHaveLength(1);
+  });
+
   it("says when nothing is running", async () => {
     vi.spyOn(backendSession, "jobs").mockResolvedValue([]);
     render(<ActivitySettings snapshot={null} onNotify={vi.fn()} />);

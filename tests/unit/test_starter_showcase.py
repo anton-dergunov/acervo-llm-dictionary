@@ -234,25 +234,13 @@ def test_an_extra_provider_another_account_a_failed_check_or_a_wandering_order_i
 def test_every_order_is_pinned_to_its_own_provider_and_expressive_voices_take_a_direction() -> None:
     chains = make.chains_for(
         {"image": [{"id": "i1"}], "audio": [{"id": "Wavenet"}, {"id": "tts-a", "direction": True}], "text": [{"id": "x"}]},
-        {"text": [{"id": "t1"}, {"id": "t2"}], "audio": [{"id": "never"}]}, accepts=lambda _provider, _model: True)
+        {"text": [{"id": "t1"}, {"id": "t2"}], "audio": [{"id": "never"}]})
     assert chains["text"] == chains["quick"] == [{"provider": "gemini-api", "model": "t1"},
                                                   {"provider": "gemini-api", "model": "t2"}]
     assert chains["image"] == [{"provider": "vertex", "model": "i1"}]
     assert [pair["model"] for pair in chains["audioPlain"]] == ["Wavenet", "tts-a"]
     assert [pair["model"] for pair in chains["audioExpressive"]] == ["tts-a"]
     assert {pair["provider"] for kind in ("audioPlain", "audioExpressive") for pair in chains[kind]} == {"vertex"}
-
-
-def test_a_writing_model_litellm_refuses_a_temperature_is_left_out_of_the_orders() -> None:
-    writer = {"text": [{"id": "refused"}, {"id": "taken"}]}
-    chains = make.chains_for({}, writer, accepts=lambda _provider, model: model == "taken")
-    assert chains["text"] == chains["quick"] == [{"provider": "gemini-api", "model": "taken"}]
-
-
-def test_litellm_is_asked_which_models_take_a_temperature() -> None:
-    # What its table says changes with its version, so only that it answers, for each route.
-    assert isinstance(make.accepts_temperature("gemini-api", "gemini-3.1-flash-lite"), bool)
-    assert isinstance(make.accepts_temperature("vertex", "gemini-3.5-flash"), bool)
 
 
 def log_line(pair: str, caller: str = "story") -> str:
