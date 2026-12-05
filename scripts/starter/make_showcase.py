@@ -39,6 +39,12 @@ and one whose job was interrupted by stopping is queued again. A failed one is r
 again only with `--retry` (the app's own Try again). A whole one the owner does not want is deleted
 through the app and asked for afresh with `--remake ID:IDEA`; re-recording cannot replace it, because
 a story keeps the voice its first part was read in.
+
+**Corrections** (`--revise`, with `scripts/starter/revisions.yaml`) change the words of what is
+already made, through the app: a story part's text is replaced (`PUT /stories/{id}/parts/{part}`)
+and read again in its own voice; a loop's script is corrected (`PUT /loops/{id}/script`) and the
+loop rendered again in its own style and seed, so only the lines change. Then the vocabulary is
+collected again. A correction already made is skipped, so the same command resumes.
 """
 
 from __future__ import annotations
@@ -69,6 +75,7 @@ from acervo.models.local import LOCAL_PATH
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SHOWCASE = HERE / "showcase.yaml"
+REVISIONS = HERE / "revisions.yaml"
 CATALOGUE = ROOT / "vocabularies" / "catalogue.json"
 ZIPS = ROOT / "vocabularies" / "out"
 COLLECTED = ROOT / "data" / "starter" / "showcase"
@@ -259,6 +266,94 @@ def remakes(names: Iterable[str], selections: dict[str, Selection]) -> dict[str,
                                 f"its ideas are {', '.join(one.idea for one in (*selection.stories, *selection.loops))}")
         wanted.setdefault(identifier.strip(), []).append((kind, idea))
     return wanted
+
+
+# ── corrections ──────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Revision:
+    """One correction: `before` replaced by `after` wherever it is, and why, for the list to check
+    by ear. `form` is a taught word's surface form in a story, (old, new), when the correction
+    changes it, so the reader still marks it."""
+    before: str
+    after: str
+    why: str
+    form: tuple[str, str] | None = None
+
+
+def load_revisions(selections: dict[str, Selection], path: Path = REVISIONS) -> dict[str, dict[tuple[str, str], list[Revision]]]:
+    """`revisions.yaml`: for each starter, for each idea, its corrections. Keyed (kind, idea)."""
+    document = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None
+    found: dict[str, dict[tuple[str, str], list[Revision]]] = {}
+    for identifier, ideas in (document or {}).items():
+        selection = selections.get(identifier)
+        if selection is None:
+            raise ShowcaseError(f"{path.name}: no starter {identifier!r} in showcase.yaml")
+        for idea, entries in (ideas or {}).items():
+            kind = ("stories" if any(one.idea == idea for one in selection.stories)
+                    else "loops" if any(one.idea == idea for one in selection.loops) else None)
+            if kind is None:
+                raise ShowcaseError(f"{path.name}: {identifier} has no story or loop {idea!r}")
+            listed: list[Revision] = []
+            for index, entry in enumerate(entries or []):
+                where = f"{path.name}: {identifier} “{idea}” #{index + 1}"
+                before, after = (str(entry.get(key) or "").strip() for key in ("from", "to"))
+                if not before or not after or before == after:
+                    raise ShowcaseError(f"{where}: needs a `from` and a different `to`")
+                form = entry.get("form")
+                if form is not None:
+                    if kind != "stories" or not (isinstance(form, list) and len(form) == 2 and all(form)):
+                        raise ShowcaseError(f"{where}: `form` is [old, new], and only in a story")
+                    if str(form[1]) not in after:
+                        raise ShowcaseError(f"{where}: the new form {form[1]!r} is not in `to`")
+                listed.append(Revision(before, after, str(entry.get("why") or "").strip(),
+                                       (str(form[0]), str(form[1])) if form else None))
+            found.setdefault(identifier, {})[(kind, idea)] = listed
+    return found
+
+
+def revised_text(value: str, revisions: Iterable[Revision], applied: set[int]) -> str:
+    """`value` with every correction made, noting (by position) the ones that matched."""
+    for index, revision in enumerate(revisions):
+        if revision.before in value:
+            value = value.replace(revision.before, revision.after)
+            applied.add(index)
+    return value
+
+
+def revised_script(value: Any, revisions: list[Revision], applied: set[int]) -> Any:
+    """A loop script with every correction made in its words: every string but a `direction`, which
+    is how a line is said rather than what."""
+    if isinstance(value, str):
+        return revised_text(value, revisions, applied)
+    if isinstance(value, list):
+        return [revised_script(one, revisions, applied) for one in value]
+    if isinstance(value, dict):
+        return {key: one if key == "direction" else revised_script(one, revisions, applied)
+                for key, one in value.items()}
+    return value
+
+
+def strings_of(value: Any) -> Iterable[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for one in value:
+            yield from strings_of(one)
+    elif isinstance(value, dict):
+        for key, one in value.items():
+            if key != "direction":
+                yield from strings_of(one)
+
+
+def outcomes(revisions: list[Revision], applied: set[int], now: Iterable[str]) -> list[tuple[str, Revision]]:
+    """What became of each correction: `applied`; `already`, its `from` gone and its `to` there (a
+    run before this one made it); or `nowhere`, which is a mistake in `revisions.yaml`."""
+    held = list(now)
+    return [("applied" if index in applied
+             else "already" if any(revision.after in one for one in held) else "nowhere", revision)
+            for index, revision in enumerate(revisions)]
 
 
 # ── whose credentials ────────────────────────────────────────────────────
@@ -773,6 +868,8 @@ class Run:
             else:
                 loop = self.records.get("loops", {}).get(held["id"])
                 lacking = loop_problem(loop, ask.format) if loop else "not found"
+            if lacking is None and jobs[held["jobId"]].get("state") in ("queued", "running"):
+                lacking = "being made again"   # a revised loop: the old track is still the row's
             verdicts[f"{SINGULAR[kind]}: {ask.idea}"] = (
                 None if lacking is None else self.what_next(held, SINGULAR[kind], lacking, retry, jobs[held["jobId"]]))
         return verdicts
@@ -830,6 +927,111 @@ class Run:
             del entry[kind][idea]
             self.scratch.save_made()
             print(f"{identifier}: deleted the {SINGULAR[kind]} “{idea}” to make it again", flush=True)
+
+    def revise(self, identifier: str, wanted: dict[tuple[str, str], list[Revision]]) -> list[str]:
+        """Make this starter's corrections through the app and answer with the report lines.
+
+        Each re-record or re-render is noted under `revising` before it is asked for and dropped once
+        it is, so a run stopped between the edit and the recording finishes it next time even though
+        its `from` is gone by then. Stories are read again here (the route is synchronous); a loop's
+        render is a job, waited for before the next is asked for, and judged by `wait` like any other."""
+        entry = self.scratch.made.get(identifier, {})
+        pending = entry.setdefault("revising", {})
+        report: list[str] = []
+        self.pull()
+        for (kind, idea), revisions in wanted.items():
+            held = entry.get(kind, {}).get(idea)
+            if held is None:
+                raise ShowcaseError(f"{identifier}: the {SINGULAR[kind]} “{idea}” is not made, so it cannot be revised")
+            key = f"{kind}:{idea}"
+            if kind == "stories":
+                applied, now = self.revise_story(identifier, idea, held["id"], revisions, pending, key)
+            else:
+                applied, now = self.revise_loop(identifier, idea, held, revisions, pending, key)
+            if applied:
+                entry["revised"] = int(entry.get("revised", 0)) + 1
+                self.scratch.save_made()
+            for verdict, revision in outcomes(revisions, applied, now):
+                report.append(f"{identifier}: {SINGULAR[kind]} “{idea}” {verdict}: «{revision.before}» → "
+                              f"«{revision.after}»" + (f" ({revision.why})" if revision.why else ""))
+        return report
+
+    def revise_story(self, identifier: str, idea: str, story_id: str, revisions: list[Revision],
+                     pending: dict[str, Any], key: str) -> tuple[set[int], list[str]]:
+        parts = sorted((one for one in self.table("storyParts")
+                        if one["storyId"] == story_id and not one.get("deleted")),
+                       key=lambda one: one["position"])
+        words = [one for one in self.table("storyWords") if one["storyId"] == story_id and not one.get("deleted")]
+        applied: set[int] = set()
+        now: list[str] = []
+        for part in parts:
+            here: set[int] = set()
+            changed = {field: revised_text(part.get(field) or "", revisions, here)
+                       for field in ("heading", "headingTranslation", "text", "translation")}
+            changed = {field: value for field, value in changed.items() if value != (part.get(field) or "")}
+            now += [changed.get(field, part.get(field) or "")
+                    for field in ("heading", "headingTranslation", "text", "translation")]
+            if not changed:
+                continue
+            applied |= here
+            forms: dict[str, list[str]] = {}
+            for index in here:
+                form = revisions[index].form
+                if form is None:
+                    continue
+                word = next((one for one in words if form[0] in (one.get("forms") or [])
+                             or one.get("sourceText") == form[0]), None)
+                if word is None:
+                    raise ShowcaseError(f"{identifier}: no word of the story “{idea}” has the form {form[0]!r}")
+                forms.setdefault(word["id"], []).append(form[1])
+            if "text" in changed:
+                pending.setdefault(key, [])
+                if part["id"] not in pending[key]:
+                    pending[key].append(part["id"])
+                self.scratch.save_made()
+            answer = self.client.call("PUT", f"{API_PATH}/stories/{story_id}/parts/{part['id']}", body={
+                "deviceId": DEVICE, "revision": part["revision"], **changed,
+                **({"forms": forms} if forms else {})})
+            print(f"{identifier}: story “{idea}” part {part['position'] + 1}: {', '.join(changed)} corrected", flush=True)
+            if answer.get("unmarked"):
+                print(f"{identifier}:   no longer marked: {', '.join(answer['unmarked'])} "
+                      f"(give the new form with `form: [old, new]`)", flush=True)
+        for part_id in list(pending.get(key, [])):
+            self.client.call("POST", f"{API_PATH}/stories/{story_id}/parts/{part_id}/audio", body={"deviceId": DEVICE})
+            pending[key].remove(part_id)
+            self.scratch.save_made()
+            print(f"{identifier}: story “{idea}”: a corrected part is read again", flush=True)
+        pending.pop(key, None)
+        self.scratch.save_made()
+        return applied, now
+
+    def revise_loop(self, identifier: str, idea: str, held: dict[str, Any], revisions: list[Revision],
+                    pending: dict[str, Any], key: str) -> tuple[set[int], list[str]]:
+        loop_id = held["id"]
+        script = self.client.call("GET", f"{API_PATH}/loops/{loop_id}/script").get("script")
+        if script is None:
+            raise ShowcaseError(f"{identifier}: the loop “{idea}” has no script to correct")
+        applied: set[int] = set()
+        corrected = revised_script(script, revisions, applied)
+        if corrected != script:
+            pending[key] = "music"
+            self.scratch.save_made()
+            self.client.call("PUT", f"{API_PATH}/loops/{loop_id}/script", body={"script": corrected})
+            print(f"{identifier}: loop “{idea}”: script corrected", flush=True)
+        if pending.get(key) == "music":
+            loop = self.records.get("loops", {}).get(loop_id) or {}
+            # Its own style and seed: the same music, so only the corrected lines are different.
+            queued = self.client.call("POST", f"{API_PATH}/loops/{loop_id}/music",
+                                      body={"family": loop.get("styleId"), "seed": loop.get("seed")})
+            held["jobId"] = queued["job"]["id"]
+            pending.pop(key)
+            self.scratch.save_made()
+            print(f"{identifier}: loop “{idea}”: rendering again in {loop.get('styleId')}, seed {loop.get('seed')}", flush=True)
+            # One render at a time: two at once ran the Gemini voices out of their per-minute quota,
+            # and 21 of the Russian loops' lines fell through to a plain voice in another speaker.
+            while self.client.job(held["jobId"]).get("state") in ("queued", "running"):
+                time.sleep(POLL_SECONDS)
+        return applied, list(strings_of(corrected))
 
     def voices(self, identifier: str, selection: Selection) -> None:
         """Name every story read in part by a voice that takes no direction, and how to remake it."""
@@ -889,7 +1091,9 @@ def collectable(entry: dict[str, Any]) -> dict[str, Any]:
     """What a collection is of: the vocabulary and the ids of its stories and loops."""
     return {"vocabularyId": entry.get("vocabularyId"),
             "stories": {idea: held["id"] for idea, held in entry.get("stories", {}).items()},
-            "loops": {idea: held["id"] for idea, held in entry.get("loops", {}).items()}}
+            "loops": {idea: held["id"] for idea, held in entry.get("loops", {}).items()},
+            # A correction keeps every id, so it is counted, or it would read as unchanged.
+            **({"revised": entry["revised"]} if entry.get("revised") else {})}
 
 
 def settle(identifier: str, ok: bool) -> None:
@@ -920,6 +1124,9 @@ def main(argv: list[str] | None = None) -> int:
                              "only the starters named here are visited)")
     parser.add_argument("--remake-again", action="store_true",
                         help="remake one that --remake has already made again in this scratch directory")
+    parser.add_argument("--revise", action="store_true",
+                        help="make the corrections in scripts/starter/revisions.yaml (without --only, "
+                             "the starters named there), then collect again")
     arguments = parser.parse_args(argv)
     for name in ("expect_account", "expect_project", "lexibeat_bundle"):
         if not getattr(arguments, name):
@@ -930,8 +1137,15 @@ def main(argv: list[str] | None = None) -> int:
         remaking = remakes(arguments.remake, selections)
     except ShowcaseError as wrong:
         parser.error(str(wrong))
+    try:
+        revising = load_revisions(selections) if arguments.revise else {}
+    except ShowcaseError as wrong:
+        parser.error(str(wrong))
+    if arguments.revise and (arguments.check or remaking):
+        parser.error("--revise corrects what is made; run --check or --remake on their own")
     only = ([one.strip() for one in arguments.only.split(",")] if arguments.only
-            else [one for one in selections if one in remaking] if remaking else list(selections))
+            else [one for one in selections if one in remaking] if remaking
+            else [one for one in selections if one in revising] if arguments.revise else list(selections))
     unknown = [one for one in only if one not in selections]
     if unknown:
         parser.error(f"not in showcase.yaml: {', '.join(unknown)}")
@@ -975,6 +1189,18 @@ def main(argv: list[str] | None = None) -> int:
             if arguments.check:
                 print(f"{identifier}: installed, and every word of its {len(selection.stories)} stories and "
                       f"{len(selection.loops)} loops is found", flush=True)
+                continue
+            if arguments.revise:
+                report = run.revise(identifier, revising.get(identifier, {}))
+                ok = run.wait(identifier, selection, narrated, arguments.retry)
+                run.audit()
+                print(f"{identifier}: corrections, to check by ear:", flush=True)
+                for line in report:
+                    print(f"  {line}", flush=True)
+                settle(identifier, ok)
+                failed = failed or not ok
+                if ok and not arguments.no_collect:
+                    run.collect(identifier)
                 continue
             if remaking.get(identifier):
                 run.remake(identifier, remaking[identifier], arguments.remake_again)

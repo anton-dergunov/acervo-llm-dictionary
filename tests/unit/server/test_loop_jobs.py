@@ -415,3 +415,58 @@ def test_a_render_that_speaks_a_word_the_loop_does_not_have_is_not_stored(server
     assert done["state"] == "failed"
     assert "does not have" in (done.get("message") or done["steps"][-1].get("message") or "")
     assert [row for row in stored(server, "loops") if row["id"] == loop["id"]][0]["audioRef"] is None
+
+
+# ── a script corrected by hand ──────────────────────────────────────────────
+
+
+def test_a_corrected_script_is_what_the_next_render_says(server, generator, runner, clock):
+    generator.completed = recorded("completed-radio")
+    loop = a_radio_lesson(server)
+    drive(runner, clock)
+    script = server.get(f"/loops/{loop['id']}/script").json()["data"]["script"]
+    corrected = {**script, "intro": {**script["intro"], "text": "Una introducción corregida."}}
+
+    answer = server.put(f"/loops/{loop['id']}/script", {"script": corrected})
+    assert answer.status_code == 200, answer.text
+    assert server.get(f"/loops/{loop['id']}/script").json()["data"]["script"] == corrected
+
+    row = [one for one in stored(server, "loops") if one["id"] == loop["id"]][0]
+    server.post(f"/loops/{loop['id']}/music", {"family": row["styleId"], "seed": row["seed"]})
+    drive(runner, clock)
+    asked = generator.started[-1]
+    assert asked["script"] == corrected
+    assert (asked["family"], str(asked["seed"])) == (row["styleId"], str(row["seed"]))
+
+
+def test_a_drill_has_no_script_to_correct(server, generator, runner, clock):
+    loop = a_loop(server, 1)
+    drive(runner, clock)
+    answer = server.put(f"/loops/{loop['id']}/script", {"script": {"intro": {"text": "Hola."}}})
+    assert answer.status_code == 422
+    assert answer.json()["error"]["code"] == "no_script"
+
+
+def test_a_script_is_not_corrected_under_a_render(server, generator, runner, clock):
+    loop = a_radio_lesson(server)
+    answer = server.put(f"/loops/{loop['id']}/script", {"script": {"intro": {"text": "Hola."}}})
+    assert answer.status_code == 409
+    assert answer.json()["error"]["code"] == "loop_busy"
+
+
+def test_a_script_the_generator_refuses_fails_the_render_with_its_sentence(server, generator, runner, clock):
+    generator.completed = recorded("completed-radio")
+    loop = a_radio_lesson(server)
+    drive(runner, clock)
+    script = server.get(f"/loops/{loop['id']}/script").json()["data"]["script"]
+    assert server.put(f"/loops/{loop['id']}/script", {"script": script}).status_code == 200
+
+    sentence = ("LoopError: The script sent with this render cannot be used: "
+                "words[0].example: 'translation' is empty")
+    generator.completed = {**recorded("completed"), "status": "failed", "successful": False,
+                           "error": sentence, "result": None}
+    server.post(f"/loops/{loop['id']}/music", {})
+    drive(runner, clock)
+    done = [job for job in jobs.recent(server.owner, 50) if job["kind"] == "loop"][0]
+    assert done["state"] == "failed"
+    assert sentence in (done.get("message") or done["steps"][-1].get("message") or "")

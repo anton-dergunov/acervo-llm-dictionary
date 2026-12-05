@@ -23,9 +23,12 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
+from acervo import activity
 from acervo.domain.ids import is_record_id, new_record_id, now_instant
 from acervo.domain.validation import GUIDANCE_LIMIT
 from acervo.errors import ApiError
@@ -388,6 +391,110 @@ def translate_story(settings: Settings, owner: str, device: str, story_id: str) 
         ],
     }, enqueue=None)
     return {"parts": len(rows), "into": into, **usage}
+
+
+# ── correcting it by hand ───────────────────────────────────────────────────
+
+# What a hand edit may change on a part: its words, never its picture or its recording.
+EDITABLE_PART_FIELDS = ("heading", "headingTranslation", "text", "translation")
+
+
+def _folded(value: str) -> str:
+    return "".join(one for one in unicodedata.normalize("NFD", value.casefold())
+                   if unicodedata.category(one) != "Mn")
+
+
+def _marks(form: str, text: str) -> bool:
+    """Whether the reader would mark `form` in `text`: as `storySpans` finds it, ignoring case and
+    accents, and only as a whole word, so `помидор` does not count as found inside `помидоры`."""
+    needle = _folded(form.strip())
+    return bool(needle) and re.search(
+        rf"(?<![^\W_]){re.escape(needle)}(?![^\W_])", _folded(text)) is not None
+
+
+def edit_part(owner: str, device: str, story_id: str, part_id: str,
+              body: dict[str, Any]) -> dict[str, Any]:
+    """Replace a part's words by hand, as a new revision, and answer with the row.
+
+    The recording is left as it was. Its passages no longer join to the new text, so the reader
+    shows the part as unrecorded (`segmentRuns`) until `POST …/audio` reads it again, which keeps
+    the story's voice and records only the passages that changed.
+
+    Marks are found, not stored, so they follow the text, **as long as the form a word was written
+    in is still there**. A correction that changes it (`свадьба` → `свадьбу`) sends the new form in
+    `forms`, checked the way the writer's are (`write.is_form_of`, and present verbatim). A word
+    that had a mark in this part and has none now is answered as `unmarked`, so the caller sees what
+    it lost rather than finding out from the reader.
+    """
+    story = _story(owner, story_id)
+    part = next((row for row in _parts(owner, story_id) if row["id"] == part_id), None)
+    if part is None:
+        raise ApiError(404, "not_found", "That part is not in this story.")
+    claimed = body.get("revision")
+    if not isinstance(claimed, int) or isinstance(claimed, bool):
+        raise ApiError(400, "invalid_input", "Say which revision of the part this edit was made from.")
+
+    changed: dict[str, str] = {}
+    for field in EDITABLE_PART_FIELDS:
+        if field not in body:
+            continue
+        value = body[field]
+        if not isinstance(value, str) or (field in ("text", "translation") and not value.strip()):
+            raise ApiError(422, "invalid_input", f"A part's {field} must be text, and not empty.")
+        changed[field] = value.strip()
+    if len(changed.get("text", "")) > write.MAX_PART_CHARS:
+        raise ApiError(422, "invalid_input",
+                       f"That part is too long to fit a screen ({len(changed['text'])} characters).")
+    if not changed and not body.get("forms") and not body.get("translationForms"):
+        raise ApiError(422, "invalid_input", "Nothing to change: send the part's new text.")
+
+    text = changed.get("text", part.get("text") or "")
+    translation = changed.get("translation", part.get("translation") or "")
+    words = {row["id"]: row for row in graph.story_words(owner, story_id) if not row.get("deleted")}
+    grown: dict[str, dict[str, Any]] = {}
+    for field, within in (("forms", text), ("translationForms", translation)):
+        added = body.get(field) or {}
+        if not isinstance(added, dict):
+            raise ApiError(400, "invalid_input", f"`{field}` maps a story word's id to its new forms.")
+        for word_id, forms in added.items():
+            word = words.get(word_id)
+            if word is None:
+                raise ApiError(422, "invalid_input", "That word is not in this story.")
+            if not isinstance(forms, list) or not all(isinstance(one, str) for one in forms):
+                raise ApiError(400, "invalid_input", f"`{field}` maps a story word's id to its new forms.")
+            for form in (one.strip() for one in forms):
+                if not form or not _marks(form, within):
+                    raise ApiError(422, "invalid_input",
+                                   f"“{form}” is not in the part's new "
+                                   f"{'text' if field == 'forms' else 'translation'}.")
+                if field == "forms" and not write.is_form_of(form, word.get("sourceText") or "",
+                                                             word.get("sourceText") or ""):
+                    raise ApiError(422, "invalid_input",
+                                   f"“{form}” is not a form of “{word.get('sourceText')}”.")
+            row = grown.setdefault(word_id, dict(word))
+            row[field] = list(dict.fromkeys([*(row.get(field) or []), *(one.strip() for one in forms)]))
+
+    def marked(row: dict[str, Any], within: str) -> bool:
+        return any(_marks(form, within) for form in row.get("forms") or [])
+
+    before = part.get("text") or ""
+    unmarked = [
+        row.get("sourceText") or row["id"]
+        for word_id, row in words.items()
+        if marked(row, before) and not marked(grown.get(word_id, row), text)
+    ]
+
+    at = now_instant()
+    stamp = {"editedAt": at, "editedBy": device}
+    graph.merge_graph(owner, device, {
+        "storyParts": [{**part, **changed, "revision": claimed, **stamp}],
+        **({"storyWords": [{**row, **stamp} for row in grown.values()]} if grown else {}),
+    }, enqueue=None)
+    activity.note("story part edited", story=story["id"], part=part_id, fields=",".join(changed),
+                  forms=sum(len(body.get(key) or {}) for key in ("forms", "translationForms")),
+                  unmarked=",".join(unmarked) or None)
+    row = graph.owned_records(owner, "storyParts", [part_id])[part_id]
+    return {"part": row, "unmarked": unmarked}
 
 
 def brief_story(settings: Settings, owner: str, device: str, story_id: str) -> dict[str, Any]:

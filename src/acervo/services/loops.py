@@ -26,7 +26,7 @@ import secrets
 from pathlib import Path
 from typing import Any
 
-from acervo import trace
+from acervo import activity, trace
 from acervo.domain.ids import is_record_id, new_record_id, now_instant
 from acervo.errors import ApiError
 from acervo.loops.client import Item, Loop, LoopError, LoopService, Operation
@@ -392,6 +392,29 @@ def script_of(owner: str, loop_id: str) -> dict[str, Any]:
     if loop is None or loop.get("deleted"):
         raise ApiError(404, "not_found", "That loop is not in your vocabulary.")
     return {"script": loop_scripts.script(owner, loop_id)}
+
+
+def edit_script(owner: str, loop_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    """Keep a script corrected by hand in place of the one the writer wrote.
+
+    Only a loop that has a script can have it corrected: a drill has none, and handing it one would
+    not make the generator read it. **The script is not judged here.** Its shape is the generator's,
+    which reads it at the next render and refuses one it cannot use with a sentence naming the
+    place (`words[2].example: 'translation' is empty`) and never writes new lines instead; that
+    sentence fails the render job, so `admin log --failed` shows it. A second, partial check on this
+    side would drift from the one that decides.
+    """
+    loop = graph.owned_records(owner, "loops", [loop_id]).get(loop_id)
+    if loop is None or loop.get("deleted"):
+        raise ApiError(404, "not_found", "That loop is not in your vocabulary.")
+    script = body.get("script")
+    if not isinstance(script, dict) or not script:
+        raise ApiError(400, "invalid_input", "Send the loop's script as an object.")
+    if loop_scripts.script(owner, loop_id) is None:
+        raise ApiError(422, "no_script", "This loop has no written lines to correct.")
+    loop_scripts.keep(owner, loop_id, str(loop.get("format") or ""), script)
+    activity.note("loop script edited", loop=loop_id, format=loop.get("format"))
+    return {"script": script}
 
 
 def store(settings: Settings, owner: str, device: str, loop_id: str, rendered: Loop) -> dict[str, Any]:

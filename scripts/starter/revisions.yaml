@@ -1,0 +1,144 @@
+# Corrections to the starters' stories and loops, made through the app by
+# `make_showcase.py --revise` (docs/features/starter-vocabularies.md, "Corrections").
+#
+# For each starter, for each idea in showcase.yaml, a list of replacements. `from` is replaced by `to`
+# wherever it is: a story part's text, translation and headings, or any line of a loop's script (never
+# a `direction`). A translation is its own entry. `why` is the one line the owner checks by ear.
+# `form: [old, new]` is for a story whose taught word changes its surface form, so it stays marked.
+#
+# The bar is an error, not a preference: wrong grammar, a wrong fact, a contradiction, a translation
+# that says something else, a word forced in so the sentence is unnatural. A `to` keeps the word the
+# item teaches, in its dictionary form where Russian says it naturally.
+
+ru:
+  A dog at the wedding:
+    - from: В субботу Анна и Иван решили праздновать свадьба в большом зеленом парке.
+      to: В субботу Анна и Иван решили отпраздновать свадьбу в большом зелёном парке.
+      form: [свадьба, свадьбу]
+      why: «праздновать свадьба» is the wrong case; it is «отпраздновать свадьбу»
+    - from: Появление в зале
+      to: Неожиданный гость
+      why: the heading put the scene in a hall; it is in a park
+    - from: Appearance in the hall
+      to: An unexpected guest
+      why: the heading's translation
+    - from: Это была большая рыжая собака с серьезным лицом.
+      to: Это была большая рыжая собака с серьёзной мордой.
+      why: a dog has «морда», not «лицо»
+    - from: Спор у стола
+      to: Переполох у стола
+      why: the heading promised an argument nobody has
+    - from: Dispute by the table
+      to: Commotion at the table
+      why: the heading's translation
+    - from: Каждый удивлённый человек в парке смотрел на нового посетителя.
+      to: Удивлённый народ в парке не сводил глаз с нового посетителя.
+      why: «каждый удивлённый человек» is a word forced in; «удивлённый» stays
+    - from: Every astonished person in the park looked at the new visitor.
+      to: The astonished crowd in the park could not take their eyes off the new visitor.
+      why: its translation
+    - from: Все думали, что он просто хочет играть.
+      to: Все думали, что он просто хочет поиграть.
+      why: «хочет поиграть» is what Russian says here
+
+  Summer at the dacha:
+    - from: потому что городская жизнь очень быстрая.
+      to: потому что в городе жизнь слишком суетливая.
+      why: «городская жизнь очень быстрая» is a calque of "fast-paced"
+    - from: because city life is very fast.
+      to: because life in the city is too hectic.
+      why: its translation
+    - from: Это тяжелая работа, но вечером мы будем есть очень вкусный ужин.
+      to: Это тяжёлая работа, но вечером нас ждёт очень вкусный ужин.
+      why: «есть ужин» is a calque; Russian says «ужинать», or the dinner waits for us
+    - from: It is hard work, but in the evening we will eat a very tasty dinner.
+      to: It is hard work, but a very tasty dinner awaits us in the evening.
+      why: its translation
+    - from: На столе уже лежат свежий хлеб и красный помидор из теплицы.
+      to: На столе уже лежат свежий хлеб и красные помидоры из теплицы.
+      form: [помидор, помидоры]
+      why: one tomato on a family table reads oddly with «лежат»; the tomatoes, plural
+    - from: On the table, there is already fresh bread and a red tomato from the greenhouse.
+      to: On the table, there is already fresh bread and red tomatoes from the greenhouse.
+      why: its translation
+    - from: В деревне всё вкуснее, чем в магазине.
+      to: В деревне всё вкуснее, чем в городе.
+      why: a village was compared with a shop
+    - from: In the village, everything is tastier than in the store.
+      to: In the village, everything tastes better than in the city.
+      why: its translation
+
+  Why bees dance:
+    - from: Это очень важная работа для её дома.
+      to: Это очень важная работа для всего улья.
+      why: «работа для её дома» is a calque
+    - from: This is very important work for her home.
+      to: This is very important work for the whole hive.
+      why: its translation
+    - from: Пчела начинает летать вокруг сада. Она быстро возвращается в улей.
+      to: Пчела любит летать над садом, но сейчас она спешит домой, в улей.
+      why: «летать вокруг сада» is unnatural, and circling the garden contradicted hurrying home
+    - from: The bee starts to fly around the garden. She quickly returns to the hive.
+      to: The bee loves to fly over the garden, but now she is hurrying home to the hive.
+      why: its translation
+
+  Getting around town:
+    - from: It sounds like 'park', but don't park your car here; it is strictly for walking.
+      to: "Careful: парк is also a fleet of vehicles, so a таксопарк is a taxi depot."
+      why: «парк» is no false friend for a park; its other meaning, a fleet, is
+    - from: Друзья должны приезжать без предупреждения.
+      to: Друзья могут приезжать к нам без предупреждения.
+      why: '"friends should arrive without warning" says the opposite of what is meant'
+    - from: Friends should arrive without warning.
+      to: Our friends can come over without warning.
+      why: its translation
+    - from: Наш курьер слишком быстрый.
+      to: Самый быстрый путь — на метро.
+      why: a courier who is "too fast" is an odd complaint; now it is about getting around
+    - from: Our courier is too fast.
+      to: The fastest way is by metro.
+      why: its translation
+
+  How do you feel?:
+    - from: A Day at the Park
+      to: Misha's Day
+      why: the story is not at a park
+    - from: Ребёнок счастливый. Но он грустный.
+      to: Утром Миша — счастливый мальчик. Но сейчас у него грустный вид.
+      why: long forms as predicates are not how Russian says it, and happy-but-sad contradicted itself
+    - from: The child is happy. But he is sad.
+      to: In the morning Misha is a happy boy. But now he looks sad.
+      why: its translation
+    - from: Мама должна улыбаться. Ребёнок хочет плакать.
+      to: Мама просит его улыбаться, а он начинает плакать.
+      why: «мама должна улыбаться» is a word forced in
+    - from: Mom should smile. The child wants to cry.
+      to: Mom asks him to smile, but he starts to cry.
+      why: its translation
+    - from: Собака злая. Мальчик испуганный.
+      to: На улице лает злой пёс. Испуганный Миша прячется за маму.
+      why: «мальчик испуганный» is a long form as a predicate
+    - from: The dog is angry. The boy is frightened.
+      to: A mean dog is barking outside. Frightened, Misha hides behind Mom.
+      why: its translation
+    - from: Он взволнованный. Папа очень гордый.
+      to: Папа прогоняет пса. Взволнованный Миша всем рассказывает, а папа ходит гордый.
+      why: «он взволнованный» is a long form as a predicate
+    - from: He is excited. Dad is very proud.
+      to: Dad chases the dog away. An excited Misha tells everyone, and Dad walks around proud.
+      why: its translation
+    - from: Вечер спокойный. Все очень усталые.
+      to: Тихий, спокойный вечер. Усталый Миша засыпает на диване.
+      why: «все очень усталые» is a long form as a predicate
+    - from: The evening is calm. Everyone is very tired.
+      to: A quiet, calm evening. A tired Misha falls asleep on the sofa.
+      why: its translation
+    - from: Надо обнимать семью. Никто не одинокий.
+      to: Мама любит обнимать Мишу перед сном. Даже одинокий соседский кот приходит к ним погреться.
+      why: «никто не одинокий» is not Russian, and «надо обнимать семью» is a word forced in
+    - from: One must hug the family. No one is lonely.
+      to: Mom loves to hug Misha before bed. Even the neighbours' lonely cat comes over to get warm.
+      why: its translation
+    - from: You learned twelve states of mind. Never be lonely. Goodbye.
+      to: You learned twelve words for how we feel and what we do. Goodbye.
+      why: crying, smiling and hugging are not states of mind; it now says what the intro does

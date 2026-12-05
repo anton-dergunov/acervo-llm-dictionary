@@ -4,9 +4,9 @@
 release) as words and pictures. They are listed in Settings ▸ Data ▸ Import. Their recordings are
 made (the feature doc's "Recordings"), so far for es-MX only. Bundles carry stories and loops, a
 loop with its track and script (`docs/features/export.md`, "What a bundle holds"). The stories and
-loops of 13 starters are made and collected in `data/starter/showcase/` (their text is tracked).
-What is left is the rest of that run, hand-correcting what reads wrong, the owner's review, and one
-more release carrying all of it. How they are designed and made is
+loops of all twenty are made and collected in `data/starter/showcase/` (their text is tracked), and
+the Russian ones are corrected. What is left is correcting the other nineteen, the owner's review,
+and one more release carrying all of it. How they are designed and made is
 [`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md); the folder is
 [`vocabularies/`](../../../vocabularies/README.md).
 
@@ -18,62 +18,7 @@ done, its reasoning goes into the topic doc and the step leaves this list.
 under another name (the feature doc, "The package"), so installing earlier means missing the
 recordings, stories and loops.
 
-## 1 · The rest of the run (the owner's terminal)
-
-The first run (4 Dec 2026, 01:47–09:21) made 16 starters in ~7.5 hours, about 28 minutes each, with
-$7.16 of model cost in the log, and collected 13. Its spot check found what this step repairs:
-
-- **id-ID** is whole but uncollected (the run was stopped during collection); **vi-VN**'s "How do you
-  feel?" loop failed on a voice rate limit; **ar** failed throughout, because Gemini voices refuse
-  `ar-XA` (fixed: they are sent `ar-EG`); **el-GR, nl-NL, pl-PL, th-TH** were not reached (each of
-  their locales was checked with one live word and is accepted).
-- **16 stories are made again**: 14 read in part or whole by Wavenet (the first story of each
-  vocabulary ran out of Gemini voices while the loops rendered; stories now come first), and all three
-  Hindi ones, read with no directions because of two bugs now fixed (Whisper hears Hindi in Urdu's
-  script; the segmenter's `。` for `।`).
-
-Same environment as the first run, in this order (each resumes where it stopped if run again):
-
-```bash
-cd <the repository>
-export STARTER_EXPECT_ACCOUNT=<the digest account's email> STARTER_EXPECT_PROJECT=<its project>
-export LEXIBEAT_BUNDLE_ROOT=<the pinned sample bundle's directory>      # lexibeat-production-core, v3
-run() { nice -n 15 .venv/bin/python scripts/starter/make_showcase.py "$@"; }
-
-run                                   # collects id-ID, then makes el-GR, nl-NL, pl-PL, th-TH (~2 h)
-run --retry --only ar,vi-VN           # Arabic with ar-EG, and vi-VN's loop (~35 min)
-run --remake "de-DE:A dog at the wedding" \
-  --remake "en-US:A dog at the wedding" \
-  --remake "es-MX:A dog at the wedding" \
-  --remake "fr-FR:A dog at the wedding" \
-  --remake "hi-IN:Why bees dance" \
-  --remake "hi-IN:A dog at the wedding" \
-  --remake "hi-IN:Holi" \
-  --remake "it-IT:A dog at the wedding" \
-  --remake "ja-JP:Why bees dance" \
-  --remake "ja-JP:A dog at the wedding" \
-  --remake "ko-KR:A dog at the wedding" \
-  --remake "pt-BR:A dog at the wedding" \
-  --remake "ru:A dog at the wedding" \
-  --remake "tr-TR:A dog at the wedding" \
-  --remake "tr-TR:Why bees dance" \
-  --remake "zh-CN:A dog at the wedding"   # 16 stories, 64 pictures at one a minute (~2–2.5 h)
-```
-
-- **Watch it:** its own lines say what was asked for, what is running and what is whole, and it prints
-  the command that reads the run's logs as `admin log --failed` does ("why something failed:"). The
-  scratch directory `data/starter/showcase-run/` holds `logs/` (the server's and LexiBeat's) and
-  `server/` (`jobs.log`, `model-calls.log`, `activity.log`). After each vocabulary it names any story
-  still read by a plain voice, with the `--remake` argument for it: run those too.
-- **Resume it:** run the same command again. What was asked for is not asked twice, and a job
-  interrupted by stopping is queued again. A failed one is reported with its sentence and queued again
-  only with `--retry`. A remake already done is skipped when the same command runs again, so a stopped
-  remake run is resumed by repeating it; `--remake-again` makes one once more. Another account or
-  credential in the same scratch directory is refused.
-- **Collected:** a vocabulary that is whole is written to `data/starter/showcase/<id>/` (its text is
-  tracked; its `media/` is ignored). Commit the text after each command.
-
-## 2 · Hand-correcting the text (two sessions: the tools while step 1 runs, the review after it)
+## 1 · Hand-correcting the text
 
 The owner reviews every vocabulary after this step, so what an agent can correct is corrected first,
 **in all twenty**: the owner will re-record anything that needs it. A story's or loop's text is
@@ -83,47 +28,36 @@ spoken, so a correction is re-recorded through the app, never edited into the JS
 a wrong fact or remark (a "false friend" that is none), a line that contradicts itself or its
 neighbour, a translation that says something else, a word forced in so the sentence is unnatural. A
 sentence that is merely plain stays. A language that is the owner's (es, en, ru) is still corrected:
-their review comes after. The first run's Russian errors show the kind:
+their review comes after.
 
-- the "How do you feel?" loop (story format): «Ребёнок счастливый. Но он грустный.», «Мальчик
-  испуганный», «Он взволнованный», «Никто не одинокий»: long adjective forms where Russian needs
-  short ones, and a contradiction;
-- the "Getting around town" radio lesson: a false-friend remark on «парк», which is no false friend,
-  and «Друзья должны приезжать без предупреждения» ("friends should arrive without warning");
-- the dog story's «Иван был удивлённый» (that story is remade in step 1; review the new one).
+**How to correct, from the Russian ones** (`scripts/starter/revisions.yaml`, `ru`, with their `why`).
+The owner allows any line, remark, beat or passage to be rewritten whole, for the most natural
+speech. A `to` keeps the word the item teaches, **in its dictionary form where the language says it
+naturally**: «Ребёнок счастливый» (a long form as a predicate) became «Утром Миша — счастливый
+мальчик», not «счастлив», which hides the word. A story part must still match its picture (keep the
+scene, rewrite the sentences), and a loop keeps its structure (the same items, 1–3 lines a beat, a
+translation on every example and beat line, the remark's kind). A translation is its own entry, and a
+`from` is a whole sentence or line.
 
-What to build, read first `docs/features/stories.md`, `docs/features/loops.md` and
-`docs/architecture/server.md`:
+The tools are built: `PUT /stories/{id}/parts/{part}`, `PUT /loops/{id}/script` and `make_showcase.py
+--revise` (the feature doc, "How they are made"). What is left is **the review of the other nineteen**,
+a session of its own: read every story part and loop script (lines, remarks, intro, outro,
+translations) of every vocabulary in `data/starter/showcase/*/showcase.json` but `ru`, one subagent per
+few languages, each returning `{from, to, why}` revisions; check each proposal before it goes into
+`revisions.yaml` (a dry run of the file against the collected JSON finds a `from` that matches
+nothing). Then the owner runs `--revise` for all (one re-recorded part is ~1 minute, a re-rendered loop
+~5), and the reasons go to the owner as the list to check by ear. A pattern that recurs across
+languages (a word forced in its dictionary form) is noted in `docs/plans/issues.md` against the
+writer's prompt, not fixed here.
 
-1. **`PUT /stories/{id}/parts/{part}`** `{text, translation}`: replaces a part's text through
-   `repository.graph` (a new revision) with an `activity.log` line. The existing
-   `POST /stories/{id}/parts/{part}/audio` then re-records it in the story's own voice. Marks are found,
-   not stored, so they follow.
-2. **`PUT /loops/{id}/script`** `{script}`: stores an owner-edited script (`repository/loop_scripts.keep`).
-   The existing `POST /loops/{id}/music`, with the loop's own style and seed, re-renders from the
-   stored script (it already sends it to LexiBeat so new music keeps the lines). Check first in the
-   `lexibeat` repository how it validates a supplied script (must a line hold the word verbatim? what
-   happens to an invalid one?): an invalid edit must fail with LexiBeat's sentence and never fall back
-   to writing new lines. A fix that belongs in LexiBeat is made there (version bump, tag, re-pin).
-3. **`scripts/starter/revisions.yaml`** (tracked): per `ID:IDEA`, `{from, to}` replacements on the
-   spoken text and its translation; **`make_showcase.py --revise`** applies them (story: PUT the
-   part, POST its audio; loop: GET the script, replace, PUT it, POST music with the same style and
-   seed), waits and re-collects. A `from` already replaced is skipped; one found nowhere is reported.
-4. Write the Russian revisions, run `--revise --only ru` end to end on the scratch server, and check
-   the collected JSON and `admin log --failed` (an invalid script refused with its sentence).
+## 2 · The loops' voices
 
-No interface for either edit yet; say so in the docs. Points 1–4 are one session and can run while
-step 1 does.
-
-5. **The review, once step 1 has collected all twenty** (a session of its own): read every story part
-   and loop script (lines, remarks, intro, outro, translations) of every vocabulary in
-   `data/starter/showcase/*/showcase.json`, one subagent per few languages, each returning
-   `{from, to}` revisions with a one-line reason; check each proposal before it goes into
-   `revisions.yaml` (the `to` must still hold the word the story or loop teaches, in a form the
-   language uses). Then the owner runs `--revise` for all (one re-recorded part is ~1 minute, a
-   re-rendered loop ~5), and the reasons go to the owner as the list to check by ear. A pattern that
-   recurs across languages (a word forced in its dictionary form) is noted in `docs/plans/issues.md`
-   against the writer's prompt, not fixed here.
+About a third of the starters' loop lines were read by a plain voice, because a render's takes outrun
+the Gemini voices' per-minute quota (`docs/plans/issues.md`). Once that is fixed, every starter loop
+is rendered again in its own style and seed (`POST /loops/{id}/music {family, seed}`, one at a time,
+as `--revise` does; it needs a `make_showcase.py` option that re-renders without a correction) and
+collected again. Russian's "How do you feel?" holds its first corrected render, so it is one of them.
+A loop's lines are never written again here: the stored script, corrected or not, is what is said.
 
 ## 3 · The release
 

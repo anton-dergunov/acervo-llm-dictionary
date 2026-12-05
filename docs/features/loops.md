@@ -424,7 +424,14 @@ wrong, and a comparison of two arms is blind to a defect they share.
   replicated rules like `jobs`. It exists so new music says the same lines (§2.18). It leaves the
   server one way: an export reads it (`GET /loops/{id}/script`) into the loop's file, and an import
   keeps it again, so an imported radio lesson keeps its lines too
-  ([`export.md`](export.md), "What a bundle holds").
+  ([`export.md`](export.md), "What a bundle holds"). `PUT /loops/{id}/script` replaces it with one
+  corrected by hand, refused while a render is open (the render would replace it), and new music in
+  the loop's own style and seed then says the corrected lines over the same music. Acervo does not
+  judge the script: LexiBeat does, when it reads it, and refuses one it cannot use with a sentence
+  naming the place (`The script sent with this render cannot be used: words[2].example: 'translation'
+  is empty`), never writing new lines instead; that sentence fails the render job. It checks shape
+  only, not that a line holds its word. No interface sends it yet: the starters' corrections do
+  ([`starter-vocabularies.md`](starter-vocabularies.md)).
 - **No title.** `selectors.ts` derives one from the source words that fit, as `effectiveShortGloss`
   derives a gloss.
 - **`position` orders them within their vocabulary**, sparse and renumbered on reorder, with no

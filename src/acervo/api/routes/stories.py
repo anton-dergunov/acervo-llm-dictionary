@@ -12,6 +12,12 @@
   it is made, and it is the *same* function, so a part recorded either way is indistinguishable.
   Synchronous, like `POST /pronunciations/{collection}/{id}`: a person pressed a button and is
   waiting, and the recording is worth having the moment it exists.
+- `PUT /stories/{id}/parts/{part}` replaces a part's words by hand (`services/stories.edit_part`),
+  as a new revision of the row. A route rather than an ordinary client write because a word whose
+  form changed needs its new form checked against the new text, which is the writer's check and
+  lives here; and it refuses while the story's job runs, which a client write cannot see. Then
+  `POST …/audio` reads the part again. No interface sends it yet: the starters' corrections do
+  (`scripts/starter/make_showcase.py --revise`).
 - `POST /stories/import` puts back a finished story a bundle carried — rows, pictures and narration
   together, and no job (`services/story_import`). One request per story, so a story arrives whole
   or not at all. The files ride in the JSON as base64: one route does not justify multipart, as
@@ -40,7 +46,7 @@ from acervo.api.errors import data
 from acervo.api.payload import binary_body, json_body
 from acervo.errors import ApiError
 from acervo.repository import graph, jobs
-from acervo.services.stories import create, remove, types_view
+from acervo.services.stories import create, edit_part, remove, types_view
 from acervo.services.story_audio import narrate_part
 from acervo.services.story_import import import_story
 
@@ -111,3 +117,16 @@ async def read_aloud(story_id: str, part_id: str, request: Request) -> JSONRespo
     return data(await run_in_threadpool(
         narrate_part, request.app.state.settings, owner, device, story_id, part_id,
     ))
+
+
+@router.put("/stories/{story_id}/parts/{part_id}")
+async def correct(story_id: str, part_id: str, request: Request) -> JSONResponse:
+    """Replace a part's words, and answer with its row and any word that lost its mark."""
+    owner = owner_id(request)
+    body = await json_body(request)
+    device = graph.require_device(body.get("deviceId"))
+    # The job writes parts, translations and recordings from what it read before its model calls,
+    # so an edit made under it would be overwritten or refused halfway through a story.
+    if await run_in_threadpool(jobs.open_for, owner, "story", story_id) is not None:
+        raise ApiError(409, "story_busy", "This story is still being made; wait for it to finish.")
+    return data(await run_in_threadpool(edit_part, owner, device, story_id, part_id, body))

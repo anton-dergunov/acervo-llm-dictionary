@@ -177,6 +177,15 @@ carrying no direction; that is simpler than throwing the passages away and re-re
 - The job step and `POST /stories/{id}/parts/{part}/audio` are the **same function** (`narrate_part`):
   the step reads the `stories` switch in the pronunciation settings (on by default) and the route is
   what runs when it is off. Settings ▸ Stories writes the stories delivery order and that switch.
+- **A part's words are corrected by hand** with `PUT /stories/{id}/parts/{part}`
+  (`services/stories.edit_part`): its text, translation and headings, as a new revision stating the
+  one it was edited from, refused while the story's job runs. The picture and the recording are left
+  alone; the passages no longer join to the new text, so the reader shows the part unrecorded until
+  `POST …/audio` reads it again, which keeps the story's voice and records only the passages that
+  changed. Marks follow the text as long as a word's form is still in it; a correction that changes
+  the form sends the new one in `forms` (checked as the writer's are: in the text as a whole word, and
+  a form of the word), and a word that lost its mark is answered as `unmarked`. No interface sends it
+  yet: the starters' corrections do ([`starter-vocabularies.md`](starter-vocabularies.md)).
 - `python -m acervo.admin stories show <id>` prints a story's parts, passages and directions — the one
   way to see whether a passage carries its direction or an empty one.
 

@@ -259,6 +259,21 @@ checks (Whisper judges a directed passage, as in use).
   word file, and the scratch account's numbering of two words with one slug is its own, so the builder
   finds each word again by lemma and part of speech (`web/src/starterShowcase.ts`) and refuses one that
   names none or several, or a file that was not collected.
+- **Corrections are made through the app, never in the JSON.** A story's and a loop's text is spoken,
+  so a correction is a new text read again. `scripts/starter/revisions.yaml` (tracked) lists, for each
+  starter and idea, `{from, to, why}` replacements, and `--revise` makes them: a story part's words are
+  replaced (`PUT /stories/{id}/parts/{part}`) and the part read again in the story's own voice, with
+  `form: [old, new]` where a taught word changes its form so the reader still marks it; a loop's script
+  is corrected (`PUT /loops/{id}/script`) and the loop rendered again in its own style and seed, so only
+  the lines change. Loops render one at a time: the first Russian run rendered two at once, ran the
+  Gemini voices out of their per-minute quota, and 21 lines fell through to a plain voice. A `from` matches whole sentences, in any of a part's four fields or any line of a
+  script but a `direction`. One already replaced reads as `already` and one found nowhere is reported;
+  what is pending (a part to read, a loop to render) is remembered, so a stopped run finishes it. The
+  vocabulary is then collected again, and the report (each correction and its `why`) is the owner's
+  list to check by ear. The bar is an error, not a preference, and a `to` keeps the word the item
+  teaches, in its dictionary form where the language says it naturally (Russian «Ребёнок счастливый»,
+  a long form as a predicate, became «Утром Миша — счастливый мальчик», not the short «счастлив» that
+  hides the word).
 
 ## The package
 
@@ -311,3 +326,6 @@ Spanish), and its size, since every one is over 100 MB.
 
 The articles were written on free keys: 14,281 calls, $22.92 at list price and nothing charged. The
 judge and corrector cost $28.92, pilots included. A shared picture costs about $0.024 in a batch job.
+The stories and loops are made on the laptop at about 28 minutes a starter (the first run made 16 in
+~7.5 hours, with $7.16 of model cost in its call log); a corrected story part is read again in about a
+minute and a corrected loop rendered again in about five.

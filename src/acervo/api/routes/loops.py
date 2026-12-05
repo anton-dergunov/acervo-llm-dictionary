@@ -27,6 +27,11 @@
 - `GET /loops/{id}/script` answers what the writer wrote for a loop, for an export to carry: the
   script is server-only (`repository/loop_scripts`), and without it New music on the imported loop
   would ask the writer for other lines.
+- `PUT /loops/{id}/script` stores a script corrected by hand, so the next `POST /loops/{id}/music`
+  (the loop's own style and seed, for the same music) says the corrected lines. Acervo does not
+  judge the script: the generator does, when it renders, and refuses one it cannot use with its
+  sentence rather than writing new lines. No interface sends it yet: the starters' corrections do
+  (`scripts/starter/make_showcase.py --revise`).
 
 It answers Acervo's own `{"data": …}` envelope rather than the generator's body verbatim. The speech
 proxy is the one exception in this API, and it exists to keep a packaged typed client working; there
@@ -55,7 +60,7 @@ from acervo.errors import ApiError
 from acervo.repository import graph, jobs
 from acervo.services import music as music_alone
 from acervo.services.loop_import import import_loop
-from acervo.services.loops import create, music, remove, schema, script_of, write
+from acervo.services.loops import create, edit_script, music, remove, schema, script_of, write
 
 router = APIRouter()
 
@@ -120,6 +125,17 @@ async def read_script(loop_id: str, request: Request) -> JSONResponse:
     """What the writer wrote for this loop, or null for a format with no writer."""
     owner = owner_id(request)
     return data(await run_in_threadpool(script_of, owner, loop_id))
+
+
+@router.put("/loops/{loop_id}/script")
+async def correct_script(loop_id: str, request: Request) -> JSONResponse:
+    """Keep a script corrected by hand, for the next render of this loop to say."""
+    owner = owner_id(request)
+    body = await json_body(request)
+    # A render open now would replace the script with the one it returns, losing the edit.
+    if await run_in_threadpool(jobs.open_for, owner, "loop", loop_id) is not None:
+        raise ApiError(409, "loop_busy", "This loop is already being made; wait for it to finish.")
+    return data(await run_in_threadpool(edit_script, owner, loop_id, body))
 
 
 @router.post("/loops/{loop_id}/music")

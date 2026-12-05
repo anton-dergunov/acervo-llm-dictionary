@@ -336,3 +336,53 @@ def test_the_launcher_names_no_account_project_or_path_of_the_owners() -> None:
     text = (REPO_ROOT / "scripts" / "starter" / "make_showcase.py").read_text(encoding="utf-8")
     assert "@gmail" not in text and "/Users/" not in text and "acervo-5" not in text
     json.loads(json.dumps(make.chains_for({}, {})))                  # importable without side effects
+
+
+# ── corrections ──────────────────────────────────────────────────────────
+
+
+def test_a_correction_is_made_once_then_reads_as_already_made():
+    revisions = [make.Revision("Ребёнок счастливый.", "Счастливый ребёнок смеётся.", "short form"),
+                 make.Revision("нигде нет", "всё равно", "a typo")]
+    applied: set[int] = set()
+    text = make.revised_text("Ребёнок счастливый. Мама рядом.", revisions, applied)
+    assert text == "Счастливый ребёнок смеётся. Мама рядом."
+    assert [verdict for verdict, _ in make.outcomes(revisions, applied, [text])] == ["applied", "nowhere"]
+
+    again: set[int] = set()
+    assert make.revised_text(text, revisions, again) == text
+    assert [verdict for verdict, _ in make.outcomes(revisions, again, [text])] == ["already", "nowhere"]
+
+
+def test_a_script_is_corrected_in_its_words_and_never_in_how_a_line_is_said():
+    script = {"intro": {"text": "Он взволнованный.", "direction": "Он взволнованный."},
+              "beats": [{"lines": [{"text": "Он взволнованный.", "translation": "He is excited."}]}],
+              "order": [0, 1]}
+    applied: set[int] = set()
+    corrected = make.revised_script(script, [make.Revision("Он взволнованный.", "Он очень ждёт.", "")], applied)
+    assert corrected["intro"] == {"text": "Он очень ждёт.", "direction": "Он взволнованный."}
+    assert corrected["beats"][0]["lines"][0]["text"] == "Он очень ждёт."
+    assert corrected["order"] == [0, 1] and applied == {0}
+    assert "Он взволнованный." not in list(make.strings_of(corrected))
+
+
+def test_revisions_name_a_made_idea_and_a_form_only_in_a_story(tmp_path):
+    _, selections = make.load_showcase()
+    path = tmp_path / "revisions.yaml"
+    path.write_text("ru:\n  A dog at the wedding:\n    - {from: свадьба в, to: свадьбу в, form: [свадьба, свадьбу], why: case}\n",
+                    encoding="utf-8")
+    loaded = make.load_revisions(selections, path)
+    assert loaded["ru"][("stories", "A dog at the wedding")][0].form == ("свадьба", "свадьбу")
+
+    path.write_text("ru:\n  How do you feel?:\n    - {from: a, to: b, form: [a, b]}\n", encoding="utf-8")
+    with pytest.raises(make.ShowcaseError, match="only in a story"):
+        make.load_revisions(selections, path)
+    path.write_text("ru:\n  No such idea:\n    - {from: a, to: b}\n", encoding="utf-8")
+    with pytest.raises(make.ShowcaseError, match="no story or loop"):
+        make.load_revisions(selections, path)
+
+
+def test_a_revision_counts_in_what_was_collected():
+    entry = {"vocabularyId": "v", "stories": {"S": {"id": "s"}}, "loops": {}}
+    assert "revised" not in make.collectable(entry)
+    assert make.collectable({**entry, "revised": 1}) != make.collectable(entry)
