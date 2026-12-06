@@ -111,8 +111,9 @@ from. Language slips are rarer in widely used languages such as English and Span
 
 **A stronger model halves them.** On the same words, Gemini Flash made about half of Flash-Lite's
 faults, and Pro a little fewer still, in every one of twenty languages. A story costs a few cents on
-either. Four rounds of prompt changes did not move the stories measurably on Flash-Lite, so the
-model, not the prompt, is the lever. Put the strongest text model you have first in the text order
+either. Four rounds of prompt changes did not move the stories measurably on Flash-Lite, and the
+last did nothing measurable on Flash or Pro either, so the story prompt was kept as it was: the model,
+not the prompt, is the lever. Put the strongest text model you have first in the text order
 ([`../providers.md`](../providers.md), "Orders"). Whatever the model, read a story once, and ask the
 chat to fix a line that sounds off.
 

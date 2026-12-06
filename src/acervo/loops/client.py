@@ -123,14 +123,20 @@ class Schema:
 
 @dataclass(frozen=True)
 class Item:
-    """One word of a loop, as the generator receives it."""
+    """One word of a loop, as the generator receives it.
+
+    `sense` is never said: it is shown to the generator's writer beside `target`, so a word with two
+    meanings is written about in the one taught (`services/loops.render_request` chooses it).
+    """
 
     source: str
     target: str
     direction: str = ""
+    sense: str = ""
 
     def to_wire(self) -> dict[str, str]:
-        return {"source": self.source, "target": self.target, "direction": self.direction}
+        return {"source": self.source, "target": self.target, "direction": self.direction,
+                "sense": self.sense}
 
 
 @dataclass(frozen=True)

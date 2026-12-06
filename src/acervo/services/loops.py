@@ -56,6 +56,8 @@ SEED_LIMIT = 2 ** 31
 SEED_MAX = 2 ** 53 - 1
 
 TRACK_LIMIT = 64 * 1024 * 1024
+# LexiBeat's `max_sense_characters`: a longer sense would have the render refused.
+SENSE_LIMIT = 500
 
 # Without the sample pack, fifteen of the generator's sixteen bed families name instruments that are
 # loaded from its catalogue, so a render dies on `No samples cached for …` — how far it gets depends
@@ -321,7 +323,9 @@ def render_request(settings: Settings, owner: str, loop_id: str,
         raise ApiError(404, "not_found", "That account no longer exists.")
     return {
         "loop": loop,
-        "items": [Item(row["sourceText"], row["targetText"], row.get("emotion") or "") for row in rows],
+        "items": [Item(row["sourceText"], row["targetText"], row.get("emotion") or "",
+                       _sense_of(owner, row["lexemeId"], row["targetText"], gloss_language[0]))
+                  for row in rows],
         "rows": rows,
         "source_language": {"code": loop["language"], "name": _language_name(loop["language"])},
         "target_language": {"code": gloss_language[0], "name": _language_name(gloss_language[0])},
@@ -342,6 +346,27 @@ def render_request(settings: Settings, owner: str, loop_id: str,
         # them, with no writing call and every take in the cache. None the first time.
         "script": loop_scripts.script(owner, loop_id),
     }
+
+
+def _sense_of(owner: str, lexeme_id: str, gloss: str, gloss_language: str) -> str:
+    """The definition of the sense a loop word is taught in, for the writer to read beside its gloss.
+
+    A gloss alone does not pin a word with two meanings: told only `다리 — leg`, a writer may still
+    write about bridges. The sense is the one whose glosses in the loop's gloss language hold the
+    term the loop speaks, else the word's first. Derived on every render rather than stored, read
+    through `article_records` as a story's writer's definition is (`services/stories.write_story`),
+    and clipped to the generator's limit: a clipped definition still says which meaning it is.
+    """
+    senses = sorted((one for one in graph.article_records(owner, lexeme_id).get("senses", [])
+                     if not one.get("deleted")),
+                    key=lambda one: (one.get("order") or 0, one.get("id") or ""))
+    wanted = gloss.strip().casefold()
+    chosen = next((one for one in senses
+                   for glosses in one.get("glosses") or []
+                   if glosses.get("lang") == gloss_language
+                   and wanted in (term.strip().casefold() for term in glosses.get("terms") or [])),
+                  senses[0] if senses else {})
+    return " ".join(str(chosen.get("definition") or "").split())[:SENSE_LIMIT]
 
 
 def start(settings: Settings, request: dict[str, Any], **overrides: Any) -> Operation:

@@ -1,6 +1,7 @@
 # Writer faults: can prompts cut the story and loop writers' faults, and on which model?
 
-**Status: closed 6 Dec 2026.** Design and decisions: [`docs/plans/quality/writer-faults.md`](../../docs/plans/quality/writer-faults.md).
+**Status: closed 6 Dec 2026; adopted.** What was adopted and why: [`docs/features/loops.md`](../../docs/features/loops.md) §8 and §19, and
+[`docs/features/stories.md`](../../docs/features/stories.md), "What to expect from the writer".
 
 ## The question
 
@@ -277,6 +278,10 @@ three. With one story and one loop per arm, no language's ranking means more tha
    especially in widely used languages. Its faults are mostly weak stories, not wrong language. The
    user-facing note is in [`docs/features/stories.md`](../../docs/features/stories.md) and
    [`docs/features/loops.md`](../../docs/features/loops.md) §19.
+
+**Adopted.** The story prompt stays as it was. LexiBeat 0.10.0 takes only the mechanical parts of v2:
+the number of beats stated, only the offered remark kinds described, and each word's sense beside its
+gloss (sent by Acervo as the item's `sense`). The prose rules of v1–v4 were not adopted.
 
 **Limits.**
 - One sample per arm and 20 inputs per writer: a difference under about 1 fault per output is noise.

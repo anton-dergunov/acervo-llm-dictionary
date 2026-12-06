@@ -372,6 +372,14 @@ by the same `acervo_pronounce_style.md` machinery.
 Asking per sense produces three answers where one is wanted, and moves the choice away from the writer
 that has just read every sense.
 
+**The sense travels beside it, to the writer only.** A gloss alone does not pin a word with two
+meanings: told `다리 — leg`, a writer still wrote about a bridge in a town loop. So each render sends
+LexiBeat the definition of the sense taught, as the item's `sense`, which its writer reads in brackets
+beside the gloss and nobody hears. It is the sense whose glosses in `glossLangs[0]` hold the
+`primaryGloss`, else the word's first (`services/loops._sense_of`). It is derived on every render and
+never stored, so editing a sense changes the next loop written and nothing else; a change of music
+sends the saved lines back and calls no writer.
+
 **`primaryGloss` follows `glossLangs[0]`**, exactly as `shortGloss` and a sense `domain` do, and there
 is deliberately no setting for it. A vocabulary's gloss languages are already ordered most preferred
 first, so reordering them *is* the control. A setting over a single stored string could only end up
@@ -914,6 +922,19 @@ with the free Flash-Lite models ([`experiments/writer-faults/`](../../experiment
 Gemini Flash made about half of Flash-Lite's faults on the same words, and always wrote the number of
 beats a story loop needs, which Flash-Lite missed in a quarter of its replies. So the strongest text
 model in the order is worth its few cents a loop.
+
+**What the writer is told was settled by that measurement.** Four rounds of prompt rules aimed at each
+fault were tried on Flash-Lite. The rules about craft (a story with causes, a title that names what is
+in the beats, a test for each remark kind) removed the misdescribing frames, the leaked titles and the
+"I am ADJ" lists on the starters' own selections, where they had been found. On fresh words those
+faults were already rare, and the last arm was within the noise of the plain prompt on Flash-Lite,
+Flash and Pro alike. So LexiBeat's prompt kept only three mechanical changes, each a correctness fix
+rather than advice:
+- a story is told **how many beats** to write, as a number, rather than "one beat per group of 4",
+  which cut Flash-Lite's commonest unusable reply (5 of 20 story loops on fresh words, 3 with the
+  number) without ending it;
+- only the **remark kinds the format offers** are described;
+- each word's **sense** is shown beside its gloss (§8).
 
 ### 20 · The list: orders, search, and Make in the top bar
 

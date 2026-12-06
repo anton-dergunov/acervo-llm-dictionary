@@ -336,6 +336,35 @@ def test_acervo_mints_the_seed_and_the_render_is_told_which_one(server, generato
     assert request["seed"] == loop["seed"]
 
 
+def test_the_writer_is_told_which_sense_each_word_is_taught_in(server, generator):
+    """A gloss alone does not pin a word with two meanings (Korean 다리: leg, bridge). The render
+    sends the definition of the sense whose glosses hold the term the loop speaks, else the first;
+    a word with no definition sends none."""
+    server.push({"vocabularies": [vocabulary()]})
+    banco = lexeme(headword="banco", lemma="banco", status="active", primaryGloss="Bench")
+    hoja = lexeme(headword="hoja", lemma="hoja", status="active", primaryGloss="sheet")
+    bare = lexeme(headword="nada", lemma="nada", status="active", primaryGloss="nothing")
+    server.push({"lexemes": [banco, hoja, bare], "senses": [
+        sense(banco["id"], definition="Entidad financiera.", order=0,
+              glosses=[{"lang": "en", "terms": ["bank"]}]),
+        sense(banco["id"], definition="Asiento  largo para\nvarias personas.", order=1,
+              glosses=[{"lang": "en", "terms": ["seat", "bench"]}, {"lang": "ru", "terms": ["скамья"]}]),
+        sense(hoja["id"], definition="Parte verde de una planta.", order=0,
+              glosses=[{"lang": "en", "terms": ["leaf"]}]),
+        sense(hoja["id"], definition="Lámina de papel.", order=1,
+              glosses=[{"lang": "en", "terms": ["page"]}]),
+    ]})
+    loop = ask(server, [banco["id"], hoja["id"], bare["id"]]).json()["data"]["loop"]
+    from acervo.services.loops import render_request
+    items = render_request(server.settings, server.owner, loop["id"])["items"]
+    assert [item.sense for item in items] == [
+        "Asiento largo para varias personas.",  # matched by its gloss, whatever the case
+        "Parte verde de una planta.",           # no gloss holds "sheet": the first sense
+        "",                                     # no sense at all
+    ]
+    assert items[0].to_wire()["sense"] == "Asiento largo para varias personas."
+
+
 def test_a_seed_a_browser_could_not_hold_is_refused_rather_than_stored(server, generator):
     """The bound is JavaScript's safe integer, because the replica is a browser. Anything larger
     would arrive there as a different number, and a seed that is not the one that made the bed is

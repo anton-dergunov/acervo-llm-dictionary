@@ -1,6 +1,6 @@
 """The narrow loop client, against recorded responses from the real service.
 
-`fixtures/*.json` were captured from lexibeat 0.2.0 in-process (`schema.json` from 0.6.0; 0.4.0
+`fixtures/*.json` were captured from lexibeat 0.2.0 in-process (`schema.json` from 0.10.0; 0.4.0
 added the `bundle` identity and 0.5.0 `family_details`; `music_*.json` from 0.8.0, which added
 `POST /music`) — the contract in the only shape
 Acervo consumes. Re-record them when `deploy/acervo/lexibeat/pin.json` moves; the recorder is in
@@ -51,7 +51,7 @@ def test_the_catalogues_are_read_from_the_service_and_never_copied_here():
     """A family or a format added in a later version must appear with nothing changing on this
     side, which is only true while nothing here lists them."""
     schema = service(answering(recorded("schema"))).schema()
-    assert schema.api_version == "2.0.0"
+    assert schema.api_version == "2.1.0"
     formats = {one.id: one for one in schema.formats}
     assert {"classic", "radio-lesson", "story"} <= set(formats)
     assert all(one.label and one.description for one in schema.formats)
@@ -88,7 +88,7 @@ def test_liveness_is_a_question_that_answers_false_rather_than_raising():
 def test_starting_a_render_sends_the_words_and_the_render_token():
     seen: list[httpx.Request] = []
     operation = service(answering(recorded("queued"), 202, seen=seen)).start(
-        items=[Item("asco", "disgust", "repulsed, recoiling slightly")],
+        items=[Item("asco", "disgust", "repulsed, recoiling slightly", "Aversión intensa.")],
         source_language={"code": "es", "name": "Spanish"},
         target_language={"code": "en", "name": "English"},
         token="a-render-scoped-token", delivery="plain", seed=11,
@@ -99,7 +99,8 @@ def test_starting_a_render_sends_the_words_and_the_render_token():
     # A previous render's lines, sent back so new music says the same ones.
     assert body["script"] == {"order": [0]}
     assert body["items"] == [{"source": "asco", "target": "disgust",
-                              "direction": "repulsed, recoiling slightly"}]
+                              "direction": "repulsed, recoiling slightly",
+                              "sense": "Aversión intensa."}]
     assert body["source_language"] == {"code": "es", "name": "Spanish"}
     # The whole of what the generator is given to speak with: it holds no provider key of its own,
     # and no way of its own to find out what that voice can do.
