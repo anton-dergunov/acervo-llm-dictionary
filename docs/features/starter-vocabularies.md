@@ -140,7 +140,7 @@ with the same concepts across twenty vocabularies.
 ## Pictures
 
 497 of the 521 concepts have one shared picture; the other 24 are grammar words and a few that no
-picture can carry. Together they reach 95% of the words and two thirds of the 14,970 senses.
+picture can carry. Together they reach 95% of the words and two thirds of the 14,971 senses.
 
 - **How they are drawn.** A concept becomes a one-sense English article, so the app's own brief writer,
   template and style table take it unchanged. Each picture was chosen by hand on a review page that

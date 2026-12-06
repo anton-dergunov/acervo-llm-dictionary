@@ -10,7 +10,7 @@ register: neutral
 emoji: 🪑
 status: active
 topics: [Actions]
-shortGloss: to sit; to stay
+shortGloss: to sit; to stay; to live
 primaryGloss: sit
 emotion: relaxed and comfortable, settling down to rest
 notes:
@@ -59,3 +59,28 @@ senses:
         modelId: vertex:gemini-4-argon
         matchedForm: καθίσω
         matchedTranslationForm: stay
+  - order: 2
+    definition: Colloquially, to live or have your home somewhere.
+    definitionLang: en
+    domain: live
+    emoji: 🏠
+    glosses:
+      - {lang: en, terms: [live, reside]}
+    examples:
+      - id: baamur3jvtw4ya4
+        text: Πού κάθεσαι τώρα;
+        textLang: el
+        translation: Where do you live now?
+        translationLang: en
+        origin: llm
+        modelId: gemini-api:gemini-3.5-flash-lite
+        matchedForm: κάθεσαι
+        matchedTranslationForm: live
+        emotion: curious and friendly, asking about someone's life
+    imagePrompts:
+      - prompt: "A family of four sits together in the cosy living room of their own house: a father reading in an armchair, a mother knitting on the sofa, and two children playing a board game on the carpet; a lamp is lit and the window shows the house's front garden. The room feels lived in, with family photos on the wall and slippers by the door."
+        styleId: watercolour-storybook
+        seed: 0
+        modelId: gemini-api:gemini-3.5-flash-lite
+        promptVersion: img-99c5c0d4a4e8-cbef41190301-c3f7d5
+        imageModelId: google-cloud:gemini-nano-banana-2.1

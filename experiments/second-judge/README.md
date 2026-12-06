@@ -47,7 +47,7 @@ note.false 5 of 74, sense.wrong 3 of 33, example.unnatural 0 of 26, sense.missin
 | Article | Second judge | Session |
 | --- | --- | --- |
 | ko-KR 열쇠, note | fixed wrongly: [열쎼] is not a pronunciation | **First judge wrong.** Fixed: [열쐬] or [열쒜] (`fixes.json`) |
-| el-GR κάθομαι, sense "to live" | not true: *Πού κάθεσαι;* is "where do you live?" | **First judge wrong.** The colloquial sense was removed; left out (`docs/plans/issues.md`) |
+| el-GR κάθομαι, sense "to live" | not true: *Πού κάθεσαι;* is "where do you live?" | **First judge wrong.** The colloquial sense was removed. Restored by hand (`handFixed` in its compose file), matched to the concept *live* |
 | nl-NL vergeten, note | fixed wrongly: no zijn/hebben distinction | First judge right: the correction follows the standard grammar (zijn for memory, either for leaving behind) |
 | pt-BR estar, note | fixed wrongly: fixed places take estar | First judge right: Portuguese says *Onde é / fica o banco?* |
 | pt-BR rico, sense "tasty" | not true | First judge right: "tasty" is *gostoso*; *rico* is "rich" in food |
@@ -70,5 +70,5 @@ note.false 5 of 74, sense.wrong 3 of 33, example.unnatural 0 of 26, sense.missin
 ## Files
 
 `sample.py`, `prompt.md`, `run.py`, `report.py`: the apparatus. `packets.jsonl` (the sample),
-`replies.jsonl` (raw replies with usage), `verdicts.jsonl`, `run.log`, `fixes.json` (the one fix,
+`replies.jsonl` (raw replies with usage), `verdicts.jsonl`, `run.log`, `fixes.json` (the 열쇠 fix,
 applied with `../starter-wiktionary/fixes.py`'s `apply`, which marks it `handFixed`).
