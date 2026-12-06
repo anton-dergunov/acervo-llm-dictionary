@@ -76,15 +76,20 @@ def test_a_word_whose_form_changed_is_reported_until_its_new_form_is_sent(server
     assert grown["forms"] == ["asombroso", "asombrosa"]
 
 
-def test_a_new_form_must_be_in_the_text_and_a_form_of_the_word(server, models, runner):
+def test_a_new_form_must_be_in_the_text_and_is_trusted_as_a_form_of_the_word(server, models, runner):
     story = written(server, models, runner)
     word = marked(server, story)
     part = parts_of(server, story)[0]
     absent = edit(server, story, part, expect=422, forms={word["id"]: ["asombrosísimo"]})
     assert "not in the part's new text" in absent["message"]
-    synonym = edit(server, story, part, expect=422, text="Marcos vio algo sorprendente.",
-                   forms={word["id"]: ["sorprendente"]})
-    assert "is not a form of" in synonym["message"]
+    # A hand correction is the person's claim: no shared stem is asked for, unlike the writer's
+    # forms, since the stem check misses hollow verbs and short stems (طَارَ → تَطِيرُ, πετώ → πετά).
+    part = parts_of(server, story)[0]
+    kept = edit(server, story, part, text="Marcos vio algo sorprendente.",
+                forms={word["id"]: ["sorprendente"]})
+    assert kept["unmarked"] == []
+    grown = next(row for row in words_of(server, story) if row["id"] == word["id"])
+    assert grown["forms"] == ["asombroso", "sorprendente"]
 
 
 def test_a_story_still_being_made_is_not_edited(server, models, runner):

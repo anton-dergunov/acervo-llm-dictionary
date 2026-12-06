@@ -407,9 +407,14 @@ def edit_part(owner: str, device: str, story_id: str, part_id: str,
 
     Marks are found, not stored, so they follow the text, **as long as the form a word was written
     in is still there**. A correction that changes it (`свадьба` → `свадьбу`) sends the new form in
-    `forms`, checked the way the writer's are (`write.is_form_of`) and found where the reader would
-    mark it (`marks.marks`). A word that had a mark in this part and has none now is answered as
-    `unmarked`, so the caller sees what it lost rather than finding out from the reader.
+    `forms`, which must be found where the reader would mark it (`marks.marks`). A word that had a
+    mark in this part and has none now is answered as `unmarked`, so the caller sees what it lost
+    rather than finding out from the reader.
+
+    A sent form is trusted, not checked for a shared stem as the writer's are (`write.is_form_of`).
+    That check catches a model reporting a synonym as the form it used. A hand correction is a
+    person's claim, and the check's known misses (a hollow verb, `طَارَ` → `تَطِيرُ`; a short stem,
+    `πετώ` → `πετά`) are where hand corrections land.
     """
     story = _story(owner, story_id)
     part = next((row for row in _parts(owner, story_id) if row["id"] == part_id), None)
@@ -452,10 +457,6 @@ def edit_part(owner: str, device: str, story_id: str, part_id: str,
                     raise ApiError(422, "invalid_input",
                                    f"“{form}” is not in the part's new "
                                    f"{'text' if field == 'forms' else 'translation'}.")
-                if field == "forms" and not write.is_form_of(form, word.get("sourceText") or "",
-                                                             word.get("sourceText") or ""):
-                    raise ApiError(422, "invalid_input",
-                                   f"“{form}” is not a form of “{word.get('sourceText')}”.")
             row = grown.setdefault(word_id, dict(word))
             row[field] = list(dict.fromkeys([*(row.get(field) or []), *(one.strip() for one in forms)]))
 

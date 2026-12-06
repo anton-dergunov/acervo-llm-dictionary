@@ -220,8 +220,10 @@ carrying no direction; that is simpler than throwing the passages away and re-re
   alone; the passages no longer join to the new text, so the reader shows the part unrecorded until
   `POST …/audio` reads it again, which keeps the story's voice and records only the passages that
   changed. Marks follow the text as long as a word's form is still in it; a correction that changes
-  the form sends the new one in `forms` (checked as the writer's are: where the reader would mark it,
-  and a form of the word), and a word that lost its mark is answered as `unmarked`. No interface sends it
+  the form sends the new one in `forms` (it must be where the reader would mark it), and a word that
+  lost its mark is answered as `unmarked`. A sent form is trusted, not checked for a shared stem as the
+  writer's are: that check catches a model naming a synonym, and its known misses (a hollow verb,
+  `طَارَ` → `تَطِيرُ`; a short stem, `πετώ` → `πετά`) are where hand corrections land. No interface sends it
   yet: the starters' corrections do ([`starter-vocabularies.md`](starter-vocabularies.md)).
 - `python -m acervo.admin stories show <id>` prints a story's parts, passages and directions — the one
   way to see whether a passage carries its direction or an empty one.

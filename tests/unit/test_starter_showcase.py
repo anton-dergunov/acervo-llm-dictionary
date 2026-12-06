@@ -526,3 +526,40 @@ def test_a_loop_whose_render_again_failed_is_not_whole_though_it_keeps_its_old_t
     assert verdicts["loop: Feel"] == ("FAILED (failed): its render again kept the old track. "
                                       "The voices refused. --render-again asks for it again")
     assert verdicts["loop: Table"] is None, "a first render's track is judged by the track alone"
+
+
+class Refusing:
+    """A client that refuses the edit of one story part and accepts every other call."""
+
+    def __init__(self, refused_part: str) -> None:
+        self.refused_part = refused_part
+        self.asked: list[tuple[str, str]] = []
+
+    def call(self, method: str, path: str, **options: Any) -> Any:
+        self.asked.append((method, path))
+        if method == "PUT" and path.endswith(f"/parts/{self.refused_part}"):
+            raise make.AcervoError("“Waldes” is not a form of “der Wald”.", "invalid_input", 422)
+        return {"unmarked": []}
+
+
+def test_a_refused_part_is_reported_and_the_other_parts_are_still_corrected_and_read(tmp_path: Path) -> None:
+    scratch = make.Scratch(tmp_path)
+    scratch.open({"account": ACCOUNT})
+    scratch.made = {"de-DE": {"vocabularyId": VOCABULARY, "stories": {}, "loops": {}}}
+    run = make.Run.__new__(make.Run)
+    run.scratch, run.client = scratch, Refusing("p1")
+    run.records = {"storyParts": {
+        "p1": {"id": "p1", "storyId": "s", "position": 0, "revision": 1, "text": "Am Rand von einem Wald."},
+        "p2": {"id": "p2", "storyId": "s", "position": 1, "revision": 1, "text": "Die Kinder gingen los."}},
+        "storyWords": {}}
+    revisions = [make.Revision("von einem Wald", "eines Waldes", "genitive"),
+                 make.Revision("gingen los", "gingen in den Wald", "where to")]
+    pending: dict[str, Any] = {}
+
+    applied, now, refused = run.revise_story("de-DE", "Hansel", "s", revisions, pending, "stories:Hansel")
+    assert applied == {1} and set(refused) == {0} and "not a form of" in refused[0]
+    assert ("POST", f"{make.API_PATH}/stories/s/parts/p2/audio") in run.client.asked
+    assert not any(path.endswith("/parts/p1/audio") for _, path in run.client.asked), "a refused part is not read again"
+    assert pending == {}
+    verdicts = [verdict for verdict, _ in make.outcomes(revisions, applied, now, refused)]
+    assert verdicts[0].startswith("REFUSED (") and verdicts[1] == "applied"

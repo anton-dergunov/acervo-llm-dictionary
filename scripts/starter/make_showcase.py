@@ -387,12 +387,16 @@ def strings_of(value: Any) -> Iterable[str]:
                 yield from strings_of(one)
 
 
-def outcomes(revisions: list[Revision], applied: set[int], now: Iterable[str]) -> list[tuple[str, Revision]]:
-    """What became of each correction: `applied`; `already`, its `from` gone and its `to` there (a
-    run before this one made it); or `nowhere`, which is a mistake in `revisions.yaml`."""
+def outcomes(revisions: list[Revision], applied: set[int], now: Iterable[str],
+             refused: dict[int, str] | None = None) -> list[tuple[str, Revision]]:
+    """What became of each correction: `applied`; `REFUSED` by the server, with its sentence;
+    `already`, its `from` gone and its `to` there (a run before this one made it); or `nowhere`,
+    which is a mistake in `revisions.yaml`."""
     held = list(now)
+    refused = refused or {}
     # A form added on its own is `already` once a run gave it, which is wherever its text still is.
-    return [("applied" if index in applied
+    return [(f"REFUSED ({refused[index]})" if index in refused
+             else "applied" if index in applied
              else "already" if any((revision.after or (revision.form or ("", ""))[1]) in one for one in held)
              else "nowhere", revision)
             for index, revision in enumerate(revisions)]
@@ -985,7 +989,10 @@ class Run:
         Each re-record or re-render is noted under `revising` before it is asked for and dropped once
         it is, so a run stopped between the edit and the recording finishes it next time even though
         its `from` is gone by then. Stories are read again here (the route is synchronous); a loop's
-        render is a job, waited for before the next is asked for, and judged by `wait` like any other."""
+        render is a job, waited for before the next is asked for, and judged by `wait` like any other.
+        An edit the server refuses is reported as `REFUSED` with its sentence and the run goes on, so
+        one bad entry does not leave the rest of a run of hours undone; a rerun once it is fixed
+        makes it."""
         entry = self.scratch.made.get(identifier, {})
         pending = entry.setdefault("revising", {})
         report: list[str] = []
@@ -996,13 +1003,13 @@ class Run:
                 raise ShowcaseError(f"{identifier}: the {SINGULAR[kind]} “{idea}” is not made, so it cannot be revised")
             key = f"{kind}:{idea}"
             if kind == "stories":
-                applied, now = self.revise_story(identifier, idea, held["id"], revisions, pending, key)
+                applied, now, refused = self.revise_story(identifier, idea, held["id"], revisions, pending, key)
             else:
-                applied, now = self.revise_loop(identifier, idea, held, revisions, pending, key)
+                applied, now, refused = self.revise_loop(identifier, idea, held, revisions, pending, key)
             if applied:
                 entry["revised"] = int(entry.get("revised", 0)) + 1
                 self.scratch.save_made()
-            for verdict, revision in outcomes(revisions, applied, now):
+            for verdict, revision in outcomes(revisions, applied, now, refused):
                 change = (f"«{revision.before}» → «{revision.after}»" if revision.before
                           else f"form «{revision.form[1] if revision.form else ''}» of «{revision.form[0] if revision.form else ''}»")
                 report.append(f"{identifier}: {SINGULAR[kind]} “{idea}” {verdict}: {change}"
@@ -1010,20 +1017,19 @@ class Run:
         return report
 
     def revise_story(self, identifier: str, idea: str, story_id: str, revisions: list[Revision],
-                     pending: dict[str, Any], key: str) -> tuple[set[int], list[str]]:
+                     pending: dict[str, Any], key: str) -> tuple[set[int], list[str], dict[int, str]]:
         parts = sorted((one for one in self.table("storyParts")
                         if one["storyId"] == story_id and not one.get("deleted")),
                        key=lambda one: one["position"])
         words = [one for one in self.table("storyWords") if one["storyId"] == story_id and not one.get("deleted")]
         applied: set[int] = set()
+        refused: dict[int, str] = {}
         now: list[str] = []
+        fields = ("heading", "headingTranslation", "text", "translation")
         for part in parts:
             here: set[int] = set()
-            changed = {field: revised_text(part.get(field) or "", revisions, here)
-                       for field in ("heading", "headingTranslation", "text", "translation")}
+            changed = {field: revised_text(part.get(field) or "", revisions, here) for field in fields}
             changed = {field: value for field, value in changed.items() if value != (part.get(field) or "")}
-            now += [changed.get(field, part.get(field) or "")
-                    for field in ("heading", "headingTranslation", "text", "translation")]
 
             def word_of(form: str) -> dict[str, Any]:
                 word = next((one for one in words if form in (one.get("forms") or [])
@@ -1046,16 +1052,29 @@ class Run:
                     forms.setdefault(word["id"], []).append(revision.form[1])
                     here.add(index)
             if not changed and not forms:
+                now += [part.get(field) or "" for field in fields]
                 continue
-            applied |= here
             if "text" in changed:
                 pending.setdefault(key, [])
                 if part["id"] not in pending[key]:
                     pending[key].append(part["id"])
                 self.scratch.save_made()
-            answer = self.client.call("PUT", f"{API_PATH}/stories/{story_id}/parts/{part['id']}", body={
-                "deviceId": DEVICE, "revision": part["revision"], **changed,
-                **({"forms": forms} if forms else {})})
+            try:
+                answer = self.client.call("PUT", f"{API_PATH}/stories/{story_id}/parts/{part['id']}", body={
+                    "deviceId": DEVICE, "revision": part["revision"], **changed,
+                    **({"forms": forms} if forms else {})})
+            except AcervoError as error:
+                if not 400 <= error.status < 500:
+                    raise
+                if part["id"] in pending.get(key, []):
+                    pending[key].remove(part["id"])
+                    self.scratch.save_made()
+                refused.update(dict.fromkeys(here, str(error)))
+                now += [part.get(field) or "" for field in fields]
+                print(f"{identifier}: story “{idea}” part {part['position'] + 1}: REFUSED: {error}", flush=True)
+                continue
+            applied |= here
+            now += [changed.get(field, part.get(field) or "") for field in fields]
             print(f"{identifier}: story “{idea}” part {part['position'] + 1}: "
                   f"{', '.join(changed) + ' corrected' if changed else 'forms added'}", flush=True)
             if answer.get("unmarked"):
@@ -1068,10 +1087,10 @@ class Run:
             print(f"{identifier}: story “{idea}”: a corrected part is read again", flush=True)
         pending.pop(key, None)
         self.scratch.save_made()
-        return applied, now
+        return applied, now, refused
 
     def revise_loop(self, identifier: str, idea: str, held: dict[str, Any], revisions: list[Revision],
-                    pending: dict[str, Any], key: str) -> tuple[set[int], list[str]]:
+                    pending: dict[str, Any], key: str) -> tuple[set[int], list[str], dict[int, str]]:
         loop_id = held["id"]
         script = self.client.call("GET", f"{API_PATH}/loops/{loop_id}/script").get("script")
         if script is None:
@@ -1081,11 +1100,19 @@ class Run:
         if corrected != script:
             pending[key] = "music"
             self.scratch.save_made()
-            self.client.call("PUT", f"{API_PATH}/loops/{loop_id}/script", body={"script": corrected})
+            try:
+                self.client.call("PUT", f"{API_PATH}/loops/{loop_id}/script", body={"script": corrected})
+            except AcervoError as error:
+                if not 400 <= error.status < 500:
+                    raise
+                pending.pop(key, None)
+                self.scratch.save_made()
+                print(f"{identifier}: loop “{idea}”: REFUSED: {error}", flush=True)
+                return set(), list(strings_of(script)), dict.fromkeys(applied, str(error))
             print(f"{identifier}: loop “{idea}”: script corrected", flush=True)
         if pending.get(key) == "music":
             self.render_loop(identifier, idea, held, lambda: pending.pop(key))
-        return applied, list(strings_of(corrected))
+        return applied, list(strings_of(corrected)), {}
 
     def render_loop(self, identifier: str, idea: str, held: dict[str, Any],
                     asked: Callable[[], Any] = lambda: None) -> None:
@@ -1307,6 +1334,9 @@ def main(argv: list[str] | None = None) -> int:
                 for line in report:
                     print(f"  {line}", flush=True)
                 settle(identifier, ok)
+                if any(" REFUSED (" in line for line in report):
+                    print(f"{identifier}: a correction was refused; fix it in revisions.yaml and rerun", flush=True)
+                    failed = True
                 failed = failed or not ok
                 if ok and not arguments.no_collect:
                     run.collect(identifier)
