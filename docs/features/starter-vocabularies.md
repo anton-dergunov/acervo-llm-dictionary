@@ -280,7 +280,11 @@ checks (Whisper judges a directed passage, as in use).
   what), and a joke that does not land (a dog "who was the groom's best friend, simply a little late"
   was heard as a drunk guest). A `to` keeps the word the item teaches, in its dictionary form where the language says it naturally (Russian «Ребёнок счастливый»,
   a long form as a predicate, became «Утром Миша — счастливый мальчик», not the short «счастлив» that
-  hides the word).
+  hides the word). What the text cannot fix stays: a few pictures disagree with their story in
+  details (a gift box holding a large cake, a bumblebee doing a honeybee's dance), in Greek and
+  Turkish the taught "cake" is a plain loaf cake (κέικ, kek) while the wedding pictures show a tiered
+  one, and two story titles are off (Arabic "Iftar in Mecca", Vietnamese "The service dog"), since a
+  title is not revisable.
 
 ## The package
 
