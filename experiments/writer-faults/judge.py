@@ -178,11 +178,17 @@ def headroom(project: str) -> float:
 # ── answers ─────────────────────────────────────────────────────────────────
 
 
-def parse_answer(text: str) -> list[dict[str, Any]] | None:
-    """The faults in a reply, or None when the reply is not the object asked for."""
+def unfence(text: str) -> str:
+    """A reply without the ```json fence some models put around it."""
     text = (text or "").strip()
     if text.startswith("```"):
         text = text.strip("`").removeprefix("json").strip()
+    return text
+
+
+def parse_answer(text: str) -> list[dict[str, Any]] | None:
+    """The faults in a reply, or None when the reply is not the object asked for."""
+    text = unfence(text)
     try:
         data = json.loads(text)
     except json.JSONDecodeError:

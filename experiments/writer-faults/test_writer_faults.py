@@ -61,3 +61,27 @@ def test_answers_are_read_or_refused():
     got = judge.parse_answer('```json\n{"faults": [{"category": "odd", "severity": 2, "quote": "x"}]}\n```')
     assert got[0]["category"] == "new:odd"
     assert judge.parse_answer("no") is None
+
+
+def test_families_split_language_from_craft():
+    assert {common.family(c) for c in ("calque", "grammar", "word_form", "wrong_sense", "translation")} == {"language"}
+    assert {common.family(c) for c in ("story_shape", "ending", "title", "frame", "new:missing_word")} == {"craft"}
+    # Every category a judge may use has a family, and the rubric names the same language set.
+    rubric = (HERE / "rubric-v3.md").read_text(encoding="utf-8")
+    language_line = rubric.split("- **Language**", 1)[1].split("- **Craft**", 1)[0]
+    named = {c for c in judge.CATEGORIES if f"`{c}`" in language_line}
+    assert named == {c for c in judge.CATEGORIES if common.family(c) == "language"}
+
+
+def test_is_story_is_read_when_given():
+    import judge_claude
+    assert judge_claude.is_story('{"faults": [], "is_story": false}') is False
+    assert judge_claude.is_story('```json\n{"faults": [], "is_story": true}\n```') is True
+    assert judge_claude.is_story('{"faults": []}') is None
+
+
+def test_v4_drops_the_adjective_hint_and_keeps_the_group_rule():
+    entry = entries()["es-MX/a-storm-at-home"]
+    prompt = common.loop_prompt(entry, "v4")
+    assert "easiest place for an adjective" not in prompt
+    assert "Each beat uses exactly the 2 words of its own group" in prompt

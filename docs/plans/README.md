@@ -28,6 +28,7 @@ what it said.
 - [`quality/article-quality.md`](quality/article-quality.md) — the research programme for word articles.
 - [`quality/compose-prompt-round.md`](quality/compose-prompt-round.md) — the compose checks and prompt lines the judge's inventory asks for, and how to measure them.
 - [`quality/story-quality.md`](quality/story-quality.md) — whether the stories are worth reading.
+- [`quality/writer-faults.md`](quality/writer-faults.md) — whether prompts cut the story and loop writers' faults; measured, adoption open.
 - [`quality/clip-selection.md`](quality/clip-selection.md) — tuning the clip-selection prompt, then curating its picks.
 - [`quality/translation-completeness-check.md`](quality/translation-completeness-check.md) — catching a translation that stopped early.
 - [`quality/grounding-spike.md`](quality/grounding-spike.md) — whether a dictionary reference makes a better article.

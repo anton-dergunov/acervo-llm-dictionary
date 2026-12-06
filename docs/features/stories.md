@@ -94,6 +94,28 @@ the next model over a highlight. Empty is ordinary and marks nothing.
 The owner's standing rules (Settings ▸ Rules) are appended to the write, translate and brief prompts,
 and not to narration, which may not change a word.
 
+### What to expect from the writer
+
+A story is as good as the text model that writes it. Acervo was developed on the free Gemini
+Flash-Lite models, and its stories are usable. They do have faults worth knowing about, measured in
+[`experiments/writer-faults/`](../../experiments/writer-faults/README.md):
+
+- **A plot that does not quite add up.** A mystery's clue is never used, a character disappears, or it
+  is morning in one part and night in the next. A heading may name something the part does not hold.
+- **An ending that stops rather than lands**, or a moral that follows from nothing.
+- **Phrasing a native would not use**, translated word by word from English, and now and then a word
+  in the wrong form or in another of its senses.
+
+Most of these make a weaker story, not wrong language: the sentences are still ones you can learn
+from. Language slips are rarer in widely used languages such as English and Spanish.
+
+**A stronger model halves them.** On the same words, Gemini Flash made about half of Flash-Lite's
+faults, and Pro a little fewer still, in every one of twenty languages. A story costs a few cents on
+either. Four rounds of prompt changes did not move the stories measurably on Flash-Lite, so the
+model, not the prompt, is the lever. Put the strongest text model you have first in the text order
+([`../providers.md`](../providers.md), "Orders"). Whatever the model, read a story once, and ask the
+chat to fix a line that sounds off.
+
 ## Pictures that keep their characters
 
 **A story's later pictures are drawn from its earlier ones, chosen by who and where, never by position**

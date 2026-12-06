@@ -1,6 +1,6 @@
 """Does the judge find what the review found? Recall of the review's corrections, and what it adds.
 
-    .venv/bin/python experiments/writer-faults/calibrate.py cal-high [--extras 40]
+    .venv/bin/python experiments/writer-faults/calibrate.py cal-high [--extras 40] [--like other-judgment]
 
 Only the outputs the judgment covers count. A correction (a `writer` line of `corrections.jsonl`) is
 found when some fault's quote overlaps its faulty line: one contains the other, or they share a run of
@@ -51,8 +51,11 @@ def overlaps(quote: str, line: str) -> bool:
     return match.size >= max(4, 0.5 * min(len(a), len(b)))
 
 
-def score(name: str, extras: int = 0) -> dict:
+def score(name: str, extras: int = 0, like: str | None = None) -> dict:
     answers = {row["key"]: row for row in jsonl(JUDGED / name / "faults.jsonl")}
+    if like:   # only the outputs another judgment holds, so two judges are scored on the same texts
+        theirs = {row["key"] for row in jsonl(JUDGED / like / "faults.jsonl")}
+        answers = {k: v for k, v in answers.items() if k in theirs}
     judged = {key.split(":", 1)[1] for key in answers if key.startswith("baseline:")}
     rows = jsonl(EXP / "corrections.jsonl")
     labels_path = EXP / "corrections-labelled.json"
@@ -99,8 +102,12 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("name")
     parser.add_argument("--extras", type=int, default=0)
+    parser.add_argument("--like", help="score only the outputs this other judgment holds")
     args = parser.parse_args()
-    result = score(args.name, args.extras)
+    result = score(args.name, args.extras, args.like)
+    if args.like:
+        print(json.dumps(result, ensure_ascii=False, indent=1))
+        return 0
     (JUDGED / args.name / "calibration.json").write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n")
     print(json.dumps(result, ensure_ascii=False, indent=1))
     return 0

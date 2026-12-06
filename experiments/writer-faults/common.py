@@ -65,6 +65,21 @@ def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
 
 
+# ── fault families ───────────────────────────────────────────────────────────
+
+# A *language* fault is one a native would call wrong language: grammar, a wrong form, a word that
+# cannot go with its subject, a calque, the wrong variety, the wrong sense, a bad translation. A *craft*
+# fault leaves the language correct and makes a weaker text: the shape, the ending, the title, a frame
+# or remark that misdescribes, a fact or contradiction. The first is the model's command of the language,
+# the second is what a prompt can reach.
+LANGUAGE = {"grammar", "word_form", "calque", "variety", "wrong_sense", "wrong_subject", "missing_argument",
+            "translation", "new:typo", "new:wrong_word"}
+
+
+def family(category: str) -> str:
+    return "language" if category in LANGUAGE else "craft"
+
+
 # ── arms ─────────────────────────────────────────────────────────────────────
 
 

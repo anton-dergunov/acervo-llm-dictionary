@@ -11,6 +11,12 @@ the model that wrote it. Calls go through the starter builder's `Caller`
 until Google's midnight; a later run carries on where this one stopped, asking only for what is
 missing.
 
+With `--provider vertex` the call goes instead through the laptop's `vertex` provider row
+(`providers.local.json`), on the Google Cloud project `.env` pins (`gcp.py`), to models the free key
+does not serve (Flash, Pro). It is the same production call, one attempt or a retry on 429/5xx, and
+each reply is priced at the online list price (`judge.PRICES`) into `spend.jsonl` as `generate:<run>`.
+It stops before a call once this kind of spend reaches `--budget` (USD, default 20).
+
 Output: `runs/<run>/<arm>/<model>/<input id>--s<n>.json`, holding the raw reply and the production
 contract's verdict (`usable`: the reply parses and holds its shape; for a story also how many words it
 failed to use).
@@ -53,6 +59,85 @@ def path_for(run: str, arm: str, model: str, input_id: str, sample: int) -> Path
     return RUNS / run / arm / model / f"{input_id.replace('/', '__')}--s{sample}.json"
 
 
+def save(run: str, arm: str, entry: dict[str, Any], sample: int, prompt: str, model: str, seconds: float,
+         tokens, parsed, text: str) -> None:
+    check = check_story(entry, parsed) if entry["writer"] == "story" else check_loop(entry, text)
+    out = path_for(run, arm, model, entry["id"], sample)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({
+        "input": entry["id"], "split": entry["split"], "writer": entry["writer"], "arm": arm,
+        "model": model, "sample": sample,
+        "prompt": hashlib.sha256(prompt.encode()).hexdigest()[:16],
+        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "seconds": seconds,
+        "tokens": list(tokens), "check": check, "text": text,
+    }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    flag = "ok" if check["usable"] else f"UNUSABLE: {check['error'][:100]}"
+    print(f"  {entry['id']} s{sample} ({arm}, {model}): {flag}", flush=True)
+
+
+def generation_spend() -> float:
+    import judge
+    return sum(r["usd"] for r in jsonl(judge.SPEND) if r["what"].startswith("generate:")) \
+        if judge.SPEND.exists() else 0.0
+
+
+def vertex(args: argparse.Namespace, todo, prompts) -> int:
+    """The production call through the laptop's `vertex` row, on the project `.env` pins."""
+    import gcp
+    import judge
+    from acervo.models.errors import TRANSIENT, ProviderError
+    from acervo.models.local import load_local
+    pin = gcp.verify()
+    row = load_local().find("vertex")
+    if row is None:
+        raise SystemExit("providers.local.json has no `vertex` row")
+    project = (row.settings or {}).get("project")
+    if project != pin.project:
+        raise SystemExit(f"the vertex row's project ({project}) is not the pinned one ({pin.project}); nothing sent")
+    unpriced = sorted({m for m in args.model if m not in judge.PRICES})
+    if unpriced:
+        raise SystemExit(f"no price for {', '.join(unpriced)} in judge.PRICES; nothing sent")
+    stop = threading.Event()
+
+    def one(task: tuple[str, str, dict[str, Any], int]) -> None:
+        arm, model, entry, sample = task
+        if stop.is_set():
+            return
+        if generation_spend() >= args.budget:
+            print(f"generation spend reached ${args.budget:.2f}; stopping", flush=True)
+            stop.set()
+            return
+        prompt = prompts[(arm, entry["id"])]
+        _mode.writer = entry["writer"]
+        result = None
+        for attempt in range(4):
+            try:
+                result = send(prompt, row=row, model=model, timeout=600)
+                break
+            except ProviderError as error:
+                if error.reason not in TRANSIENT:
+                    print(f"  {entry['id']} s{sample} ({arm}, {model}): refused ({error.reason}): "
+                          f"{error.detail[:200]}", flush=True)
+                    return
+                time.sleep(20 * 2 ** attempt)
+        if result is None:
+            print(f"  {entry['id']} s{sample} ({arm}, {model}): no answer after 4 attempts", flush=True)
+            return
+        spent = result.answer.spent
+        judge.log_spend(pin.project, f"generate:{args.run}",
+                        {"prompt": spent.input_tokens, "output": spent.output_tokens}, batch=False, model=model)
+        save(args.run, arm, entry, sample, prompt, model, round(result.answer.seconds, 2),
+             (spent.input_tokens, spent.output_tokens), result.parsed, result.text)
+
+    print(f"generation spend so far ${generation_spend():.2f} of ${args.budget:.2f}", flush=True)
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        list(pool.map(one, todo))
+    print(f"generation spend now ${generation_spend():.2f}", flush=True)
+    left = sum(not path_for(args.run, a, m, e["id"], s).exists() for a, m, e, s in todo)
+    print(f"{left} outputs still missing" if left else "all outputs written")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--run", required=True)
@@ -64,6 +149,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", action="append", help="input ids")
     parser.add_argument("--max-calls", type=int)
     parser.add_argument("--dry-run", action="store_true", help="build the prompts and count the calls")
+    parser.add_argument("--provider", choices=("free-key", "vertex"), default="free-key")
+    parser.add_argument("--budget", type=float, default=20.0, help="with vertex: USD of generation spend, all runs")
+    parser.add_argument("--workers", type=int, default=4, help="with vertex: calls at once")
     args = parser.parse_args(argv)
 
     entries = [e for e in jsonl(INPUTS) if e["split"] in args.split
@@ -76,6 +164,8 @@ def main(argv: list[str] | None = None) -> int:
     RUNS.mkdir(parents=True, exist_ok=True)
     if args.dry_run or not todo:
         return 0
+    if args.provider == "vertex":
+        return vertex(args, todo, prompts)
 
     for model in args.model:
         build.MODELS = (model,)
@@ -104,18 +194,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {entry['id']} s{sample} ({arm}): no answer ({getattr(error, 'reason', '')})", flush=True)
                 return
             caller.succeeded()
-            check = check_story(entry, asked.parsed) if entry["writer"] == "story" else check_loop(entry, asked.text)
-            out = path_for(args.run, arm, model, entry["id"], sample)
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(json.dumps({
-                "input": entry["id"], "split": entry["split"], "writer": entry["writer"], "arm": arm,
-                "model": asked.model, "sample": sample,
-                "prompt": hashlib.sha256(prompt.encode()).hexdigest()[:16],
-                "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "seconds": asked.seconds,
-                "tokens": list(asked.tokens), "check": check, "text": asked.text,
-            }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-            flag = "ok" if check["usable"] else f"UNUSABLE: {check['error'][:100]}"
-            print(f"  {entry['id']} s{sample} ({arm}, {model}): {flag}", flush=True)
+            save(args.run, arm, entry, sample, prompt, asked.model, asked.seconds, asked.tokens,
+                 asked.parsed, asked.text)
 
         workers = build.WORKERS_PER_KEY * min(build.PARALLEL_KEYS, len(keys))
         with ThreadPoolExecutor(max_workers=workers) as pool:

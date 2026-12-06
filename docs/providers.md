@@ -328,6 +328,11 @@ they were added. **Settings ▸ Providers** shows each order, and you can rearra
 **Settings ▸ Providers ▸ Usage** counts what each model has been asked for, today and this month,
 against its free allowance where one is set.
 
+**Put your strongest text model first when you can.** The free Flash-Lite models run all of Acervo
+well. For the writing a learner reads at length (stories, and the lines of a loop), a stronger model
+makes about half the faults, at a few cents a story
+([`features/stories.md`](features/stories.md), "What to expect from the writer").
+
 ---
 
 ## For whoever runs the server

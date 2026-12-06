@@ -903,6 +903,18 @@ rules ([`standing-rules.md`](standing-rules.md), "The reader"). The loop is the 
 minted for, read from its signed `render` claim; a session caller names none and is told the rules
 alone. A loop that already has lines keeps them on new music, so only fresh writing follows a change.
 
+**What to expect from the writer.** A radio lesson's or story loop's lines are as good as the text
+model, as a story's are ([`stories.md`](stories.md), "What to expect from the writer"). The faults seen
+with the free Flash-Lite models ([`experiments/writer-faults/`](../../experiments/writer-faults/README.md)):
+- an intro or group title that misdescribes the words ("three feelings" when one is a verb);
+- a remark of the wrong kind (a "false friend" that means the same thing);
+- a story loop whose beats are a list of "I am happy. I am tired." rather than a story;
+- now and then a word in the wrong form or the wrong sense.
+
+Gemini Flash made about half of Flash-Lite's faults on the same words, and always wrote the number of
+beats a story loop needs, which Flash-Lite missed in a quarter of its replies. So the strongest text
+model in the order is worth its few cents a loop.
+
 ### 20 · The list: orders, search, and Make in the top bar
 
 The Loops and the Stories lists are one design (`MadeList.tsx`, and `madeLoops` / `madeStories` in
