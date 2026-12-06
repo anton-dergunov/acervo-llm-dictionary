@@ -31,11 +31,19 @@ vocabulary's whole text, with the corrected lines marked and the reason, is
 
 ## 2 · The loops' voices
 
-Every starter loop that `--revise` did not render again is rendered again in its own style and seed
-(`POST /loops/{id}/music {family, seed}`, one at a time, as `--revise` does), then collected again,
-so none keeps the plain voice of the first run. The stored script is what gets said; no lines are
-rewritten. **Not built yet:** `make_showcase.py` needs an option that re-renders a loop without a
-correction. It can run before or after step 1, since the two touch different loops.
+Once `--revise` has finished (two runs must not share the scratch directory), render again every
+loop it did not, in its own style and seed, so none keeps a plain voice of the first run, and
+collect again:
+
+```bash
+caffeinate -i nice -n 15 .venv/bin/python scripts/starter/make_showcase.py --render-again
+```
+
+That is about 23 loops: "At the table" in all twenty, id-ID's "Getting around town", and Russian's
+two corrected loops, which were rendered before the wait (its "How do you feel?" render failed, so
+its track still says the uncorrected lines). Each takes ~5 minutes, more while takes wait, and a
+rerun resumes. A loop whose render again fails keeps its old track and is reported as failed;
+running the command again asks for it again.
 
 ## 3 · The release
 

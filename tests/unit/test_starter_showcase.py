@@ -436,3 +436,93 @@ def test_a_revision_counts_in_what_was_collected():
     entry = {"vocabularyId": "v", "stories": {"S": {"id": "s"}}, "loops": {}}
     assert "revised" not in make.collectable(entry)
     assert make.collectable({**entry, "revised": 1}) != make.collectable(entry)
+
+
+def test_a_loop_counts_as_voiced_only_after_a_change_of_music_finished_since_the_voices_wait():
+    later = "2026-12-06T13:23:11.667Z"
+    assert make.voiced({"state": "done", "input": {"family": "organic", "seed": "1"}, "createdAt": later})
+    assert not make.voiced({"state": "done", "input": {}, "createdAt": later}), "a first render"
+    assert not make.voiced({"state": "done", "input": {"family": "sunlit"}, "createdAt": later}), "a first render in a style"
+    assert not make.voiced({"state": "done", "input": {"seed": "1"}, "createdAt": "2026-12-05T12:18:47.152Z"}), "before the wait"
+    assert not make.voiced({"state": "failed", "input": {"seed": "1"}, "createdAt": later}), "a failed one"
+
+
+class Rendering:
+    """A client that answers jobs from a table, finishes an open one when it is next looked at, and
+    remembers every change of music asked for."""
+
+    def __init__(self, jobs: dict[str, dict[str, Any]]) -> None:
+        self.jobs = jobs
+        self.asked: list[tuple[str, dict[str, Any]]] = []
+
+    def job(self, identifier: str) -> dict[str, Any]:
+        job = self.jobs[identifier]
+        answer = dict(job)
+        if job["state"] in ("queued", "running"):
+            job["state"] = "done"
+        return answer
+
+    def call(self, method: str, path: str, **options: Any) -> Any:
+        assert method == "POST" and path.endswith("/music")
+        loop_id = path.split("/")[-2]
+        self.asked.append((loop_id, options["body"]))
+        new = f"new-{loop_id}"
+        self.jobs[new] = {"state": "queued", "input": {"seed": options["body"]["seed"]},
+                          "createdAt": "2026-12-07T00:00:00Z"}
+        return {"job": {"id": new}}
+
+
+def test_render_again_leaves_voiced_loops_waits_on_open_ones_and_renders_the_rest_in_their_own_music(tmp_path, monkeypatch):
+    monkeypatch.setattr(make, "POLL_SECONDS", 0)
+    later = "2026-12-06T13:00:00Z"
+    scratch = make.Scratch(tmp_path)
+    scratch.open({"account": ACCOUNT})
+    scratch.made = {"ru": {"vocabularyId": VOCABULARY, "stories": {}, "loops": {
+        "Table": {"id": "loop1", "jobId": "first"},
+        "Town": {"id": "loop2", "jobId": "revised"},
+        "Feel": {"id": "loop3", "jobId": "open"},
+        "Old": {"id": "loop4", "jobId": "early"}}}}
+    client = Rendering({
+        "first": {"state": "done", "input": {}, "createdAt": later},
+        "revised": {"state": "done", "input": {"seed": "5"}, "createdAt": later},
+        "open": {"state": "running", "input": {"seed": "6"}, "createdAt": later},
+        "early": {"state": "failed", "input": {"seed": "7"}, "createdAt": "2026-12-05T12:20:37Z"}})
+    run = make.Run.__new__(make.Run)
+    run.scratch, run.client = scratch, client
+    run.records = {"loops": {"loop1": {"styleId": "sunlit", "seed": 11}, "loop4": {"styleId": "organic", "seed": 44}}}
+    run.pull = lambda: None
+    selection = make.Selection(stories=(), loops=tuple(
+        make.LoopAsk(idea, "classic", ()) for idea in ("Table", "Town", "Feel", "Old")))
+
+    assert run.render_again("ru", selection) == (2, 2)
+    assert client.asked == [("loop1", {"family": "sunlit", "seed": 11}), ("loop4", {"family": "organic", "seed": 44})]
+    held = json.loads((tmp_path / "showcase-made.json").read_text())["ru"]
+    assert held["loops"]["Table"]["jobId"] == "new-loop1" and held["rendered"] == 2
+    assert held["loops"]["Feel"]["jobId"] == "open", "an open render is waited for, not asked for twice"
+
+    assert run.render_again("ru", selection) == (0, 4), "a second run finds every loop voiced"
+
+
+def test_a_render_again_counts_in_what_was_collected():
+    entry = {"vocabularyId": "v", "stories": {}, "loops": {"L": {"id": "l"}}}
+    assert make.collectable({**entry, "rendered": 1}) != make.collectable(entry)
+
+
+def test_a_loop_whose_render_again_failed_is_not_whole_though_it_keeps_its_old_track(tmp_path):
+    scratch = make.Scratch(tmp_path)
+    scratch.open({"account": ACCOUNT})
+    scratch.made = {"ru": {"vocabularyId": VOCABULARY, "stories": {}, "loops": {
+        "Feel": {"id": "loop1", "jobId": "again"}, "Table": {"id": "loop2", "jobId": "first"}}}}
+    jobs = {"again": {"state": "failed", "input": {"seed": "1"}, "message": "The voices refused."},
+            "first": {"state": "failed", "input": {}}}
+    run = make.Run.__new__(make.Run)
+    run.scratch, run.pull = scratch, lambda: None
+    run.client = type("Jobs", (), {"job": lambda self, identifier: jobs[identifier]})()
+    track = {"audioRef": "t.mp3", "format": "classic", "fallbackFrom": None}
+    run.records = {"loops": {"loop1": track, "loop2": track}}
+    selection = make.Selection(stories=(), loops=(make.LoopAsk("Feel", "classic", ()), make.LoopAsk("Table", "classic", ())))
+
+    verdicts = run.judge("ru", selection, narrated=True, retry=True)
+    assert verdicts["loop: Feel"] == ("FAILED (failed): its render again kept the old track. "
+                                      "The voices refused. --render-again asks for it again")
+    assert verdicts["loop: Table"] is None, "a first render's track is judged by the track alone"

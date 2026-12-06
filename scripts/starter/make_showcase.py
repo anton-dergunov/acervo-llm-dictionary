@@ -45,6 +45,12 @@ already made, through the app: a story part's text is replaced (`PUT /stories/{i
 and read again in its own voice; a loop's script is corrected (`PUT /loops/{id}/script`) and the
 loop rendered again in its own style and seed, so only the lines change. Then the vocabulary is
 collected again. A correction already made is skipped, so the same command resumes.
+
+**Rendering again** (`--render-again`) asks for every loop `--revise` did not render again, in its
+own style and seed, so no line keeps a plain voice the directed ones ran out on. Its lines are not
+written again: the stored script is what is said.
+
+    .venv/bin/python scripts/starter/make_showcase.py ... --render-again   # after --revise; rerun to resume
 """
 
 from __future__ import annotations
@@ -92,6 +98,10 @@ ALLOWED = {"text": TEXT_PROVIDER, "quick": TEXT_PROVIDER, "image": PROVIDER,
            "audioPlain": PROVIDER, "audioExpressive": PROVIDER, "ocr": PROVIDER}
 DEVICE = "showcase0000000"           # the one device that asks; any [a-z0-9]{1,32}
 POLL_SECONDS = 20.0
+# From here on a loop take waits for the directed voices whenever they refuse for a passing reason,
+# a usage-guidelines refusal included (bdd3448b), so a render asked for since then has no line in a
+# plain voice. A render from before may have; `--render-again` asks for those once more.
+VOICES_WAIT = "2026-12-05T23:41:26Z"
 SINGULAR = {"stories": "story", "loops": "loop"}
 # What a started process may see of this shell. Nothing else: not another provider's key, not a
 # Google variable that would let a library find another account's credentials.
@@ -248,6 +258,13 @@ def plain_parts(parts: list[dict[str, Any]], directed: set[tuple[str, str]]) -> 
     Gemini voices ran out on, read by Wavenet in another speaker."""
     return [index + 1 for index, part in enumerate(parts) if part.get("audioSegments")
             and (part.get("audioProviderId"), part.get("audioModelId")) not in directed]
+
+
+def voiced(job: dict[str, Any]) -> bool:
+    """Whether a loop's last render was a change of music (a seed in its input; a first render has
+    none) that finished since the voices wait, so every line is in a directed voice."""
+    return (job.get("state") == "done" and "seed" in (job.get("input") or {})
+            and str(job.get("createdAt") or "") >= VOICES_WAIT)
 
 
 def remakes(names: Iterable[str], selections: dict[str, Selection]) -> dict[str, list[tuple[str, str]]]:
@@ -895,6 +912,15 @@ class Run:
                 lacking = loop_problem(loop, ask.format) if loop else "not found"
             if lacking is None and jobs[held["jobId"]].get("state") in ("queued", "running"):
                 lacking = "being made again"   # a revised loop: the old track is still the row's
+            job = jobs[held["jobId"]]
+            if (lacking is None and kind == "loops" and "seed" in (job.get("input") or {})
+                    and job.get("state") in ("failed", "cancelled")):
+                # Rendered again and failed: the row still holds the old track, which would read as
+                # whole. Asked for again by --render-again, never as a first render.
+                verdicts[f"loop: {ask.idea}"] = (
+                    f"FAILED ({job['state']}): its render again kept the old track. "
+                    f"{job.get('message') or job.get('error') or ''} --render-again asks for it again").replace(".  ", ". ")
+                continue
             verdicts[f"{SINGULAR[kind]}: {ask.idea}"] = (
                 None if lacking is None else self.what_next(held, SINGULAR[kind], lacking, retry, jobs[held["jobId"]]))
         return verdicts
@@ -1058,19 +1084,55 @@ class Run:
             self.client.call("PUT", f"{API_PATH}/loops/{loop_id}/script", body={"script": corrected})
             print(f"{identifier}: loop “{idea}”: script corrected", flush=True)
         if pending.get(key) == "music":
-            loop = self.records.get("loops", {}).get(loop_id) or {}
-            # Its own style and seed: the same music, so only the corrected lines are different.
-            queued = self.client.call("POST", f"{API_PATH}/loops/{loop_id}/music",
-                                      body={"family": loop.get("styleId"), "seed": loop.get("seed")})
-            held["jobId"] = queued["job"]["id"]
-            pending.pop(key)
-            self.scratch.save_made()
-            print(f"{identifier}: loop “{idea}”: rendering again in {loop.get('styleId')}, seed {loop.get('seed')}", flush=True)
-            # One render at a time: two at once ran the Gemini voices out of their per-minute quota,
-            # and 21 of the Russian loops' lines fell through to a plain voice in another speaker.
-            while self.client.job(held["jobId"]).get("state") in ("queued", "running"):
-                time.sleep(POLL_SECONDS)
+            self.render_loop(identifier, idea, held, lambda: pending.pop(key))
         return applied, list(strings_of(corrected))
+
+    def render_loop(self, identifier: str, idea: str, held: dict[str, Any],
+                    asked: Callable[[], Any] = lambda: None) -> None:
+        """Render a loop again in its own style and seed, the same music, so only its lines can differ,
+        and wait for it. `asked` runs once the job is queued, before what is made is saved."""
+        loop = self.records.get("loops", {}).get(held["id"]) or {}
+        queued = self.client.call("POST", f"{API_PATH}/loops/{held['id']}/music",
+                                  body={"family": loop.get("styleId"), "seed": loop.get("seed")})
+        held["jobId"] = queued["job"]["id"]
+        asked()
+        self.scratch.save_made()
+        print(f"{identifier}: loop “{idea}”: rendering again in {loop.get('styleId')}, seed {loop.get('seed')}", flush=True)
+        self.settle_job(held["jobId"])
+
+    def settle_job(self, job_id: str) -> None:
+        # One render at a time: two at once ran the Gemini voices out of their per-minute quota,
+        # and 21 of the Russian loops' lines fell through to a plain voice in another speaker.
+        while self.client.job(job_id).get("state") in ("queued", "running"):
+            time.sleep(POLL_SECONDS)
+
+    def render_again(self, identifier: str, selection: Selection) -> tuple[int, int]:
+        """Render again every loop of this starter whose track may hold a line in a plain voice, and
+        answer how many were rendered and how many were left as they are.
+
+        Nothing is kept to know which: a loop is left alone when its last job is a change of music
+        finished since the voices wait (`voiced`), which is what this and `--revise` ask for, so a
+        stopped run resumes. A render still open is waited for, not asked for twice."""
+        entry = self.scratch.made.get(identifier, {})
+        rendered = kept = 0
+        self.pull()
+        for loop in selection.loops:
+            held = entry.get("loops", {}).get(loop.idea)
+            if held is None:
+                raise ShowcaseError(f"{identifier}: the loop “{loop.idea}” is not made, so it cannot be rendered again")
+            job = self.client.job(held["jobId"])
+            if job.get("state") in ("queued", "running"):
+                print(f"{identifier}: loop “{loop.idea}”: a render is open; waiting for it", flush=True)
+                self.settle_job(held["jobId"])
+                job = self.client.job(held["jobId"])
+            if voiced(job):
+                kept += 1
+                continue
+            self.render_loop(identifier, loop.idea, held)
+            entry["rendered"] = int(entry.get("rendered", 0)) + 1
+            self.scratch.save_made()
+            rendered += 1
+        return rendered, kept
 
     def voices(self, identifier: str, selection: Selection) -> None:
         """Name every story read in part by a voice that takes no direction, and how to remake it."""
@@ -1131,8 +1193,10 @@ def collectable(entry: dict[str, Any]) -> dict[str, Any]:
     return {"vocabularyId": entry.get("vocabularyId"),
             "stories": {idea: held["id"] for idea, held in entry.get("stories", {}).items()},
             "loops": {idea: held["id"] for idea, held in entry.get("loops", {}).items()},
-            # A correction keeps every id, so it is counted, or it would read as unchanged.
-            **({"revised": entry["revised"]} if entry.get("revised") else {})}
+            # A correction or a render again keeps every id, so each is counted, or it would read
+            # as unchanged.
+            **({"revised": entry["revised"]} if entry.get("revised") else {}),
+            **({"rendered": entry["rendered"]} if entry.get("rendered") else {})}
 
 
 def settle(identifier: str, ok: bool) -> None:
@@ -1166,6 +1230,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--revise", action="store_true",
                         help="make the corrections in scripts/starter/revisions.yaml (without --only, "
                              "the starters named there), then collect again")
+    parser.add_argument("--render-again", action="store_true",
+                        help="render again, in its own style and seed, every loop not rendered since the "
+                             "voices wait for their allowance, then collect again")
     arguments = parser.parse_args(argv)
     for name in ("expect_account", "expect_project", "lexibeat_bundle"):
         if not getattr(arguments, name):
@@ -1182,6 +1249,9 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(wrong))
     if arguments.revise and (arguments.check or remaking):
         parser.error("--revise corrects what is made; run --check or --remake on their own")
+    if arguments.render_again and (arguments.revise or arguments.check or remaking or arguments.stories):
+        parser.error("--render-again renders loops that are made; run --revise, --check, --remake "
+                     "or --stories on their own")
     only = ([one.strip() for one in arguments.only.split(",")] if arguments.only
             else [one for one in selections if one in remaking] if remaking
             else [one for one in selections if one in revising] if arguments.revise else list(selections))
@@ -1236,6 +1306,16 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{identifier}: corrections, to check by ear:", flush=True)
                 for line in report:
                     print(f"  {line}", flush=True)
+                settle(identifier, ok)
+                failed = failed or not ok
+                if ok and not arguments.no_collect:
+                    run.collect(identifier)
+                continue
+            if arguments.render_again:
+                rendered, kept = run.render_again(identifier, selection)
+                print(f"{identifier}: {rendered} loops rendered again, {kept} already in directed voices", flush=True)
+                ok = run.wait(identifier, selection, narrated, arguments.retry)
+                run.audit()
                 settle(identifier, ok)
                 failed = failed or not ok
                 if ok and not arguments.no_collect:

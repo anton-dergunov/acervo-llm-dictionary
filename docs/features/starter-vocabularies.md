@@ -285,6 +285,12 @@ checks (Whisper judges a directed passage, as in use).
   Turkish the taught "cake" is a plain loaf cake (κέικ, kek) while the wedding pictures show a tiered
   one, and two story titles are off (Arabic "Iftar in Mecca", Vietnamese "The service dog"), since a
   title is not revisable.
+- **The loops without a correction are rendered again too** (`--render-again`). The first run's
+  tracks were made before a loop take waited for the directed voices, so some lines fell to a plain
+  voice. Each is rendered in its own style and seed, the same music, and costs only the lines a
+  directed voice never read, because the take cache answers the rest (`loops.md` §2.5). Which ones
+  need it is read from the scratch server's jobs, so nothing is kept: a loop is left alone when its
+  last job is a change of music finished since the wait was in place.
 
 ## The package
 
