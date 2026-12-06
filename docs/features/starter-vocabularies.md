@@ -291,6 +291,12 @@ checks (Whisper judges a directed passage, as in use).
   directed voice never read, because the take cache answers the rest (`loops.md` §2.5). Which ones
   need it is read from the scratch server's jobs, so nothing is kept: a loop is left alone when its
   last job is a change of music finished since the wait was in place.
+- **A story part read badly is read again** (`--reread ID:IDEA:N[,N]`, the text unchanged), in the
+  story's own voice. Every run ends by naming such parts, from the call log rather than the row: when
+  the directed voices run out partway through a part, its remaining passages are read by a plain voice
+  while the part keeps its directed pin ([`stories.md`](stories.md)), and a passage that said more than
+  its text twice is kept. After `--revise`, three stories had a passage in Wavenet (the Gemini voices'
+  per-minute quota) and one a passage reading its direction aloud.
 
 ## The package
 

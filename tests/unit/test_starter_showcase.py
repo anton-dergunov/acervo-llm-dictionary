@@ -563,3 +563,68 @@ def test_a_refused_part_is_reported_and_the_other_parts_are_still_corrected_and_
     assert pending == {}
     verdicts = [verdict for verdict, _ in make.outcomes(revisions, applied, now, refused)]
     assert verdicts[0].startswith("REFUSED (") and verdicts[1] == "applied"
+
+
+# ── reading parts again ──
+
+DIRECTED = {("vertex", "gemini-2.5-flash-tts")}
+
+
+def narration(story: str, part: str, *pairs: str, kept: int = 0) -> list[str]:
+    """One part's reading as the call log has it: its calls, any kept said-more, then its outcome."""
+    lines = [f"2026-12-06 21:42:34,328 INFO pronounce-story {pair} ok in 3.1s characters=50 rid=r" for pair in pairs]
+    lines += [f"2026-12-06 21:42:35,253 WARNING story-audio outcome result=said-more remedy=kept story={story} "
+              f"part={part} passage=0 text=\"a b\" added=\"c d\" rid=r"] * kept
+    lines.append(f"2026-12-06 21:42:39,284 INFO story-audio outcome story={story} part={part} order=expressive "
+                 f"passages={len(pairs)} directed={len(pairs)} pair=vertex:gemini-2.5-flash-tts voice=Achernar rid=r")
+    return lines
+
+
+def test_the_call_log_names_a_part_read_partly_by_a_plain_voice_or_keeping_a_passage_that_said_more():
+    lines = [*narration("s1", "p1", "vertex:gemini-2.5-flash-tts", "vertex:Wavenet", "vertex:gemini-2.5-flash-tts"),
+             "2026-12-06 21:43:13,940 WARNING pronounce-story outcome lang=nl-NL result=undirected reason=rate_limited",
+             *narration("s1", "p2", "vertex:gemini-2.5-flash-tts", kept=1),
+             *narration("s1", "p3", "vertex:gemini-2.5-flash-tts", "vertex:gemini-2.5-flash-tts")]
+    assert make.narration_faults(lines, DIRECTED) == {
+        ("s1", "p1"): ["1 passage in a plain voice"],
+        ("s1", "p2"): ["1 passage saying more than its text"]}
+
+
+def test_a_part_read_again_cleanly_has_no_fault():
+    lines = [*narration("s1", "p1", "vertex:Wavenet", "vertex:Wavenet", kept=1),
+             *narration("s1", "p1", "vertex:gemini-2.5-flash-tts", "vertex:gemini-2.5-flash-tts")]
+    assert make.narration_faults(lines, DIRECTED) == {}
+
+
+def test_reread_names_a_made_story_and_its_parts_from_one():
+    _, selections = make.load_showcase()
+    assert make.rereads(["id-ID:A dog at the wedding:3,1", "id-ID:Why bees dance:2"], selections, 4) == {
+        "id-ID": [("A dog at the wedding", [1, 3]), ("Why bees dance", [2])]}
+    for wrong, said in (("id-ID:A dog at the wedding:5", "from 1 to 4"), ("id-ID:A dog at the wedding", "from 1 to 4"),
+                        ("id-ID:At the table:1", "has no story"), ("xx:A dog at the wedding:1", "no starter")):
+        with pytest.raises(make.ShowcaseError, match=said):
+            make.rereads([wrong], selections, 4)
+
+
+def test_a_part_read_again_counts_in_what_was_collected():
+    entry = {"vocabularyId": "v", "stories": {"S": {"id": "s"}}, "loops": {}}
+    assert make.collectable({**entry, "reread": 1}) != make.collectable(entry)
+
+
+def test_reread_asks_for_each_named_part_in_the_story_and_counts_it(tmp_path: Path) -> None:
+    scratch = make.Scratch(tmp_path)
+    scratch.open({"account": ACCOUNT})
+    scratch.made = {"id-ID": {"vocabularyId": VOCABULARY, "stories": {"Dog": {"id": "story1", "jobId": "j"}}, "loops": {}}}
+    asked: list[tuple[str, str, Any]] = []
+    run = make.Run.__new__(make.Run)
+    run.scratch, run.pull = scratch, lambda: None
+    run.client = type("Client", (), {"call": lambda self, method, path, **options: asked.append((method, path, options["body"]))})()
+    run.records = {"storyParts": {f"p{n}": {"id": f"p{n}", "storyId": "story1", "position": n, "deleted": False}
+                                  for n in range(4)}}
+
+    run.reread("id-ID", [("Dog", [2, 4])])
+    assert asked == [("POST", f"{make.API_PATH}/stories/story1/parts/p1/audio", {"deviceId": make.DEVICE}),
+                     ("POST", f"{make.API_PATH}/stories/story1/parts/p3/audio", {"deviceId": make.DEVICE})]
+    assert json.loads((tmp_path / "showcase-made.json").read_text())["id-ID"]["reread"] == 2
+    with pytest.raises(make.ShowcaseError, match="not made"):
+        run.reread("id-ID", [("Bees", [1])])

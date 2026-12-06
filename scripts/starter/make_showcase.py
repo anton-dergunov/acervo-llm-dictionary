@@ -51,6 +51,13 @@ own style and seed, so no line keeps a plain voice the directed ones ran out on.
 written again: the stored script is what is said.
 
     .venv/bin/python scripts/starter/make_showcase.py ... --render-again   # after --revise; rerun to resume
+
+**Reading again** (`--reread ID:IDEA:N[,N]`) reads the named parts of a story again, text unchanged, in
+the voice the story is read in. Every run ends by naming each part whose latest reading, by the call
+log, had a passage in a plain voice (the directed voices ran out partway through it, which the part's
+row does not show) or kept a passage that said more than its text, with the `--reread` for it.
+
+    .venv/bin/python scripts/starter/make_showcase.py ... --reread "nl-NL:Why bees dance:2,3"
 """
 
 from __future__ import annotations
@@ -258,6 +265,55 @@ def plain_parts(parts: list[dict[str, Any]], directed: set[tuple[str, str]]) -> 
     Gemini voices ran out on, read by Wavenet in another speaker."""
     return [index + 1 for index, part in enumerate(parts) if part.get("audioSegments")
             and (part.get("audioProviderId"), part.get("audioModelId")) not in directed]
+
+
+def narration_faults(lines: Iterable[str], directed: set[tuple[str, str]]) -> dict[tuple[str, str], list[str]]:
+    """What is wrong with each story part's latest reading, from the call log, keyed (story, part).
+
+    The row cannot say it: when the directed voices run out partway through a part, the passages left
+    are read by a plain voice while the part keeps its pin (`services/story_audio.py`), and a passage
+    that said more than its text and was kept looks like any other. The log says both: the
+    `pronounce-story` calls and the `said-more remedy=kept` lines of a reading come before the
+    `story-audio outcome story=… passages=` line that ends it. A part read again cleanly has no fault."""
+    calls: list[str] = []
+    kept = 0
+    faults: dict[tuple[str, str], list[str]] = {}
+    for line in lines:
+        if " pronounce-story " in line and " ok in " in line:
+            calls.append(line.split(" pronounce-story ", 1)[1].split(" ", 1)[0])
+        elif " story-audio outcome " in line and "result=said-more" in line and "remedy=kept" in line:
+            kept += 1
+        elif " story-audio outcome story=" in line and " passages=" in line:
+            fields = dict(one.split("=", 1) for one in line.split() if "=" in one)
+            plain = sum(1 for call in calls if tuple(call.split(":", 1)) not in directed)
+            found = ([f"{plain} passage{'s' * (plain != 1)} in a plain voice"] if plain else []) + (
+                [f"{kept} passage{'s' * (kept != 1)} saying more than its text"] if kept else [])
+            faults[(fields.get("story", ""), fields.get("part", ""))] = found
+            calls, kept = [], 0
+    return {key: found for key, found in faults.items() if found}
+
+
+def rereads(names: Iterable[str], selections: dict[str, Selection], parts: int) -> dict[str, list[tuple[str, list[int]]]]:
+    """`ID:IDEA:N[,N…]` names of story parts to read again, by starter, each as (idea, positions from 1)."""
+    wanted: dict[str, list[tuple[str, list[int]]]] = {}
+    for name in names:
+        identifier, _, rest = name.partition(":")
+        idea, _, numbers = rest.rpartition(":") if ":" in rest else (rest, "", "")
+        identifier, idea = identifier.strip(), idea.strip()
+        selection = selections.get(identifier)
+        if selection is None:
+            raise ShowcaseError(f"--reread {name!r}: no starter {identifier!r} in showcase.yaml")
+        if not any(one.idea == idea for one in selection.stories):
+            raise ShowcaseError(f"--reread {name!r}: {identifier} has no story {idea!r}; its stories are "
+                                f"{', '.join(one.idea for one in selection.stories)}")
+        try:
+            positions = sorted({int(one) for one in numbers.split(",")})
+        except ValueError:
+            positions = []
+        if not positions or not all(1 <= one <= parts for one in positions):
+            raise ShowcaseError(f"--reread {name!r}: name the parts as numbers from 1 to {parts}, such as {identifier}:{idea}:2,3")
+        wanted.setdefault(identifier, []).append((idea, positions))
+    return wanted
 
 
 def voiced(job: dict[str, Any]) -> bool:
@@ -1161,9 +1217,19 @@ class Run:
             rendered += 1
         return rendered, kept
 
-    def voices(self, identifier: str, selection: Selection) -> None:
-        """Name every story read in part by a voice that takes no direction, and how to remake it."""
+    def voices(self, identifier: str, selection: Selection) -> bool:
+        """Name every story part read, wholly or in a passage, by a voice that takes no direction, or
+        keeping a passage that said more than its text, and the `--reread` that reads it again. True
+        when there is none."""
         entry = self.scratch.made[identifier]
+        self.pull()
+        lines: list[str] = []
+        # Oldest first: model-calls.log.2, .1, then the one being written.
+        for path in sorted(self.scratch.server.glob("model-calls.log*"),
+                           key=lambda one: -int(one.suffix[1:]) if one.suffix[1:].isdigit() else 0):
+            lines += path.read_text(encoding="utf-8", errors="replace").splitlines()
+        faults = narration_faults(lines, self.directed)
+        clean = True
         for story in selection.stories:
             held = entry["stories"].get(story.idea)
             if held is None:
@@ -1171,11 +1237,37 @@ class Run:
             parts = sorted((one for one in self.table("storyParts")
                             if one["storyId"] == held["id"] and not one.get("deleted")),
                            key=lambda one: one["position"])
-            plain = plain_parts(parts, self.directed)
-            if plain:
-                print(f"{identifier}: the story “{story.idea}” is read by a plain voice in part "
-                      f"{', '.join(map(str, plain))}; --remake \"{identifier}:{story.idea}\" makes it again",
-                      flush=True)
+            found = {number: ["read by a plain voice"] for number in plain_parts(parts, self.directed)}
+            for part in parts:
+                for fault in faults.get((held["id"], part["id"]), []):
+                    found.setdefault(part["position"] + 1, []).append(fault)
+            for number, what in sorted(found.items()):
+                print(f"{identifier}: the story “{story.idea}” part {number}: {'; '.join(dict.fromkeys(what))}", flush=True)
+            if found:
+                clean = False
+                print(f"{identifier}:   --reread \"{identifier}:{story.idea}:{','.join(map(str, sorted(found)))}\" "
+                      f"reads it again", flush=True)
+        return clean
+
+    def reread(self, identifier: str, wanted: list[tuple[str, list[int]]]) -> None:
+        """Read the named story parts again, in the voice the story is read in (`story_audio._pin`:
+        its first recorded part's), with the text as it is. Each run reads again what it names."""
+        entry = self.scratch.made.get(identifier, {})
+        self.pull()
+        for idea, positions in wanted:
+            held = entry.get("stories", {}).get(idea)
+            if held is None:
+                raise ShowcaseError(f"{identifier}: the story “{idea}” is not made, so it cannot be read again")
+            parts = {one["position"] + 1: one for one in self.table("storyParts")
+                     if one["storyId"] == held["id"] and not one.get("deleted")}
+            for number in positions:
+                if number not in parts:
+                    raise ShowcaseError(f"{identifier}: the story “{idea}” has no part {number}")
+                self.client.call("POST", f"{API_PATH}/stories/{held['id']}/parts/{parts[number]['id']}/audio",
+                                 body={"deviceId": DEVICE})
+                entry["reread"] = int(entry.get("reread", 0)) + 1
+                self.scratch.save_made()
+                print(f"{identifier}: story “{idea}” part {number}: read again", flush=True)
 
     # The audit.
 
@@ -1220,10 +1312,11 @@ def collectable(entry: dict[str, Any]) -> dict[str, Any]:
     return {"vocabularyId": entry.get("vocabularyId"),
             "stories": {idea: held["id"] for idea, held in entry.get("stories", {}).items()},
             "loops": {idea: held["id"] for idea, held in entry.get("loops", {}).items()},
-            # A correction or a render again keeps every id, so each is counted, or it would read
+            # A correction, a render again or a part read again keeps every id, so each is counted, or it would read
             # as unchanged.
             **({"revised": entry["revised"]} if entry.get("revised") else {}),
-            **({"rendered": entry["rendered"]} if entry.get("rendered") else {})}
+            **({"rendered": entry["rendered"]} if entry.get("rendered") else {}),
+            **({"reread": entry["reread"]} if entry.get("reread") else {})}
 
 
 def settle(identifier: str, ok: bool) -> None:
@@ -1260,6 +1353,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--render-again", action="store_true",
                         help="render again, in its own style and seed, every loop not rendered since the "
                              "voices wait for their allowance, then collect again")
+    parser.add_argument("--reread", action="append", default=[], metavar="ID:IDEA:N[,N]",
+                        help="read these parts of a story again, in the story's own voice, then collect "
+                             "again (repeatable; without --only, only the starters named here are visited)")
     arguments = parser.parse_args(argv)
     for name in ("expect_account", "expect_project", "lexibeat_bundle"):
         if not getattr(arguments, name):
@@ -1274,6 +1370,13 @@ def main(argv: list[str] | None = None) -> int:
         revising = load_revisions(selections) if arguments.revise else {}
     except ShowcaseError as wrong:
         parser.error(str(wrong))
+    try:
+        rereading = rereads(arguments.reread, selections, parts)
+    except ShowcaseError as wrong:
+        parser.error(str(wrong))
+    if rereading and (arguments.revise or arguments.render_again or arguments.check or remaking):
+        parser.error("--reread reads made story parts again; run --revise, --render-again, --check "
+                     "or --remake on their own")
     if arguments.revise and (arguments.check or remaking):
         parser.error("--revise corrects what is made; run --check or --remake on their own")
     if arguments.render_again and (arguments.revise or arguments.check or remaking or arguments.stories):
@@ -1281,6 +1384,7 @@ def main(argv: list[str] | None = None) -> int:
                      "or --stories on their own")
     only = ([one.strip() for one in arguments.only.split(",")] if arguments.only
             else [one for one in selections if one in remaking] if remaking
+            else [one for one in selections if one in rereading] if rereading
             else [one for one in selections if one in revising] if arguments.revise else list(selections))
     unknown = [one for one in only if one not in selections]
     if unknown:
@@ -1326,10 +1430,21 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{identifier}: installed, and every word of its {len(selection.stories)} stories and "
                       f"{len(selection.loops)} loops is found", flush=True)
                 continue
+            if rereading:
+                run.reread(identifier, rereading.get(identifier, []))
+                ok = run.wait(identifier, selection, narrated, arguments.retry)
+                run.audit()
+                clean = run.voices(identifier, selection)
+                settle(identifier, ok)
+                failed = failed or not ok or not clean
+                if ok and not arguments.no_collect:
+                    run.collect(identifier)
+                continue
             if arguments.revise:
                 report = run.revise(identifier, revising.get(identifier, {}))
                 ok = run.wait(identifier, selection, narrated, arguments.retry)
                 run.audit()
+                clean = run.voices(identifier, selection)
                 print(f"{identifier}: corrections, to check by ear:", flush=True)
                 for line in report:
                     print(f"  {line}", flush=True)
@@ -1337,7 +1452,7 @@ def main(argv: list[str] | None = None) -> int:
                 if any(" REFUSED (" in line for line in report):
                     print(f"{identifier}: a correction was refused; fix it in revisions.yaml and rerun", flush=True)
                     failed = True
-                failed = failed or not ok
+                failed = failed or not ok or not clean
                 if ok and not arguments.no_collect:
                     run.collect(identifier)
                 continue
@@ -1346,8 +1461,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{identifier}: {rendered} loops rendered again, {kept} already in directed voices", flush=True)
                 ok = run.wait(identifier, selection, narrated, arguments.retry)
                 run.audit()
+                clean = run.voices(identifier, selection)
                 settle(identifier, ok)
-                failed = failed or not ok
+                failed = failed or not ok or not clean
                 if ok and not arguments.no_collect:
                     run.collect(identifier)
                 continue
@@ -1361,10 +1477,10 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 run.make(identifier, selection, vocabulary_id, schema, stage)
                 ok = run.wait(identifier, selection, narrated, arguments.retry, shown) and ok
-            run.voices(identifier, selection)
+            clean = run.voices(identifier, selection)
             run.audit()
             settle(identifier, ok)
-            failed = failed or not ok
+            failed = failed or not ok or not clean
             if ok and not arguments.no_collect:
                 run.collect(identifier)
         return 1 if failed else 0
