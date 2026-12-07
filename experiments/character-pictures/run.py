@@ -4,8 +4,8 @@ The question and the method are in the README. In short: every character gets a 
 (`scripts/*.yaml`) saying where each stroke lies and which part of the object it becomes; `prepare`
 checks it against the pinned stroke data, renders the strokes, and writes every prompt before
 anything is spent; `batch` (or `draw`, one call at a time) asks Nano Banana 2 to draw over a picture
-of the character's strokes in black, with the script as its prompt; `review.py --choose` is where
-the owner picks the best picture or asks for a redraw.
+of the character's strokes in black, with the script as its prompt; the owner picks the best picture,
+marks it for a touch-up, or asks for a redraw in goldset (`goldset_task.py`).
 
 This is the full run: every character Make Me a Hanzi calls pictographic or ideographic, apart
 from the 72 drawn in rounds 1–3, in four popularity groups. Rounds 1–3 were drawn and judged with
@@ -55,7 +55,7 @@ STROKES = REPO / "vendor" / "strokes"
 DICTIONARY = HERE / "out" / "cache" / "dictionary.txt"
 
 KINDS = ("pictographic", "ideographic")
-# The blind scoring page of rounds 1–3 (`review.py` without `--choose`): two questions, a 1–5 score.
+# The blind scoring page of rounds 1–3 (`review.py`): two questions, a 1–5 score.
 QUESTIONS = ("strokes", "depicts")
 ANSWERS = ("yes", "partly", "no")
 SCORES = ("1", "2", "3", "4", "5")
@@ -831,17 +831,18 @@ def _group_table() -> list[str]:
         for job in json.loads(state.read_text(encoding="utf-8")).get("jobs", []):
             if not job.get("harvested"):
                 in_flight.update(key.split("/")[0] for key in job.get("requests", []))
-    lines = ["| Group | Characters | Scripted | Drawn | Pictures | In flight | Chosen | Redraw |",
-             "| --- | --: | --: | --: | --: | --: | --: | --: |"]
+    lines = ["| Group | Characters | Scripted | Drawn | Pictures | In flight | Chosen | Touch-up | Redraw |",
+             "| --- | --: | --: | --: | --: | --: | --: | --: | --: |"]
     for name, limit in GROUPS:
         members = [entry["character"] for entry in catalogue() if entry["group"] == name]
         drawn = [c for c in members if drawn_pictures(c)]
         pictures = sum(len(drawn_pictures(c)) for c in members)
         chosen = sum(1 for c in members if (marked.get(c) or {}).get("best"))
+        touch_up = sum(1 for c in members if (marked.get(c) or {}).get("touchUp"))
         redraw = sum(1 for c in members if (marked.get(c) or {}).get("redraw"))
         label = f"{name} (top {limit:,})" if limit else f"{name} (rarer, not drawn)"
         lines.append(f"| {label} | {len(members)} | {sum(c in scripts for c in members)} | {len(drawn)} | "
-                     f"{pictures} | {sum(c in in_flight for c in members)} | {chosen} | {redraw} |")
+                     f"{pictures} | {sum(c in in_flight for c in members)} | {chosen} | {touch_up} | {redraw} |")
     return lines
 
 
@@ -881,11 +882,15 @@ def report(_: argparse.Namespace) -> None:
     marked = choices()
     lines = ["# Character pictures — the full run", "",
              "Per popularity group: characters, how many have a script, how many are drawn, how many "
-             "the owner has chosen a picture for, and how many are marked to redraw.", ""]
+             "the owner has chosen a picture for, how many of those to touch up by hand, and how many "
+             "are marked to redraw.", ""]
     lines += _group_table()
     redraw = [c for c, label in marked.items() if label.get("redraw")]
     if redraw:
         lines += ["", f"Marked to redraw: {' '.join(redraw)}."]
+    touch_up = [c for c, label in marked.items() if label.get("touchUp")]
+    if touch_up:
+        lines += ["", f"To touch up by hand (the chosen picture is kept): {' '.join(touch_up)}."]
     notes = {c: label["note"] for c, label in marked.items() if label.get("note")}
     if notes:
         lines += ["", "## Notes", ""] + [f"- **{c}**: {note}" for c, note in notes.items()]

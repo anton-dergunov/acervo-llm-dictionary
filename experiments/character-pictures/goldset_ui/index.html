@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/lib/theme.css">
+<title>Character pictures</title>
+<style>
+  /* Choose the best picture of a character, mark it for a touch-up, or ask for a redraw.
+     Built by Acervo's experiments/character-pictures/goldset_task.py. */
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .tools button { min-height: 40px; padding: 6px 14px; font-size: 15px; }
+  .tools button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); }
+  .tools .sep { width: 8px; }
+  .picker summary { cursor: pointer; color: var(--muted); font-size: 15px; margin: 6px 0; }
+  .strip { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 10px; }
+  .strip button { min-width: 40px; min-height: 40px; padding: 0 6px; font-size: 20px; border-radius: 8px; }
+  .strip button.chosen { background: color-mix(in srgb, var(--good) 22%, var(--card)); border-color: var(--good); }
+  .strip button.touchup { background: color-mix(in srgb, var(--good) 22%, var(--card)); border-color: var(--accent); border-style: dashed; }
+  .strip button.redraw { background: var(--accent-soft); border-color: var(--warn); }
+  .strip button.here { outline: 2px solid var(--fg); outline-offset: 1px; }
+  .zh { font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", serif; }
+  .head { display: flex; gap: 16px; align-items: flex-start; margin: 6px 0 4px; }
+  .glyph { font-size: 72px; line-height: 1; }
+  .facts { flex: 1; min-width: 0; }
+  .facts .object { font-weight: 600; }
+  .facts .def, .facts .hint { color: var(--muted); font-size: 15px; }
+  .ref { width: 104px; height: 104px; border: 1px solid var(--line); border-radius: 10px; flex: none; background: #fff; }
+  details.script { margin: 6px 0 10px; }
+  details.script summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 15px; }
+  details.script ol { margin: 6px 0; padding-left: 22px; font-size: 15px; }
+  details.script .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  details.script p { font-size: 15px; color: var(--muted); }
+  .state { font-size: 15px; min-height: 22px; margin: 12px 0 6px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0 4px; }
+  .actions button[aria-pressed=true].touch { background: var(--accent-soft); border-color: var(--accent); }
+  .actions button[aria-pressed=true].redraw { background: color-mix(in srgb, var(--bad) 16%, var(--card)); border-color: var(--bad); color: var(--bad); }
+  .actions .hint { color: var(--muted); font-size: 14px; flex-basis: 100%; }
+  textarea { margin-top: 8px; min-height: 64px; }
+  .foot { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .foot .grow { flex: 1; }
+  .empty { color: var(--muted); padding: 24px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="tools" id="tools"></div>
+  <details class="picker" id="picker"><summary id="pickerLabel">Characters</summary><div class="strip zh" id="strip" lang="zh"></div></details>
+  <div id="page"></div>
+</main>
+<script type="module">
+import * as goldset from "/lib/goldset.js";
+import { imageGrid, columnsButton, overlayToggle } from "/lib/images.js";
+const { el } = goldset;
+const $ = (id) => document.getElementById(id);
+const SVGNS = "http://www.w3.org/2000/svg";
+const NAMES = { g1: "Top 1,000", g2: "1,000–2,000", g3: "2,000–3,000", g4: "Rarer" };
+const FILTERS = [["all", "All"], ["undecided", "To choose"], ["redraw", "Redraw"], ["touchup", "Touch-up"], ["chosen", "Chosen"]];
+const recall = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+// A picture is `<model>/<take>`. The page numbers them by place and never says which model drew one.
+const takeOf = (name) => Number(name.split("/").pop());
+const modelOf = (name) => name.slice(0, name.lastIndexOf("/"));
+const valueOf = (label) => ({ best: "", touchUp: false, redraw: false, note: "", ...((label && label.value) || {}) });
+
+// A character's state. "redraw" waits for new pictures; once they are drawn it is to choose again.
+function state(item, label) {
+  const v = valueOf(label);
+  if (label && label.status === "flag" && v.redraw) return item.newest > (v.redrawFrom || 0) ? "undecided" : "redraw";
+  if (label && label.status === "done" && v.best) return v.touchUp ? "touchup" : "chosen";
+  return "undecided";
+}
+const matches = (filter, st) => filter === "all" || filter === st || (filter === "chosen" && st === "touchup");
+const isFresh = (item, v, take) => !!v.redrawFrom && modelOf(take) === item.redrawModel && takeOf(take) > v.redrawFrom;
+
+// The order shown: shuffled per character, so no model sits first; pictures drawn after a redraw
+// come after the ones already seen, shuffled among themselves.
+function shown(item, v) {
+  const old = item.takes.filter((x) => !isFresh(item, v, x));
+  const fresh = item.takes.filter((x) => isFresh(item, v, x));
+  return [...goldset.shuffle(item.id, old), ...goldset.shuffle(item.id + ":new", fresh)];
+}
+
+const t = await goldset.open({ isOpen: (id, label, item) => state(item, label) === "undecided" });
+const ALL = t.order.map((id) => t.items[id]);
+const GROUPS = [...new Set(ALL.map((i) => i.group))];
+let GROUP = t.current ? t.items[t.current].group : GROUPS[0];
+let FILTER = recall("cp-filter") || "all";
+let LIST = [], HERE = 0;
+
+const inGroup = () => ALL.filter((i) => i.group === GROUP);
+const stateOf = (item) => state(item, t.label(item.id));
+function rebuild() { LIST = inGroup().filter((i) => matches(FILTER, stateOf(i))).map((i) => i.id); }
+
+t.header({ subtitle: () => {
+  const items = inGroup(), count = (s) => items.filter((i) => stateOf(i) === s).length;
+  const chosen = count("chosen") + count("touchup");
+  return `${NAMES[GROUP]} · ${chosen} / ${items.length} chosen · ${count("redraw")} redraw · ${count("touchup")} touch-up`;
+} });
+
+// ── the tools row: groups, filters, columns, strokes ──
+const columns = columnsButton({ key: "cp-columns", start: 2, max: 4 });
+const strokes = overlayToggle({ key: "cp-overlay", label: "Strokes" });
+function drawTools() {
+  const groups = GROUPS.map((g) => {
+    const left = ALL.filter((i) => i.group === g && stateOf(i) === "undecided").length;
+    return el("button", { "aria-pressed": String(g === GROUP), onclick: () => setView(g, FILTER) },
+      `${NAMES[g] || g} · ${left ? left + " to choose" : "done"}`);
+  });
+  const filters = FILTERS.map(([key, label]) =>
+    el("button", { "aria-pressed": String(key === FILTER), onclick: () => setView(GROUP, key) }, label));
+  $("tools").replaceChildren(...groups, el("span", { class: "sep" }), ...filters, el("span", { class: "spacer" }), columns, strokes);
+  $("strip").replaceChildren(...LIST.map((id, i) => el("button", {
+    class: [stateOf(t.items[id]), i === HERE ? "here" : ""].join(" "),
+    onclick: () => { $("picker").open = false; go(i); } }, id)));
+  $("pickerLabel").textContent = `Characters in this view (${LIST.length})`;
+}
+function setView(group, filter) {
+  GROUP = group; FILTER = filter; store("cp-filter", filter);
+  rebuild();
+  if (LIST.length) go(0); else { HERE = 0; drawTools(); render(); }
+}
+function go(i) {
+  if (i < 0 || i >= LIST.length) return;
+  HERE = i;
+  if (t.current === LIST[i]) { drawTools(); render(); } else t.go(LIST[i]);
+  window.scrollTo(0, 0);
+}
+function nextToChoose() {
+  const at = LIST.findIndex((id, i) => i > HERE && stateOf(t.items[id]) === "undecided");
+  if (at >= 0) go(at); else t.nextOpen();       // none left in this view: the next anywhere
+}
+
+// ── saving: the status follows the value ──
+let noteTimer = null, notePending = null;
+function commit(id, v) {
+  const item = t.items[id];
+  v.shown = ui && ui.id === id ? ui.order : shown(item, v);   // what is on screen
+  const status = v.redraw ? "flag" : v.best ? "done" : v.note ? "skip" : "cleared";
+  if (status === "cleared") { if (t.label(id)) t.clear(id); }
+  else t.save(id, v, { status });
+}
+function flushNote() {
+  clearTimeout(noteTimer); noteTimer = null;
+  if (notePending) { const [id, text] = notePending; notePending = null; const v = valueOf(t.label(id)); v.note = text; commit(id, v); }
+}
+
+// ── the stroke script and outlines, fetched per character (cached by the app) ──
+const details = new Map();
+function detailOf(item) {
+  if (!details.has(item.detail))
+    details.set(item.detail, fetch(t.url(item.detail)).then((r) => r.ok ? r.json() : null).catch(() => null));
+  return details.get(item.detail);
+}
+function overlaySvg(paths) {
+  if (!paths) return null;
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("viewBox", "0 0 1024 1024");
+  const g = document.createElementNS(SVGNS, "g");
+  g.setAttribute("transform", "translate(0 900) scale(1 -1)");
+  for (const d of paths) {
+    const p = document.createElementNS(SVGNS, "path");
+    p.setAttribute("d", d);
+    p.setAttribute("fill", "rgba(233, 30, 99, 0.38)");
+    p.setAttribute("stroke", "rgba(233, 30, 99, 0.9)");
+    p.setAttribute("stroke-width", "6");
+    g.append(p);
+  }
+  svg.append(g);
+  return svg;
+}
+
+// ── the page for one character ──
+let ui = null;   // {id, grid, order, touch, redraw, state}
+function stateText(item, label) {
+  const v = valueOf(label), st = state(item, label);
+  if (st === "redraw") return "↻ Redraw asked for: new pictures are not drawn yet.";
+  if (st === "undecided" && v.redraw) return "↻ New pictures are drawn: choose again.";
+  if (st === "touchup") return "★ Chosen · ✎ to touch up by hand.";
+  if (st === "chosen") return "★ Chosen.";
+  return v.note ? "Not chosen yet (a note is kept)." : "Not chosen yet.";
+}
+function refresh() {
+  if (!ui) return;
+  const item = t.items[ui.id], label = t.label(ui.id), v = valueOf(label);
+  ui.grid.setStarred(v.best || null);
+  ui.touch.setAttribute("aria-pressed", String(!!v.touchUp));
+  ui.touch.disabled = !v.best;
+  ui.redraw.setAttribute("aria-pressed", String(!!v.redraw));
+  ui.state.textContent = stateText(item, label);
+  ui.state.className = "state " + ({ chosen: "st-done", touchup: "st-done", redraw: "st-flag" }[state(item, label)] || "muted");
+  drawTools();
+}
+
+function pick(take) {
+  const item = t.items[ui.id], v = valueOf(t.label(ui.id));
+  v.best = v.best === take ? "" : take;
+  if (!v.best) v.touchUp = false;
+  // A ★ once the redraw's pictures are in ends the redraw; while they are awaited it stays asked for.
+  if (v.best && v.redraw && item.newest > (v.redrawFrom || 0)) v.redraw = false;
+  commit(ui.id, v);
+}
+function toggleTouch() {
+  const v = valueOf(t.label(ui.id));
+  if (!v.best) { goldset.toast("★ a picture first"); return; }
+  v.touchUp = !v.touchUp;
+  if (v.touchUp) v.redraw = false;
+  commit(ui.id, v);
+}
+function toggleRedraw() {
+  const item = t.items[ui.id], v = valueOf(t.label(ui.id));
+  v.redraw = !v.redraw;
+  if (v.redraw) { v.redrawFrom = item.newest; v.touchUp = false; }
+  commit(ui.id, v);
+}
+
+async function render() {
+  const page = $("page");
+  if (!LIST.length || !LIST.includes(t.current)) {
+    ui = null;
+    page.replaceChildren(el("p", { class: "empty" }, "Nothing here: every character in this view is done."));
+    return;
+  }
+  const id = t.current, item = t.items[id], label = t.label(id), v = valueOf(label);
+  const d = (await detailOf(item)) || { lines: [], history: "", colours: [], outlines: null };
+  if (t.current !== id) return;   // moved on while it loaded
+  const order = shown(item, v);
+  const tiles = order.map((take, i) => {
+    const fresh = isFresh(item, v, take);
+    return { key: take, src: t.url(item.pictures[take]), alt: `${id}, picture ${i + 1}`,
+             label: id, badge: fresh ? `${i + 1} new` : String(i + 1), fresh };
+  });
+  const grid = imageGrid(tiles, { overlay: () => overlaySvg(d.outlines), starred: v.best || null, onStar: pick });
+
+  const script = el("details", { class: "script" }, el("summary", {}, "Stroke script and history"),
+    el("ol", {}, d.lines.map((line, i) => el("li", {},
+      el("span", { class: "dot", style: { background: d.colours[i] || "#888" } }), `${line.part} — `,
+      el("span", { class: "muted" }, line.where)))),
+    d.history ? el("p", {}, d.history) : null);
+  const touch = el("button", { class: "touch", onclick: toggleTouch }, "✎ Touch up by hand", el("kbd", {}, "T"));
+  const redraw = el("button", { class: "redraw", onclick: toggleRedraw }, "↻ None good — redraw", el("kbd", {}, "R"));
+  const note = el("textarea", { placeholder: `What is wrong with ${id}'s pictures, or what to touch up (optional)` });
+  note.value = v.note || "";
+  note.addEventListener("input", () => {
+    clearTimeout(noteTimer);
+    notePending = [id, note.value];
+    noteTimer = setTimeout(flushNote, 700);
+  });
+  note.addEventListener("blur", flushNote);
+  const state = el("div", { class: "state" });
+
+  page.replaceChildren(
+    el("div", { class: "head" },
+      el("div", { class: "glyph zh", lang: "zh" }, id),
+      el("div", { class: "facts" },
+        el("div", { class: "object" }, item.object),
+        el("div", { class: "def" }, item.definition),
+        el("div", { class: "hint" }, `Source: ${item.type} — “${item.hint}”`)),
+      el("img", { class: "ref", src: t.url(item.strokes), alt: `${id}, its strokes` })),
+    script, state, grid.node,
+    el("div", { class: "actions" }, touch, redraw,
+      el("span", { class: "hint" }, "Touch-up keeps the ★ picture to edit by hand. Redraw asks for four more pictures; a ★ stays.")),
+    note,
+    el("div", { class: "foot" },
+      el("button", { onclick: () => go(HERE - 1), disabled: HERE === 0 }, "‹ Previous", el("kbd", {}, "←")),
+      el("span", { class: "grow" }),
+      el("button", { class: "primary", onclick: nextToChoose }, "Next to choose ›", el("kbd", {}, "N")),
+      el("button", { onclick: () => go(HERE + 1), disabled: HERE >= LIST.length - 1 }, "Next ›", el("kbd", {}, "→"))));
+  ui = { id, grid, order, touch, redraw, state };
+  refresh();
+
+  // The next character's pictures and outlines, fetched while this one is looked at.
+  const ahead = t.items[LIST[HERE + 1]];
+  if (ahead) { detailOf(ahead); goldset.prefetch(ahead.takes.map((x) => t.url(ahead.pictures[x])).concat(t.url(ahead.strokes))); }
+}
+
+t.onItem((id) => {
+  flushNote();
+  if (!LIST.includes(id)) {                     // reached from outside this view (link, menu, N)
+    GROUP = t.items[id].group;
+    rebuild();
+    if (!LIST.includes(id)) { FILTER = "all"; store("cp-filter", FILTER); rebuild(); }
+  }
+  HERE = LIST.indexOf(id);
+  drawTools();
+  render();
+});
+t.onChange((id) => { if (ui && id === ui.id) refresh(); else drawTools(); });
+t.navKeys({
+  ArrowLeft: () => go(HERE - 1), ArrowRight: () => go(HERE + 1),
+  k: () => go(HERE - 1), j: () => go(HERE + 1), n: nextToChoose,
+  t: () => ui && toggleTouch(), r: () => ui && toggleRedraw(),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [String(n), () => ui && ui.order[n - 1] && pick(ui.order[n - 1])])),
+});
+if (!t.current) { rebuild(); drawTools(); render(); }
+</script>
+</body>
+</html>

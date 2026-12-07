@@ -2,7 +2,7 @@
 
 **Status: round 3 judged 14 Nov 2026; every one of its 31 characters got a picture scored 5. The
 full run is under way: every other character the source calls pictographic or ideographic and the
-scholarly origin confirms, in g1–g3, six takes each in Vertex batch jobs, chosen on the tablet.** The plan this serves is
+scholarly origin confirms, in g1–g3, six takes each in Vertex batch jobs, chosen on the tablet in goldset.** The plan this serves is
 [`docs/plans/languages/character-pictures.md`](../../docs/plans/languages/character-pictures.md).
 
 ## Question
@@ -397,33 +397,49 @@ caffeinate -i .venv/bin/python experiments/character-pictures/trial.py run
   cost each way, and the scores unblinded per model. Each starred picture becomes that character's
   choice in the full run, unless one was already chosen.
 
-**Choosing**, from the tablet over Tailscale. It can start as soon as the first job is collected;
-reload the page to see new pictures:
+**Choosing** is a task in goldset, the owner's labelling server: always on, installed as an app on
+the tablet, and every tap is kept on the device until the server has it, so choosing works on and
+off the network and can be changed later. `goldset_task.py` builds the task from the pictures on
+disk and publishes it (it finds goldset through `$GOLDSET`, the path to goldset's `bin/goldset`,
+or `goldset` on `PATH`):
 
 ```bash
-.venv/bin/python experiments/character-pictures/review.py --choose --host "$(tailscale ip -4)"
+.venv/bin/python experiments/character-pictures/goldset_task.py push   # prints the task's URL
 ```
 
-- One character a page, its pictures side by side, and an overlay of the exact strokes. Pictures
-  from every model are shown together, numbered by place, and the page does not say which model
-  drew which; a choice is saved as `<model>/<take>`.
-- **★** marks the best picture. **↻ None good — redraw** asks for four more takes; a note can say
-  what is wrong.
+- One character a page, its pictures side by side, the stroke script, and a switch that lays the
+  exact strokes over every picture. Pictures from every model are shown together in an order
+  shuffled per character, numbered by place, and the page does not say which model drew which; a
+  choice is saved as `<model>/<take>`, with the order shown.
+- **★** marks the best picture. **✎ Touch up by hand** keeps the starred picture but marks it to be
+  edited by hand rather than redrawn. **↻ None good — redraw** asks for four more takes. A note can
+  say what is wrong or what to touch up.
 - Characters come group by group. "Next to choose ›" skips the ones done, and the filters show what
-  is left to choose or marked to redraw.
-- Every tap is saved to `out/full/choices.json`.
+  is left to choose, marked to redraw, or to touch up.
+
+**Taking the choices back**:
+
+```bash
+.venv/bin/python experiments/character-pictures/goldset_task.py pull
+```
+
+It writes each character's latest decision to `out/full/choices.json`
+(`{best, touchUp, redraw, redrawFrom, note, at}`) and copies the full label log to
+`results/full/goldset-labels.jsonl`.
 
 **Redrawing.** A session reads the notes in `choices.json` and revises those scripts. Then:
 
 ```bash
 caffeinate -i .venv/bin/python experiments/character-pictures/run.py batch --set common --redraw
+.venv/bin/python experiments/character-pictures/goldset_task.py push
 ```
 
-This draws takes 5–8 for every character marked to redraw. They appear on the same page, marked
-"new", beside the first four.
+This draws four more takes, after the ones the owner had seen, for every character marked to
+redraw. Once pushed they appear on the same page, marked "new", after the earlier ones, and the
+character is to choose again.
 
 **Afterwards**, `run.py report` writes `results/full/report.md` (per group: scripted, drawn, chosen,
-marked to redraw, and the notes) and copies `choices.json` and `draws.jsonl` beside it.
+to touch up, marked to redraw, and the notes) and copies `choices.json` and `draws.jsonl` beside it.
 
 ### Rounds 1–3
 
