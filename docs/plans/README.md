@@ -8,6 +8,7 @@ what it said.
 
 - [`capture-transports.md`](capture-transports.md) — getting a word in from every device.
 - [`backups.md`](backups.md) — scheduled snapshots, an off-machine export, restore drills.
+- [`bundle-import.md`](bundle-import.md) — a bundle copied to the server once and imported in one step, in seconds.
 
 **Study material**
 
