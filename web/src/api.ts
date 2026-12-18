@@ -390,9 +390,10 @@ const SAMPLE_TIMEOUT = 100_000;
 const CAPTURE_TIMEOUT = 300_000;
 // A picture or a clip sent up from this device: a phone photograph over a slow connection.
 const UPLOAD_TIMEOUT = 300_000;
-/* Writing an import: a starter of ~500 words and ~2,000 files is meant to take well under a minute on
-   a small server (`docs/plans/bundle-import.md`); an export of a large vocabulary with every file can
-   take several times that. The server finishes or rolls back whether or not this waits. */
+/* Writing an import: a starter of ~500 words and ~1,800 files takes about 11 s on a laptop
+   (`docs/architecture/performance.md`), longer on a small server; an export of a large vocabulary
+   with every file can take several times that. The server finishes or rolls back whether or not this
+   waits. */
 const IMPORT_TIMEOUT = 600_000;
 /* A spoken word takes under two seconds and an expressive sentence three; a whole chain falling
    through its models is what this has to cover. Somebody is holding a finger over a play button. */
