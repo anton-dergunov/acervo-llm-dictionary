@@ -7,23 +7,21 @@
  * database that produced them.
  *
  * A word file is exactly the document `yaml.ts` already writes, with its ids stripped. There is no
- * second format and no second parser: a bundle is read back through `parseArticle` and written
- * through `repository.saveArticle`, which is the one write path with the diffing, validation and
- * atomicity every other caller gets.
+ * second format and no second parser: a bundle is read back through `parseArticle`, and each word is
+ * built on the server by the code every save uses.
  *
  * Export is built from the replica alone, so it works with the server unreachable, like every other
- * read. Import is a sequence of ordinary writes, so it is online-only and fails loudly, like every
- * other write.
+ * read. Import is one write: this module decides it as one plan (`importPlan`), the server writes it
+ * in one transaction (`importRun.ts`), so it is online-only and fails loudly, like every other write.
  */
 
 import { Document, isScalar, isSeq, parse, Scalar, visit } from "yaml";
 import { SCHEMA_VERSION } from "./api";
-import { CEFR_LEVELS, type CefrLevel, type Lexeme, type Loop, type PronunciationTarget, type Story, type TopicInput, type Vocabulary, type VocabularyGraph, type VocabularyInput } from "./domain";
-import { newId } from "./ids";
+import { CEFR_LEVELS, type CefrLevel, type Lexeme, type Loop, type PronunciationTarget, type Story, type Topic, type TopicInput, type Vocabulary, type VocabularyGraph, type VocabularyInput } from "./domain";
+import { clipExampleId, newId, nowInstant } from "./ids";
 import { markdownFor } from "./markdown";
-import type { AcervoRepository } from "./repository";
 import { glossLanguagesFor, languageName, notesLanguageFor, presentationOf } from "./languages";
-import { articleReader, lexemesIn, sensesOf, vocabularies } from "./selectors";
+import { articleReader, lexemesIn, vocabularies } from "./selectors";
 import { draftFor, parseArticle, yamlForDraft, YamlProblems, type ArticleDraft } from "./yaml";
 
 /**
@@ -1254,7 +1252,7 @@ export function intoChoices(graph: VocabularyGraph, entry: Pick<BundleVocabulary
  * A new vocabulary may not take a name another one shows — one the owner keeps, or another the same
  * import adds — because two vocabularies of a language are told apart by nothing else. An interface
  * check, since a replicated collection carries no uniqueness rule, and asked of both transports
- * (`importBundle` refuses what this refuses).
+ * (`importPlan` refuses what this refuses).
  */
 export function targetProblems(
   graph: VocabularyGraph, plan: Pick<BundlePlan, "vocabularies">, targets: ReadonlyMap<string, ImportTarget>
@@ -1304,42 +1302,40 @@ export interface ImportReport {
   loopsSkipped: number;
   /** Words left out because the vocabulary they went in already held them, with that vocabulary's name. */
   skipped: { vocabulary: string; headword: string }[];
+  /** Stories and loops left out because the bundle does not carry all they need. */
   failed: BundleProblem[];
-  /** True when the run stopped early: the server went away, or the owner cancelled. */
-  aborted: boolean;
-}
-
-export interface ImportSignal { cancelled: boolean }
-
-/**
- * The bytes of one picture, and the model that drew it, on their way back into a word.
- *
- * A callback rather than a transport, so this module keeps holding neither: `TransferPanel.tsx`
- * owns the zip and the browser's file handling, and putting a picture back is the same act — and
- * the same route — as attaching one by hand.
- */
-export type RestorePicture = (
-  senseId: string,
-  bytes: Uint8Array,
-  drawnBy: string | null
-) => Promise<void>;
-
-/** `media/<language>/<slug>-<sense number>.webp` -> its bytes, as the zip holds them. */
-export type BundlePictures = ReadonlyMap<string, Uint8Array>;
-
-/** Put one clip back on the record it reads, with who recorded it. The same callback shape as a picture. */
-export type RestoreClip = (target: PronunciationTarget, id: string, bytes: Uint8Array, entry: ClipEntry) => Promise<void>;
-
-/** The bundle's clip files by path, and how to put one back — or nothing, when that was switched off. */
-export interface BundleRecordings {
-  files: ReadonlyMap<string, Uint8Array>;
-  restore: RestoreClip;
 }
 
 /**
- * A finished story on its way to the server, with its words' ids in this account and its media as
- * bytes: what `POST /stories/import` takes, written there whole, rows and files together.
+ * Every file of the zip that is not read as text — pictures, recordings, a story's files, tracks — by
+ * its path there, exactly as the zip names it: what an import plan names a file by.
  */
+export type BundleMedia = ReadonlySet<string>;
+
+/** A word as `POST /imports` takes it: its document with every id minted here, and its pictures. */
+export interface ImportWord {
+  draft: ArticleDraft;
+  /** Every id in `draft`: all minted on this device, so the plan's recordings, stories and loops can
+   *  name the word and its records before the server has stored them. */
+  minted: string[];
+  vocabularyId: string;
+  /** Each picture by its path in the zip, the sense it is of, and the model that drew it. */
+  pictures: { senseId: string; path: string; drawnBy: string | null }[];
+}
+
+/** A recording a bundle carried, on the record of this import that says its words. */
+export interface ImportRecording {
+  targetKind: PronunciationTarget;
+  targetId: string;
+  path: string;
+  text: string;
+  providerId: string;
+  modelId: string;
+  voice: string | null;
+  emotion: string | null;
+}
+
+/** A finished story as `POST /imports` takes it: its words by their ids in this account, its files by their paths in the zip. */
 export interface StoryUpload {
   vocabularyId: string;
   typeId: string | null;
@@ -1353,48 +1349,52 @@ export interface StoryUpload {
   archived: boolean;
   words: Array<{ lexemeId: string; sourceText: string; forms: string[]; translationForms: string[] }>;
   parts: Array<Omit<BundleStoryPart, "picture" | "passages"> & {
-    picture: Uint8Array | null;
-    passages: Array<{ text: string; direction: string; audio: Uint8Array }>;
+    picture: string | null;
+    passages: Array<{ text: string; direction: string; audio: string }>;
   }>;
 }
 
-/** Put one story back. The same callback shape as a picture or a clip. */
-export type RestoreStory = (story: StoryUpload) => Promise<void>;
-
-/** The bundle's story files by path, and how to put a story back. */
-export interface BundleStories {
-  media: ReadonlyMap<string, Uint8Array>;
-  restore: RestoreStory;
-}
-
-/**
- * A finished loop on its way to the server, its words by their ids in this account and its track as
- * bytes: what `POST /loops/import` takes, written there whole, rows, track and script together.
- */
+/** A finished loop as `POST /imports` takes it: its words by their ids in this account, its track by its path in the zip. */
 export type LoopUpload = Omit<BundleLoop, "track" | "items"> & {
   vocabularyId: string;
   items: Array<Omit<BundleLoopItem, "word"> & { lexemeId: string }>;
-  track: Uint8Array;
+  track: string;
 };
 
-/** Put one loop back. The same callback shape as a story. */
-export type RestoreLoop = (loop: LoopUpload) => Promise<void>;
-
-/** The bundle's tracks by path, and how to put a loop back. */
-export interface BundleLoops {
-  media: ReadonlyMap<string, Uint8Array>;
-  restore: RestoreLoop;
+/**
+ * Everything one import writes, as `POST /imports` takes it (`docs/features/export.md`, "Import"):
+ * the new vocabularies and topics as records, a document per word, and every file by its path in the
+ * zip. The server builds each word's records with the code every save uses and writes the lot in one
+ * transaction, so an import lands whole or not at all.
+ */
+export interface ImportPlan {
+  vocabularies: Vocabulary[];
+  topics: Topic[];
+  words: ImportWord[];
+  recordings: ImportRecording[];
+  stories: StoryUpload[];
+  loops: LoopUpload[];
 }
 
-const DISCONNECTED = "not connected to the server";
+/** Every file a plan names. None, and the plan is sent without an upload. */
+export function namedFiles(plan: ImportPlan): string[] {
+  return [
+    ...plan.words.flatMap((word) => word.pictures.map((picture) => picture.path)),
+    ...plan.recordings.map((recording) => recording.path),
+    ...plan.stories.flatMap((story) => story.parts.flatMap((part) =>
+      [...(part.picture ? [part.picture] : []), ...part.passages.map((passage) => passage.audio)])),
+    ...plan.loops.map((loop) => loop.track)
+  ];
+}
 
 /**
- * Every id in a document is re-minted on the way in.
+ * Every id in a document is re-minted on the way in, and every record without one is given one.
  *
  * An imported bundle must not depend on where it came from, and re-importing the same file twice
- * must not collide with what the first import created. Nulling the article id is also what makes
- * the document mean "a new word" to `saveArticle`, which is the only thing it can honestly mean in
- * a database that has never seen it.
+ * must not collide with what the first import created. The word's own id and its senses' are minted
+ * here too, rather than left to the server, so that a plan can name them — a picture its sense, a
+ * recording its record, a story its words — before anything is stored; the save lists them as
+ * minted (`mintedIn`), which is what lets a new word arrive carrying its own id.
  */
 export function remintIds(draft: ArticleDraft): ArticleDraft {
   const minted = new Map<string, string>();
@@ -1405,38 +1405,48 @@ export function remintIds(draft: ArticleDraft): ArticleDraft {
   // A clip is the exception: its id is derived from its sense and the segment it quotes, so minting
   // a random one here would hand the destination account a row the clip search then writes again
   // under the derived id — one sense, one segment, two examples, and nothing failing. Leaving it
-  // null lets `saveArticle` derive it against the sense this account just created.
+  // null lets the server derive it against the sense minted here.
   draft.senses.forEach((sense) => sense.examples.forEach((example) => {
     if (!example.clipRef) mint(example.id);
   }));
   // A reference to an id this file never stated cannot be honoured, so it becomes none rather than
   // pointing at whatever happens to hold that id in the destination account.
   const remap = (id: string | null) => (id ? minted.get(id) ?? null : null);
+  const own = (id: string | null) => remap(id) ?? newId();
 
   const stripped = stripIds(draft);
   return {
     ...stripped,
+    id: newId(),
     attestations: draft.attestations.map((attestation) => ({
       ...attestation,
-      id: remap(attestation.id)
+      id: own(attestation.id)
     })),
     senses: draft.senses.map((sense, index) => ({
       ...sense,
-      id: null,
+      id: newId(),
       examples: sense.examples.map((example) => ({
         ...example,
-        id: remap(example.id),
+        id: example.clipRef ? null : own(example.id),
         sourceAttestationId: remap(example.sourceAttestationId)
       })),
       images: stripped.senses[index].images.map((image) => ({
         ...image,
         exampleId: remap(image.exampleId),
-        // The validator refuses a rendering model with nothing rendered, and the picture arrives
-        // separately — so this is carried by `restoredPictures` and written with the bytes.
+        // The validator refuses a rendering model with nothing rendered, and the picture is named
+        // separately in the plan — so this is carried by its `drawnBy` and written with the file.
         imageModelId: null
       }))
     }))
   };
+}
+
+/** Every id a re-minted document carries: what its save lists as minted. */
+export function mintedIn(draft: ArticleDraft): string[] {
+  return [
+    draft.id, ...draft.attestations.map((attestation) => attestation.id),
+    ...draft.senses.flatMap((sense) => [sense.id, ...sense.examples.map((example) => example.id)])
+  ].filter((id): id is string => Boolean(id));
 }
 
 /**
@@ -1481,204 +1491,129 @@ function accountedFor<T extends { pos: string | null }>(
 }
 
 /**
- * Applies a bundle, one word at a time, through the one write path.
+ * What importing a bundle writes, decided on this device from the replica as it is now, and what the
+ * report will say of what it leaves out.
  *
- * A word already in the vocabulary it goes into is skipped rather than merged or duplicated: an import must
- * never cost you curation you did after the export, and the report says exactly what it left alone.
- * A word that fails is reported by file and the run continues — during the phase where the schema
- * moves, knowing which three of four hundred entries were refused is the whole value.
+ * A word already in the vocabulary it goes into is skipped rather than merged or duplicated: an import
+ * must never cost you curation you did after the export, and the report says exactly what it left
+ * alone. "Already held" is asked of the replica once, here; the replicated collections carry no
+ * uniqueness constraint, so one import at a time is the rule (`importRun.ts`). A story or loop the
+ * vocabulary already holds is skipped the same way.
  *
- * **One run at a time in a window, and "already held" is asked of the replica at each word.** The
- * replicated collections carry no uniqueness constraint, so nothing on the server stops a second
- * copy. A run outlives the Settings window that started it, so reopening Settings could start a
- * second, and two runs deciding from lists taken when they started would each add every word. A
- * second run is refused, and the per-word check also skips what another tab's run has saved once a
- * pull has brought it in.
+ * Refuses, naming it, what `targetProblems` finds in the choices made for the bundle.
  */
-export async function importBundle(...args: Parameters<typeof importOnce>): Promise<ImportReport> {
-  if (importing) throw new Error(IMPORT_RUNNING);
-  const [repository, plan, targets] = args;
-  const [problem] = targetProblems(repository.snapshot(), plan, targets).values();
-  if (problem) throw new Error(problem);
-  importing = true;
-  try {
-    return await importOnce(...args);
-  } finally {
-    importing = false;
-  }
-}
-
-export const IMPORT_RUNNING = "An import is already running in this window.";
-let importing = false;
-
-async function importOnce(
-  repository: AcervoRepository,
-  plan: BundlePlan,
+export function importPlan(
+  graph: VocabularyGraph,
+  bundle: BundlePlan,
   /** Where each of the bundle's vocabularies goes, by its directory (`defaultTargets`). */
   targets: ReadonlyMap<string, ImportTarget>,
-  onProgress: (done: number, total: number) => void = () => {},
-  signal: ImportSignal = { cancelled: false },
-  pictures: BundlePictures = new Map(),
-  restore: RestorePicture | null = null,
-  recordings: BundleRecordings | null = null,
-  stories: BundleStories | null = null,
-  loops: BundleLoops | null = null
-): Promise<ImportReport> {
+  media: BundleMedia,
+  /** Who writes the new vocabularies and topics: the replica's owner and device. */
+  author: { ownerId: string; deviceId: string },
+  /** Whether the bundle's recordings are put back, or left for the server to record again. */
+  recordings = true
+): { plan: ImportPlan; report: ImportReport } {
+  const [problem] = targetProblems(graph, bundle, targets).values();
+  if (problem) throw new Error(problem);
+
+  const live = <T extends { deleted: boolean }>(records: T[]) => records.filter((record) => !record.deleted);
+  const at = nowInstant();
+  const stamp = {
+    ownerId: author.ownerId, deleted: false, createdAt: at, editedAt: at, editedBy: author.deviceId, revision: 0
+  };
+  const plan: ImportPlan = { vocabularies: [], topics: [], words: [], recordings: [], stories: [], loops: [] };
   const report: ImportReport = {
     vocabulariesAdded: 0, topicsAdded: 0, added: 0, picturesRestored: 0, pronunciationsRestored: 0,
-    storiesAdded: 0, storiesSkipped: 0, loopsAdded: 0, loopsSkipped: 0, skipped: [], failed: [], aborted: false
+    storiesAdded: 0, storiesSkipped: 0, loopsAdded: 0, loopsSkipped: 0, skipped: [], failed: []
   };
 
-  const snapshot = repository.snapshot();
-  const live = <T extends { deleted: boolean }>(records: T[]) => records.filter((record) => !record.deleted);
-  const kept = new Set(live(snapshot.vocabularies).map((entry) => entry.id));
-  let order = Math.max(-1, ...live(snapshot.vocabularies).map((entry) => entry.order)) + 1;
-  const topics = new Set(live(snapshot.topics).map((topic) => topic.name.trim().toLowerCase()));
-  /** Each bundle directory's vocabulary in this account, once it has one. */
+  const kept = new Set(live(graph.vocabularies).map((entry) => entry.id));
+  let order = Math.max(-1, ...live(graph.vocabularies).map((entry) => entry.order)) + 1;
+  /** Each bundle directory's vocabulary in this account. */
   const into = new Map<string, string>();
-  /* Asked of the replica as it is now, never of the snapshot above: this run's own saves and
-     whatever a pull brought in since it started both count. */
-  const held = (identity: string) => repository.snapshot().lexemes
-    .filter((lexeme) => !lexeme.deleted && key(lexeme.vocabularyId, lexeme.headword) === identity);
-
-  const total = plan.vocabularies.length + plan.topics.length + plan.articles.length + plan.stories.length
-    + plan.loops.length;
-  let done = 0;
-  const step = () => onProgress((done += 1), total);
-
-  /** Only a lost server stops the run; a refused record is this record's problem, not the batch's. */
-  const disconnected = (error: unknown) => error instanceof Error && error.message.includes(DISCONNECTED);
-  const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);
-
-  // Vocabularies and topics first: `saveArticle` resolves topics by name and refuses one it does
-  // not hold, so a bundle would otherwise fail on every word that carries a new topic.
-  for (const { directory, ...vocabulary } of plan.vocabularies) {
-    if (signal.cancelled) return { ...report, aborted: true };
+  for (const { directory, ...vocabulary } of bundle.vocabularies) {
     const target = targets.get(directory) ?? { kind: "new", name: bundledName(vocabulary) };
     if (target.kind === "existing" && kept.has(target.vocabularyId)) {
       into.set(directory, target.vocabularyId);
-    } else {
-      try {
-        const name = target.kind === "new" ? target.name.trim() || vocabulary.displayName : vocabulary.displayName;
-        // Last in the owner's order, whatever order it had where it came from.
-        const saved = await repository.saveVocabulary({ ...vocabulary, displayName: name, order: order++ });
-        into.set(directory, saved.id);
-        report.vocabulariesAdded += 1;
-      } catch (error) {
-        report.failed.push({ path: VOCABULARIES_FILE, message: `${vocabulary.displayName ?? vocabulary.language}: ${messageOf(error)}` });
-        if (disconnected(error)) return { ...report, aborted: true };
-      }
+      continue;
     }
-    step();
+    const name = target.kind === "new" ? target.name.trim() || vocabulary.displayName : vocabulary.displayName;
+    // Last in the owner's order, whatever order it had where it came from.
+    const record: Vocabulary = { ...vocabulary, displayName: name, order: order++, id: newId(), ...stamp };
+    plan.vocabularies.push(record);
+    into.set(directory, record.id);
   }
 
-  for (const topic of plan.topics) {
-    if (signal.cancelled) return { ...report, aborted: true };
-    if (!topics.has(topic.name.trim().toLowerCase())) {
-      try {
-        await repository.saveTopic(topic);
-        topics.add(topic.name.trim().toLowerCase());
-        report.topicsAdded += 1;
-      } catch (error) {
-        report.failed.push({ path: TOPICS_FILE, message: `${topic.name}: ${messageOf(error)}` });
-        if (disconnected(error)) return { ...report, aborted: true };
-      }
-    }
-    step();
+  const topics = new Set(live(graph.topics).map((topic) => topic.name.trim().toLowerCase()));
+  for (const topic of bundle.topics) {
+    const name = topic.name.trim().toLowerCase();
+    if (topics.has(name)) continue;
+    topics.add(name);
+    plan.topics.push({ ...topic, id: newId(), ...stamp });
   }
 
+  /** The words the account holds, by vocabulary and headword: built once for the whole bundle. */
+  const held = new Map<string, Lexeme[]>();
+  for (const lexeme of live(graph.lexemes)) {
+    const identity = key(lexeme.vocabularyId, lexeme.headword);
+    held.set(identity, [...(held.get(identity) ?? []), lexeme]);
+  }
   /** The bundle's words by headword and the vocabulary they go into: more than one where they are homographs. */
   const homographs = new Map<string, ArticleDraft[]>();
-  for (const { directory, draft } of plan.articles) {
+  for (const { directory, draft } of bundle.articles) {
     const identity = key(into.get(directory) ?? "", draft.headword);
     homographs.set(identity, [...(homographs.get(identity) ?? []), draft]);
   }
 
-  /** Each word file's word in this account, added or already held: how a story finds its words. */
+  /** Each word file's word in this account, new or already held: how a story or loop finds its words. */
   const wordOf = new Map<string, string>();
-
-  for (const { path, directory, draft } of plan.articles) {
-    if (signal.cancelled) return { ...report, aborted: true };
+  for (const { path, directory, draft } of bundle.articles) {
     const vocabularyId = into.get(directory);
-    if (!vocabularyId) {
-      report.failed.push({ path, message: "its vocabulary could not be added, so it was left out." });
-      step();
-      continue;
-    }
+    if (!vocabularyId) continue;
     const identity = key(vocabularyId, draft.headword);
-    const ownCopy = accountedFor(homographs.get(identity) ?? [draft], held(identity)).get(draft);
+    const ownCopy = accountedFor(homographs.get(identity) ?? [draft], held.get(identity) ?? []).get(draft);
     if (ownCopy) {
       // A story made from this word links to the owner's own copy of it.
       wordOf.set(path, ownCopy);
-      const holder = repository.snapshot().vocabularies.find((one) => one.id === vocabularyId);
+      const holder = graph.vocabularies.find((one) => one.id === vocabularyId);
       report.skipped.push({ vocabulary: holder ? presentationOf(holder).name : languageName(draft.language), headword: draft.headword });
-      step();
+      continue;
+    }
+    const word = filed(remintIds(draft));
+    wordOf.set(path, word.id!);
+    plan.words.push({ draft: word, minted: mintedIn(word), vocabularyId, pictures: picturesOf(path, draft, word, media) });
+    if (recordings) plan.recordings.push(...recordingsOf(path, word, bundle.clips.get(path) ?? [], media));
+  }
+
+  // Stories after the words: they are made from them, and find them among the new ones or the held.
+  for (const { path, directory, story } of bundle.stories) {
+    const vocabularyId = into.get(directory);
+    if (!vocabularyId) continue;
+    if (storyHeld(graph, vocabularyId, story)) report.storiesSkipped += 1;
+    else plan.stories.push(storyUpload(story, path, vocabularyId, wordOf, media));
+  }
+
+  // Loops likewise: every word a loop says must be here, or it stays out.
+  for (const { path, directory, loop } of bundle.loops) {
+    const vocabularyId = into.get(directory);
+    if (!vocabularyId) continue;
+    if (loopHeld(graph, vocabularyId, loop)) {
+      report.loopsSkipped += 1;
       continue;
     }
     try {
-      // An import asks for nothing: the save queues no job, and a sense it leaves without a picture is
-      // marked as having none, so nothing here or later spends a provider by itself.
-      const lexemeId = await repository.saveArticle(filed(remintIds(draft)), undefined, { imported: true, vocabularyId });
-      report.added += 1;
-      wordOf.set(path, lexemeId);
-      // After the word exists, because a picture belongs to a sense that has to be there first —
-      // and the sense ids are the ones just minted, which only the replica knows.
-      report.picturesRestored += await restorePictures(
-        repository, lexemeId, path, draft, pictures, restore, report
-      );
-      report.pronunciationsRestored += await restoreClips(repository, lexemeId, plan.clips.get(path) ?? [], path, recordings, report);
+      plan.loops.push(loopUpload(loop, path, vocabularyId, wordOf, media));
     } catch (error) {
-      report.failed.push({ path, message: messageOf(error) });
-      if (disconnected(error)) return { ...report, aborted: true };
+      report.failed.push({ path, message: error instanceof Error ? error.message : String(error) });
     }
-    step();
   }
 
-  // Stories last: they are made from words, and find them among the ones just imported or held.
-  for (const { path, directory, story } of plan.stories) {
-    if (signal.cancelled) return { ...report, aborted: true };
-    const vocabularyId = into.get(directory);
-    if (!vocabularyId) {
-      report.failed.push({ path, message: "its vocabulary could not be added, so it was left out." });
-    } else if (stories) {
-      if (storyHeld(repository.snapshot(), vocabularyId, story)) {
-        report.storiesSkipped += 1;
-      } else {
-        try {
-          await stories.restore(storyUpload(story, path, vocabularyId, wordOf, stories.media));
-          report.storiesAdded += 1;
-        } catch (error) {
-          report.failed.push({ path, message: messageOf(error) });
-          if (disconnected(error)) return { ...report, aborted: true };
-        }
-      }
-    }
-    step();
-  }
-
-  // Loops after them, for the same reason: every word a loop says must be here, or it stays out.
-  for (const { path, directory, loop } of plan.loops) {
-    if (signal.cancelled) return { ...report, aborted: true };
-    const vocabularyId = into.get(directory);
-    if (!vocabularyId) {
-      report.failed.push({ path, message: "its vocabulary could not be added, so it was left out." });
-    } else if (loops) {
-      if (loopHeld(repository.snapshot(), vocabularyId, loop)) {
-        report.loopsSkipped += 1;
-      } else {
-        try {
-          await loops.restore(loopUpload(loop, path, vocabularyId, wordOf, loops.media));
-          report.loopsAdded += 1;
-        } catch (error) {
-          report.failed.push({ path, message: messageOf(error) });
-          if (disconnected(error)) return { ...report, aborted: true };
-        }
-      }
-    }
-    step();
-  }
-
-  return report;
+  Object.assign(report, {
+    vocabulariesAdded: plan.vocabularies.length, topicsAdded: plan.topics.length, added: plan.words.length,
+    picturesRestored: plan.words.reduce((sum, word) => sum + word.pictures.length, 0),
+    pronunciationsRestored: plan.recordings.length, storiesAdded: plan.stories.length, loopsAdded: plan.loops.length
+  });
+  return { plan, report };
 }
 
 /**
@@ -1694,17 +1629,15 @@ function loopHeld(graph: VocabularyGraph, vocabularyId: string, loop: BundleLoop
 }
 
 /**
- * A loop as the server takes it: its words by their ids in this account, its track as bytes.
+ * A loop as the server takes it: its words by their ids in this account, its track by its path.
  *
  * Unlike a story's, every word must be found: a loop's line belongs to its word, and the track says
  * them all, so a loop missing one is refused by name rather than captioned wrongly.
  */
 export function loopUpload(
-  loop: BundleLoop, path: string, vocabularyId: string,
-  wordOf: ReadonlyMap<string, string>, media: ReadonlyMap<string, Uint8Array>
+  loop: BundleLoop, path: string, vocabularyId: string, wordOf: ReadonlyMap<string, string>, media: BundleMedia
 ): LoopUpload {
-  const name = `${path.slice(0, path.lastIndexOf("/"))}/${loop.track}`;
-  const track = media.get(name) ?? bySuffix(media, name);
+  const track = inBundle(media, `${path.slice(0, path.lastIndexOf("/"))}/${loop.track}`);
   if (!track) throw new Error(`its track ${loop.track} is not in the bundle, so it was left out.`);
   const items = loop.items.map(({ word, ...item }) => {
     const lexemeId = word ? wordOf.get(word) : undefined;
@@ -1727,22 +1660,18 @@ function storyHeld(graph: VocabularyGraph, vocabularyId: string, story: BundleSt
 }
 
 /**
- * A story as the server takes it: its words by their ids in this account, its media as bytes.
+ * A story as the server takes it: its words by their ids in this account, its files by their paths.
  *
- * A word the bundle does not carry, or one that could not be imported, is left out of the story's
- * words; the story still reads, with that word unmarked. A part whose recording no longer joins back
- * to its text — the text was edited after the export — loses its narration quietly, as a stale clip
- * does, and so does one missing a passage's file. A missing picture leaves its part undrawn.
+ * A word the bundle does not carry is left out of the story's words; the story still reads, with that
+ * word unmarked. A part whose recording no longer joins back to its text — the text was edited after
+ * the export — loses its narration quietly, as a stale clip does, and so does one missing a passage's
+ * file. A missing picture leaves its part undrawn.
  */
 export function storyUpload(
-  story: BundleStory, path: string, vocabularyId: string,
-  wordOf: ReadonlyMap<string, string>, media: ReadonlyMap<string, Uint8Array>
+  story: BundleStory, path: string, vocabularyId: string, wordOf: ReadonlyMap<string, string>, media: BundleMedia
 ): StoryUpload {
   const directory = path.slice(0, -(STORY_FILE.length + 1));
-  const bytesOf = (file: string) => {
-    const name = `${directory}/${file}`;
-    return media.get(name) ?? bySuffix(media, name);
-  };
+  const fileOf = (file: string) => inBundle(media, `${directory}/${file}`);
   const seen = new Set<string>();
   const words = story.words.flatMap((word) => {
     const lexemeId = word.word ? wordOf.get(word.word) : undefined;
@@ -1755,12 +1684,12 @@ export function storyUpload(
     titleTranslation: story.titleTranslation, emoji: story.emoji, modelId: story.modelId,
     guidance: story.guidance, starred: story.starred, archived: story.archived, words,
     parts: story.parts.map(({ picture, passages, ...part }) => {
-      const heard = passages.map((passage) => ({ text: passage.text, direction: passage.direction, audio: bytesOf(passage.file) }));
+      const heard = passages.map((passage) => ({ text: passage.text, direction: passage.direction, audio: fileOf(passage.file) }));
       const whole = heard.length > 0 && heard.every((passage) => passage.audio)
         && heard.map((passage) => passage.text).join("") === part.text;
       return {
         ...part,
-        picture: (picture && bytesOf(picture)) || null,
+        picture: (picture && fileOf(picture)) || null,
         passages: whole ? heard.map((passage) => ({ ...passage, audio: passage.audio! })) : []
       };
     })
@@ -1768,112 +1697,77 @@ export function storyUpload(
 }
 
 /**
- * Put a word's pictures back, one per sense, from the bundle's `media/` directory.
+ * A word's pictures, one per sense, from the bundle's `media/` directory.
  *
  * Matched by **position**: `media/es/picar-2.webp` is the second sense of `es/picar.yaml`, which is
  * the same pairing the export writes and the only one a bundle can express — it carries no ids a
- * person or a second account could use. So the sense ids come from the replica, in the order
- * `sensesOf` gives, which is the order the article numbers them in.
- *
- * A picture that cannot be put back is reported and the word is kept. The words are the part that
- * cannot be regenerated; a picture is regenerable by design, and losing the whole import over one
- * refused upload would be the wrong trade.
+ * person or a second account could use. By `order`, matching how the export numbered the files, not
+ * document order: a hand-edited word file may list its senses in any order, and indexing by position
+ * would then put each picture under the wrong sense — the one failure here that says nothing.
  */
-async function restorePictures(
-  repository: AcervoRepository,
-  lexemeId: string,
-  path: string,
-  draft: ArticleDraft,
-  pictures: BundlePictures,
-  restore: RestorePicture | null,
-  report: ImportReport
-): Promise<number> {
-  if (!restore || pictures.size === 0) return 0;
+function picturesOf(path: string, written: ArticleDraft, word: ArticleDraft, media: BundleMedia): ImportWord["pictures"] {
   const base = path.replace(/\.ya?ml$/i, "");
-  const senses = sensesOf(repository.snapshot(), lexemeId);
-  // By `order`, matching how `sensesOf` sorts and how the export numbered the files. Not document
-  // order: a hand-edited word file may list its senses in any order, and indexing by position
-  // would then put each picture under the wrong sense — the one failure here that says nothing.
-  const written = draft.senses.slice().sort((left, right) => left.order - right.order);
-
-  let restored = 0;
-  for (const [index, sense] of senses.entries()) {
-    const name = `${MEDIA_DIRECTORY}/${base}-${index + 1}.webp`;
-    const bytes = pictures.get(name) ?? bySuffix(pictures, name);
-    if (!bytes) continue;
-    // The model that drew it, carried by the word file and written together with the bytes: a row
+  return word.senses
+    // The model that drew it, carried by the word file and written together with the file: a row
     // may not name a rendering model with nothing rendered, so neither travels without the other.
-    const drawnBy = written[index]?.images[0]?.imageModelId ?? null;
-    try {
-      await restore(sense.id, bytes, drawnBy);
-      restored += 1;
-    } catch (error) {
-      report.failed.push({
-        path: name,
-        message: error instanceof Error ? error.message : String(error)
-      });
-    }
-  }
-  return restored;
+    .map((sense, index) => ({ sense, drawnBy: written.senses[index].images[0]?.imageModelId ?? null }))
+    .sort((left, right) => left.sense.order - right.sense.order)
+    .flatMap(({ sense, drawnBy }, index) => {
+      const found = inBundle(media, `${MEDIA_DIRECTORY}/${base}-${index + 1}.webp`);
+      return found ? [{ senseId: sense.id!, path: found, drawnBy }] : [];
+    });
 }
 
 /**
- * Put a word's clips back, each on the record that says its words.
+ * A word's recordings, each on the record that says its words.
  *
  * Matched by **text**, which is the one place in a bundle where that is right rather than a guess: a
  * clip is a recording of particular words, so the record it belongs to is whichever record now says
  * them, and the server refuses it anyway if the words differ. A clip with no such record is left out
- * quietly — the word file was edited after the export, and the recording is of something else.
+ * quietly — the word file was edited after the export, and the recording is of something else — and
+ * so is a second clip of the same record.
  */
-async function restoreClips(
-  repository: AcervoRepository,
-  lexemeId: string,
-  entries: ClipEntry[],
-  path: string,
-  recordings: BundleRecordings | null,
-  report: ImportReport
-): Promise<number> {
-  if (!recordings || !entries.length) return 0;
-  const graph = repository.snapshot();
-  const live = <T extends { deleted: boolean }>(records: T[]) => records.filter((record) => !record.deleted);
-  const senses = live(graph.senses).filter((sense) => sense.lexemeId === lexemeId);
-  const senseIds = new Set(senses.map((sense) => sense.id));
-  const find = (entry: ClipEntry): string | undefined => {
+function recordingsOf(path: string, word: ArticleDraft, entries: ClipEntry[], media: BundleMedia): ImportRecording[] {
+  const find = (entry: ClipEntry): string | null => {
     switch (entry.target) {
-      case "lexeme": return graph.lexemes.find((lexeme) => lexeme.id === lexemeId && lexeme.headword === entry.text)?.id;
-      case "sense": return senses.find((sense) => sense.definition === entry.text)?.id;
-      case "example": return live(graph.examples).find((example) => senseIds.has(example.senseId) && example.text === entry.text)?.id;
-      case "attestation": return live(graph.attestations).find((one) => one.lexemeId === lexemeId && one.text === entry.text)?.id;
+      case "lexeme": return word.headword === entry.text ? word.id : null;
+      case "sense": return word.senses.find((sense) => sense.definition === entry.text)?.id ?? null;
+      case "attestation": return word.attestations.find((one) => one.text === entry.text)?.id ?? null;
+      case "example":
+        for (const sense of word.senses) {
+          const example = sense.examples.find((one) => one.text === entry.text);
+          // A clip example's id is derived, as the server will derive it.
+          if (example) return example.id ?? (example.clipRef ? clipExampleId(sense.id!, example.clipRef) : null);
+        }
+        return null;
     }
   };
   const directory = `${AUDIO_DIRECTORY}/${path.replace(/\.ya?ml$/i, "")}`;
-  let restored = 0;
-  for (const entry of entries) {
-    const name = `${directory}/${entry.file}`;
-    const bytes = recordings.files.get(name) ?? bySuffix(recordings.files, name);
-    const id = find(entry);
-    if (!bytes || !id) continue;
-    try {
-      await recordings.restore(entry.target, id, bytes, entry);
-      restored += 1;
-    } catch (error) {
-      report.failed.push({ path: name, message: error instanceof Error ? error.message : String(error) });
-    }
-  }
-  return restored;
+  const planned = new Set<string>();
+  return entries.flatMap((entry) => {
+    const found = inBundle(media, `${directory}/${entry.file}`);
+    const targetId = find(entry);
+    if (!found || !targetId || planned.has(`${entry.target}:${targetId}`)) return [];
+    planned.add(`${entry.target}:${targetId}`);
+    return [{
+      targetKind: entry.target, targetId, path: found, text: entry.text, providerId: entry.providerId,
+      modelId: entry.modelId, voice: entry.voice, emotion: entry.emotion
+    }];
+  });
 }
 
 /**
- * The same picture under a folder the archiver added.
+ * A file's path in the zip, found under a folder the archiver may have added.
  *
- * `readBundle` already unwraps a single wrapping directory from the text files — re-zipping a
- * bundle on a Mac produces one — but the pictures are read straight from the archive, so their
- * keys would still carry it and every lookup would miss in silence. The suffix includes the
- * language directory and the word's own slug, so it is specific enough to match on.
+ * `readBundle` already unwraps a single wrapping directory from the text files — re-zipping a bundle
+ * on a Mac produces one — but the zip still names its other files with it, and a plan must name each
+ * file as the zip does. The suffix includes the language directory and the word's own slug, so it is
+ * specific enough to match on.
  */
-function bySuffix(pictures: BundlePictures, name: string): Uint8Array | undefined {
-  for (const [path, bytes] of pictures) {
-    if (path.endsWith(`/${name}`)) return bytes;
+function inBundle(media: BundleMedia, name: string): string | undefined {
+  if (media.has(name)) return name;
+  for (const path of media) {
+    if (path.endsWith(`/${name}`)) return path;
   }
   return undefined;
 }

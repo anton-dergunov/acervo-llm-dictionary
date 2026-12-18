@@ -320,12 +320,6 @@ describe("saving an article edited as YAML", () => {
     expect(repository.snapshot().lexemes.find((lexeme) => lexeme.id === id)!.headword).toBe("sobremesa");
   });
 
-  it("passes on that a save is an import", async () => {
-    const { repository, remote, draft } = await seeded();
-    await repository.saveArticle(draft(), undefined, { imported: true });
-    expect(remote.options.at(-1)).toEqual({ imported: true });
-  });
-
   it("changes nothing locally when the server refuses the save", async () => {
     const { database, repository, remote, draft } = await seeded();
     const before = await database.read();

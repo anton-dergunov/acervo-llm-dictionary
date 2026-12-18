@@ -106,14 +106,34 @@ generated example are left out, so do not enrich it.
 
 ## Import
 
-**Import is ordinary writes**: each word is read through `parseArticle` and written through
-`repository.saveArticle`, one word per round trip — so it is online-only, fails loudly, and gets the
-diffing, validation and atomicity every other save gets.
+**Import is one write.** The device reads the bundle — every word through `parseArticle` — and makes
+every decision an import makes into **one plan** (`importPlan` in `transfer.ts`): the new vocabularies
+and topics as records; one parsed document per word, its lexeme, sense, example and attestation ids
+minted on the device and listed as `minted`, so the rest of the plan can name them; and every picture,
+recording, story file and track by its path in the zip. The server builds the records, with the code
+every save uses, so there is no second copy of that in TypeScript to keep in step. Then
+(`importRun.ts`, shared by Settings ▸ Data ▸ Import and the laptop's installer):
+
+1. **Upload, once.** `PUT /imports` with the zip itself as the body — the file the person picked, never
+   re-zipped — streamed to a file beside the media; the panel shows *Uploading n%*, and Stop abandons
+   it. A plan that names no file, such as a lone word file, skips this.
+2. **Apply, in one step.** `POST /imports/{id}` with the plan; the panel says *Adding the words…*. The
+   server builds each word's records with `articles.article_changes`, checks every file the plan names
+   (a picture is decoded before it is believed, audio must read as audio, a narration's passages must
+   join back to their text), writes the files under their digest names and merges every record in
+   **one transaction** (`services/bundle_import.py`). **An import lands whole or not at all**: if
+   anything fails, the files it wrote are removed, nothing is stored, and the panel names why. The
+   server never parses YAML or a bundle's layout; it reads files at the paths it is given.
+3. **One pull** brings everything it wrote into the replica.
+
+So it is online-only and fails loudly, like every write. Each upload, each import and each rollback is
+an activity line with its sentence and timing, and an upload a stopped server left waiting is removed
+when it starts.
 
 > **DECISION: an import spends nothing, and nothing it brings in is ever generated for by itself.**
 > Someone trying Acervo imports a vocabulary before anything else; an app that then spent their
-> provider's money filling it in would be the worst first hour possible. So an import's save says
-> `imported` and the server queues **no job** for it — no enrichment, no clip search, no picture, no
+> provider's money filling it in would be the worst first hour possible. So an import's merge queues
+> **no job** — no enrichment, no clip search, no picture, no
 > recording, no music — and the only provider calls an imported word ever causes are ones the owner
 > asks for by hand. Every sense that arrives without a picture gets a bare picture record that is
 > `suppressed` ("No picture"), so a later enrichment of the word, when the owner adds a sense of
@@ -138,11 +158,11 @@ diffing, validation and atomicity every other save gets.
   after the export. A headword is not a word: *watch* the noun and *watch* the verb, or two verbs written
   是, are homographs, and each word held accounts for one in the bundle — one of its part of speech
   first, else any of that headword, since the owner may have corrected it. The report lists the skipped words with that vocabulary's name, and counts the
-  new vocabularies it added. "Held" is asked of the replica at each word, not of a list taken when the run
-  started, and **one import runs at a time in a window**: a run outlives the Settings window that
-  started it, and the replicated collections carry no uniqueness constraint
-  ([`../architecture/data-model.md`](../architecture/data-model.md)), so two runs deciding from their
-  starting lists would each add every word. A second run is refused, naming the one still going.
+  new vocabularies it added. "Held" is asked of the replica once, when the plan is built, and **one
+  import runs at a time in a window**: a run outlives the Settings window that started it, and the
+  replicated collections carry no uniqueness constraint
+  ([`../architecture/data-model.md`](../architecture/data-model.md)), so two runs deciding from the same
+  replica would each add every word. A second run is refused, naming the one still going.
 - **Every id is re-minted**, so a bundle depends on no account and can be handed to someone else.
 - **A word waiting in the Inbox is filed on the way in.** A bundle is chosen from a picker and applied
   on a button press, so nothing in it arrived unattended; `aside` is curation the owner did and is
@@ -150,27 +170,24 @@ diffing, validation and atomicity every other save gets.
   ways of putting a word out of the way, and each is read as `aside`.
 - **A picture from a bundle is already a master**, so the server stores it byte for byte rather than
   encoding it again ([`../architecture/performance.md`](../architecture/performance.md)).
-- **Stories come last, after the words they were made from**, each found by its word file among the
-  words just added or the owner's own copy of one skipped as already held. `POST /stories/import`
-  writes a story **whole**: every picture and passage, then the story, its parts and its words in one
-  merge, and the files removed again if that merge fails (`services/story_import.py`). Half a story
-  would read as one that failed to draw, and Try again would then spend money finishing it. The
-  files ride in the JSON as base64, for the reason a picture is a raw body: one route does not
-  justify multipart. Like every import it queues no job.
+- **Stories come after the words they were made from**, each found by its word file among the words
+  the plan adds or the owner's own copy of one skipped as already held, and arrive with the rest of
+  the import (`services/story_import.py` builds the rows). Half a story would read as one that failed
+  to draw, and Try again would then spend money finishing it; the import's one transaction is what
+  rules that out.
 - **A story the vocabulary already holds** — the same title, told in the same words — **is skipped**,
   so a bundle imported twice adds its stories once. Its narration is always put back, whatever
   *Restore pronunciations* says: that switch is for word clips, recorded again for a few kilobytes
   each, and a story is read in one voice across parts. A part whose passages no longer join back to
   its text — the file was edited — arrives without narration, as a stale clip is left out; a part
   whose picture is missing arrives undrawn.
-- **Loops come after the stories**, their words found the same way. `POST /loops/import` writes a
-  loop **whole** — the track, then the loop, its words and its lines in one merge, the track removed
-  again if that merge fails, then its script (`services/loop_import.py`) — and calls neither the
-  generator nor a model, so it needs no generator. The track is stored byte for byte under the name a
-  render gives it ([`loops.md`](loops.md) §2.11). **A loop the vocabulary already holds** — the same
-  format and music saying the same words in order — is skipped. Unlike a story's, every word of a loop
-  must arrive: its lines belong to its words and the track says them all, so a loop missing one is
-  left out, naming the word.
+- **Loops come after the stories**, their words found the same way, and arrive with the rest: the
+  loop, its words and its lines, its script kept after them (`services/loop_import.py`), with no call
+  to the generator or a model, so it needs no generator. The track is stored byte for byte under the
+  name a render gives it ([`loops.md`](loops.md) §2.11). **A loop the vocabulary already holds** — the
+  same format and music saying the same words in order — is skipped. Unlike a story's, every word of a
+  loop must arrive: its lines belong to its words and the track says them all, so a loop missing one,
+  or whose track the bundle lacks, is left out, naming why, and the report lists it.
 
 **Import is what carries the owner's words across a rebuilt database**: export, rebuild, import.
 

@@ -57,3 +57,8 @@ export function bundleArchive(name: string, bytes: Uint8Array): BundleArchive {
     });
   return { files, pictures, recordings, storyMedia, loopTracks };
 }
+
+/** Every file of the archive that is not text, by its path in the zip: what an import plan names a file by. */
+export function mediaPaths(archive: Omit<BundleArchive, "files">): Set<string> {
+  return new Set([archive.pictures, archive.recordings, archive.storyMedia, archive.loopTracks].flatMap((files) => [...files.keys()]));
+}

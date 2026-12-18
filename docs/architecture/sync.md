@@ -86,6 +86,12 @@ revision this replica holds of each of the entry's records — so an edit made f
 refused rather than laid over a newer one, and only records this device could have seen are
 tombstoned.
 
+**An import is one write too**, of a whole bundle: `PUT /imports` sends the zip once, and
+`POST /imports/{id}` sends a plan the device built — a parsed document per word, every file by its path
+in the zip — which the server writes in one transaction or not at all. It answers how much it wrote
+rather than the rows, which can run to thousands, so the device pulls once afterwards
+([`../features/export.md`](../features/export.md), "Import").
+
 **Both requests carry `schemaVersion`.** A mismatch is a `409` that puts the device in a terminal
 *blocked* state: it stops syncing and says the app needs updating, while reading carries on.
 
@@ -106,7 +112,8 @@ interval is the retry.
 (`repository.ts`), never directly against the server. `domain.ts` is the canonical client model and
 `localDatabase.ts` persists the replica. `sync.ts` owns every call to the graph routes — the cursor pull,
 the write route and the reset — and the sync schedule and status; the repository reaches the write
-route only through the transport `sync.ts` attaches to it. `selectors.ts` derives every view model from
+route only through the transport `sync.ts` attaches to it. An import's two requests are made by
+`importRun.ts`, which the laptop's installer shares, and reach the replica only through the pull. `selectors.ts` derives every view model from
 the graph and is pure, so the interface is testable without a replica.
 
 - **It is immutable and shared.** A merge replaces the records and collections it changes and shares

@@ -35,8 +35,8 @@ Object.assign(globalThis, {
   }
 });
 
-const { backendSession } = await import("../src/api");
-const { bundleArchive } = await import("../src/bundleZip");
+const { API_PATH, backendSession } = await import("../src/api");
+const { bundleArchive, mediaPaths } = await import("../src/bundleZip");
 const { importThroughServer } = await import("../src/importRun");
 const { MemoryDatabase } = await import("../src/localDatabase");
 const { LocalAcervoRepository } = await import("../src/repository");
@@ -45,8 +45,9 @@ const { presentationOf } = await import("../src/languages");
 const { vocabularies } = await import("../src/selectors");
 type ImportTarget = import("../src/transfer").ImportTarget;
 type BundlePlan = import("../src/transfer").BundlePlan;
+type ImportReport = import("../src/transfer").ImportReport;
 type VocabularyGraph = import("../src/domain").VocabularyGraph;
-type RemoteGraph = import("../src/repository").RemoteGraph;
+type StoredSession = import("../src/session").StoredSession;
 
 function options(argv: string[]) {
   const value = (flag: string) => {
@@ -89,6 +90,20 @@ function targetsFor(graph: VocabularyGraph, plan: BundlePlan, name: string | nul
   return targets.set(directory, { kind: "existing", vocabularyId: held.id });
 }
 
+/**
+ * The zip sent as `PUT /imports` takes it, with `fetch`: Node has no `XMLHttpRequest`, which the app
+ * uses for its progress bar, and a laptop on the server's network needs none.
+ */
+async function upload(session: StoredSession, bytes: Uint8Array): Promise<string> {
+  const response = await fetch(`${session.baseUrl}${API_PATH}/imports`, {
+    method: "PUT", body: bytes as unknown as BodyInit,
+    headers: { Authorization: `Bearer ${session.token}`, "Content-Type": "application/zip", Accept: "application/json" }
+  });
+  const envelope = await response.json().catch(() => ({})) as { data?: { importId: string }; error?: { message?: string } };
+  if (!response.ok || !envelope.data) throw new Error(envelope.error?.message ?? `the upload failed (HTTP ${response.status})`);
+  return envelope.data.importId;
+}
+
 async function main(): Promise<number> {
   const { server, email, name, into, zips } = options(process.argv.slice(2));
   const password = readFileSync(0, "utf8").split("\n")[0];
@@ -102,26 +117,13 @@ async function main(): Promise<number> {
     const response = await backendSession.pullGraph(before.cursor);
     await repository.applyRemote(response.changes, response.cursor, response.datasetId);
   };
-  const remote: RemoteGraph = {
-    async push(changes) {
-      const response = await backendSession.pushGraph(repository.state().deviceId, changes);
-      return { records: response.records, cursor: repository.state().cursor, datasetId: response.datasetId };
-    },
-    async saveArticle(draft, minted, base, writeOptions) {
-      const response = await backendSession.saveArticle(repository.state().deviceId, draft, [...minted], base, writeOptions);
-      return {
-        records: response.records, cursor: repository.state().cursor, datasetId: response.datasetId,
-        lexemeId: response.lexemeId, jobId: response.jobId
-      };
-    }
-  };
-  repository.attachRemote(remote);
   await pull();
 
   let failures = 0;
   for (const zip of zips) {
-    const archive = bundleArchive(basename(zip), new Uint8Array(readFileSync(zip)));
-    const plan = readBundle(archive.files);
+    const bytes = new Uint8Array(readFileSync(zip));
+    const { files, ...archive } = bundleArchive(basename(zip), bytes);
+    const plan = readBundle(files);
     if (plan.problems.length) {
       failures += 1;
       console.error(`${basename(zip)}: ${plan.problems.length} files do not read; nothing imported`);
@@ -144,24 +146,28 @@ async function main(): Promise<number> {
       continue;
     }
     const started = Date.now();
-    let shown = 0;
-    const report = await importThroughServer({
-      repository, pull, plan, targets,
-      pictures: archive.pictures, recordings: archive.recordings, storyMedia: archive.storyMedia, loopTracks: archive.loopTracks, restoreClips: true,
-      onProgress: (done, total) => {
-        if (done - shown >= 100 || done === total) {
-          shown = done;
-          process.stdout.write(`\r${basename(zip)}: ${done} of ${total}`);
+    let uploaded = started;
+    let report: ImportReport;
+    try {
+      report = await importThroughServer({
+        repository, pull, plan, targets, media: mediaPaths(archive), restoreClips: true,
+        upload: () => upload(session, bytes),
+        onProgress: (progress) => {
+          if (progress.at === "adding") uploaded = Date.now();
         }
-      }
-    });
-    process.stdout.write("\n");
-    const seconds = Math.round((Date.now() - started) / 1000);
+      });
+    } catch (error) {
+      failures += 1;
+      console.error(`${basename(zip)}: ${error instanceof Error ? error.message : String(error)}; nothing imported`);
+      continue;
+    }
+    const seconds = (from: number, to: number) => ((to - from) / 1000).toFixed(1);
+    const done = Date.now();
     console.log(`${basename(zip)}: ${report.added} words added, ${report.skipped.length} already held, `
       + `${report.picturesRestored} pictures, ${report.pronunciationsRestored} recordings, ${report.storiesAdded} stories, ${report.loopsAdded} loops, `
-      + `${report.failed.length} failed, ${seconds} s${report.aborted ? " — stopped early" : ""}`);
+      + `${report.failed.length} left out; ${seconds(started, done)} s (upload ${seconds(started, uploaded)} s, the rest ${seconds(uploaded, done)} s)`);
     report.failed.slice(0, 10).forEach((problem) => console.error(`  ${problem.path}: ${problem.message}`));
-    if (report.failed.length || report.aborted) failures += 1;
+    if (report.failed.length) failures += 1;
   }
   return failures ? 1 : 0;
 }

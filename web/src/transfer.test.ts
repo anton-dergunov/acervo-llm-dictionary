@@ -1,18 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
-import { SCHEMA_VERSION } from "./api";
+import { AcervoApiError, backendSession, SCHEMA_VERSION } from "./api";
 import type { VocabularyGraph } from "./domain";
+import { IMPORT_RUNNING, IMPORT_STOPPED, importThroughServer, type ImportProgress, type ImportRun } from "./importRun";
 import { MemoryDatabase } from "./localDatabase";
-import { LocalAcervoRepository, type AcervoRepository } from "./repository";
+import { LocalAcervoRepository } from "./repository";
 import { articleFor, lexemesIn } from "./selectors";
 import { SPANISH, testGraph, TEST_OWNER } from "./testGraph";
-import { fakeRemote } from "./testRemote";
+import { fakeRemote, type FakeRemote } from "./testRemote";
 import {
-  BUNDLE_FORMAT, bundleName, defaultTargets, exportBundle, filed, IMPORT_RUNNING, importBundle, intoChoices, MANIFEST_FILE, picturesIn,
+  BUNDLE_FORMAT, bundleName, defaultTargets, exportBundle, importPlan, intoChoices, MANIFEST_FILE, mintedIn, picturesIn,
   pronunciationsIn, readBundle, remintIds, spokenFields, targetProblems, slugFor, TOPICS_FILE, wordClips, VOCABULARIES_FILE, type BundleFile, type BundlePlan,
-  loopsIn, storiesIn, type ExportOptions, type ImportTarget, type LoopUpload, type StoryUpload
+  loopsIn, storiesIn, type ExportOptions, type ImportTarget
 } from "./transfer";
-import { imagePromptId } from "./ids";
+import { clipExampleId } from "./ids";
 import { draftFor, parseArticle } from "./yaml";
 
 const AT = "2026-09-01T12:00:00.000Z";
@@ -42,17 +43,44 @@ const intoOwn = (graph: VocabularyGraph, plan: BundlePlan): Map<string, ImportTa
   return targets;
 };
 
-/** An import that adds each vocabulary to the owner's own of its language, else brings it in as new. */
-const importInto = (repository: AcervoRepository, plan: BundlePlan,
-  ...rest: Parameters<typeof importBundle> extends [unknown, unknown, unknown, ...infer Rest] ? Rest : never) =>
-  importBundle(repository, plan, intoOwn(repository.snapshot(), plan), ...rest);
+/** The fake server each test replica writes to. */
+const serverOf = new WeakMap<LocalAcervoRepository, FakeRemote>();
 
 async function emptyReplica() {
   const repository = new LocalAcervoRepository(new MemoryDatabase());
   await repository.load(TEST_OWNER);
-  repository.attachRemote(fakeRemote());
+  const server = fakeRemote();
+  serverOf.set(repository, server);
+  repository.attachRemote(server);
   return repository;
 }
+
+afterEach(() => vi.restoreAllMocks());
+
+/**
+ * An import as Settings runs it, against the fake server: the plan, the upload when it names files,
+ * the apply and one pull. Each vocabulary goes into the owner's own of its language, else in as new.
+ */
+async function importInto(repository: LocalAcervoRepository, plan: BundlePlan, run: Partial<ImportRun> = {}) {
+  const server = serverOf.get(repository)!;
+  vi.spyOn(backendSession, "applyImport").mockImplementation(async (_device, sent) => server.applyImport(sent));
+  return importThroughServer({
+    repository, plan, targets: intoOwn(repository.snapshot(), plan), media: new Set(), restoreClips: true,
+    pull: async () => {
+      const { changes, cursor, datasetId } = server.pull();
+      await repository.applyRemote(changes, cursor, datasetId);
+    },
+    upload: async () => "upload000000001",
+    ...run
+  });
+}
+
+/** The plan for a bundle, as `importThroughServer` builds it from this replica. */
+const planned = (graph: VocabularyGraph, bundlePlan: BundlePlan, media: string[] = [], recordings = true) =>
+  importPlan(graph, bundlePlan, intoOwn(graph, bundlePlan), new Set(media), { ownerId: TEST_OWNER, deviceId: "device000000001" }, recordings);
+/** The planned word of this headword. */
+const plannedWord = (plan: ReturnType<typeof planned>["plan"], headword: string) =>
+  plan.words.find((word) => word.draft.headword === headword)!;
 
 describe("exporting a bundle", () => {
   it("lays the files out by vocabulary, with the shared records at the root", () => {
@@ -524,117 +552,48 @@ describe("reading a bundle", () => {
 });
 
 describe("putting pictures back", () => {
-  /* The round trip the export exists for, and the half that was missing: the bundle carried the
-     files and the import ignored them, so a restored word showed its brief and "Not drawn yet". */
+  /* The round trip the export exists for: the bundle carries the files, and the plan names each
+     one by its path in the zip, on the sense it belongs to. */
 
-  const media = () => new Map([
-    ["media/spanish/picar-1.webp", new Uint8Array([1, 2, 3])],
-    ["media/spanish/picar-2.webp", new Uint8Array([4, 5, 6])]
-  ]);
+  const MEDIA = ["media/spanish/picar-1.webp", "media/spanish/picar-2.webp"];
 
-  it("hands each picture to the sense it belongs to, with the model that drew it", async () => {
+  it("names each picture by its path in the zip, on the sense it belongs to, with the model that drew it", async () => {
     const repository = await emptyReplica();
-    const restored: { senseId: string; bytes: number; drawnBy: string | null }[] = [];
-
-    const report = await importInto(
-      repository, readBundle(bundle()), undefined, undefined, media(),
-      async (senseId, bytes, drawnBy) => { restored.push({ senseId, bytes: bytes[0], drawnBy }); }
-    );
-
-    expect(report.picturesRestored).toBe(2);
-    expect(report.failed).toEqual([]);
+    const { plan, report } = planned(repository.snapshot(), readBundle(bundle()), MEDIA);
+    const picar = plannedWord(plan, "picar");
 
     // Matched by position, which is the only pairing a bundle can express: it carries no ids a
     // person or a second account could use. `picar-2.webp` is the second sense of `spanish/picar.yaml`.
-    const graph = repository.snapshot() as VocabularyGraph;
-    const picar = lexemesIn(graph, spanishIn(graph)).find((lexeme) => lexeme.headword === "picar")!;
-    const senses = articleFor(graph, picar.id)!.senses.map((entry) => entry.sense.id);
-    expect(restored.map((one) => one.senseId)).toEqual(senses);
-    expect(restored.map((one) => one.bytes)).toEqual([1, 4]);
-    // Provenance, so a restored picture is not mistaken for one the owner attached.
-    expect(restored.map((one) => one.drawnBy)).toEqual(["demo-painter", null]);
-  });
-
-  it("writes one row per sense, not one for the document and one for the picture", async () => {
-    /* The bug this closes. `saveArticle` minted a random id for an image prompt while everything
-       server-side derived one from the sense, so an import produced two rows: an empty frame
-       carrying the brief, and a picture carrying none. */
-    const repository = await emptyReplica();
-    const restored: string[] = [];
-    await importInto(
-      repository, readBundle(bundle()), undefined, undefined, media(),
-      async (senseId) => { restored.push(senseId); }
-    );
-
-    const graph = repository.snapshot() as VocabularyGraph;
-    const picar = lexemesIn(graph, spanishIn(graph)).find((lexeme) => lexeme.headword === "picar")!;
-    const senses = articleFor(graph, picar.id)!.senses;
-
-    // The document's own row is at the id the restore would also compute, so the picture lands on
-    // the row that already holds the brief.
-    expect(senses[0].images.map((image) => image.id)).toEqual([imagePromptId(senses[0].sense.id)]);
-    const forThisWord = graph.imagePrompts.filter(
-      (row) => !row.deleted && row.lexemeId === picar.id
-    );
-    expect(forThisWord).toHaveLength(1);
-    expect(restored).toEqual([senses[0].sense.id, senses[1].sense.id]);
-  });
-
-  it("saves every word as an import, which asks the server for nothing", async () => {
-    const repository = new LocalAcervoRepository(new MemoryDatabase());
-    await repository.load(TEST_OWNER);
-    const remote = fakeRemote();
-    repository.attachRemote(remote);
-
-    const report = await importInto(
-      repository, readBundle(bundle()), undefined, undefined, media(), async () => {}, null
-    );
-
-    // No job is queued and no enrichment asked for: the save says it is an import, and the server
-    // marks the senses it leaves without a picture as having none (`docs/features/export.md`).
-    const saves = remote.sent.map((changes, index) => ({ changes, options: remote.options[index] }))
-      .filter(({ changes }) => changes.lexemes?.length);
-    expect(saves).toHaveLength(report.added);
-    expect(saves.every(({ options }) => options?.imported === true)).toBe(true);
-  });
-
-  it("keeps the word when a picture cannot be put back", async () => {
-    const repository = await emptyReplica();
-    const report = await importInto(
-      repository, readBundle(bundle()), undefined, undefined, media(),
-      async () => { throw new Error("the server refused the picture"); }
-    );
-
-    // The words are the part that cannot be regenerated; a picture is regenerable by design, so
-    // losing the whole import over one refused upload would be the wrong trade.
-    expect(report.added).toBe(4);
-    expect(report.picturesRestored).toBe(0);
-    expect(report.failed.map((problem) => problem.path)).toEqual([
-      "media/spanish/picar-1.webp", "media/spanish/picar-2.webp"
+    expect(picar.pictures).toEqual([
+      // Provenance, so a restored picture is not mistaken for one the owner attached.
+      { senseId: picar.draft.senses[0].id, path: "media/spanish/picar-1.webp", drawnBy: "demo-painter" },
+      { senseId: picar.draft.senses[1].id, path: "media/spanish/picar-2.webp", drawnBy: null }
     ]);
+    expect(report.picturesRestored).toBe(2);
+
+    // The senses are stored at the ids minted here, so each picture lands on its sense.
+    await importInto(repository, readBundle(bundle()), { media: new Set(MEDIA) });
+    const graph = repository.snapshot() as VocabularyGraph;
+    const stored = lexemesIn(graph, spanishIn(graph)).find((lexeme) => lexeme.headword === "picar")!;
+    const senses = articleFor(graph, stored.id)!.senses.map((entry) => entry.sense.id);
+    const [sent] = serverOf.get(repository)!.imports;
+    expect(plannedWord(sent, "picar").pictures.map((picture) => picture.senseId)).toEqual(senses);
   });
 
-  it("asks for nothing when the bundle carries no pictures", async () => {
-    const repository = await emptyReplica();
-    const restore = vi.fn(async () => undefined);
-    const report = await importInto(
-      repository, readBundle(bundle()), undefined, undefined, new Map(), restore
-    );
-    expect(restore).not.toHaveBeenCalled();
-    expect(report.picturesRestored).toBe(0);
+  it("names a picture as the zip does, under a folder the archiver added", async () => {
+    const { plan } = planned((await emptyReplica()).snapshot(), readBundle(bundle()), ["export/media/spanish/picar-1.webp"]);
+    expect(plannedWord(plan, "picar").pictures.map((picture) => picture.path)).toEqual(["export/media/spanish/picar-1.webp"]);
   });
 
-  it("puts nothing back for a word it skipped as already present", async () => {
+  it("names no picture for a word it skipped as already present", async () => {
     // A word you already have is left exactly as it is — pictures included, or an import would
     // overwrite the picture you chose with the one the bundle happened to carry.
     const repository = await emptyReplica();
     await importInto(repository, readBundle(bundle()));
-    const restore = vi.fn(async () => undefined);
-    const again = await importInto(
-      repository, readBundle(bundle()), undefined, undefined, media(), restore
-    );
-    expect(again.skipped).toHaveLength(4);
-    expect(restore).not.toHaveBeenCalled();
+    const { plan, report } = planned(repository.snapshot(), readBundle(bundle()), MEDIA);
+    expect(report.skipped).toHaveLength(4);
+    expect(plan.words).toEqual([]);
+    expect(report.picturesRestored).toBe(0);
   });
 });
 
@@ -643,7 +602,7 @@ describe("importing a bundle", () => {
     const repository = await emptyReplica();
     const report = await importInto(repository, readBundle(bundle()));
 
-    expect(report).toMatchObject({ vocabulariesAdded: 2, topicsAdded: 2, added: 4, aborted: false });
+    expect(report).toMatchObject({ vocabulariesAdded: 2, topicsAdded: 2, added: 4 });
     expect(report.failed).toEqual([]);
     expect(report.skipped).toEqual([]);
 
@@ -667,6 +626,34 @@ describe("importing a bundle", () => {
     // Every id is this database's own, not the one the bundle was written from.
     expect(picar.id).not.toBe("lexemepicar0001");
     expect(article.attestations[0].id).not.toBe("attestpicar0010");
+  });
+
+  it("sends the whole bundle as one plan, and the zip once when the plan names files", async () => {
+    const repository = await emptyReplica();
+    const upload = vi.fn(async () => "upload000000001");
+    await importInto(repository, readBundle(bundle()), { media: new Set(["media/spanish/picar-1.webp"]), upload });
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(backendSession.applyImport).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(backendSession.applyImport).mock.calls[0][2]).toBe("upload000000001");
+    expect(serverOf.get(repository)!.imports[0].words).toHaveLength(4);
+  });
+
+  it("sends a plan naming no file without an upload", async () => {
+    const repository = await emptyReplica();
+    const upload = vi.fn(async () => "upload000000001");
+    expect((await importInto(repository, readBundle(bundle()), { upload })).added).toBe(4);
+    expect(upload).not.toHaveBeenCalled();
+    expect(vi.mocked(backendSession.applyImport).mock.calls[0][2]).toBeNull();
+  });
+
+  it("says it is uploading, then that the words are being added", async () => {
+    const steps: ImportProgress[] = [];
+    await importInto(await emptyReplica(), readBundle(bundle()), {
+      media: new Set(["media/spanish/picar-1.webp"]),
+      upload: async (onProgress) => { onProgress(0.5); return "upload000000001"; },
+      onProgress: (progress) => steps.push(progress)
+    });
+    expect(steps).toEqual([{ at: "uploading", fraction: 0 }, { at: "uploading", fraction: 0.5 }, { at: "adding" }]);
   });
 
   it("files a word the bundle left in the Inbox, and leaves the other statuses alone", async () => {
@@ -757,7 +744,7 @@ describe("importing a bundle", () => {
     const own = spanishIn(repository.snapshot());
     const spanish = plan.vocabularies.find((entry) => entry.language === "es")!;
     const targets = intoOwn(repository.snapshot(), plan).set(spanish.directory, { kind: "new", name: "Spanish · Everyday words" });
-    const report = await importBundle(repository, plan, targets);
+    const report = await importInto(repository, plan, { targets });
 
     expect(report).toMatchObject({ vocabulariesAdded: 1, added: 3 });
     const graph = repository.snapshot();
@@ -777,7 +764,7 @@ describe("importing a bundle", () => {
     const clashing = intoOwn(repository.snapshot(), plan).set(spanish.directory, { kind: "new", name: " spanish " });
     expect(targetProblems(repository.snapshot(), plan, clashing).get(spanish.directory))
       .toBe("You already have a vocabulary called Spanish. Give this one another name, or add it to yours.");
-    await expect(importBundle(repository, plan, clashing)).rejects.toThrow("You already have a vocabulary called Spanish.");
+    await expect(importInto(repository, plan, { targets: clashing })).rejects.toThrow("You already have a vocabulary called Spanish.");
     expect(repository.snapshot().vocabularies.filter((entry) => !entry.deleted)).toHaveLength(2);
 
     // Nor two new ones the same import would add under one name.
@@ -803,68 +790,35 @@ describe("importing a bundle", () => {
     expect((await importInto(repository, readBundle(bundle()))).added).toBe(0);
   });
 
-  it("skips a word that reached the replica after the run started", async () => {
+  it("adds nothing when the server refuses one word", async () => {
     const repository = await emptyReplica();
     const plan = readBundle(bundle());
-    const last = plan.articles[plan.articles.length - 1].draft;
-    let savedElsewhere = false;
-    // Stands in for another tab's run, whose word a pull brings in mid-import: it lands while the
-    // first word's picture is being put back.
-    const first = plan.articles[0].path.replace(/\.yaml$/, "");
-    const pictures = new Map([[`media/${first}-1.webp`, new Uint8Array([1, 2, 3])]]);
-    const report = await importInto(repository, plan, undefined, undefined, pictures, async () => {
-      if (savedElsewhere) return;
-      savedElsewhere = true;
-      await repository.saveArticle(filed(remintIds(last)), undefined,
-        { imported: true, vocabularyId: spanishIn(repository.snapshot()) });
-    }, null);
-
-    expect(report.skipped.map((entry) => entry.headword)).toEqual([last.headword]);
-    expect(repository.snapshot().lexemes.filter((lexeme) => !lexeme.deleted && lexeme.headword === last.headword))
-      .toHaveLength(1);
-  });
-
-  it("reports one refused word by file and imports the others", async () => {
-    const repository = await emptyReplica();
-    const plan = readBundle(bundle());
-    // A topic nothing created: `saveArticle` refuses it deliberately, and only that word suffers.
+    // A topic nothing created: the save refuses it deliberately, and the import lands whole or not at all.
     plan.articles.find((article) => article.path === "spanish/picar.yaml")!.draft.topics = ["Medicina"];
-    const report = await importInto(repository, plan);
-
-    expect(report.added).toBe(3);
-    expect(report.failed).toHaveLength(1);
-    expect(report.failed[0].path).toBe("spanish/picar.yaml");
-    expect(report.failed[0].message).toContain("Medicina");
+    await expect(importInto(repository, plan)).rejects.toThrow("Medicina");
+    expect(repository.snapshot().lexemes).toEqual([]);
+    expect(repository.snapshot().vocabularies).toEqual([]);
   });
 
-  it("stops at the first word when the server is unreachable, and writes nothing", async () => {
+  it("adds nothing when the server cannot be reached", async () => {
     const repository = await emptyReplica();
-    repository.attachRemote(null);
-    const report = await importInto(repository, readBundle(bundle()));
-
-    expect(report.aborted).toBe(true);
-    expect(report.added).toBe(0);
-    expect(report.vocabulariesAdded).toBe(0);
+    serverOf.get(repository)!.fail = new AcervoApiError("The Acervo server could not be reached.", 0, "offline");
+    await expect(importInto(repository, readBundle(bundle()))).rejects.toThrow("could not be reached");
     expect(repository.snapshot().lexemes).toEqual([]);
   });
 
-  it("stops when it is cancelled", async () => {
+  it("adds nothing when the upload is stopped, and says so", async () => {
     const repository = await emptyReplica();
-    const signal = { cancelled: false };
-    const report = await importInto(repository, readBundle(bundle()), (done) => {
-      if (done >= 3) signal.cancelled = true;
-    }, signal);
-
-    expect(report.aborted).toBe(true);
-    expect(report.added).toBe(0);
-  });
-
-  it("counts every record it is going to touch as it goes", async () => {
-    const repository = await emptyReplica();
-    const steps: [number, number][] = [];
-    await importInto(repository, readBundle(bundle()), (done, total) => steps.push([done, total]));
-    expect(steps).toHaveLength(8);
-    expect(steps.at(-1)).toEqual([8, 8]);
+    const stop = new AbortController();
+    await expect(importInto(repository, readBundle(bundle()), {
+      media: new Set(["media/spanish/picar-1.webp"]), signal: stop.signal,
+      upload: async () => {
+        stop.abort();
+        throw new DOMException("The upload was stopped.", "AbortError");
+      }
+    })).rejects.toThrow(IMPORT_STOPPED);
+    expect(backendSession.applyImport).not.toHaveBeenCalled();
+    expect(repository.snapshot().lexemes).toEqual([]);
   });
 });
 
@@ -872,11 +826,20 @@ describe("re-minting ids", () => {
   it("rewrites a reference to match the attestation it now names", () => {
     const draft = parseArticle(at(bundle(), "spanish/picar.yaml").text);
     const minted = remintIds(draft);
-    expect(minted.id).toBeNull();
     expect(minted.attestations[0].id).not.toBe("attestpicar0010");
     expect(minted.attestations[0].id).toMatch(/^[a-z0-9]{15}$/);
     expect(minted.senses[0].examples[0].sourceAttestationId).toBe(minted.attestations[0].id);
-    expect(minted.senses[0].id).toBeNull();
+  });
+
+  it("mints the word's own id, every sense's and one for a record the file gave none, and lists them all", () => {
+    const draft = parseArticle(at(bundle(), "spanish/picar.yaml").text);
+    draft.senses[1].examples.push({ ...draft.senses[0].examples[0], id: null, sourceAttestationId: null, clipRef: null, text: "Pica la cebolla." });
+    const minted = remintIds(draft);
+    const ids = [minted.id, ...minted.senses.map((sense) => sense.id), ...minted.attestations.map((one) => one.id),
+      // A quoted sentence's id is derived by the server, so it has none here.
+      ...minted.senses.flatMap((sense) => sense.examples.filter((example) => !example.clipRef).map((example) => example.id))];
+    ids.forEach((id) => expect(id).toMatch(/^[a-z0-9]{15}$/));
+    expect(new Set(mintedIn(minted))).toEqual(new Set(ids));
   });
 
   it("rewrites a picture's anchor to match the example it now names", () => {
@@ -923,22 +886,31 @@ describe("the pronunciations a bundle carries", () => {
   });
 
   it("puts a clip back on the record that says its words, and keeps who recorded it", async () => {
-    const repository = await emptyReplica();
-    const plan = readBundle(bundle(testGraph(), withClips));
-    expect([...plan.clips.keys()]).toEqual(["spanish/picar.yaml"]);
+    const graph = (await emptyReplica()).snapshot();
+    const bundlePlan = readBundle(bundle(testGraph(), withClips));
+    expect([...bundlePlan.clips.keys()]).toEqual(["spanish/picar.yaml"]);
 
-    const restored: { target: string; id: string; voice: string | null }[] = [];
-    const report = await importInto(
-      repository, plan, () => {}, { cancelled: false }, new Map(), null,
-      {
-        files: new Map([["audio/spanish/picar/headword.mp3", new Uint8Array([1, 2, 3])]]),
-        restore: async (target, id, _bytes, entry) => { restored.push({ target, id, voice: entry.voice }); }
-      }
-    );
-
+    const { plan, report } = planned(graph, bundlePlan, ["audio/spanish/picar/headword.mp3"]);
     expect(report.pronunciationsRestored).toBe(1);
-    const lexeme = lexemesIn(repository.snapshot(), spanishIn(repository.snapshot())).find((one) => one.headword === "picar")!;
-    expect(restored).toEqual([{ target: "lexeme", id: lexeme.id, voice: "es-ES-Wavenet-F" }]);
+    expect(plan.recordings).toEqual([{
+      targetKind: "lexeme", targetId: plannedWord(plan, "picar").draft.id, path: "audio/spanish/picar/headword.mp3",
+      text: "picar", providerId: "google-tts", modelId: "wavenet", voice: "es-ES-Wavenet-F", emotion: null
+    }]);
+    // Switched off, it is left for the server to record again.
+    expect(planned(graph, bundlePlan, ["audio/spanish/picar/headword.mp3"], false).plan.recordings).toEqual([]);
+  });
+
+  it("puts a clip of a quoted sentence on the id the server will derive for it", async () => {
+    const bundlePlan = readBundle(bundle(testGraph(), withClips));
+    const word = bundlePlan.articles.find((article) => article.path === "spanish/picar.yaml")!;
+    const quoted = word.draft.senses.flatMap((sense) => sense.examples).find((example) => example.clipRef)!;
+    bundlePlan.clips.set("spanish/picar.yaml", [{
+      file: "example-1-2.mp3", target: "example", text: quoted.text, lang: "es", emotion: null,
+      providerId: "google-tts", modelId: "wavenet", voice: null
+    }]);
+    const { plan } = planned((await emptyReplica()).snapshot(), bundlePlan, ["audio/spanish/picar/example-1-2.mp3"]);
+    const sense = plannedWord(plan, "picar").draft.senses.find((one) => one.examples.some((example) => example.clipRef))!;
+    expect(plan.recordings.map((recording) => recording.targetId)).toEqual([clipExampleId(sense.id!, quoted.clipRef!)]);
   });
 
   it("names a draft's clips as an export would, matched by their words where it has no ids", () => {
@@ -968,10 +940,8 @@ describe("the pronunciations a bundle carries", () => {
   });
 
   it("puts nothing back when the bundle carries no recordings", async () => {
-    const repository = await emptyReplica();
-    const plan = readBundle(bundle(testGraph(), withClips));
-    const report = await importInto(repository, plan, () => {}, { cancelled: false }, new Map(), null, null);
-    expect(report.pronunciationsRestored).toBe(0);
+    const { plan } = planned((await emptyReplica()).snapshot(), readBundle(bundle(testGraph(), withClips)));
+    expect(plan.recordings).toEqual([]);
   });
 });
 
@@ -982,19 +952,7 @@ describe("stories in a bundle", () => {
   const withStories: ExportOptions = { ...everything, markdown: false, stories: true };
   const STORY = "stories/spanish/la-balsa-que-picaba";
   const storyFile = (files: BundleFile[]) => parse(at(files, `${STORY}/story.yaml`).text) as Record<string, any>;
-  const media = () => new Map([
-    [`${STORY}/part-1.webp`, new Uint8Array([1])],
-    [`${STORY}/part-1-1.ogg`, new Uint8Array([2])],
-    [`${STORY}/part-1-2.ogg`, new Uint8Array([3])]
-  ]);
-  /** An import that keeps what it would have sent, and refuses where told to. */
-  const sending = (refuse = false) => {
-    const sent: StoryUpload[] = [];
-    return { sent, stories: { media: media(), restore: async (story: StoryUpload) => {
-      if (refuse) throw new Error("That story could not be read.");
-      sent.push(story);
-    } } };
-  };
+  const MEDIA = [`${STORY}/part-1.webp`, `${STORY}/part-1-1.ogg`, `${STORY}/part-1-2.ogg`];
   const seeded = async (graph: VocabularyGraph) => {
     const repository = await emptyReplica();
     await repository.applyRemote(graph, 1, "dataset00000001");
@@ -1059,21 +1017,16 @@ describe("stories in a bundle", () => {
     expect(plan.articles).toHaveLength(4);
   });
 
-  it("sends the story whole, its words by their ids in this account", async () => {
-    const repository = await emptyReplica();
-    const { sent, stories } = sending();
-    const report = await importInto(repository, readBundle(bundle(testGraph(), withStories)),
-      undefined, undefined, undefined, null, null, stories);
+  it("sends the story whole, its words by their ids in this account and its files by their paths", async () => {
+    const { plan, report } = planned((await emptyReplica()).snapshot(), readBundle(bundle(testGraph(), withStories)), MEDIA);
 
     expect(report).toMatchObject({ storiesAdded: 1, storiesSkipped: 0, failed: [] });
-    const graph = repository.snapshot() as VocabularyGraph;
-    const idOf = (headword: string) => lexemesIn(graph, spanishIn(graph)).find((lexeme) => lexeme.headword === headword)!.id;
-    const [story] = sent;
-    expect(story.vocabularyId).toBe(spanishIn(graph));
-    expect(story.words.map((word) => word.lexemeId)).toEqual([idOf("la balsa"), idOf("picar")]);
-    expect(story.parts[0].picture).toEqual(new Uint8Array([1]));
-    expect(story.parts[0].passages.map((passage) => [passage.text, passage.audio[0]]))
-      .toEqual([["Marcos subió a la balsa ", 2], ["al amanecer.", 3]]);
+    const [story] = plan.stories;
+    expect(story.vocabularyId).toBe(plan.vocabularies.find((entry) => entry.language === "es")!.id);
+    expect(story.words.map((word) => word.lexemeId)).toEqual([plannedWord(plan, "la balsa").draft.id, plannedWord(plan, "picar").draft.id]);
+    expect(story.parts[0].picture).toBe(`${STORY}/part-1.webp`);
+    expect(story.parts[0].passages.map((passage) => [passage.text, passage.audio]))
+      .toEqual([["Marcos subió a la balsa ", `${STORY}/part-1-1.ogg`], ["al amanecer.", `${STORY}/part-1-2.ogg`]]);
     expect(story.parts[1]).toMatchObject({ picture: null, passages: [] });
   });
 
@@ -1081,53 +1034,26 @@ describe("stories in a bundle", () => {
     const graph = testGraph();
     graph.stories = []; graph.storyParts = []; graph.storyWords = [];
     const repository = await seeded(graph);
-    const { sent, stories } = sending();
-    const report = await importInto(repository, readBundle(bundle(testGraph(), withStories)),
-      undefined, undefined, undefined, null, null, stories);
+    const { plan, report } = planned(repository.snapshot(), readBundle(bundle(testGraph(), withStories)), MEDIA);
 
     expect(report.added).toBe(0);
-    expect(sent[0].vocabularyId).toBe(SPANISH);
-    expect(sent[0].words.map((word) => word.lexemeId)).toEqual(["lexemebalsa0001", "lexemepicar0001"]);
+    expect(plan.stories[0].vocabularyId).toBe(SPANISH);
+    expect(plan.stories[0].words.map((word) => word.lexemeId)).toEqual(["lexemebalsa0001", "lexemepicar0001"]);
   });
 
   it("adds a story once, however often its bundle is imported", async () => {
     const repository = await seeded(testGraph());
-    const { sent, stories } = sending();
-    const report = await importInto(repository, readBundle(bundle(testGraph(), withStories)),
-      undefined, undefined, undefined, null, null, stories);
+    const { plan, report } = planned(repository.snapshot(), readBundle(bundle(testGraph(), withStories)), MEDIA);
     expect(report).toMatchObject({ storiesAdded: 0, storiesSkipped: 1 });
-    expect(sent).toEqual([]);
+    expect(plan.stories).toEqual([]);
   });
 
   it("leaves out the narration of a part whose text was edited, and keeps its picture", async () => {
     const files = bundle(testGraph(), withStories).map((file) => file.path.endsWith("story.yaml")
       ? { ...file, text: file.text.replace("text: Marcos subió a la balsa al amanecer.", "text: Marcos subió a la balsa de noche.") } : file);
-    const { sent, stories } = sending();
-    await importInto(await emptyReplica(), readBundle(files), undefined, undefined, undefined, null, null, stories);
-    expect(sent[0].parts[0].passages).toEqual([]);
-    expect(sent[0].parts[0].picture).toEqual(new Uint8Array([1]));
-  });
-
-  it("leaves out a story whose vocabulary could not be added, and says so", async () => {
-    const repository = await emptyReplica();
-    const saveVocabulary = repository.saveVocabulary.bind(repository);
-    repository.saveVocabulary = async (input, id) => {
-      if (input.language === "es") throw new Error("refused");
-      return saveVocabulary(input, id);
-    };
-    const { sent, stories } = sending();
-    const report = await importInto(repository, readBundle(bundle(testGraph(), withStories)),
-      undefined, undefined, undefined, null, null, stories);
-    expect(sent).toEqual([]);
-    expect(report.failed).toContainEqual({ path: `${STORY}/story.yaml`, message: "its vocabulary could not be added, so it was left out." });
-  });
-
-  it("reports a refused story by its file and goes on", async () => {
-    const { stories } = sending(true);
-    const report = await importInto(await emptyReplica(), readBundle(bundle(testGraph(), withStories)),
-      undefined, undefined, undefined, null, null, stories);
-    expect(report).toMatchObject({ storiesAdded: 0, aborted: false, added: 4 });
-    expect(report.failed).toEqual([{ path: `${STORY}/story.yaml`, message: "That story could not be read." }]);
+    const { plan } = planned((await emptyReplica()).snapshot(), readBundle(files), MEDIA);
+    expect(plan.stories[0].parts[0].passages).toEqual([]);
+    expect(plan.stories[0].parts[0].picture).toBe(`${STORY}/part-1.webp`);
   });
 });
 
@@ -1142,15 +1068,7 @@ describe("loops in a bundle", () => {
   const exported = (graph = testGraph(), written: Map<string, Record<string, unknown> | null> = scripts) =>
     exportBundle(graph, withLoops, AT, written);
   const loopFile = (files: BundleFile[]) => parse(at(files, `${LOOP}.yaml`).text) as Record<string, any>;
-  const sending = (refuse = false) => {
-    const sent: LoopUpload[] = [];
-    return { sent, loops: { media: new Map([[`${LOOP}.mp3`, new Uint8Array([0x49, 0x44, 0x33])]]), restore: async (loop: LoopUpload) => {
-      if (refuse) throw new Error("That loop's track is not an MP3.");
-      sent.push(loop);
-    } } };
-  };
-  const importing = (repository: AcervoRepository, plan: BundlePlan, loops: ReturnType<typeof sending>["loops"]) =>
-    importInto(repository, plan, undefined, undefined, undefined, null, null, null, loops);
+  const TRACK = [`${LOOP}.mp3`];
 
   it("writes a rendered loop beside its words, with its script, no id and no server path", () => {
     const files = exported();
@@ -1196,18 +1114,14 @@ describe("loops in a bundle", () => {
     expect(plan.problems).toEqual([{ path: `${LOOP}.yaml`, message: "names no track." }]);
   });
 
-  it("sends the loop whole, its words by their ids in this account", async () => {
-    const repository = await emptyReplica();
-    const { sent, loops } = sending();
-    const report = await importing(repository, readBundle(exported()), loops);
+  it("sends the loop whole, its words by their ids in this account and its track by its path", async () => {
+    const { plan, report } = planned((await emptyReplica()).snapshot(), readBundle(exported()), TRACK);
 
     expect(report).toMatchObject({ loopsAdded: 1, loopsSkipped: 0, failed: [] });
-    const graph = repository.snapshot() as VocabularyGraph;
-    const idOf = (headword: string) => lexemesIn(graph, spanishIn(graph)).find((lexeme) => lexeme.headword === headword)!.id;
-    const [loop] = sent;
-    expect(loop.vocabularyId).toBe(spanishIn(graph));
-    expect(loop.items.map((item) => item.lexemeId)).toEqual([idOf("picar"), idOf("la balsa")]);
-    expect(loop.track).toEqual(new Uint8Array([0x49, 0x44, 0x33]));
+    const [loop] = plan.loops;
+    expect(loop.vocabularyId).toBe(plan.vocabularies.find((entry) => entry.language === "es")!.id);
+    expect(loop.items.map((item) => item.lexemeId)).toEqual([plannedWord(plan, "picar").draft.id, plannedWord(plan, "la balsa").draft.id]);
+    expect(loop.track).toBe(`${LOOP}.mp3`);
     expect(loop.script).toEqual(SCRIPT);
     expect(loop).toMatchObject({ format: "classic", seed: 104740, styleId: "sunlit-acoustic" });
   });
@@ -1215,25 +1129,22 @@ describe("loops in a bundle", () => {
   it("adds a loop once, however often its bundle is imported", async () => {
     const repository = await emptyReplica();
     await repository.applyRemote(testGraph(), 1, "dataset00000001");
-    const { sent, loops } = sending();
-    const report = await importing(repository, readBundle(exported()), loops);
+    const { plan, report } = planned(repository.snapshot(), readBundle(exported()), TRACK);
     expect(report).toMatchObject({ loopsAdded: 0, loopsSkipped: 1 });
-    expect(sent).toEqual([]);
+    expect(plan.loops).toEqual([]);
   });
 
   it("leaves out a loop one of whose words the bundle does not carry, naming it", async () => {
     const graph = testGraph();
     graph.lexemes = graph.lexemes.map((lexeme) => lexeme.id === "lexemebalsa0001" ? { ...lexeme, deleted: true } : lexeme);
-    const { sent, loops } = sending();
-    const report = await importing(await emptyReplica(), readBundle(exported(graph)), loops);
-    expect(sent).toEqual([]);
+    const { plan, report } = planned((await emptyReplica()).snapshot(), readBundle(exported(graph)), TRACK);
+    expect(plan.loops).toEqual([]);
     expect(report.failed).toEqual([{ path: `${LOOP}.yaml`, message: "“la balsa” is not among the words imported, so the loop was left out." }]);
   });
 
-  it("reports a refused loop by its file and goes on", async () => {
-    const { loops } = sending(true);
-    const report = await importing(await emptyReplica(), readBundle(exported()), loops);
-    expect(report).toMatchObject({ loopsAdded: 0, aborted: false, added: 4 });
-    expect(report.failed).toEqual([{ path: `${LOOP}.yaml`, message: "That loop's track is not an MP3." }]);
+  it("leaves out a loop whose track the bundle does not carry, naming it", async () => {
+    const { plan, report } = planned((await emptyReplica()).snapshot(), readBundle(exported()));
+    expect(plan.loops).toEqual([]);
+    expect(report.failed).toEqual([{ path: `${LOOP}.yaml`, message: "its track picar-la-balsa.mp3 is not in the bundle, so it was left out." }]);
   });
 });

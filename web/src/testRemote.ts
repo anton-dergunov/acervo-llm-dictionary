@@ -1,11 +1,14 @@
 /* Stands in for the server in repository tests: numbers every record it is handed, exactly as the
-   server does, keeps what it stored, and answers an article save the way `POST /articles` would. */
+   server does, keeps what it stored, and answers an article save the way `POST /articles` would and
+   an import the way `POST /imports` would. */
 
+import type { ImportWritten } from "./api";
 import type { VocabularyGraph } from "./domain";
 import {
   EMPTY_GRAPH, type ArticleWrite, type Entity, type RemoteGraph, type RemoteWrite, type WriteOptions
 } from "./repository";
 import { articleChanges } from "./testArticles";
+import { namedFiles, type ImportPlan } from "./transfer";
 
 export interface FakeRemote extends RemoteGraph {
   calls: number;
@@ -16,6 +19,12 @@ export interface FakeRemote extends RemoteGraph {
   options: (WriteOptions | undefined)[];
   /** What the server holds. */
   stored: VocabularyGraph;
+  /** Each import's plan, in order. */
+  imports: ImportPlan[];
+  /** What `POST /imports` writes, files aside: every word built as a save builds it, all stored or none. */
+  applyImport(plan: ImportPlan): ImportWritten;
+  /** Everything stored, as a pull from the start answers. */
+  pull(): { changes: VocabularyGraph; cursor: number; datasetId: string };
 }
 
 export function fakeRemote(datasetId = "dataset00000001", ownerId = "owner0000000001"): FakeRemote {
@@ -71,6 +80,30 @@ export function fakeRemote(datasetId = "dataset00000001", ownerId = "owner000000
       remote.sent.push(structuredClone(changes));
       remote.options.push(options);
       return { records: store(changes), cursor: 0, datasetId, lexemeId, jobId: null } satisfies ArticleWrite;
+    },
+    imports: [],
+    applyImport(plan) {
+      remote.calls += 1;
+      if (remote.fail) throw remote.fail;
+      const who = { ownerId, deviceId: "device000000001" };
+      // The words may name the vocabularies and topics the same import brings.
+      const staged = {
+        ...remote.stored, vocabularies: [...remote.stored.vocabularies, ...plan.vocabularies],
+        topics: [...remote.stored.topics, ...plan.topics]
+      };
+      const words = plan.words.map((word) =>
+        articleChanges(staged, word.draft, new Set(word.minted), who, later(), word.vocabularyId).changes);
+      remote.imports.push(structuredClone(plan));
+      store({ vocabularies: plan.vocabularies, topics: plan.topics });
+      words.forEach(store);
+      return {
+        words: plan.words.length, pictures: plan.words.reduce((sum, word) => sum + word.pictures.length, 0),
+        recordings: plan.recordings.length, stories: plan.stories.length, loops: plan.loops.length,
+        files: namedFiles(plan).length
+      };
+    },
+    pull() {
+      return { changes: structuredClone(remote.stored), cursor: sequence, datasetId };
     }
   };
   return remote;

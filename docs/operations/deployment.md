@@ -467,8 +467,9 @@ printf '%s\n' "$PASSWORD" | npx tsx scripts/install-bundle.ts \
 unset PASSWORD
 ```
 
-Each uploads ~125 MB, a few minutes over a tailnet. It queues no job and makes no model call. A name the
-account already has is refused and nothing of that zip is imported, so running it twice is safe;
+Each sends its zip once (~170 MB) and is then written in one step, whole or not at all; the installer
+prints how long each part took. It queues no job and makes no model call. A name the account already has
+is refused and nothing of that zip is imported, so running it twice is safe;
 `--name NAME` imports it under another name, and `--into NAME` adds its words to a vocabulary you have.
 An installed starter is like any other vocabulary: where Anki is on, its words and pictures are pushed too.
 

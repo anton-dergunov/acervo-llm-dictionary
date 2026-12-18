@@ -148,8 +148,10 @@ a time does not fix the cause. **Do not reintroduce an overlay.**
 
 ## Saving
 
-**There is one writer: `saveArticle(parseArticle(text))`**, for a typed edit, a capture, an approved chat
-proposal and an import alike. It is one round trip to `POST /articles`, which diffs the parsed document
+**There is one writer: `saveArticle(parseArticle(text))`**, for a typed edit, a capture and an approved chat
+proposal alike; an import sends the same parsed documents, a bundle's at once, to `POST /imports`, whose
+records the server builds with the same code ([`export.md`](export.md), "Import"). A save is one round
+trip to `POST /articles`, which diffs the parsed document
 against the stored entry **on the server**, in one transaction, and returns the new revision. It sends
 `base`, the revision this replica holds of each of the entry's records, so an edit made from a stale copy
 is refused rather than laid over a newer one, and only records this device could have seen are
@@ -157,9 +159,10 @@ tombstoned ([`../architecture/sync.md`](../architecture/sync.md)).
 
 - **A document that names no stored entry may carry ids its producer minted**, so records created
   together can reference each other; one editing a stored entry may not, and an unknown id there is
-  refused. The single exception is chat's `minted` argument — an argument, not a field, so a hand-typed
-  document cannot claim it — which lets an example drawn from a sentence you just supplied name its
-  attestation in the same save.
+  refused. The exception is `minted`, an argument and not a field, so a hand-typed document cannot
+  claim it: chat's lets an example drawn from a sentence you just supplied name its attestation in the
+  same save, and an import's lets a new word carry the ids its pictures, recordings, stories and loops
+  name it by.
 - **Undo is the previous document saved again.** It works without special support because a removed
   child is tombstoned rather than erased, and naming a tombstoned id brings the record back.
 - A save is online-only and all or nothing: a refusal leaves both the replica and the draft untouched.

@@ -84,8 +84,7 @@ Their checks move into the apply step.
   `articles.article_changes` (split out of `save_article`), `pronunciations.place_clip`/`clip_row`,
   and `story_import.story_changes`/`loop_import.loop_changes` (now row builders over bundle files).
   The old per-item routes are gone. Tests: `tests/unit/server/test_bundle_import.py`, with the story,
-  loop and recording ones ported. **Do not deploy until the client step is done**: the shipped
-  client still calls the removed routes.
+  loop and recording ones ported.
 
   What the server expects of the client:
   - `PUT /imports`, the zip as the raw body, answers `201 {importId}`.
@@ -99,13 +98,15 @@ Their checks move into the apply step.
     modelId, voice, emotion}`. It may only target a record the same plan brings.
   - Stories and loops are today's bodies, with each file given as its path in the zip.
   - `/articles` no longer takes `imported`.
-- [ ] **Client.** `importPlan` in `transfer.ts`, the upload with progress, one pull, and the panel's
-  two stages. Remove the client's calls to the old routes (`attachImage`'s `drawnBy`,
-  `restorePronunciation`, `importStory`, `importLoop`, `imported` on `saveArticle`,
-  `RESTORED_PER_PULL`). Check the result against the old import: run the commit before this change
-  (a git worktree, server and `install-bundle.ts`) into one laptop server, the new code into
-  another, import the same starter into each, and compare the graphs, ids aside. Update
-  `docs/features/export.md` ("Import") and `sync.md` where it describes writes.
+- [x] **Client.** `importPlan` in `transfer.ts`, the upload with progress (`uploadImport`, through
+  `XMLHttpRequest`), `applyImport`, one pull, and the panel's two stages, all in `importRun.ts` with
+  the upload injected (the installer sends with `fetch`). The client's calls to the old routes are gone.
+  Checked against the commit before the server step (`516ae88b`): the Arabic starter imported into
+  two laptop servers, old code into one and new into the other, gives the same graph in every table
+  with ids resolved to content, the same media bytes, the same loop scripts and no job on either; a
+  second import skips all 507 words on both. On the laptop the old import took 27 s, the new 11 s
+  (the apply 10.9 s of it). `export.md` ("Import"), `sync.md`, `articles.md` ("Saving") and the
+  installer's paragraph in `deployment.md` describe it.
 - [ ] **Measure** on a throwaway server on the NAS (its own data directory, never the live database):
   one starter into an empty account and into one holding fifteen. The numbers go in
   `docs/architecture/performance.md`.

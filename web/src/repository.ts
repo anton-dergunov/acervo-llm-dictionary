@@ -45,13 +45,7 @@ export interface RemoteWrite {
  * The write half of the server transport. `sync.ts` owns the routes and attaches this; the
  * repository never reaches the network itself, and the interface never reaches past the repository.
  */
-/**
- * `imported: true` is a bundle import's save. It queues nothing, and every sense that arrives without
- * a picture is marked as having none, so nothing an import brings in ever spends a provider by itself
- * (`docs/features/export.md`, "Import").
- */
 export interface WriteOptions {
-  imported?: boolean;
   /** The vocabulary a new word goes in. A stored word stays in its own. */
   vocabularyId?: string;
 }

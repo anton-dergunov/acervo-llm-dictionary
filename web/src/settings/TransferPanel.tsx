@@ -10,7 +10,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { strToU8, zipSync } from "fflate";
-import { bundleArchive, type BundleArchive } from "../bundleZip";
+import { bundleArchive, mediaPaths, type BundleArchive } from "../bundleZip";
 import { flagFor, languageOf, presentationOf } from "../languages";
 import { repository, type ReplicaSnapshot } from "../repository";
 import { syncEngine } from "../sync";
@@ -19,7 +19,7 @@ import { bytesFor } from "../media";
 import { clipBytes } from "../pronunciation";
 import { trackBytes } from "../loops";
 import { backendSession } from "../api";
-import { importThroughServer } from "../importRun";
+import { importThroughServer, type ImportProgress } from "../importRun";
 import { starterUrl, startersFor, type Starter, type StarterCatalogue } from "../starters";
 import catalogue from "../../../vocabularies/catalogue.json";
 import {
@@ -221,49 +221,46 @@ export function ExportPanel({ snapshot }: { snapshot: ReplicaSnapshot }) {
 type Stage =
   | { at: "idle" }
   | {
-      at: "chosen"; name: string; plan: BundlePlan; pictures: Map<string, Uint8Array>; recordings: Map<string, Uint8Array>;
-      storyMedia: Map<string, Uint8Array>;
-      loopTracks: Map<string, Uint8Array>;
+      /** The file as picked: what is uploaded, as it is. */
+      at: "chosen"; file: File; plan: BundlePlan; archive: Omit<BundleArchive, "files">;
       /** Where each of the bundle's vocabularies goes, by its directory, as the owner has chosen so far. */
       targets: Map<string, ImportTarget>;
     }
-  | { at: "running"; done: number; total: number }
+  | { at: "running"; progress: ImportProgress }
   | { at: "done"; report: ImportReport };
 
 export function ImportPanel({ onChanged }: { onChanged(): void }) {
   const [stage, setStage] = useState<Stage>({ at: "idle" });
   const [problem, setProblem] = useState("");
   const picker = useRef<HTMLInputElement>(null);
-  const cancel = useRef({ cancelled: false });
+  const cancel = useRef(new AbortController());
   const [restoreClips, setRestoreClips] = useState(true);
 
   async function choose(file: File | undefined) {
     if (!file) return;
     setProblem("");
     try {
-      const { files, pictures, recordings, storyMedia, loopTracks } = await filesIn(file);
+      const { files, ...archive } = await filesIn(file);
       const plan = readBundle(files);
-      setStage({ at: "chosen", name: file.name, plan, pictures, recordings, storyMedia, loopTracks, targets: defaultTargets(plan) });
+      setStage({ at: "chosen", file, plan, archive, targets: defaultTargets(plan) });
     } catch (error) {
       setStage({ at: "idle" });
       setProblem(error instanceof Error ? error.message : "That file could not be read.");
     }
   }
 
-  async function run(plan: BundlePlan, pictures: Map<string, Uint8Array>, recordings: Map<string, Uint8Array>,
-                     storyMedia: Map<string, Uint8Array>, loopTracks: Map<string, Uint8Array>,
-                     targets: Map<string, ImportTarget>) {
-    cancel.current = { cancelled: false };
-    const chosen = stage;
-    setStage({ at: "running", done: 0, total: 0 });
+  async function run(chosen: Extract<Stage, { at: "chosen" }>) {
+    cancel.current = new AbortController();
+    setStage({ at: "running", progress: { at: "uploading", fraction: 0 } });
     const report = await importThroughServer({
-      repository, pull: () => syncEngine.syncNow(), plan, targets,
-      pictures, recordings, storyMedia, loopTracks, restoreClips,
-      onProgress: (done, total) => setStage({ at: "running", done, total }),
-      signal: cancel.current
+      repository, pull: () => syncEngine.syncNow(), plan: chosen.plan, targets: chosen.targets,
+      media: mediaPaths(chosen.archive), restoreClips,
+      upload: (onProgress, signal) => backendSession.uploadImport(chosen.file, onProgress, signal),
+      onProgress: (progress) => setStage({ at: "running", progress }),
+      signal: cancel.current.signal
     }).catch((error: unknown) => {
-      // Refused because a run started earlier from this window is still going, or because what was
-      // chosen no longer fits what the account holds.
+      // Nothing was written: stopped, refused by the server, a run started earlier from this window
+      // still going, or what was chosen no longer fits what the account holds.
       setStage(chosen);
       setProblem(error instanceof Error ? error.message : String(error));
       return null;
@@ -300,16 +297,16 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
     </label>}
 
     {stage.at === "chosen" && <>
-      <Row label={stage.name} hint={[
+      <Row label={stage.file.name} hint={[
         `${stage.plan.articles.length} ${stage.plan.articles.length === 1 ? "entry" : "entries"}`,
         stage.plan.topics.length ? `${stage.plan.topics.length} topics` : "",
         stage.plan.vocabularies.length ? `${stage.plan.vocabularies.length} ${stage.plan.vocabularies.length === 1 ? "vocabulary" : "vocabularies"}` : "",
-        stage.pictures.size ? `${stage.pictures.size} pictures` : "",
-        stage.recordings.size ? `${stage.recordings.size} pronunciations` : "",
+        stage.archive.pictures.size ? `${stage.archive.pictures.size} pictures` : "",
+        stage.archive.recordings.size ? `${stage.archive.recordings.size} pronunciations` : "",
         stage.plan.stories.length ? `${stage.plan.stories.length} ${stage.plan.stories.length === 1 ? "story" : "stories"}` : "",
         stage.plan.loops.length ? `${stage.plan.loops.length} ${stage.plan.loops.length === 1 ? "loop" : "loops"}` : ""
       ].filter(Boolean).join(", ")} />
-      {stage.recordings.size > 0 && <Toggle
+      {stage.archive.recordings.size > 0 && <Toggle
         label="Restore pronunciations" hint="Off, they are recorded again on the first press"
         checked={restoreClips} onChange={setRestoreClips}
       />}
@@ -319,15 +316,15 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
       /></div>}
     </>}
 
-    {stage.at === "running" && <Row
-      label={`Importing ${stage.done} of ${stage.total}…`} hint="Each entry is saved to the server before the next"
-    >
-      <button type="button" className="tb-btn" onClick={() => { cancel.current.cancelled = true; }}>Stop</button>
-    </Row>}
+    {stage.at === "running" && (stage.progress.at === "uploading"
+      ? <Row label={`Uploading ${Math.round(stage.progress.fraction * 100)}%`} hint="Nothing is added until the whole file has arrived">
+        <button type="button" className="tb-btn" onClick={() => cancel.current.abort()}>Stop</button>
+      </Row>
+      : <Row label="Adding the words…" hint="All of them at once, or none" />)}
 
     {stage.at === "done" && <>
       <Row
-        label={stage.report.aborted ? "Import stopped early" : "Import finished"}
+        label="Import finished"
         hint={[
           `${stage.report.added} added`,
           stage.report.picturesRestored > 0 ? `${stage.report.picturesRestored} pictures put back` : "",
@@ -337,7 +334,7 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
           stage.report.loopsAdded > 0 ? `${stage.report.loopsAdded} ${stage.report.loopsAdded === 1 ? "loop" : "loops"} added` : "",
           stage.report.loopsSkipped > 0 ? `${stage.report.loopsSkipped} ${stage.report.loopsSkipped === 1 ? "loop" : "loops"} already present` : "",
           stage.report.skipped.length > 0 ? `${stage.report.skipped.length} already present` : "",
-          stage.report.failed.length > 0 ? `${stage.report.failed.length} refused` : "",
+          stage.report.failed.length > 0 ? `${stage.report.failed.length} left out` : "",
           stage.report.topicsAdded > 0 ? `${stage.report.topicsAdded} new topics` : "",
           stage.report.vocabulariesAdded > 0 ? `${stage.report.vocabulariesAdded} new vocabularies` : ""
         ].filter(Boolean).join(", ")}
@@ -349,7 +346,7 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
         </li>)}</ul>
       </details></div>}
       {stage.report.failed.length > 0 && <div className="pref-row stack">
-        <ProblemList title="Refused" problems={stage.report.failed} open />
+        <ProblemList title="Left out" problems={stage.report.failed} open />
       </div>}
       <Action onClick={reset}>Import another file</Action>
     </>}
@@ -365,7 +362,7 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
       <button type="button" className="tb-btn" onClick={reset}>Cancel</button>
       <button
         type="button" className="tb-btn primary" disabled={stage.plan.articles.length === 0 || problems.size > 0}
-        onClick={() => void run(stage.plan, stage.pictures, stage.recordings, stage.storyMedia, stage.loopTracks, stage.targets)}
+        onClick={() => void run(stage)}
       >Import {stage.plan.articles.length} {stage.plan.articles.length === 1 ? "entry" : "entries"}</button>
     </div>
   </>}

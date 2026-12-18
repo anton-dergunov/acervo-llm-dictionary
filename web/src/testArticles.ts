@@ -41,9 +41,11 @@ export function articleChanges(
     editedBy: who.deviceId, revision: existing?.revision ?? 0
   });
 
+  // A new word may carry an id its producer minted, as an import's do.
+  const minting = draft.id === null || minted.has(draft.id);
   const lexemeId = draft.id ?? newId();
-  const existingLexeme = find(graph.lexemes, draft.id);
-  if (draft.id && (!existingLexeme || existingLexeme.deleted)) {
+  const existingLexeme = minting ? undefined : find(graph.lexemes, draft.id);
+  if (!minting && (!existingLexeme || existingLexeme.deleted)) {
     throw new Error("This document names an entry that is not in your vocabulary, so it was not saved.");
   }
   const into = existingLexeme?.vocabularyId ?? vocabularyId;
@@ -65,7 +67,6 @@ export function articleChanges(
     clipsSearchedAt: existingLexeme?.clipsSearchedAt ?? null, ...stamp(existingLexeme)
   } as Lexeme);
 
-  const minting = draft.id === null;
   const claim = <T extends Entity>(records: T[], id: string | null, owner: (record: T) => boolean): T | undefined => {
     const existing = find(records, id);
     if (!existing) {

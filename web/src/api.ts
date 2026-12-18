@@ -1,6 +1,6 @@
 import type { Bed, Loop, PartOfSpeech, PhotoRegion, Pronunciation, PronunciationTarget, SourceKind, Story, StoryPart, VocabularyGraph } from "./domain";
 import { normalizeServerURL, sessionStore, type StoredSession } from "./session";
-import type { LoopUpload, StoryUpload } from "./transfer";
+import type { ImportPlan } from "./transfer";
 import type { ArticleDraft } from "./yaml";
 import type { CharacterStrokes } from "./writing/strokeData";
 
@@ -369,6 +369,8 @@ export type PullResponse = SyncEnvelope & { changes: VocabularyGraph };
 export type PushResponse = SyncEnvelope & { records: Partial<VocabularyGraph> };
 /** A saved article: the records the server wrote, the entry's id, and the job enriching it. */
 export type ArticleSaveResponse = PushResponse & { lexemeId: string; jobId: string | null };
+/** What an import wrote: its words, pictures, recordings, stories and loops, and the files they hold. */
+export interface ImportWritten { words: number; pictures: number; recordings: number; stories: number; loops: number; files: number }
 export type ResetResponse = SyncEnvelope & { deleted: number };
 
 export const API_PATH = "/api/acervo/v1";
@@ -388,6 +390,10 @@ const SAMPLE_TIMEOUT = 100_000;
 const CAPTURE_TIMEOUT = 300_000;
 // A picture or a clip sent up from this device: a phone photograph over a slow connection.
 const UPLOAD_TIMEOUT = 300_000;
+/* Writing an import: a starter of ~500 words and ~2,000 files is meant to take well under a minute on
+   a small server (`docs/plans/bundle-import.md`); an export of a large vocabulary with every file can
+   take several times that. The server finishes or rolls back whether or not this waits. */
+const IMPORT_TIMEOUT = 600_000;
 /* A spoken word takes under two seconds and an expressive sentence three; a whole chain falling
    through its models is what this has to cover. Somebody is holding a finger over a play button. */
 const PRONOUNCE_TIMEOUT = 60_000;
@@ -1060,15 +1066,6 @@ function refusal(envelope: Envelope<unknown>, status: number): AcervoApiError {
   return new AcervoApiError(message || "The Acervo server returned an invalid response.", status, code || "request_failed", asking);
 }
 
-/** Bytes as base64, a chunk at a time: spreading a megabyte into `String.fromCharCode` overflows the stack. */
-export function base64Of(bytes: Uint8Array): string {
-  let binary = "";
-  for (let start = 0; start < bytes.length; start += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
-  }
-  return btoa(binary);
-}
-
 function timeoutSignal(milliseconds: number): AbortSignal | undefined {
   return typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(milliseconds) : undefined;
 }
@@ -1171,6 +1168,37 @@ class ApiClient {
       throw refusal(envelope, response.status);
     }
     return response;
+  }
+
+  /**
+   * A body sent with its progress: through `XMLHttpRequest`, since `fetch` cannot say how much of a
+   * request has gone. No timeout, as how long a large file takes depends on the connection; the
+   * caller's signal stops it. Failures arrive as the envelope's error, as through `call`.
+   */
+  upload<T>(path: string, body: Blob, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<T> {
+    if (!this.session?.token) throw new AcervoApiError("Sign in to continue.", 401, "unauthenticated");
+    const { baseUrl, token } = this.session;
+    return new Promise<T>((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open("PUT", `${baseUrl}${API_PATH}${path}`);
+      request.setRequestHeader("Accept", "application/json");
+      request.setRequestHeader("Authorization", `Bearer ${token}`);
+      request.setRequestHeader("Content-Type", body.type || "application/octet-stream");
+      request.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
+      request.onload = () => {
+        let envelope: Envelope<T> = {};
+        try { envelope = JSON.parse(request.responseText) as Envelope<T>; } catch { /* diagnosed below */ }
+        if (request.status < 200 || request.status >= 300 || envelope.error || envelope.data === undefined) {
+          if (request.status === 401) this.onUnauthorized?.();
+          reject(refusal(envelope, request.status));
+        } else resolve(envelope.data);
+      };
+      request.onerror = () => reject(new AcervoApiError("The Acervo server could not be reached. Local vocabulary remains available.", 0, "offline"));
+      request.onabort = () => reject(new DOMException("The upload was stopped.", "AbortError"));
+      if (signal?.aborted) { reject(new DOMException("The upload was stopped.", "AbortError")); return; }
+      signal?.addEventListener("abort", () => request.abort(), { once: true });
+      request.send(body);
+    });
   }
 }
 
@@ -1370,12 +1398,11 @@ export const backendSession = {
    * a newer one.
    */
   saveArticle(deviceId: string, draft: ArticleDraft, minted: string[], base: Record<string, number>,
-              options: { imported?: boolean; vocabularyId?: string } = {}): Promise<ArticleSaveResponse> {
+              options: { vocabularyId?: string } = {}): Promise<ArticleSaveResponse> {
     return client.call<ArticleSaveResponse>("/articles", {
       method: "POST",
       body: JSON.stringify({
         schemaVersion: SCHEMA_VERSION, deviceId, draft, minted, base,
-        ...(options.imported ? { imported: true } : {}),
         // Where a new word goes. A document names its language, never its vocabulary.
         ...(options.vocabularyId ? { vocabularyId: options.vocabularyId } : {})
       })
@@ -1583,9 +1610,7 @@ export const backendSession = {
    * sense ever gets, and the prompt id is derived from the sense, so the server finds or mints the
    * row at the id it was always going to have.
    */
-  async attachImage(
-    senseId: string, deviceId: string, file: Blob, drawnBy: string | null = null
-  ): Promise<ImagePromptRow> {
+  async attachImage(senseId: string, deviceId: string, file: Blob): Promise<ImagePromptRow> {
     return client.call<ImagePromptRow>(
       `/images/senses/${encodeURIComponent(senseId)}/picture`,
       {
@@ -1593,11 +1618,7 @@ export const backendSession = {
         body: file,
         headers: {
           "Content-Type": file.type || "application/octet-stream",
-          "X-Acervo-Device": deviceId,
-          /* Naming the model that drew it makes this a *restore* rather than a picture you chose:
-             the row keeps its provenance and stays replaceable. Absent, it is your own file, which
-             carries no model and is left alone by anything that draws. */
-          ...(drawnBy ? { "X-Acervo-Drawn-By": drawnBy } : {})
+          "X-Acervo-Device": deviceId
         }
       },
       false,
@@ -1672,61 +1693,25 @@ export const backendSession = {
     return response.blob();
   },
 
-  /** Put back a clip a bundle carried, naming who recorded it. Refused if the words have changed. */
-  restorePronunciation(
-    collection: string, id: string, deviceId: string, audio: Blob,
-    spoken: { text: string; providerId: string; modelId: string; voice: string | null; emotion: string | null }
-  ): Promise<Pronunciation> {
-    const query = new URLSearchParams({
-      text: spoken.text, providerId: spoken.providerId, modelId: spoken.modelId,
-      voice: spoken.voice ?? "", emotion: spoken.emotion ?? ""
-    });
-    return client.call<Pronunciation>(
-      `/pronunciations/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/audio?${query}`,
-      {
-        method: "PUT", body: audio,
-        headers: { "Content-Type": audio.type || "application/octet-stream", "X-Acervo-Device": deviceId }
-      },
-      false,
-      UPLOAD_TIMEOUT
-    );
+  /**
+   * A bundle's zip, sent once as it is, for `applyImport` to read the plan's files from. Answers the
+   * id the plan names it by. The server keeps one waiting per owner; a new upload replaces it.
+   */
+  async uploadImport(bundle: Blob, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<string> {
+    return (await client.upload<{ importId: string }>("/imports", bundle, onProgress, signal)).importId;
   },
 
   /**
-   * Put back a story an export carried, whole: its rows, pictures and passages in one request, so it
-   * arrives complete or not at all. The files ride as base64 in the JSON, since one route does not
-   * justify multipart.
+   * Write an import's plan in one transaction: everything it names, or nothing
+   * (`docs/features/export.md`, "Import"). `importId` is the upload its files are read from; null for
+   * a plan that names no file. Answers how much was written; the records arrive with the next pull.
    */
-  importStory(deviceId: string, story: StoryUpload): Promise<Story> {
-    const body = {
-      ...story,
-      parts: story.parts.map((part) => ({
-        ...part,
-        picture: part.picture ? base64Of(part.picture) : null,
-        passages: part.passages.map((passage) => ({ ...passage, audio: base64Of(passage.audio) }))
-      }))
-    };
-    return client.call<Story>(
-      "/stories/import",
-      { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", "X-Acervo-Device": deviceId } },
+  applyImport(deviceId: string, plan: ImportPlan, importId: string | null): Promise<ImportWritten> {
+    return client.call<ImportWritten>(
+      importId ? `/imports/${encodeURIComponent(importId)}` : "/imports",
+      { method: "POST", body: JSON.stringify({ schemaVersion: SCHEMA_VERSION, deviceId, ...plan }) },
       false,
-      UPLOAD_TIMEOUT
-    );
-  },
-
-  /**
-   * Put back a loop an export carried, whole: its rows, its track and its script in one request,
-   * never rendered again. The track rides as base64 in the JSON, as a story's files do.
-   */
-  importLoop(deviceId: string, loop: LoopUpload): Promise<Loop> {
-    return client.call<Loop>(
-      "/loops/import",
-      {
-        method: "POST", body: JSON.stringify({ ...loop, track: base64Of(loop.track) }),
-        headers: { "Content-Type": "application/json", "X-Acervo-Device": deviceId }
-      },
-      false,
-      UPLOAD_TIMEOUT
+      IMPORT_TIMEOUT
     );
   },
 
