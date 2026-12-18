@@ -395,14 +395,18 @@ def follow(settings: Settings, operation_id: str) -> Operation:
         raise refusal(error) from None
 
 
+def track_reference(language: str, loop_id: str, audio: bytes) -> str:
+    """A loop track's media name. A digest of the bytes is in it, for `place_track`'s reason."""
+    return f"loops/{language}/{loop_id}-{hashlib.sha256(audio).hexdigest()[:8]}.mp3"
+
+
 def place_track(settings: Settings, language: str, loop_id: str, audio: bytes) -> str:
-    """Write a loop's track under its media name and answer that name: a render's and an import's alike.
+    """Write a loop's track under its media name and answer that name.
 
     A digest of the bytes is in the name, so a re-render is a *new* reference and a device that cached
     the old one simply misses. That is what lets `mediaStore.ts` be a cache with no invalidation in it.
     """
-    digest = hashlib.sha256(audio).hexdigest()[:8]
-    reference = f"loops/{language}/{loop_id}-{digest}.mp3"
+    reference = track_reference(language, loop_id, audio)
     destination = Path(settings.media_path) / reference
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_name(destination.name + ".part")

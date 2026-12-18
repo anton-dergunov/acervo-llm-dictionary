@@ -465,29 +465,6 @@ def test_a_picture_can_be_attached_to_a_sense_that_has_never_been_briefed(server
     assert (server.media / row["imageRef"]).read_bytes()[:4] == b"RIFF"
 
 
-def test_a_restored_picture_keeps_the_model_that_drew_it_and_stays_replaceable(server):
-    """What an import needs, and the half that was missing from the export round trip.
-
-    A bundle carries the picture files and the model that drew each one; without naming it, every
-    restored picture would read as one the owner had chosen — no provenance, and suppressed, so
-    nothing would ever redraw two thousand of them.
-    """
-    from conftest import PNG
-
-    entry, itch, chop, sentence = word(server)
-    written = rows(brief(server, entry, (itch, sentence["id"]), (chop, None)))
-
-    answer = server.send(f"/images/senses/{itch['id']}/picture", PNG, drawn_by="vertex/imagen-4")
-    assert answer.status_code == 200, answer.json()
-    row = answer.json()["data"]
-
-    assert row["imageModelId"] == "vertex/imagen-4"
-    assert row["suppressed"] is False, "a restored picture is an ordinary drawn one"
-    # The brief the bundle carried is still there, so it can be redrawn from.
-    assert row["prompt"] == written[itch["id"]]["prompt"]
-    assert not server.painter.calls, "restoring draws nothing"
-
-
 def webp(size):
     import io
 
@@ -499,12 +476,11 @@ def webp(size):
 
 
 def test_a_picture_that_already_is_a_master_is_stored_byte_for_byte(server):
-    """What every picture an import puts back is. Re-encoding it cost the server half a second a
-    picture — most of an import's half hour — and a second generation of artifacts."""
+    """What every picture an import puts back is (`test_bundle_import.py`). Re-encoding one costs
+    the server half a second and a second generation of artifacts."""
     entry, itch, chop, sentence = word(server)
     master = webp((1024, 1024))
-    row = server.send(f"/images/senses/{itch['id']}/picture", master,
-                      drawn_by="vertex/imagen-4").json()["data"]
+    row = server.send(f"/images/senses/{itch['id']}/picture", master).json()["data"]
     assert (server.media / row["imageRef"]).read_bytes() == master
 
 

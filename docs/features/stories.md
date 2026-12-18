@@ -231,8 +231,8 @@ carrying no direction; that is simpler than throwing the passages away and re-re
 ## Carried in a bundle
 
 A story travels in an export bundle beside the words it was made from — its text, its pictures and
-its passages, one file each — and an import writes it back whole, through `POST /stories/import`,
-with no job and no model call. The format and the rules are
+its passages, one file each — and an import writes it back whole, in the same transaction as the
+words it was made from (`services/story_import`), with no job and no model call. The format and the rules are
 [`export.md`](export.md) ("What a bundle holds", "Import"); it is how the starter vocabularies carry
 theirs ([`starter-vocabularies.md`](starter-vocabularies.md)).
 

@@ -422,30 +422,25 @@ def _draw(candidates: tuple[chain.Candidate, ...], prompt: str, seed: int):
 
 
 def attach_picture(settings: Settings, owner: str, device: str, sense_id: str,
-                   data: bytes, drawn_by: str = "") -> dict[str, Any]:
-    """Put a file where a drawn picture would have gone.
+                   data: bytes) -> dict[str, Any]:
+    """Put the owner's own file where a drawn picture would have gone.
 
-    Two callers, told apart by `drawn_by`, and the difference is provenance rather than mechanism:
-
-    - **The owner choosing a picture.** No model drew it, so `imageModelId` stays empty — the same
-      way an example the learner wrote carries no `modelId` — and the row is `suppressed`, because
-      choosing a picture is choosing it and nothing should draw over it.
-    - **An import putting one back**, naming the model that drew it originally. That is a fact about
-      the past, carried in the bundle exactly as an example's `origin` is, so the row keeps it and
-      is *not* suppressed: a restored picture is an ordinary drawn one and can be redrawn.
+    No model drew it, so `imageModelId` stays empty — the same way an example the learner wrote
+    carries no `modelId` — and the row is `suppressed`, because choosing a picture is choosing it and
+    nothing should draw over it. (A picture an import puts back names the model that drew it and is
+    not suppressed: `services/bundle_import`.)
 
     Nothing anywhere in Acervo has a "the user supplied this" boolean and this must not be the
     first; the absence of a rendering model is what says it.
 
     Keyed by the **sense**, not by an image prompt, and that is the point rather than a detail: a
-    sense that has never been briefed has no prompt to name, and both callers hit exactly that case
-    — the owner would not want to spend a text call before choosing a file, and an import restores
-    a picture into a word it has only just written. The prompt id is *derived* from the sense, so
+    sense that has never been briefed has no prompt to name, and the owner would not want to spend a
+    text call before choosing a file. The prompt id is *derived* from the sense, so
     the row is either found or minted at the id it was always going to have.
 
     Re-encoded to the same 1024² WebP master rather than stored as handed over, so every picture in
-    the article is one kind of thing and a 12 MB phone photograph does not become a 12 MB download —
-    unless it already is one, which is what every picture an import puts back is (`as_master`).
+    the article is one kind of thing and a 12 MB phone photograph does not become a 12 MB download
+    (`as_master`).
     """
     prompt_id = image_prompt_id(sense_id)
     lexeme_id, existing = _sense_row(owner, sense_id, prompt_id)
@@ -465,7 +460,6 @@ def attach_picture(settings: Settings, owner: str, device: str, sense_id: str,
         "prompt": "", "styleId": "", "seed": 0, "modelId": "", "promptVersion": "",
         "attempts": 0, "createdAt": at, "revision": 0,
     }
-    restoring = bool(drawn_by.strip())
     try:
         written = _write(owner, device, {
             **base,
@@ -473,11 +467,10 @@ def attach_picture(settings: Settings, owner: str, device: str, sense_id: str,
             # A tombstoned row is revived: the id is derived, so this is the only row it could be.
             "deleted": False,
             "imageRef": reference,
-            "imageModelId": drawn_by.strip() or None,
+            "imageModelId": None,
             "failureReason": None,
-            # Choosing a picture is choosing it, so nothing draws over it. A restored one is an
-            # ordinary drawn picture and stays replaceable.
-            "suppressed": not restoring,
+            # Choosing a picture is choosing it, so nothing draws over it.
+            "suppressed": True,
         }, _styles())
     except Exception:
         _discard(media, reference, keep=previous, reason="rollback")

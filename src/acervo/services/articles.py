@@ -20,6 +20,7 @@ is diffed against the stored rows.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from acervo.clips.ids import clip_example_id
@@ -90,8 +91,24 @@ def _fields(source: Mapping[str, Any], names: Iterable[str]) -> dict[str, Any]:
     return {name: source.get(name) for name in names}
 
 
-def _vocabulary_of(owner: str, draft: Mapping[str, Any], existing: Mapping[str, Any] | None,
-                   asked: Any) -> str:
+@dataclass(frozen=True)
+class Known:
+    """The owner's live vocabularies and topics, which a document names a word's place among.
+
+    Read once per save, or once for a whole bundle import (`services/bundle_import`), which adds the
+    vocabularies and topics it brings so its words can name them before they are stored.
+    """
+
+    vocabularies: tuple[Mapping[str, Any], ...]
+    topics: tuple[Mapping[str, Any], ...]
+
+
+def owned(owner: str) -> Known:
+    return Known(tuple(graph.owner_vocabularies(owner)), tuple(graph.owner_topics(owner)))
+
+
+def _vocabulary_of(draft: Mapping[str, Any], existing: Mapping[str, Any] | None, asked: Any,
+                   vocabularies: Iterable[Mapping[str, Any]]) -> str:
     """The vocabulary this save writes the word into, refused in words before the merge would refuse
     it as a record."""
     if existing is not None:
@@ -100,7 +117,7 @@ def _vocabulary_of(owner: str, draft: Mapping[str, Any], existing: Mapping[str, 
         return str(existing.get("vocabularyId"))
     if not asked:
         raise ApiError(400, "invalid_input", "Say which vocabulary this entry goes in.")
-    held = next((one for one in graph.owner_vocabularies(owner) if one["id"] == asked), None)
+    held = next((one for one in vocabularies if one["id"] == asked), None)
     if held is None:
         raise refused("The vocabulary this entry was being added to is no longer one of yours.")
     # A document with no language at all is refused by the record's own rule, with the rest of what
@@ -161,28 +178,58 @@ def save_article(
     status: str | None = None,
     base: Any = None,
     place_photo: graph.PlacePhoto | None = None,
-    imported: bool = False,
     vocabulary: str | None = None,
 ) -> dict[str, Any]:
     """Apply one parsed document as one write. Returns the merge's answer and the lexeme id.
+
+    The records are built by `article_changes`, which says what each argument means; this merges
+    them, queueing what `enqueue` says.
+    """
+    changes, lexeme_id = article_changes(
+        owner, device, draft, minted, status=status, base=base, vocabulary=vocabulary,
+    )
+    written = graph.merge_graph(owner, device, changes, enqueue=enqueue, place_photo=place_photo)
+    return {**written, "lexemeId": lexeme_id, "jobId": written["enrich"].get(lexeme_id)}
+
+
+def article_changes(
+    owner: str,
+    device: str,
+    draft: Any,
+    minted: Iterable[str] = (),
+    *,
+    status: str | None = None,
+    base: Any = None,
+    imported: bool = False,
+    vocabulary: str | None = None,
+    held_by: Known | None = None,
+) -> tuple[dict[str, list[dict[str, Any]]], str]:
+    """The records one parsed document becomes, and its lexeme id, writing nothing.
+
+    The one place a document turns into records: `save_article` merges what this builds, and a
+    bundle import merges what it builds for every word of the bundle at once (`services/bundle_import`).
 
     `vocabulary` is where a new word goes, by id: the document says what language a word is in and
     never which of the owner's vocabularies holds it, since that is where it was added rather than
     anything about the word. A stored word stays in its own, and one named for it must be that one.
 
     `minted` names ids this save is *creating* rather than naming, and is empty for every caller but
-    one. A document editing a stored entry may not carry ids its producer minted; a chat proposal that
+    two. A document editing a stored entry may not carry ids its producer minted; a chat proposal that
     adds an example drawn from a sentence you just supplied needs both records in one save, so the
-    exception is an **argument**, never a field, and a hand-typed document cannot claim it.
+    exception is an **argument**, never a field, and a hand-typed document cannot claim it. A bundle
+    import mints a new word's own id too, so that its pictures, recordings, stories and loops can
+    name the word before it is stored; an id already stored is refused by the merge as stale.
+
+    `held_by` is the owner's vocabularies and topics, read here when not given.
 
     `status` overrides the document's, for the headless capture that files everything in the Inbox.
 
-    `imported` is a bundle import's save, which the caller also gives no `enqueue`. Nothing an import
+    `imported` is a bundle import's, whose merge queues nothing. Nothing an import
     brings in may ever spend a provider by itself, so every picture record it writes is `suppressed`,
     and a sense that arrives with none gets a bare one saying it has no picture: enrichment briefs only
     senses with no record and draws only unsuppressed ones, so neither this save nor any later
     enrichment of the word draws them. A picture the import then restores clears its record's
-    suppression (`images.attach_picture`); the owner can still draw any of the others by hand.
+    suppression (`services/bundle_import`); the owner can still draw any of the others by hand.
     """
     draft = _mapping(draft, "The document")
     if base is not None:
@@ -192,15 +239,16 @@ def save_article(
     work = _Save(owner, device, draft, {m for m in minted if isinstance(m, str)}, base)
 
     draft_id = _id(draft.get("id"), "The entry id")
-    stored = graph.article_records(owner, draft_id) if draft_id else {}
+    minting = draft_id is None or draft_id in work.minted
+    stored = graph.article_records(owner, draft_id) if draft_id and not minting else {}
     existing_lexeme = next((row for row in stored.get("lexemes", []) if row["id"] == draft_id), None)
-    if draft_id and (existing_lexeme is None or existing_lexeme["deleted"]):
+    if draft_id and not minting and (existing_lexeme is None or existing_lexeme["deleted"]):
         raise refused("This document names an entry that is not in your vocabulary, so it was not saved.")
     lexeme_id = draft_id or new_record_id()
-    minting = draft_id is None
-    vocabulary_id = _vocabulary_of(owner, draft, existing_lexeme, vocabulary)
+    held_by = held_by or owned(owner)
+    vocabulary_id = _vocabulary_of(draft, existing_lexeme, vocabulary, held_by.vocabularies)
 
-    topics = graph.owner_topics(owner)
+    topics = held_by.topics
     by_name = {topic["name"].strip().lower(): topic["id"] for topic in topics}
     topic_ids = []
     for name in _list(draft.get("topics"), "Topics"):
@@ -418,7 +466,4 @@ def save_article(
         if not row["deleted"] and row["senseId"] in removed:
             tombstone("studyStates", row)
 
-    written = graph.merge_graph(
-        owner, device, work.changes, enqueue=enqueue, place_photo=place_photo
-    )
-    return {**written, "lexemeId": lexeme_id, "jobId": written["enrich"].get(lexeme_id)}
+    return work.changes, lexeme_id

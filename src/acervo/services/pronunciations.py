@@ -28,7 +28,6 @@ from acervo import hearing
 from acervo.domain.ids import is_language, now_instant
 from acervo.errors import ApiError
 from acervo.models import ChainExhausted, ProviderError, journal, locales
-from acervo.models.call import audio_mime
 from acervo.models.providers import Voice
 from acervo.pronunciation import encode, speak as speaking
 from acervo.pronunciation.ids import pronunciation_id
@@ -370,36 +369,6 @@ def pronounce(settings: Settings, owner: str, device: str, route_kind: str, targ
             attempts=len(result.answer.attempts), passed_over=_passed(result.answer),
             warnings="; ".join(result.answer.warnings), style="yes" if spoken.direction else ("dropped" if style else "no"),
         ),
-    )
-
-
-def restore(settings: Settings, owner: str, device: str, route_kind: str, target_id: str,
-            data: bytes, spoken: dict[str, str]) -> dict[str, Any]:
-    """Put back a clip an export carried, keeping who recorded it.
-
-    Refused when the record no longer says what the clip says: a bundle's clip of a sentence that has
-    since been edited is a recording of something else, and storing it would present it as current.
-    """
-    started = time.monotonic()
-    target, records = _target(owner, route_kind, target_id)
-    log = _logger("pronounce-restore", target)
-    if spoken.get("text") != target.text:
-        log(started, source="restored", result="stale", failed=True)
-        raise ApiError(409, "stale_clip", "That recording is of different words than the record now holds.")
-    mime = audio_mime(data)
-    if mime == "application/octet-stream":
-        raise ApiError(400, "unreadable_audio", "That file could not be read as audio.")
-    provider_id, model_id = spoken.get("providerId", "").strip(), spoken.get("modelId", "").strip()
-    if not provider_id or not model_id:
-        raise ApiError(400, "invalid_input", "A restored clip must name the provider and model that recorded it.")
-    clip_id = pronunciation_id(target.kind, target.id)
-    existing = next((row for row in records.get("pronunciations", []) if row["id"] == clip_id), None)
-    return _store(
-        settings, owner, device, target, existing, clip_id, data, mime,
-        provider_id=provider_id[:80], model_id=model_id[:240], voice=(spoken.get("voice") or None),
-        emotion=(spoken.get("emotion") or None),
-        on_logged=lambda clip, outcome: log(started, source="restored", clip=clip, result=outcome,
-                                            failed=outcome != "stored"),
     )
 
 
@@ -846,19 +815,44 @@ def _store(settings: Settings, owner: str, device: str, target: Target, existing
            clip_id: str, data: bytes, mime: str, *, provider_id: str, model_id: str,
            voice: str | None, emotion: str | None, on_logged) -> dict[str, Any]:
     """Write the file, then the row, then remove the file the row used to name."""
+    reference = place_clip(settings, target, clip_id, data, mime)
+    row = clip_row(device, target, existing, clip_id, reference, mime, provider_id=provider_id,
+                   model_id=model_id, voice=voice, emotion=emotion)
+    try:
+        graph.merge_graph(owner, device, {"pronunciations": [row]}, enqueue=None)
+    except Exception:
+        if reference != (existing or {}).get("audioRef"):
+            media_files.remove(settings.media_path, reference, "rollback")
+        on_logged(row, "write_failed")
+        raise
+    previous = (existing or {}).get("audioRef")
+    if previous and previous != reference:
+        media_files.remove(settings.media_path, previous, "replaced")
+    stored = graph.pronunciation(owner, clip_id) or row
+    on_logged(stored, "stored")
+    return stored
+
+
+def place_clip(settings: Settings, target: Target, clip_id: str, data: bytes, mime: str) -> str:
+    """Write a clip's file under its media name and answer that name: a recording's and an import's alike."""
     if len(data) > CLIP_LIMIT:
         raise ApiError(400, "invalid_input", "That recording is too large to keep.")
     digest = hashlib.sha256(data).hexdigest()[:8]
-    # From the stored lexeme id and the derived id — never from anything the request said.
+    # From the lexeme id and the derived id — never from anything the request said.
     reference = f"audio/{target.lexeme_id}/{clip_id}-{digest}.{speaking.extension_for(mime)}"
     destination = Path(settings.media_path) / reference
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_name(destination.name + ".part")
     partial.write_bytes(data)
     os.replace(partial, destination)
+    return reference
 
+
+def clip_row(device: str, target: Target, existing: dict | None, clip_id: str, reference: str, mime: str,
+             *, provider_id: str, model_id: str, voice: str | None, emotion: str | None) -> dict[str, Any]:
+    """The pronunciation row naming a clip's file, as a recording and an import write it."""
     at = now_instant()
-    row = {
+    return {
         "id": clip_id,
         "lexemeId": target.lexeme_id,
         "targetKind": target.kind,
@@ -878,19 +872,6 @@ def _store(settings: Settings, owner: str, device: str, target: Target, existing
         "editedBy": device,
         "revision": (existing or {}).get("revision", 0),
     }
-    try:
-        graph.merge_graph(owner, device, {"pronunciations": [row]}, enqueue=None)
-    except Exception:
-        if reference != (existing or {}).get("audioRef"):
-            media_files.remove(settings.media_path, reference, "rollback")
-        on_logged(row, "write_failed")
-        raise
-    previous = (existing or {}).get("audioRef")
-    if previous and previous != reference:
-        media_files.remove(settings.media_path, previous, "replaced")
-    stored = graph.pronunciation(owner, clip_id) or row
-    on_logged(stored, "stored")
-    return stored
 
 
 def _logger(caller: str, target: Target):

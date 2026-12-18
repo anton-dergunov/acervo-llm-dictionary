@@ -361,8 +361,8 @@ def merge_graph(
 
     A word that arrives, or gains a sense, is enqueued for enrichment in the same transaction — and a
     kept bed that arrives, for its music — unless
-    `enqueue` is None — which is what an enrichment's own writes pass, and a bundle import that
-    restores pictures before it asks for the rest. Editing a sense's text enqueues nothing: a picture
+    `enqueue` is None — which is what an enrichment's own writes pass, and a bundle import, which
+    asks for nothing. Editing a sense's text enqueues nothing: a picture
     that no longer fits is the owner's call, through Redraw.
 
     `place_photo` is what lets an attestation name a newly taken photo; without it such a write is

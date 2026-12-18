@@ -1,30 +1,27 @@
-"""Putting back a loop a bundle carried: its rows, its track and its script, in one go.
+"""The rows and track of a loop a bundle carried, for `services/bundle_import` to write with the rest.
 
 The other half of a bundle's `loops/` directory (`docs/features/export.md`, "Import"). The client
-reads the bundle and finds the loop's words among the ones it has just imported; this writes what the
+reads the bundle and finds the loop's words among the ones it is importing; this builds what the
 render's store step would have written, without the render: **an import spends nothing**, so nothing
 here calls the generator or a model, and nothing is queued. A server with no generator, or none of
 its samples, holds and plays an imported loop all the same — which is why a starter carries its track.
 
-**A loop arrives whole or not at all**, in `loops.store`'s order: the track first, the rows in one
-merge, and the track removed again if that merge raises. The script is kept last, after the rows it
-belongs to, so New music says the same lines (`docs/features/loops.md` §2.18).
+**A loop arrives whole or not at all**, in `loops.store`'s order: the track first, the rows in the
+import's one merge, which removes the track again if it raises. The import keeps the script last,
+after the rows it belongs to, so New music says the same lines (`docs/features/loops.md` §2.18).
 """
 
 from __future__ import annotations
 
-import base64
-import binascii
-from pathlib import Path
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from acervo.domain.ids import new_record_id, now_instant
 from acervo.errors import ApiError
 from acervo.models.call import audio_mime
-from acervo.repository import graph, loop_scripts
 from acervo.services import loops
-from acervo.services import media as media_files
-from acervo.settings import Settings
+from acervo.services.story_import import Place, Read
 
 
 def _text(value: Any) -> str:
@@ -45,14 +42,11 @@ def _maybe_seconds(value: Any, what: str) -> float | None:
     return None if value is None else _seconds(value, what)
 
 
-def _track(value: Any) -> bytes:
-    """The MP3 carried as base64. A loop is stored exactly as it was rendered, so nothing else will do."""
-    if not isinstance(value, str) or not value:
+def _track(value: Any, read: Read) -> bytes:
+    """The MP3 the bundle carries. A loop is stored exactly as it was rendered, so nothing else will do."""
+    if not value:
         raise ApiError(400, "invalid_input", "That loop carries no track.")
-    try:
-        data = base64.b64decode(value, validate=True)
-    except (binascii.Error, ValueError):
-        raise ApiError(400, "invalid_input", "That loop's track is not a readable file.") from None
+    data = read(value, "That loop's track")
     if audio_mime(data) != "audio/mpeg":
         raise ApiError(400, "unreadable_audio", "That loop's track is not an MP3.")
     if len(data) > loops.TRACK_LIMIT:
@@ -60,12 +54,23 @@ def _track(value: Any) -> bytes:
     return data
 
 
-def import_loop(settings: Settings, owner: str, device: str, body: dict[str, Any]) -> dict[str, Any]:
-    """Write a finished loop into one of the owner's vocabularies, and answer with its row."""
-    vocabulary_id = _text(body.get("vocabularyId"))
-    vocabulary = graph.owned_records(owner, "vocabularies", [vocabulary_id]).get(vocabulary_id)
-    if vocabulary is None or vocabulary.get("deleted"):
-        raise ApiError(404, "not_found", "That vocabulary is not yours.")
+@dataclass(frozen=True)
+class Script:
+    """What the writer wrote for a loop, kept once its rows are stored (`loop_scripts.keep`)."""
+
+    loop_id: str
+    format_id: str
+    script: dict[str, Any] | None
+
+
+def loop_changes(owner: str, device: str, body: Mapping[str, Any], *, vocabulary: Mapping[str, Any],
+                 lexemes: Mapping[str, Mapping[str, Any]], position: int, read: Read,
+                 place: Place) -> tuple[dict[str, list[dict[str, Any]]], Script]:
+    """A finished loop's rows, its track placed, in `vocabulary` at `position`; and its script.
+
+    `lexemes` holds every word the loop may name: the owner's stored ones and the import's own.
+    """
+    vocabulary_id = vocabulary["id"]
 
     format_id = _text(body.get("format"))
     if not format_id:
@@ -85,11 +90,10 @@ def import_loop(settings: Settings, owner: str, device: str, body: dict[str, Any
     ids = [_text(item.get("lexemeId")) for item in items]
     if len(set(ids)) != len(ids):
         raise ApiError(400, "invalid_input", "A loop cannot teach the same word twice.")
-    held = graph.owned_records(owner, "lexemes", ids)
     for identifier in ids:
         # Not required to be alive, as a loop item's word is not (`domain/validation.py`); required to
         # be this owner's and in this vocabulary, as `loops.create` requires of a new loop.
-        lexeme = held.get(identifier)
+        lexeme = lexemes.get(identifier)
         if lexeme is None:
             raise ApiError(404, "not_found", "One of that loop's words is not in your vocabulary.")
         if lexeme.get("vocabularyId") != vocabulary_id:
@@ -104,7 +108,7 @@ def import_loop(settings: Settings, owner: str, device: str, body: dict[str, Any
             raise ApiError(400, "invalid_input", f"Line {number} of that loop names a word it does not have.")
 
     # Everything is read and checked before the track is written, so a refusal leaves nothing.
-    audio = _track(body.get("track"))
+    audio = _track(body.get("track"), read)
     loop_id = new_record_id()
     item_ids = [new_record_id() for _ in items]
     at = now_instant()
@@ -137,28 +141,22 @@ def import_loop(settings: Settings, owner: str, device: str, body: dict[str, Any
     }
     duration = body.get("durationSeconds")
 
-    media = Path(settings.media_path)
-    reference = loops.place_track(settings, vocabulary["language"], loop_id, audio)
-    try:
-        graph.merge_graph(owner, device, {
-            "loops": [{
-                "id": loop_id, "vocabularyId": vocabulary_id, "language": vocabulary["language"],
-                # Facts about the track, stored as given: they are what replays its bed, and a server
-                # whose generator has moved on says so the day the owner asks for new music.
-                "styleId": _optional(body.get("styleId")), "seed": seed,
-                "engineVersion": _optional(body.get("engineVersion")),
-                "bedFingerprint": _optional(body.get("bedFingerprint")),
-                "format": format_id, "switches": switches, "fallbackFrom": _optional(body.get("fallbackFrom")),
-                "audioRef": reference, "audioMime": "audio/mpeg",
-                "durationSeconds": float(duration) if isinstance(duration, (int, float)) and not isinstance(duration, bool) else None,
-                "position": graph.next_loop_position(owner, vocabulary_id),
-                "starred": body.get("starred") is True, "archived": body.get("archived") is True,
-                **stamp,
-            }],
-            **rows,
-        }, enqueue=None)
-    except Exception:
-        media_files.remove(media, reference, "rollback")
-        raise
-    loop_scripts.keep(owner, loop_id, format_id, script)
-    return graph.owned_records(owner, "loops", [loop_id])[loop_id]
+    reference = loops.track_reference(vocabulary["language"], loop_id, audio)
+    place(reference, audio)
+    return {
+        "loops": [{
+            "id": loop_id, "vocabularyId": vocabulary_id, "language": vocabulary["language"],
+            # Facts about the track, stored as given: they are what replays its bed, and a server
+            # whose generator has moved on says so the day the owner asks for new music.
+            "styleId": _optional(body.get("styleId")), "seed": seed,
+            "engineVersion": _optional(body.get("engineVersion")),
+            "bedFingerprint": _optional(body.get("bedFingerprint")),
+            "format": format_id, "switches": switches, "fallbackFrom": _optional(body.get("fallbackFrom")),
+            "audioRef": reference, "audioMime": "audio/mpeg",
+            "durationSeconds": float(duration) if isinstance(duration, (int, float)) and not isinstance(duration, bool) else None,
+            "position": position,
+            "starred": body.get("starred") is True, "archived": body.get("archived") is True,
+            **stamp,
+        }],
+        **rows,
+    }, Script(loop_id, format_id, script)

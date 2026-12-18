@@ -18,7 +18,7 @@ from acervo.repository import jobs
 from acervo.work.runner import Runner
 
 from conftest import OWNER_EMAIL
-from graph_records import example, lexeme, sense, vocabulary, vocabulary_id
+from graph_records import example, lexeme, sense, vocabulary
 from test_clips import SPEECH_URL, CorpusStub, recorded
 from test_pronunciations import wav
 from provider_rows import GOOGLE, VERTEX_IMAGE
@@ -150,20 +150,14 @@ def sense_document(order, definition, images):
 
 
 def imported(server):
-    """A word as a bundle import saves it: a brief on its first sense, nothing on its second."""
+    """A word as a bundle import writes it: a brief on its first sense, nothing on its second."""
+    from bundle_plans import brief, sense_draft, word
+
     assert server.push({"vocabularies": [vocabulary()]}).status_code == 200
-    brief = {"id": None, "exampleId": None, "prompt": "A hand scratching a back.", "styleId": "oil-painting",
-             "seed": 0, "modelId": "gemini-api:gemini-3.5-flash-lite", "promptVersion": "img-v1",
-             "imageRef": None, "imageModelId": None}
-    draft = {"id": None, "language": "es", "headword": "picar", "lemma": "picar", "pos": "verb",
-             "status": "active", "notes": [], "topics": [], "attestations": [], "images": [],
-             "senses": [sense_document(0, "Causar picor.", [brief]),
-                        sense_document(1, "Cortar en trozos.", [])]}
-    answer = server.post("/articles", {"schemaVersion": SCHEMA_VERSION, "deviceId": "device000000001",
-                                       "draft": draft, "minted": [], "imported": True,
-                                       "vocabularyId": vocabulary_id("es")})
+    picar = word("picar", [sense_draft(0, "Causar picor.", images=[brief()]), sense_draft(1, "Cortar en trozos.")])
+    answer = server.import_bundle({"words": [picar]})
     assert answer.status_code == 200, answer.json()
-    data = answer.json()["data"]
+    data = {"lexemeId": picar["draft"]["id"]}
     senses = sorted((row for row in held(server, "senses") if row["lexemeId"] == data["lexemeId"]),
                     key=lambda row: row["order"])
     return data, senses
@@ -171,7 +165,6 @@ def imported(server):
 
 def test_an_import_queues_nothing_and_nothing_draws_its_senses_later(server, runner, everything):
     data, (itch, chop) = imported(server)
-    assert data["jobId"] is None and data["enrich"] == {}
     assert jobs.open_jobs(server.owner) == []
     assert runner.run_until_idle() == 0
 
@@ -185,17 +178,6 @@ def test_an_import_queues_nothing_and_nothing_draws_its_senses_later(server, run
     # So no later enrichment of the word would draw either: its pictures step has nothing to do.
     from acervo.work.enrich import lacking
     assert "pictures" not in lacking(server.settings, server.owner, data["lexemeId"])
-
-
-def test_a_picture_an_import_puts_back_is_an_ordinary_one(server):
-    from conftest import PNG
-    _, (itch, chop) = imported(server)
-    answer = server.send(f"/images/senses/{itch['id']}/picture", PNG, drawn_by="google-cloud:nano-banana")
-    assert answer.status_code == 200, answer.json()
-    pictures = {row["senseId"]: row for row in held(server, "imagePrompts")}
-    assert pictures[itch["id"]]["imageRef"] and not pictures[itch["id"]]["suppressed"]
-    assert pictures[chop["id"]]["suppressed"]
-    assert jobs.open_jobs(server.owner) == []
 
 
 def test_expanding_an_imported_word_draws_only_the_sense_the_owner_added(server, runner, everything):

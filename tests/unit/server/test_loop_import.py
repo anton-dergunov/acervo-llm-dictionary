@@ -1,4 +1,5 @@
-"""Putting back a loop a bundle carried: `POST /loops/import`, and `GET /loops/{id}/script` for export.
+"""Putting back a loop a bundle carried, through the bundle import (`services/loop_import`), and
+`GET /loops/{id}/script` for export.
 
 What it must do is what the render's store step does, without the render: rows, track and script,
 written together, nothing queued and no generator asked (`docs/features/export.md`, "Import").
@@ -6,9 +7,7 @@ written together, nothing queued and no generator asked (`docs/features/export.m
 
 from __future__ import annotations
 
-import base64
-import json
-
+from bundle_plans import media_files
 from graph_records import lexeme, sense, vocabulary, vocabulary_id
 
 from acervo.repository import graph, jobs, loop_scripts
@@ -17,10 +16,6 @@ DEVICE = "device000000001"
 API = "/api/acervo/v1"
 TRACK = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\xff\xfb\x90\x00" * 64
 SCRIPT = {"lines": [{"text": "Hoy hablamos de la comida."}]}
-
-
-def b64(data: bytes) -> str:
-    return base64.b64encode(data).decode("ascii")
 
 
 def words(server, count: int = 2, language: str = "es"):
@@ -47,26 +42,26 @@ def loop(made, **overrides):
             {"group": 1, "kind": "word", "section": "words", "item": 1, "side": "source", "role": "native",
              "language": "es", "text": "palabra1", "take": 1, "startSeconds": 11.0, "endSeconds": 12.0},
         ],
-        "script": SCRIPT, "track": b64(TRACK),
+        "script": SCRIPT, "track": "loops/comida.mp3",
         **overrides,
     }
 
 
-def send(server, body, device: str = DEVICE):
-    headers = {**server.auth, "Content-Type": "application/json", "X-Acervo-Device": device}
-    return server.client.post(f"{API}/loops/import", headers=headers, content=json.dumps(body).encode())
+def send(server, body, track: bytes = TRACK):
+    return server.import_bundle({"loops": [body]}, {"loops/comida.mp3": track})
 
 
-def media_files(server) -> list[str]:
-    return sorted(str(path.relative_to(server.media)) for path in server.media.rglob("*") if path.is_file())
+def stored(server) -> list[dict]:
+    rows = [one for one in server.pull().json()["data"]["changes"]["loops"] if not one["deleted"]]
+    return sorted(rows, key=lambda one: one["position"])
 
 
 def test_a_loop_is_written_whole_and_nothing_is_queued(server):
     made = words(server)
     before = jobs.open_jobs(server.owner)
     answer = send(server, loop(made))
-    assert answer.status_code == 201, answer.text
-    row = answer.json()["data"]
+    assert answer.status_code == 200, answer.text
+    (row,) = stored(server)
 
     assert row["vocabularyId"] == vocabulary_id("es") and row["language"] == "es"
     assert row["format"] == "radio-lesson" and row["switches"] == {"quiz": True}
@@ -88,11 +83,14 @@ def test_a_loop_is_written_whole_and_nothing_is_queued(server):
 
 def test_the_script_is_read_back_for_an_export(server, other):
     made = words(server)
-    row = send(server, loop(made)).json()["data"]
+    drilled = loop(made, format="classic", script=None, track="loops/drill.mp3")
+    answer = server.import_bundle({"loops": [loop(made), drilled]},
+                                  {"loops/comida.mp3": TRACK, "loops/drill.mp3": TRACK})
+    assert answer.status_code == 200, answer.text
+    row, drill = stored(server)
     answer = server.client.get(f"{API}/loops/{row['id']}/script", headers=server.auth)
     assert answer.status_code == 200 and answer.json()["data"] == {"script": SCRIPT}
 
-    drill = send(server, loop(made, format="classic", script=None)).json()["data"]
     assert server.client.get(f"{API}/loops/{drill['id']}/script", headers=server.auth).json()["data"] == {"script": None}
 
     assert other.client.get(f"{API}/loops/{row['id']}/script", headers=other.auth).status_code == 404
@@ -133,7 +131,7 @@ def test_a_line_naming_a_word_the_loop_lacks_is_refused_by_number(server):
 
 def test_a_track_that_is_not_an_mp3_is_refused(server):
     made = words(server)
-    answer = send(server, loop(made, track=b64(b"OggS-not-what-a-render-writes")))
+    answer = send(server, loop(made), b"OggS-not-what-a-render-writes")
     assert answer.status_code == 400 and answer.json()["error"]["code"] == "unreadable_audio"
     assert media_files(server) == []
 
@@ -148,11 +146,3 @@ def test_a_merge_that_fails_takes_the_track_with_it(server, monkeypatch):
     answer = send(server, loop(made))
     assert answer.status_code == 500
     assert media_files(server) == []
-
-
-def test_a_body_past_the_limit_is_refused_before_it_is_read(server, monkeypatch):
-    from acervo.api.routes import loops as route
-
-    monkeypatch.setattr(route, "LOOP_IMPORT_LIMIT", 1024)
-    answer = send(server, loop(words(server)))
-    assert answer.status_code == 413

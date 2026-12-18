@@ -399,44 +399,53 @@ def test_a_refused_play_is_what_admin_log_shows_with_its_sentence(logs, server):
 
 
 def test_a_refused_story_import_is_what_admin_log_shows_with_its_sentence(logs, server):
-    """An import runs on a laptop's installer as often as in a browser: the line says which part failed."""
-    import base64
-    import json
-
-    from graph_records import lexeme, sense, vocabulary
-
+    """An import runs on a laptop's installer as often as in a browser: the line says which part
+    failed, and that the import was rolled back."""
     server.push({"vocabularies": [vocabulary()]})
     word = lexeme(headword="hola", lemma="hola", status="active")
     server.push({"lexemes": [word], "senses": [sense(word["id"])]})
     body = {"vocabularyId": word["vocabularyId"], "title": "Hola",
             "words": [{"lexemeId": word["id"], "sourceText": "hola"}],
-            "parts": [{"text": "Hola.", "passages": [{"text": "Hola.", "audio": base64.b64encode(b"nope").decode()}]}]}
-    answer = server.client.post(f"{API}/stories/import", content=json.dumps(body).encode(),
-                                headers={**server.auth, "X-Acervo-Device": "device000000001"})
+            "parts": [{"text": "Hola.", "passages": [{"text": "Hola.", "audio": "stories/hola/1.ogg"}]}]}
+    answer = server.import_bundle({"stories": [body]}, {"stories/hola/1.ogg": b"nope"})
     assert answer.status_code == 400
     (line,) = refusals(logs)
     assert "code=unreadable_audio" in line and "Passage 1 of part 1 could not be read as audio." in line
+    (rolled,) = [one for one in lines(logs["act"]) if "import rolled back" in one]
+    assert "Passage 1 of part 1" in rolled
 
 
 def test_a_refused_loop_import_is_what_admin_log_shows_with_its_sentence(logs, server):
     """A starter's loop arrives on a laptop's installer: the line says what was wrong with it."""
-    import base64
-    import json
-
-    from graph_records import lexeme, sense, vocabulary
-
     server.push({"vocabularies": [vocabulary()]})
     word = lexeme(headword="hola", lemma="hola", status="active")
     server.push({"lexemes": [word], "senses": [sense(word["id"])]})
     body = {"vocabularyId": word["vocabularyId"], "format": "classic", "seed": 7,
             "items": [{"lexemeId": word["id"], "sourceText": "hola", "targetText": "hi",
                        "startSeconds": 0, "endSeconds": 2}],
-            "cues": [], "track": base64.b64encode(b"OggS-not-an-mp3").decode()}
-    answer = server.client.post(f"{API}/loops/import", content=json.dumps(body).encode(),
-                                headers={**server.auth, "X-Acervo-Device": "device000000001"})
+            "cues": [], "track": "loops/hola.mp3"}
+    answer = server.import_bundle({"loops": [body]}, {"loops/hola.mp3": b"OggS-not-an-mp3"})
     assert answer.status_code == 400
     (line,) = refusals(logs)
     assert "code=unreadable_audio" in line and "That loop's track is not an MP3." in line
+
+
+def test_an_import_and_an_abandoned_upload_are_lines_in_admin_log(logs, server):
+    """How long an import took, and an upload a stopped server removed: both read back."""
+    from bundle_plans import word
+
+    from acervo.services import bundle_import
+
+    server.push({"vocabularies": [vocabulary()]})
+    assert server.import_bundle({"words": [word("hola")]}).status_code == 200
+    (imported,) = [one for one in lines(logs["act"]) if "bundle imported" in one]
+    assert "words=1" in imported and "seconds=" in imported
+
+    server.client.put(f"{API}/imports", headers=server.auth, content=b"left behind")
+    assert any("bundle received" in one and "bytes=11" in one for one in lines(logs["act"]))
+    bundle_import.sweep(server.settings)
+    (abandoned,) = [one for one in lines(logs["act"]) if "import abandoned" in one]
+    assert "bytes=11" in abandoned
 
 
 def test_a_compose_answer_passed_over_by_its_check_is_what_admin_log_and_calls_show(logs, server, capsys):

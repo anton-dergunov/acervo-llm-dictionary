@@ -1,4 +1,4 @@
-"""Putting back a story a bundle carried: `POST /stories/import`.
+"""Putting back a story a bundle carried, through the bundle import (`services/story_import`).
 
 What it must do is what the story job does, without the job and without a model: rows, pictures and
 narration, written together, and nothing queued (`docs/features/export.md`, "Import").
@@ -6,14 +6,13 @@ narration, written together, and nothing queued (`docs/features/export.md`, "Imp
 
 from __future__ import annotations
 
-import base64
 import io
 import math
 import struct
 import wave
 
+from bundle_plans import media_files, webp
 from graph_records import lexeme, sense, vocabulary, vocabulary_id
-from PIL import Image
 
 from acervo.pronunciation import encode
 from acervo.repository import graph, jobs
@@ -35,16 +34,6 @@ def wav(seconds: float = 0.5) -> bytes:
     return buffer.getvalue()
 
 
-def webp() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (64, 48), (200, 120, 40)).save(buffer, format="WEBP", quality=80)
-    return buffer.getvalue()
-
-
-def b64(data: bytes) -> str:
-    return base64.b64encode(data).decode("ascii")
-
-
 def words(server, count: int = 2, language: str = "es"):
     server.push({"vocabularies": [vocabulary(language=language, definitionLang=language)]})
     made = []
@@ -55,8 +44,15 @@ def words(server, count: int = 2, language: str = "es"):
     return made
 
 
+PICTURE, OPUS, WAV = "stories/mercado/1.webp", "stories/mercado/1-1.opus", "stories/mercado/1-2.wav"
+
+
+def files() -> dict[str, bytes]:
+    """The story's files as its bundle carries them, by the paths `story` names."""
+    return {PICTURE: webp(), OPUS: encode.to_opus(wav()), WAV: wav()}
+
+
 def story(made, **overrides):
-    opus = encode.to_opus(wav())
     return {
         "vocabularyId": made[0]["vocabularyId"], "typeId": "funny", "styleId": "watercolor",
         "title": "El mercado", "titleTranslation": "The market", "emoji": "🛒", "modelId": "gemini-test",
@@ -65,10 +61,10 @@ def story(made, **overrides):
                    "translationForms": ["word"]} for one in made],
         "parts": [
             {"heading": "Uno", "headingTranslation": "One", "text": "Hola. Adiós.", "translation": "Hi. Bye.",
-             "imagePrompt": "A market.", "picture": b64(webp()), "imageModelId": "image-test",
+             "imagePrompt": "A market.", "picture": PICTURE, "imageModelId": "image-test",
              "audioProviderId": "google", "audioModelId": "voice-test", "audioVoice": "Kore",
-             "passages": [{"text": "Hola. ", "direction": "warmly", "audio": b64(opus)},
-                          {"text": "Adiós.", "direction": "", "audio": b64(wav())}]},
+             "passages": [{"text": "Hola. ", "direction": "warmly", "audio": OPUS},
+                          {"text": "Adiós.", "direction": "", "audio": WAV}]},
             {"heading": "", "headingTranslation": "", "text": "Fin.", "translation": "End.",
              "imagePrompt": "", "picture": None, "imageModelId": "", "audioProviderId": "",
              "audioModelId": "", "audioVoice": "", "passages": []},
@@ -77,25 +73,22 @@ def story(made, **overrides):
     }
 
 
-def send(server, body, device: str = DEVICE):
-    import json
-
-    headers = {**server.auth, "Content-Type": "application/json", "X-Acervo-Device": device}
-    return server.client.post(f"{API}/stories/import", headers=headers,
-                              content=json.dumps(body).encode())
+def send(server, body, carried: dict[str, bytes] | None = None):
+    return server.import_bundle({"stories": [body]}, carried or files())
 
 
-def media_files(server) -> list[str]:
-    return sorted(str(path.relative_to(server.media)) for path in server.media.rglob("*") if path.is_file())
+def stored(server) -> dict:
+    (row,) = [one for one in server.pull().json()["data"]["changes"]["stories"] if not one["deleted"]]
+    return row
 
 
 def test_a_story_is_written_whole_and_nothing_is_queued(server):
     made = words(server)
     before = jobs.open_jobs(server.owner)
-    carried = story(made)
-    answer = send(server, carried)
-    assert answer.status_code == 201, answer.text
-    row = answer.json()["data"]
+    carried = files()
+    answer = send(server, story(made), carried)
+    assert answer.status_code == 200, answer.text
+    row = stored(server)
 
     assert row["title"] == "El mercado" and row["parts"] == 2 and row["starred"] is True
     assert row["vocabularyId"] == vocabulary_id("es") and row["language"] == "es"
@@ -103,13 +96,13 @@ def test_a_story_is_written_whole_and_nothing_is_queued(server):
 
     first, second = graph.story_parts(server.owner, row["id"])
     assert first["imageRef"].startswith(f"stories/{row['id']}/") and first["imageModelId"] == "image-test"
-    assert (server.media / first["imageRef"]).read_bytes() == base64.b64decode(carried["parts"][0]["picture"]), \
+    assert (server.media / first["imageRef"]).read_bytes() == carried[PICTURE], \
         "a picture Acervo drew is already a master, and is kept byte for byte"
     passages = first["audioSegments"]
     assert [one["text"] for one in passages] == ["Hola. ", "Adiós."]
     assert passages[0]["direction"] == "warmly"
-    assert (server.media / passages[0]["audioRef"]).read_bytes() == base64.b64decode(
-        carried["parts"][0]["passages"][0]["audio"]), "compressed audio passes through untouched"
+    assert (server.media / passages[0]["audioRef"]).read_bytes() == carried[OPUS], \
+        "compressed audio passes through untouched"
     assert passages[1]["audioMime"] == encode.STORED_MIME, "an uncompressed passage is stored as a clip is"
     assert all(one["durationSeconds"] > 0.4 for one in passages), "the length is measured, not taken on trust"
     assert first["audioVoice"] == "Kore"
@@ -152,13 +145,9 @@ def test_narration_of_other_words_is_refused_naming_the_part(server):
 
 def test_bytes_that_are_not_a_picture_or_a_recording_are_refused(server):
     made = words(server)
-    picture = story(made)
-    picture["parts"][0]["picture"] = b64(b"not a picture")
-    assert send(server, picture).status_code == 400
+    assert send(server, story(made), {**files(), PICTURE: b"not a picture"}).status_code == 400
 
-    audio = story(made)
-    audio["parts"][0]["passages"][1]["audio"] = b64(b"not audio")
-    answer = send(server, audio)
+    answer = send(server, story(made), {**files(), WAV: b"not audio"})
     assert answer.status_code == 400 and "Passage 2 of part 1" in answer.json()["error"]["message"]
     assert media_files(server) == []
 
@@ -175,9 +164,12 @@ def test_a_merge_that_fails_takes_the_files_with_it(server, monkeypatch):
     assert media_files(server) == []
 
 
-def test_a_body_past_the_limit_is_refused_before_it_is_read(server, monkeypatch):
-    from acervo.api.routes import stories as route
-
-    monkeypatch.setattr(route, "STORY_IMPORT_LIMIT", 1024)
-    answer = send(server, story(words(server)))
-    assert answer.status_code == 413
+def test_stories_of_one_bundle_follow_each_other_in_their_vocabulary(server):
+    made = words(server)
+    second = story(made, title="El puerto")
+    second["parts"] = [second["parts"][1]]
+    answer = server.import_bundle({"stories": [story(made), second]}, files())
+    assert answer.status_code == 200, answer.text
+    rows = [one for one in server.pull().json()["data"]["changes"]["stories"] if not one["deleted"]]
+    (first, first_title), (second_at, second_title) = sorted((one["position"], one["title"]) for one in rows)
+    assert (first_title, second_title, second_at - first) == ("El mercado", "El puerto", 1)

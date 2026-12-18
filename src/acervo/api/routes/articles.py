@@ -31,14 +31,11 @@ async def save(request: Request) -> JSONResponse:
     minted = body.get("minted") or []
     if not isinstance(minted, list):
         raise ApiError(400, "invalid_input", "minted must be a list of record ids.")
-    # A save enriches what it creates. An import's save asks for nothing, now or later: it queues no
-    # job and marks every sense that arrives without a picture as having none (`docs/features/export.md`,
-    # "Import"), so nothing an import brings in ever spends a provider by itself.
-    imported = body.get("imported") is True
+    # A save enriches what it creates. An import writes through `POST /imports` instead, and asks for
+    # nothing (`services/bundle_import`).
     return data(await run_in_threadpool(
         lambda: save_article(
-            account, device, body.get("draft"), minted, enqueue=None if imported else graph.SAVE,
-            imported=imported, base=body.get("base"),
+            account, device, body.get("draft"), minted, base=body.get("base"),
             # Where a new word goes: the vocabulary in view, or the one chosen for it.
             vocabulary=body.get("vocabularyId"),
             # A photo taken for this word is kept by the save that names it (`services/photo.py`).

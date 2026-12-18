@@ -196,12 +196,13 @@ The routes, under `/api/acervo/v1` unless shown:
 |---|---|
 | Session and health | `GET /health` (none), `POST /session`, `POST /session/refresh` |
 | The graph | `GET /graph?since=` (pure read), `POST /graph` (one transaction, all or nothing), `POST /graph/reset` (confirmation token `delete-all-words`), `POST /articles` (one parsed document, diffed on the server, and the `vocabularyId` a new word goes in) |
+| Import | `PUT /imports` (a bundle's zip, streamed to a file beside the media), `POST /imports/{id}` (the plan: everything in one transaction, whole or not at all), `POST /imports` (a plan that names no file) |
 | Capture | `POST /capture`, `POST /capture/resolve`, `POST /captures` (a job), `POST /photo/read`, `POST /photo/store`, `POST /photo/warm` |
 | Chat | `POST /chat` |
 | Work | `GET /jobs`, `POST /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/dismiss`, `GET /events` (a stream) |
 | Pictures | `GET`/`DELETE /images/prompts/{id}`, `PUT /images/senses/{id}/picture`, `GET`/`PUT /images/settings` |
-| Pronunciation | `POST /pronunciations/utterance`, `POST /pronunciations/take`, `POST /pronunciations/{collection}/{id}`, `PUT …/{id}/audio`, `GET`/`PUT /pronunciations/settings` |
-| Loops and stories | `POST /loops`, `GET /loops/schema`, `POST /loops/{id}/music`, `DELETE /loops/{id}`, `POST /loops/import`, `GET /loops/{id}/script`, `PUT /loops/{id}/script`, `POST /stories`, `POST /stories/import`, `GET /stories/types`, `DELETE /stories/{id}`, `POST /stories/{id}/parts/{part}/audio`, `PUT /stories/{id}/parts/{part}`, `GET /words/rarity` |
+| Pronunciation | `POST /pronunciations/utterance`, `POST /pronunciations/take`, `POST /pronunciations/{collection}/{id}`, `GET`/`PUT /pronunciations/settings` |
+| Loops and stories | `POST /loops`, `GET /loops/schema`, `POST /loops/{id}/music`, `DELETE /loops/{id}`, `GET /loops/{id}/script`, `PUT /loops/{id}/script`, `POST /stories`, `GET /stories/types`, `DELETE /stories/{id}`, `POST /stories/{id}/parts/{part}/audio`, `PUT /stories/{id}/parts/{part}`, `GET /words/rarity` |
 | The map | `GET /map/{vocabulary}` (by id) |
 | Review history | `POST /reviews` (a batch, append-only), `GET /reviews/latest?system=`, `GET /stats?vocabulary=&days=&weeks=` |
 | Anki | `GET /anki`, `PUT /anki/settings`, `POST /anki/push`, `POST /anki/pull` (due at once) |

@@ -402,33 +402,45 @@ def test_a_voice_the_catalogue_does_not_offer_is_refused(server):
     assert answer.json()["error"]["code"] == "unknown_voice"
 
 
+def imported_word(server, recording: dict):
+    """A word a bundle brings, with one recording of its headword in the bundle."""
+    from bundle_plans import word
+
+    server.push({"vocabularies": [vocabulary()]})
+    picar = word("picar")
+    target = {"targetKind": "lexeme", "targetId": picar["draft"]["id"], "path": "audio/picar.mp3",
+              "text": "picar", "providerId": "google-cloud", "modelId": "Wavenet", **recording}
+    return picar, server.import_bundle({"words": [picar], "recordings": [target]}, {"audio/picar.mp3": MP3})
+
+
 def test_an_exported_clip_is_put_back_with_who_recorded_it(server):
-    entry, *_ = word(server)
-    answer = server.client.put(
-        f"/api/acervo/v1/pronunciations/lexemes/{entry['id']}/audio",
-        params={"text": "picar", "providerId": "google-cloud", "modelId": "Wavenet", "voice": "es-ES-Wavenet-F"},
-        headers={**server.auth, "X-Acervo-Device": DEVICE, "Content-Type": "audio/mpeg"},
-        content=MP3,
-    )
+    picar, answer = imported_word(server, {"voice": "es-ES-Wavenet-F"})
     assert answer.status_code == 200, answer.json()
-    clip = answer.json()["data"]
+    (clip,) = [row for row in server.pull().json()["data"]["changes"]["pronunciations"] if not row["deleted"]]
     assert clip["modelId"] == "Wavenet" and clip["voice"] == "es-ES-Wavenet-F"
     # A bundle's clip is put back byte for byte, whatever it was recorded as: it is already a file.
-    assert clip["audioMime"] == "audio/mpeg"
+    assert clip["audioMime"] == "audio/mpeg" and (server.media / clip["audioRef"]).read_bytes() == MP3
     assert server.speech.calls == [], "restoring spends nothing"
     # And it is current, so pressing play reuses it.
-    say(server, "lexemes", entry["id"])
+    say(server, "lexemes", picar["draft"]["id"])
     assert server.speech.calls == []
 
 
-def test_a_clip_of_words_the_record_no_longer_holds_is_refused(server):
-    entry, *_ = word(server)
-    answer = server.client.put(
-        f"/api/acervo/v1/pronunciations/lexemes/{entry['id']}/audio",
-        params={"text": "picaron", "providerId": "google-cloud", "modelId": "Wavenet"},
-        headers={**server.auth, "X-Acervo-Device": DEVICE}, content=MP3,
-    )
-    assert answer.status_code == 409 and answer.json()["error"]["code"] == "stale_clip"
+def test_a_clip_of_other_words_than_its_record_is_refused(server):
+    _, answer = imported_word(server, {"text": "picaron"})
+    assert answer.status_code == 400 and "other words" in answer.json()["error"]["message"]
+
+
+def test_a_clip_that_is_not_audio_is_refused(server):
+    from bundle_plans import media_files, word
+
+    server.push({"vocabularies": [vocabulary()]})
+    picar = word("picar")
+    target = {"targetKind": "lexeme", "targetId": picar["draft"]["id"], "path": "audio/picar.mp3",
+              "text": "picar", "providerId": "google-cloud", "modelId": "Wavenet"}
+    answer = server.import_bundle({"words": [picar], "recordings": [target]}, {"audio/picar.mp3": b"not audio"})
+    assert answer.status_code == 400 and answer.json()["error"]["code"] == "unreadable_audio"
+    assert media_files(server) == []
 
 
 # ── the call log ────────────────────────────────────────────────────────────

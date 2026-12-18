@@ -557,7 +557,7 @@ is 128. Measured on a 124.5-second loop, 1,993,664 bytes — **128.1 kbps, const
 repository re-measures it on every run, so the pair cannot drift apart.
 
 **A track an export carried is stored the same way**, byte for byte and under the name a render
-gives it (`loops.place_track`), by `POST /loops/import` with no render at all — so a starter's loops
+gives it (`loops.track_reference`), by the bundle import with no render at all — so a starter's loops
 play on a server that has no generator ([`export.md`](export.md), "Import").
 
 ### 12 · Words come from what you are looking at

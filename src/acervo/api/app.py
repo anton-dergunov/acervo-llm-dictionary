@@ -27,6 +27,7 @@ from acervo.api.routes import (
     health,
     schedule,
     images,
+    imports,
     languages,
     loops,
     jobs,
@@ -46,6 +47,7 @@ from acervo.api.routes import (
     words,
 )
 from acervo.repository.session import open_database
+from acervo.services import bundle_import
 from acervo.services.models import open_call_log
 from acervo.services.usage import open_usage
 from acervo.settings import Settings
@@ -125,6 +127,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # file this process owns and rotates.
         activity.note("server start", version=settings.app_version, build=settings.app_build,
                       runner=settings.runner_enabled)
+        # An upload a stopped server left waiting can never be applied now (`services/bundle_import`).
+        bundle_import.sweep(settings)
         try:
             yield
         finally:
@@ -163,7 +167,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api = APIRouter(prefix=API_ROOT)
     for module in (health, session, graph, anki, articles, capture, chat, clips, companion, dictionaries,
-                   events, images, jobs, languages, loops, mac_release, meaning, models, photo,
+                   events, images, imports, jobs, languages, loops, mac_release, meaning, models, photo,
                    pronunciations, providers, reviews, rules, schedule, speech, stories, strokes, usage,
                    words):
         api.include_router(module.router)

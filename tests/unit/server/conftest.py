@@ -228,16 +228,32 @@ class Server:
         headers = {**self.auth, "X-Acervo-Device": DEVICE, **kwargs.pop("headers", {})}
         return self.client.delete(f"/api/acervo/v1{path}", headers=headers, **kwargs)
 
-    def send(self, path: str, payload: bytes, drawn_by: str = "", **kwargs):
-        """A raw body, which is how a picture arrives — no multipart, one part.
-
-        `drawn_by` names the model that drew it, which is what tells a *restore* from a picture the
-        owner chose.
-        """
+    def send(self, path: str, payload: bytes, **kwargs):
+        """A raw body, which is how a picture arrives — no multipart, one part."""
         headers = {**self.auth, "Content-Type": "image/png", "X-Acervo-Device": DEVICE}
-        if drawn_by:
-            headers["X-Acervo-Drawn-By"] = drawn_by
         return self.client.put(f"/api/acervo/v1{path}", headers=headers, content=payload, **kwargs)
+
+    def import_bundle(self, plan: dict, files: dict[str, bytes] | None = None, device: str = DEVICE):
+        """An import as the device makes one: the bundle's files zipped and uploaded, then the plan.
+
+        Answers the plan's response, or the upload's when the upload is refused. A plan with no
+        files is sent alone, as a single word file's is.
+        """
+        import io
+        import zipfile
+
+        body = {"schemaVersion": SCHEMA_VERSION, "deviceId": device, **plan}
+        if not files:
+            return self.post("/imports", body)
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            for path, data in files.items():
+                archive.writestr(path, data)
+        uploaded = self.client.put("/api/acervo/v1/imports", headers={**self.auth, "Content-Type": "application/zip"},
+                                   content=buffer.getvalue())
+        if uploaded.status_code != 201:
+            return uploaded
+        return self.post(f"/imports/{uploaded.json()['data']['importId']}", body)
 
     def push(self, changes: dict, device: str = DEVICE):
         return self.post("/graph", {"schemaVersion": SCHEMA_VERSION, "deviceId": device, "changes": changes})
