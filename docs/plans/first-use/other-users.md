@@ -33,9 +33,9 @@ needs deciding before there is a second account:
 
 ## Starting with words already there
 
-Twenty starter vocabularies exist ([`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md)),
-imported like any other bundle. Publishing them, installing one from inside the app, and the recordings
-they do not carry yet are in [`starter-vocabularies.md`](starter-vocabularies.md).
+Twenty starter vocabularies are released, with recordings, stories and loops, and listed in Settings ▸
+Data ▸ Import ([`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md));
+each is imported like any other bundle.
 
 ## Other platforms
 
