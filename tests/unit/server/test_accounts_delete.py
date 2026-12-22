@@ -243,3 +243,42 @@ class _Lines:
 
     def readline(self) -> str:
         return self.lines.pop(0) if self.lines else ""
+
+
+def test_foreign_keys_are_enforced_again_after_a_deletion(server, other):
+    """The deletion switches them off on its own connection; no connection the pool hands out
+    afterwards may still have them off."""
+    import sqlalchemy
+
+    from acervo.repository.session import transaction
+
+    _graph(server, other.owner)
+    accounts.delete(other.owner)
+
+    for _ in range(5):
+        with pytest.raises(sqlalchemy.exc.IntegrityError):
+            with transaction() as connection:
+                connection.exec_driver_sql(
+                    "INSERT INTO senses (id, owner, lexeme, definition, definition_lang, glosses, domain,"
+                    " emoji, sense_order, deleted, created_at, edited_at, edited_by, revision)"
+                    " VALUES ('danglingsense01', ?, 'nolexemehere001', '', 'es', '[]', '', '', 0, 0,"
+                    " '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'x', 1)",
+                    (server.owner,))
+
+
+def test_a_reference_from_another_account_rolls_the_deletion_back(server, other):
+    """Related records share an owner; a row that broke that would be left pointing at nothing."""
+    from acervo.repository.session import engine
+
+    _graph(server, other.owner)
+    _graph(server, server.owner)
+    with engine().begin() as connection:
+        theirs = connection.exec_driver_sql(
+            "SELECT id FROM lexemes WHERE owner = ? LIMIT 1", (other.owner,)).scalar_one()
+        connection.exec_driver_sql("UPDATE senses SET lexeme = ? WHERE owner = ?", (theirs, server.owner))
+    rows = _rows(other.owner)
+
+    with pytest.raises(RuntimeError, match="would point at what this one held"):
+        accounts.delete(other.owner)
+
+    assert _rows(other.owner) == rows

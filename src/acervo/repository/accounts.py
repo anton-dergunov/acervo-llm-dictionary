@@ -13,7 +13,7 @@ from sqlalchemy import Connection, Table, func, select
 from acervo.db import tables
 from acervo.domain.ids import new_record_id, now_instant
 from acervo.errors import ApiError
-from acervo.repository.session import reading, transaction
+from acervo.repository.session import engine, reading, transaction
 
 MINIMUM_PASSWORD_LENGTH = 8
 
@@ -209,19 +209,52 @@ def holdings(owner: str) -> Holdings:
 def delete(owner: str) -> Holdings:
     """Remove an account and every row it owns, in one transaction, and say what it held.
 
-    Every owner-scoped table references `users` with `ON DELETE CASCADE` (`db/tables.py`), and the
-    engine turns foreign keys on for every connection, so deleting the account row is what removes
-    the rest. Each table is counted again afterwards: a row left behind rolls the whole deletion back
-    rather than leaving half an account. The files are the caller's (`services/accounts.py`), because
-    a file is removed only through `services/media.remove`.
+    **Not by the cascade.** Every owner-scoped table references `users` with `ON DELETE CASCADE`,
+    but most columns that point at a parent row have no index (`senses.lexeme`, `examples.sense`,
+    …), so a cascade checks each deleted word, sense and example by scanning its child tables whole,
+    every account's rows included. Measured on the deployed server: eleven minutes for one account of
+    91,000 rows, holding the write lock throughout, so every save from a device failed meanwhile.
+
+    So foreign keys are switched off on this one connection, each table's rows are deleted by owner
+    (every owner-scoped table has an index leading with `owner`), and `PRAGMA foreign_key_check` then
+    looks up every remaining reference through its parent's primary key before anything commits.
+    Related records share an owner, so nothing may be left pointing at what went; a reference that
+    does, or a row of this owner left behind, rolls the whole deletion back. The pragma only takes
+    effect outside a transaction, which is why it is set before `begin` and set back after it, and
+    the connection is thrown away rather than returned to the pool if setting it back fails.
+
+    The files are the caller's (`services/accounts.py`), because a file is removed only through
+    `services/media.remove`.
     """
-    with transaction() as connection:
-        held = _holdings(connection, owner)
-        connection.execute(tables.users.delete().where(tables.users.c.id == owner))
-        for table in _owned_tables():
-            left = connection.execute(
-                select(func.count()).select_from(table).where(table.c.owner == owner)
-            ).scalar_one()
-            if left:
-                raise RuntimeError(f"{left} row(s) of {table.name} were left behind; nothing was deleted.")
+    owned = _owned_tables()
+    with engine().connect() as connection:
+        driver = connection.connection.driver_connection
+        driver.execute("PRAGMA foreign_keys=OFF")
+        try:
+            with connection.begin():
+                held = _holdings(connection, owner)
+                # Children before parents, though with foreign keys off the order only matters to
+                # anyone reading this.
+                for table in reversed(owned):
+                    connection.execute(table.delete().where(table.c.owner == owner))
+                connection.execute(tables.users.delete().where(tables.users.c.id == owner))
+                for table in owned:
+                    left = connection.execute(
+                        select(func.count()).select_from(table).where(table.c.owner == owner)
+                    ).scalar_one()
+                    if left:
+                        raise RuntimeError(
+                            f"{left} row(s) of {table.name} were left behind; nothing was deleted.")
+                dangling = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+                if dangling:
+                    named = sorted({f"{row[0]} → {row[2]}" for row in dangling})
+                    raise RuntimeError(
+                        f"{len(dangling)} row(s) of another account would point at what this one "
+                        f"held ({', '.join(named)}); nothing was deleted.")
+        finally:
+            try:
+                driver.execute("PRAGMA foreign_keys=ON")
+            except Exception:  # noqa: BLE001 - never hand a connection with them off back to the pool
+                connection.invalidate()
+                raise
     return held

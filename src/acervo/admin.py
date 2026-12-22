@@ -84,18 +84,22 @@ def delete_account(settings: Settings, email: str, dry_run: bool) -> int:
     """Delete an account, its rows and the files only it names, after a snapshot of the database.
 
     Without `--dry-run` it asks for the address again: there is no undoing this for the media, which
-    no snapshot holds. Read the way the password is, so it works over `docker exec -i` too.
+    no snapshot holds. Read with echo on, since an address is no secret: a hidden prompt that has
+    been answered looks exactly like one still waiting.
     """
     from acervo.services import accounts as account_service
 
     open_database(settings.database_path)
     _open_activity_log(settings)
     if not dry_run:
-        typed = _read_password(f"This deletes {email}, its words and its files for good. "
-                               "Type the address again to go on: ")
-        if typed.strip() != email.strip():
+        print(f"This deletes {email}, its words and its files for good. "
+              "Type the address again to go on: ", end="", file=sys.stderr, flush=True)
+        typed = sys.stdin.readline().strip()
+        if typed != email.strip():
             print("The address did not match; nothing was deleted.", file=sys.stderr)
             return 2
+    if not dry_run:
+        print("Taking a snapshot, then deleting the rows and the files...", file=sys.stderr, flush=True)
     try:
         outcome = account_service.delete_account(settings, email, dry_run=dry_run)
     except account_service.Refused as refusal:
