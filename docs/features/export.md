@@ -126,6 +126,12 @@ every save uses, so there is no second copy of that in TypeScript to keep in ste
    server never parses YAML or a bundle's layout; it reads files at the paths it is given.
 3. **One pull** brings everything it wrote into the replica.
 
+While it is being written — half a minute for a starter on a small server — every read goes on, jobs
+wait for it, and anything else the owner saves is refused after five seconds with "An import is being
+written, so nothing else can be saved yet. Try again in a moment."
+([`../architecture/server.md`](../architecture/server.md), "Storage"). An import that meets another
+write waits for it.
+
 So it is online-only and fails loudly, like every write. Each upload, each import and each rollback is
 an activity line with its sentence and timing, and an upload a stopped server left waiting is removed
 when it starts.

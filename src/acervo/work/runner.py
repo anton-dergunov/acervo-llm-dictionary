@@ -22,6 +22,7 @@ from acervo import notify, trace
 from acervo.domain.ids import instant_of
 from acervo.errors import ApiError
 from acervo.repository import jobs
+from acervo.repository.session import patient
 from acervo.settings import Settings
 from acervo.work import journal, kinds, retry
 
@@ -297,13 +298,18 @@ class Runner:
                 log.exception("a runner tick failed")
 
     def run_once(self) -> bool:
-        """Take one due job and run it to its end or its next rest. False when there was none."""
-        self.tick()
-        job = jobs.claim_next(self._instant(self.clock()))
-        if job is None:
-            return False
-        self.execute(job)
-        return True
+        """Take one due job and run it to its end or its next rest. False when there was none.
+
+        Every write in it waits for the lock: nobody is waiting on a job, and one refused because an
+        import was being written could not even record that it failed.
+        """
+        with patient():
+            self.tick()
+            job = jobs.claim_next(self._instant(self.clock()))
+            if job is None:
+                return False
+            self.execute(job)
+            return True
 
     def run_until_idle(self, limit: int = 200) -> int:
         """Run every due job, including the ones jobs create. For tests and the admin CLI."""

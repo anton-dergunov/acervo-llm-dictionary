@@ -21,7 +21,7 @@ docker exec acervo-server-1 python -m acervo.admin calls            # how long e
 |---|---|---|---|
 | `model-calls.log` | `models/journal.py` | attempt on a provider, what it used up, and what the caller did with the answer | which provider refused, and how long a call really takes |
 | `jobs.log` | `work/journal.py` | job start, step outcome, job end | why a job failed |
-| `activity.log` | `activity.py` | request refused, chat proposal the device would not apply, media file removed, a provider added, changed, checked or removed, a model call that could not be counted, server start and stop, a database snapshot taken, skipped, removed, restored or failed, an account deleted or refused deletion | why was I told no, and what was running when |
+| `activity.log` | `activity.py` | request refused, chat proposal the device would not apply, media file removed, a provider added, changed, checked or removed, a model call that could not be counted, a write that waited for another, server start and stop, a database snapshot taken, skipped, removed, restored or failed, an account deleted or refused deletion | why was I told no, and what was running when |
 
 They are separate files because they are read for different questions and written at very different
 rates; mixing them makes every `grep` worse. All three keep the same shape:
@@ -88,6 +88,8 @@ An error may also carry `noted` — facts for the log that never reach the wire:
   device. The owner's sentence is right for the owner and useless for finding which device was behind.
 - **A 401** says which: `missing`, `malformed`, `expired`, `bad_signature` (a changed password, or a
   secret that was rotated or lost), `no_account`, `wrong_audience`. The caller is still told one thing.
+- **A write refused because another was being written** (`code=database_busy`) says how long it
+  `waited` and, when the other named itself, what was `holding` the database.
 
 An unhandled exception is logged in its own words and answered in none of them.
 
@@ -114,6 +116,10 @@ line, since nothing should produce one.
 **A model call that could not be counted** for Usage is a `usage not counted` line naming the
 provider, model, kind and caller, with the sentence the write failed with. The call itself still
 answers: losing a count is the smaller loss ([`models.md`](models.md), "Usage").
+
+**A write that waited for another**, a job's or an import's, and then went through is a `write waited`
+line with its `seconds` and what was `holding` the database: why a job took half a minute longer than
+its model calls. Under five seconds is ordinary contention and says nothing.
 
 **The server starting and stopping**, with its version and build — which is how a deploy is recorded,
 and what answers "what changed before this broke". The installer does not write into a file the

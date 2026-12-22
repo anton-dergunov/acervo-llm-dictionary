@@ -41,6 +41,7 @@ from acervo.models.call import audio_mime
 from acervo.pronunciation.ids import pronunciation_id
 from acervo.pronunciation.targets import KINDS, target_in
 from acervo.repository import graph, loop_scripts
+from acervo.repository.session import patient
 from acervo.services import articles, pronunciations
 from acervo.services import media as media_files
 from acervo.services.loop_import import Script, loop_changes
@@ -178,7 +179,10 @@ def apply(settings: Settings, owner: str, device: str, import_id: str | None,
         with archive or nullcontext():
             bundle = _Bundle(settings, archive)
             try:
-                counts = _write(settings, owner, device, plan, bundle)
+                # It waits for another write rather than lose the upload to it, and the scripts kept
+                # after the merge must not be refused once their loops are stored.
+                with patient():
+                    counts = _write(settings, owner, device, plan, bundle)
             except BaseException as failed:
                 for reference in bundle.placed:
                     media_files.remove(bundle.media, reference, "rollback")
@@ -309,7 +313,7 @@ def _write(settings: Settings, owner: str, device: str, plan: Mapping[str, Any],
             changes[key] += rows
         scripts.append(script)
 
-    graph.merge_graph(owner, device, dict(changes), enqueue=None)
+    graph.merge_graph(owner, device, dict(changes), enqueue=None, doing="An import")
     # After the rows they belong to, as a render keeps them (`loop_import`).
     for script in scripts:
         loop_scripts.keep(owner, script.loop_id, script.format_id, script.script)

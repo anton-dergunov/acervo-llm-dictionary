@@ -9,6 +9,10 @@ from sqlalchemy import Engine, create_engine, event
 READ = "acervo_read"
 """The execution option that marks a connection as a read: `repository.session.reading` sets it."""
 
+BUSY_TIMEOUT_MS = 5000
+"""How long SQLite waits for the write lock before it refuses. What a refusal means — tell the person,
+or ask again — is `repository.session.transaction`'s decision."""
+
 
 def create_database_engine(path: Path, *, echo: bool = False) -> Engine:
     """An engine for the Acervo core, configured the way SQLite has to be configured for this load."""
@@ -34,7 +38,7 @@ def create_database_engine(path: Path, *, echo: bool = False) -> Engine:
         # WAL's companion; FULL buys an fsync per commit for nothing at this write rate.
         cursor.execute("PRAGMA synchronous=NORMAL")
         # Ordinary contention.
-        cursor.execute("PRAGMA busy_timeout=5000")
+        cursor.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
         # Defaults off, and is per-connection. Without this every foreign key in the schema is
         # decorative.
         cursor.execute("PRAGMA foreign_keys=ON")

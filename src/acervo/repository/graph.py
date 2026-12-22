@@ -356,6 +356,7 @@ def merge_graph(
     *,
     enqueue: Enqueue | None = SAVE,
     place_photo: PlacePhoto | None = None,
+    doing: str = "",
 ) -> dict[str, Any]:
     """Apply a change set in graph order, so a record's relations always resolve before it lands.
 
@@ -371,11 +372,13 @@ def merge_graph(
     A write to anything the Anki cards are made from also queues a push, when the owner has that on,
     in the same transaction and whatever `enqueue` says: a picture an enrichment draws changes a card
     as surely as an edit does. The push waits for the writes to stop (`jobs.enqueue_later`).
+
+    `doing` names a write long enough for others to wait behind (`session.transaction`).
     """
     queued: list[dict[str, Any]] = []
     undo: list[Callable[[], None]] = []
     try:
-        result, queued = _merged(owner, device, changes, enqueue, place_photo, undo)
+        result, queued = _merged(owner, device, changes, enqueue, place_photo, undo, doing)
     except BaseException:
         for reverse in reversed(undo):
             reverse()
@@ -393,9 +396,10 @@ def _merged(
     enqueue: Enqueue | None,
     place_photo: PlacePhoto | None,
     undo: list[Callable[[], None]],
+    doing: str,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     queued: list[dict[str, Any]] = []
-    with transaction() as connection:
+    with transaction(doing) as connection:
         written: dict[str, list[dict[str, Any]]] = {}
         words: dict[str, None] = {}
         kept: list[str] = []

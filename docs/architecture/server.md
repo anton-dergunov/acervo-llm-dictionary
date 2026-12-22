@@ -117,7 +117,7 @@ Four connection settings, each silently wrong if omitted:
 |---|---|
 | `journal_mode=WAL` | Readers do not block the writer |
 | `synchronous=NORMAL` | WAL's companion; `FULL` buys an fsync per commit for nothing here |
-| `busy_timeout=5000` | Ordinary contention |
+| `busy_timeout=5000` | Ordinary contention; what happens past it is below |
 | `foreign_keys=ON` | **Defaults off, and is per-connection.** Without a SQLAlchemy `connect` listener every foreign key in the schema is decorative |
 
 And one that is easy to miss: **`BEGIN IMMEDIATE`**, via an engine `begin` listener. Under WAL a
@@ -129,6 +129,17 @@ write, an import's half-minute transaction included, and a pull's reads of every
 moment. SQLAlchemy fires `begin` even on an `AUTOCOMMIT` connection, so the mark, not the isolation
 level, is what tells a read apart. A read that took the write lock would fail every request, since
 each reads its account first, with "database is locked" for as long as an import ran.
+
+**A write that meets a long one waits or is refused, by who is waiting on it**, decided in the one
+place a write begins (`repository.session.transaction`). A request is refused after the five seconds
+with `503 database_busy`, saying an import is being written and to try again in a moment; it does not
+wait longer because the device gives up on a save after fifteen and says the server could not be
+reached, and a save that landed after that would have been reported as failed. A job, and an import
+itself, run inside `session.patient()` and wait up to five minutes: nobody is watching a job, one
+refused could not even record that it failed, and an import refused would lose its upload. A
+transaction long enough to be met names itself (`merge_graph(doing=…)`), which is how the refusal knows
+what to say; behind a write that named nothing, or one in another process, it says that another change
+is still being written.
 
 **`GET /graph` is a pure read.** It is the most frequent request, once a minute per visible device,
 so the owner's `sync_state` row is created with the account rather than on first pull. **A

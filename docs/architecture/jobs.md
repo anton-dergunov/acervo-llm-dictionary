@@ -117,7 +117,8 @@ render instead, for the runner to rest and start it again, would re-mix the trac
 **The runner** (`src/acervo/work/`) is a thread started from the application's lifespan, running one
 job at a time because the allowances are the owner's own; a job that must wait gives up its turn.
 Cancellation is checked between model calls. **Nothing resumes**: a job still running when the
-process stops is marked interrupted, and Try again queues a new one. `work/` may import `services/`
+process stops is marked interrupted, and Try again queues a new one. Its writes wait for an import
+that holds the database rather than fail ([`server.md`](server.md), "Storage"). `work/` may import `services/`
 and `repository/` but never `api/`, `services/` does not know jobs exist, and a route reaches jobs
 only through `repository/jobs.py` (`test_layering.py`).
 
