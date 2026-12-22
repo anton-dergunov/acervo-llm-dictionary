@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/lib/theme.css">
+<title>Does the take say its text?</title>
+<style>
+  #where { font-size: 15px; margin-bottom: 6px; }
+  #text { font-size: 30px; line-height: 1.35; margin: 4px 0 6px; }
+  #context { font-size: 15px; min-height: 0; margin-bottom: 10px; }
+  #status { font-size: 14px; min-height: 20px; margin: 14px 0 8px; }
+  #player { margin: 14px 0 18px; }
+  .seg { margin-bottom: 14px; flex-wrap: wrap; }
+  .chips { margin-bottom: 14px; }
+  #heard { font-size: 18px; margin: 4px 0 14px; min-height: 1.4em; }
+  #heard .who { font-size: 14px; }
+  .nav { margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <div id="where" class="muted"></div>
+    <div id="text"></div>
+    <div id="context" class="muted"></div>
+    <div id="player"></div>
+    <div id="status" class="muted"></div>
+    <div class="seg" id="verdicts" role="radiogroup"></div>
+    <div class="chips" id="faults"></div>
+    <div id="heard"></div>
+    <label class="muted" for="note">Note (optional)</label>
+    <textarea id="note" placeholder="What was said instead, or anything worth remembering"></textarea>
+  </div>
+  <div class="row nav">
+    <button id="prev">‹ Prev<kbd>←</kbd></button>
+    <span class="spacer"></span>
+    <button id="next" class="primary">Next<kbd>→</kbd></button>
+  </div>
+</main>
+<script type="module">
+import * as goldset from "/lib/goldset.js";
+import { audioPlayer } from "/lib/audio.js";
+const { el } = goldset;
+const $ = (id) => document.getElementById(id);
+
+const VERDICTS = [
+  { key: "right", label: "Says it" },
+  { key: "retake", label: "Wrong · record again" },
+  { key: "keep", label: "Wrong · keep it" },
+  { key: "unsure", label: "Unsure" },
+];
+const FAULTS = ["a word changed", "something else said", "words added", "words missing", "garbled"];
+
+const t = await goldset.open();
+t.header();
+const player = audioPlayer({ label: "Play" });
+$("player").append(player.node);
+
+let answer = { verdict: null, faults: [], note: "" };
+let noteTimer = null;
+
+function value() {
+  const v = { verdict: answer.verdict, faults: answer.faults, plays: player.plays() };
+  if (answer.note) v.note = answer.note;
+  return v;
+}
+
+function save() {
+  if (answer.verdict) t.save(t.current, value());
+  else if (t.status(t.current)) t.clear(t.current);
+}
+
+function show(id, item, label) {
+  const v = (label && label.value) || {};
+  answer = { verdict: v.verdict || null, faults: [...(v.faults || [])], note: v.note || "" };
+  $("where").textContent = `${item.kind} · ${item.language}`;
+  $("text").textContent = item.text;
+  $("text").lang = item.lang;
+  $("context").textContent = item.context || "";
+  $("note").value = answer.note;
+  player.set(t.url(item.audio), { autoplay: true });
+  render(label);
+  goldset.prefetch(t.upcoming(3).map((x) => t.url(t.items[x].audio)));
+}
+
+function render(label = t.label(t.current)) {
+  for (const b of $("verdicts").children) b.setAttribute("aria-pressed", String(b.dataset.key === answer.verdict));
+  for (const b of $("faults").children) b.setAttribute("aria-pressed", String(answer.faults.includes(b.dataset.key)));
+  $("faults").style.display = answer.verdict === "retake" || answer.verdict === "keep" ? "" : "none";
+  const st = label ? label.status : null;
+  $("status").textContent = { done: "✓ answered", cleared: "answer withdrawn" }[st] || "not answered yet";
+  $("status").className = st ? "st-" + st : "muted";
+  const item = t.items[t.current];
+  $("heard").replaceChildren(...(answer.verdict && item
+    ? [el("span", { class: "who muted" }, "Whisper heard: "), el("span", { lang: item.lang }, item.heard || "—")]
+    : []));
+}
+
+function pick(key) {
+  answer.verdict = answer.verdict === key ? null : key;   // tapping it again withdraws it
+  if (answer.verdict !== "retake" && answer.verdict !== "keep") answer.faults = [];
+  save();
+  render();
+  if (answer.verdict === "right" && document.activeElement !== $("note")) {
+    const here = t.current;
+    setTimeout(() => { if (t.current === here) t.nextOpen(); }, 450);
+  }
+}
+
+function toggleFault(key) {
+  answer.faults = answer.faults.includes(key) ? answer.faults.filter((f) => f !== key) : [...answer.faults, key];
+  save();
+  render();
+}
+
+$("verdicts").append(...VERDICTS.map((o, i) =>
+  el("button", { dataset: { key: o.key }, role: "radio", onclick: () => pick(o.key) }, o.label, el("kbd", {}, i + 1))));
+$("faults").append(...FAULTS.map((f) => el("button", { dataset: { key: f }, onclick: () => toggleFault(f) }, f)));
+
+$("note").addEventListener("input", () => {
+  answer.note = $("note").value.trim();
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(save, 700);
+});
+$("note").addEventListener("blur", () => { clearTimeout(noteTimer); save(); });
+
+$("prev").onclick = () => t.prev();
+$("next").onclick = () => t.next();
+
+t.onItem((id, item, label) => { clearTimeout(noteTimer); show(id, item, label); });
+t.onChange(() => render());
+t.navKeys({
+  ...Object.fromEntries(VERDICTS.map((o, i) => [String(i + 1), () => pick(o.key)])),
+  " ": player.play,
+});
+</script>
+</body>
+</html>

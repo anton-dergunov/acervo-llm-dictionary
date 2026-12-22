@@ -19,6 +19,11 @@ by ear, per language: Whisper base mishears short single words in some languages
 exclamation in place of the word may count as the text unheard. Run it over the twenty starters'
 loops too, where it would have caught this take.
 
+Measured in `experiments/said-otherwise/` (rule `unheard`): from τ 0.8 it fires only on the clips
+judged wrong; over the starters' 5,811 loop takes Whisper turbo clears most of base's firings, except
+single Chinese characters and Thai. Left: the owner's labels on the goldset task
+`acervo-said-otherwise`, then the cell per language and the take route (`loops.md` §2.4).
+
 ## A take that says one of its words differently is kept
 
 A voice that reads like a language model may change a word in place, and no check sees it. Of the
@@ -42,3 +47,7 @@ What a rule must survive, seen in the Russian scan: Whisper runs a preposition i
 («на столе» → «настали»), hears single headwords loosely («отец» → «Айт-тец», right by ear), and
 in Arabic (no short vowels), Thai (no spaces) and Japanese (kana for kanji) it is weaker still;
 a by-ear sample per language sets the false-alarm rate it may cost.
+
+Measured in the same experiment (rule `changed`): it catches the three faults in every cell, and at
+k 4 (a heard word four letters longer) fires on none of the other 1,364 Russian takes; Arabic's
+firings are nearly all base misspelling, cleared by turbo. Left: the same labels, then `record.py`.
