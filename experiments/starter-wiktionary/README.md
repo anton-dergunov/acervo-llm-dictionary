@@ -4,8 +4,8 @@
 Wiktionary, and when it does, who is right? Which of those disagreements may be replaced mechanically,
 and what does compose's own check make of the languages it was never measured on?
 
-**Status:** measured and applied 29 Nov 2026 (both halves of
-[`docs/plans/first-use/starter-vocabularies.md`](../../docs/plans/first-use/starter-vocabularies.md), 3). The sections below
+**Status:** measured and applied 29 Nov 2026 (both halves of the starters' Wiktionary pass,
+[`docs/features/starter-vocabularies.md`](../../docs/features/starter-vocabularies.md)). The sections below
 are the first measurement; **"Rounds 2 and 3, and what was applied" is the outcome** and supersedes its numbers where they differ. Round 4 is the last section.
 
 ## Method

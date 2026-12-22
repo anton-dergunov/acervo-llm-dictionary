@@ -7,8 +7,7 @@
     .venv/bin/python scripts/starter/make_showcase.py ...                         # the rest; rerun to resume
     .venv/bin/python scripts/starter/make_showcase.py ... --remake "es-MX:A dog at the wedding"
 
-The design is `docs/features/starter-vocabularies.md`, "Stories and loops", and the plan is
-`docs/plans/first-use/starter-vocabularies.md`. No account on the deployed server is touched, and
+The design is `docs/features/starter-vocabularies.md`, "Stories and loops". No account on the deployed server is touched, and
 nothing is deployed: this starts the app's own server and LexiBeat on 127.0.0.1, against a scratch
 directory, with **two providers from `providers.local.json`**: the Google Cloud credentials (pictures and
 voices, billed to the project that is named) and the Gemini API key (the writing), and asks them

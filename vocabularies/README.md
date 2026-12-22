@@ -24,26 +24,26 @@ pl-PL 8, nl-NL 4, el-GR 5, th-TH 8.
 <!-- starters: written by web/scripts/starter-bundle.ts -->
 | Vocabulary | Defined in | Words | With a picture | Recordings | Read | Download |
 | --- | --- | ---: | ---: | ---: | --- | --- |
-| 🇲🇽 Spanish (Mexico) · Everyday words | English | 510 | 484 | 1405 | [words](es-MX/) | [169 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-es-MX.zip) |
-| 🇺🇸 English (US) · Everyday words | Spanish | 511 | 490 | 1378 | [words](en-US/) | [171 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-en-US.zip) |
-| 🇷🇺 Russian · Everyday words | English | 508 | 483 | 1364 | [words](ru/) | [170 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-ru.zip) |
-| 🇪🇸 Spanish (Spain) · Everyday words | English | 508 | 482 | 1394 | [words](es-ES/) | [168 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-es-ES.zip) |
-| 🇩🇪 German · Everyday words | English | 507 | 483 | 1390 | [words](de-DE/) | [172 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-de-DE.zip) |
-| 🇨🇳 Chinese (Mandarin) · Everyday words | English | 520 | 496 | 1310 | [words](zh-CN/) | [170 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-zh-CN.zip) |
-| 🇫🇷 French · Everyday words | English | 501 | 477 | 1347 | [words](fr-FR/) | [163 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-fr-FR.zip) |
-| 🇮🇹 Italian · Everyday words | English | 509 | 486 | 1372 | [words](it-IT/) | [170 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-it-IT.zip) |
-| 🇧🇷 Portuguese (Brazil) · Everyday words | English | 512 | 487 | 1404 | [words](pt-BR/) | [174 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-pt-BR.zip) |
-| 🇯🇵 Japanese · Everyday words | English | 517 | 491 | 1328 | [words](ja-JP/) | [173 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-ja-JP.zip) |
-| 🇰🇷 Korean · Everyday words | English | 510 | 486 | 1299 | [words](ko-KR/) | [169 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-ko-KR.zip) |
-| 🌍 Arabic · Everyday words | English | 507 | 484 | 1239 | [words](ar/) | [163 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-ar.zip) |
-| 🇮🇳 Hindi · Everyday words | English | 499 | 475 | 1279 | [words](hi-IN/) | [166 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-hi-IN.zip) |
-| 🇹🇷 Turkish · Everyday words | English | 512 | 482 | 1360 | [words](tr-TR/) | [171 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-tr-TR.zip) |
-| 🇻🇳 Vietnamese · Everyday words | English | 511 | 487 | 1291 | [words](vi-VN/) | [168 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-vi-VN.zip) |
-| 🇮🇩 Indonesian · Everyday words | English | 502 | 475 | 1302 | [words](id-ID/) | [171 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-id-ID.zip) |
-| 🇵🇱 Polish · Everyday words | English | 510 | 485 | 1371 | [words](pl-PL/) | [166 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-pl-PL.zip) |
-| 🇳🇱 Dutch · Everyday words | English | 506 | 483 | 1324 | [words](nl-NL/) | [165 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-nl-NL.zip) |
-| 🇬🇷 Greek · Everyday words | English | 503 | 479 | 1330 | [words](el-GR/) | [169 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-el-GR.zip) |
-| 🇹🇭 Thai · Everyday words | English | 514 | 490 | 1284 | [words](th-TH/) | [169 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.1/acervo-starter-th-TH.zip) |
+| 🇲🇽 Spanish (Mexico) · Everyday words | English | 510 | 484 | 1405 | [words](es-MX/) | [169 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-es-MX.zip) |
+| 🇺🇸 English (US) · Everyday words | Spanish | 511 | 490 | 1378 | [words](en-US/) | [171 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-en-US.zip) |
+| 🇷🇺 Russian · Everyday words | English | 508 | 483 | 1364 | [words](ru/) | [175 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-ru.zip) |
+| 🇪🇸 Spanish (Spain) · Everyday words | English | 508 | 482 | 1394 | [words](es-ES/) | [168 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-es-ES.zip) |
+| 🇩🇪 German · Everyday words | English | 507 | 483 | 1390 | [words](de-DE/) | [172 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-de-DE.zip) |
+| 🇨🇳 Chinese (Mandarin) · Everyday words | English | 520 | 496 | 1310 | [words](zh-CN/) | [170 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-zh-CN.zip) |
+| 🇫🇷 French · Everyday words | English | 501 | 477 | 1347 | [words](fr-FR/) | [163 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-fr-FR.zip) |
+| 🇮🇹 Italian · Everyday words | English | 509 | 486 | 1372 | [words](it-IT/) | [170 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-it-IT.zip) |
+| 🇧🇷 Portuguese (Brazil) · Everyday words | English | 512 | 487 | 1404 | [words](pt-BR/) | [174 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-pt-BR.zip) |
+| 🇯🇵 Japanese · Everyday words | English | 517 | 491 | 1328 | [words](ja-JP/) | [173 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-ja-JP.zip) |
+| 🇰🇷 Korean · Everyday words | English | 510 | 486 | 1299 | [words](ko-KR/) | [169 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-ko-KR.zip) |
+| 🌍 Arabic · Everyday words | English | 507 | 484 | 1239 | [words](ar/) | [165 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-ar.zip) |
+| 🇮🇳 Hindi · Everyday words | English | 499 | 475 | 1279 | [words](hi-IN/) | [166 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-hi-IN.zip) |
+| 🇹🇷 Turkish · Everyday words | English | 512 | 482 | 1360 | [words](tr-TR/) | [171 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-tr-TR.zip) |
+| 🇻🇳 Vietnamese · Everyday words | English | 511 | 487 | 1291 | [words](vi-VN/) | [168 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-vi-VN.zip) |
+| 🇮🇩 Indonesian · Everyday words | English | 502 | 475 | 1302 | [words](id-ID/) | [171 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-id-ID.zip) |
+| 🇵🇱 Polish · Everyday words | English | 510 | 485 | 1371 | [words](pl-PL/) | [166 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-pl-PL.zip) |
+| 🇳🇱 Dutch · Everyday words | English | 506 | 483 | 1324 | [words](nl-NL/) | [165 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-nl-NL.zip) |
+| 🇬🇷 Greek · Everyday words | English | 503 | 479 | 1330 | [words](el-GR/) | [169 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-el-GR.zip) |
+| 🇹🇭 Thai · Everyday words | English | 514 | 490 | 1284 | [words](th-TH/) | [171 MB](https://github.com/anton-dergunov/acervo-llm-dictionary/releases/download/vocabularies-2026.12.2/acervo-starter-th-TH.zip) |
 <!-- /starters -->
 
 ## Installing one
@@ -52,13 +52,15 @@ pl-PL 8, nl-NL 4, el-GR 5, th-TH 8.
    of the languages you keep first. Tap one to download its zip (or download it from the table above).
 2. Choose the zip in the same panel, and confirm.
 
-The words, their topics and their pictures arrive in a few minutes, as a vocabulary of their own beside
-any you already keep of that language. To add them to one of yours instead, choose it before confirming;
-any word it already has is left as it is.
+The words arrive in a few minutes with their topics, pictures and recordings, and three stories and
+three loops made from them, as a vocabulary of their own beside any you already keep of that language.
+To add them to one of yours instead, choose it before confirming; any word it already has is left as
+it is.
 
 Importing costs nothing. Acervo makes no model calls for imported words, and doesn't fill in what
 they lack. About a third of the senses have no picture, and they stay that way unless you draw one
-yourself from the sense's picture. Recordings are made only when you play a word.
+yourself from the sense's picture. Every headword and example sentence arrives recorded, so the words
+play offline from the first day.
 
 ## Licence
 
@@ -77,8 +79,9 @@ Gemini models and the pictures drawn by them; Google claims no rights in what th
 | `<id>/placement.json` | which picture each sense takes |
 | `catalogue.json` | every vocabulary, its size and checksum, and the release its zip is attached to |
 
-The zips are not in this folder. Each one is the vocabulary's folder plus its pictures, and is
-attached to a GitHub release.
+The zips are not in this folder. Each one is the vocabulary's folder plus its pictures, the recordings
+of its words, and its stories' and loops' pictures, narration and music, and is attached to a GitHub
+release.
 
 ## How they are made
 
@@ -95,10 +98,13 @@ records only what is missing:
 ```bash
 .venv/bin/python scripts/starter/record.py plan --chain vertex:Wavenet,vertex:Standard   # who reads each, what is left
 .venv/bin/python scripts/starter/record.py run --chain vertex:Wavenet,vertex:Standard [--only es-MX]
+# Russian, Arabic, Thai and Japanese are then read again by a Gemini voice, each take checked by Whisper:
+.venv/bin/python scripts/starter/record.py run --chain vertex:gemini-3.1-flash-tts-preview \
+    --only ru,ar,th-TH,ja-JP --replace --workers 2
 ```
 
 Their stories and loops are made next, into `data/starter/showcase/<id>/`
-([`docs/plans/first-use/starter-vocabularies.md`](../docs/plans/first-use/starter-vocabularies.md), step 1):
+([`docs/features/starter-vocabularies.md`](../docs/features/starter-vocabularies.md), "Stories and loops"):
 
 ```bash
 .venv/bin/python scripts/starter/make_showcase.py --expect-account ACCOUNT --expect-project PROJECT \

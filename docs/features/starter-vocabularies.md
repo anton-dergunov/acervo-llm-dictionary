@@ -5,9 +5,7 @@ is pleasant to study. Twenty **starter vocabularies**, each about 500 everyday w
 articles and pictures, let someone try the app the day they install it. They are demos first, and
 useful second: a learner should be able to study one for real.
 
-The files people read and download are in [`../../vocabularies/`](../../vocabularies/README.md). What
-is still to do is
-[`../plans/first-use/starter-vocabularies.md`](../plans/first-use/starter-vocabularies.md).
+The files people read and download are in [`../../vocabularies/`](../../vocabularies/README.md).
 
 **A starter is an ordinary bundle and becomes an ordinary vocabulary.** It is an `acervo-export/1`
 bundle ([`export.md`](export.md)) with no format of its own, it comes in through the one import, and
@@ -326,7 +324,7 @@ and publish it. It is kept apart from the builder's record in `data/starter/`.
 - **What is not:** the zips, rebuilt byte for byte from the tracked files (and the recordings, and the
   showcase's pictures, narration and tracks under `data/starter/`, which are ignored like them) and attached to a GitHub
   release (`vocabularies-YYYY.MM.N`, a series apart from the app's), because twenty of them at
-  ~125 MB, nearly all pictures, do not belong in Git. `catalogue.json` names the release and each
+  ~165–175 MB, pictures and recordings, do not belong in Git. `catalogue.json` names the release and each
   zip's size and SHA-256.
 - **A release** is built with `--tag`, which changes the links and not the zips' bytes. A changed
   bundle is first installed headless on a scratch server (the import spends nothing, ~25 s a

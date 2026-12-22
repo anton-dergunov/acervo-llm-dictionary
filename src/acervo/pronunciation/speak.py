@@ -1,6 +1,6 @@
 """Saying one piece of text, over a chain of speech models, in its own language.
 
-Two decisions live here and nowhere else.
+Three decisions live here and nowhere else.
 
 **Only a model that speaks the language is asked.** The provider says which languages each model
 covers — Aura is English, Google's WaveNet voices exist per language, Gemini's speak anything — and a
@@ -11,6 +11,11 @@ voice" is something the owner can fix and a refusal from the first provider woul
 **A direction reaches only a voice that can follow one.** The emotion is sent where the answering
 model takes a direction, and the result says whether it was, so the stored clip records
 the delivery it actually got rather than the one that was hoped for.
+
+**A voice is sent the text without its closing full stop.** A voice that reads like a language model
+may take a word before a final full stop for an abbreviation: a Gemini voice read «Я мою пол.» as «…
+половину», since «пол.» abbreviates «половина». The end of the text ends the sentence anyway. Only
+what is sent changes; the stored text, and everything keyed on it, keep the full stop.
 """
 
 from __future__ import annotations
@@ -155,6 +160,15 @@ def asked_of(row, model: str, language: str, style: str | None,
     return (preferred if preferred and (not offered or preferred in offered) else None, sent)
 
 
+def as_said(text: str) -> str:
+    """`text` as a voice is sent it: without one closing full stop. An ellipsis, a question or
+    exclamation mark, another script's full stop (。, ।) and a closing quote stay."""
+    trimmed = text.rstrip()
+    if trimmed.endswith(".") and not trimmed.endswith("..") and trimmed[:-1].strip():
+        return trimmed[:-1].rstrip()
+    return text
+
+
 def speakers(chosen: Sequence[chain.Choice] | None, catalogue: Providers, language: str) -> tuple[chain.Candidate, ...]:
     """The pairs in this chain that can say something in `language`, in order."""
     return tuple(
@@ -191,7 +205,7 @@ def speak(
         row, model = candidate.row, candidate.model
         wanted_voice, wanted_style = asked_of(row, model, language, style, voice)
         result = provider.speech(
-            text, row=row, model=model, language=language, voice=wanted_voice, style=wanted_style,
+            as_said(text), row=row, model=model, language=language, voice=wanted_voice, style=wanted_style,
         )
         if not result.data:
             raise ProviderUnavailable("empty", "the model returned no audio", provider_id=row.id, model=model)

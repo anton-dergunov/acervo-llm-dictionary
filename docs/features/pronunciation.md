@@ -83,6 +83,12 @@ Gemini voices that speak anything and do; the voices themselves come from the pr
 short English phrase the compose prompt writes, sent only to a model that takes one, and recorded on
 the row only when it was actually sent.
 
+**A voice is sent the text without its closing full stop** (`as_said` in `pronunciation/speak.py`),
+whichever order and language. A Gemini voice took a word before a final full stop for an abbreviation
+and read «Я мою пол.» as «…половину» («пол.» abbreviates «половина»). Ellipses, question and
+exclamation marks and other scripts' full stops are sent as written, and the stored text keeps its
+full stop.
+
 ## Accent, and which voice reads first
 
 **The accent is the vocabulary's variety** (`vocabularies.region`: `AR`, `GB`, `419`), set in

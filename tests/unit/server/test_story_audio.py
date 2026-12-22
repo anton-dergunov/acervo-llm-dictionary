@@ -22,6 +22,7 @@ from test_story_jobs import (
 )
 
 from acervo.models.errors import ProviderUnavailable
+from acervo.pronunciation.speak import as_said
 from acervo.repository import graph, image_settings, jobs, pronunciation_settings
 from acervo.work.runner import Runner
 from provider_rows import GOOGLE, VERTEX_IMAGE
@@ -119,7 +120,7 @@ def test_a_clear_voice_reads_the_part_in_one_go_with_no_passages_and_no_text_cal
     row = read(server, story, part)
 
     assert len(server.speech.calls) == 1, "one call for the whole part"
-    assert server.speech.calls[0]["words"] == part["text"]
+    assert server.speech.calls[0]["words"] == as_said(part["text"]), "the part's own text, as a voice is sent it"
     assert not server.speech.calls[0].get("style"), "a clear voice is not sent a direction"
     assert models.texts == [] and len(models.prompts) == 3, "and nobody was asked where to cut it"
     assert len(row["audioSegments"]) == 1, "the whole part is one passage, so there is nothing to tap"
@@ -141,7 +142,7 @@ def test_a_directed_voice_reads_a_passage_at_a_time_and_says_where_each_is(serve
     passages = row["audioSegments"]
     assert [one["text"] for one in passages] == ["Marcos vio algo asombroso. ", "Numero 0."]
     assert "".join(one["text"] for one in passages) == part["text"], "what is read is exactly what is written"
-    assert [call["words"] for call in server.speech.calls] == ["Marcos vio algo asombroso.", "Numero 0."]
+    assert [call["words"] for call in server.speech.calls] == ["Marcos vio algo asombroso", "Numero 0"]
     assert [one["direction"] for one in passages] == ["Hushed and slow. 0", "Hushed and slow. 1"]
     for call, passage in zip(server.speech.calls, passages):
         assert passage["direction"] in call["style"], "the direction reached the voice"
@@ -183,7 +184,7 @@ def test_a_part_no_directed_voice_can_read_is_read_whole_and_plainly(server, mod
 
     assert row["audioModelId"] == "Wavenet", "the clear order read it"
     assert len(row["audioSegments"]) == 1, "one passage, so there is nothing to tap"
-    assert [call["words"] for call in server.speech.calls] == [part["text"]], "the whole part, in one call"
+    assert [call["words"] for call in server.speech.calls] == [as_said(part["text"])], "the whole part, in one call"
     assert len(models.prompts) == before, "no model was asked where to cut it"
 
 
@@ -307,7 +308,7 @@ def test_a_part_the_text_models_cannot_cut_is_read_whole_rather_than_left_silent
 
     row = read(server, story, part)
 
-    assert [call["words"] for call in server.speech.calls] == [part["text"]]
+    assert [call["words"] for call in server.speech.calls] == [as_said(part["text"])]
     assert not server.speech.calls[0].get("style"), "there was no direction to send"
     assert len(row["audioSegments"]) == 1 and row["audioSegments"][0]["audioRef"]
 
@@ -373,7 +374,7 @@ def test_a_passage_heard_saying_more_is_recorded_once_more_by_the_same_voice(ser
         row = read(server, story, part)
 
     calls = server.speech.calls
-    assert [call["words"] for call in calls] == ["Marcos vio algo asombroso.", "Marcos vio algo asombroso.", "Numero 0."]
+    assert [call["words"] for call in calls] == ["Marcos vio algo asombroso", "Marcos vio algo asombroso", "Numero 0"]
     assert calls[1]["model"] == calls[0]["model"] and calls[1]["style"] == calls[0]["style"], "asked exactly as before"
     assert [one["text"] for one in row["audioSegments"]] == ["Marcos vio algo asombroso. ", "Numero 0."]
     [line] = said_more(caplog)
@@ -392,7 +393,7 @@ def test_a_passage_that_says_more_twice_is_joined_to_the_next_and_heard_once(ser
         row = read(server, story, part)
 
     assert [call["words"] for call in server.speech.calls] == [
-        "Marcos vio algo asombroso.", "Marcos vio algo asombroso.", part["text"]], "the second passage is never recorded alone"
+        "Marcos vio algo asombroso", "Marcos vio algo asombroso", as_said(part["text"])], "the second passage is never recorded alone"
     [joined] = row["audioSegments"]
     assert joined["text"] == part["text"], "the text is still exactly what is written, once"
     assert joined["direction"] == "Hushed and slow. 0", "in the first passage's direction"
@@ -410,7 +411,7 @@ def test_the_last_passage_is_joined_to_the_one_before_it(server, models, runner,
 
     [joined] = row["audioSegments"]
     assert joined["text"] == part["text"] and joined["direction"] == "Hushed and slow. 0"
-    assert server.speech.calls[-1]["words"] == part["text"]
+    assert server.speech.calls[-1]["words"] == as_said(part["text"])
     assert "remedy=joined" in said_more(caplog)[-1]
 
 
@@ -441,7 +442,7 @@ def test_a_bad_passage_in_the_take_store_is_heard_and_replaced_when_the_part_is_
     ear.saying = [INVENTED, "Marcos vio algo asombroso.", "Numero 0."]
     read(server, story, part)
 
-    assert [call["words"] for call in server.speech.calls] == ["Marcos vio algo asombroso."]
+    assert [call["words"] for call in server.speech.calls] == ["Marcos vio algo asombroso"]
 
 
 def test_a_passage_nobody_could_listen_to_is_kept_and_the_line_says_why(server, models, runner, ear, caplog):

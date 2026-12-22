@@ -9,6 +9,7 @@ from test_story_audio import (  # noqa: F401  (fixtures are found by name)
     DEVICE, a_voice, models, parts_of, read, runner, switch, written,
 )
 
+from acervo.pronunciation.speak import as_said
 from acervo.repository import graph
 
 
@@ -47,7 +48,7 @@ def test_an_edit_is_a_new_revision_and_the_part_is_read_again_in_the_same_voice(
 
     again = read(server, story, answered["part"])
     assert [one["text"] for one in again["audioSegments"]] == [text]
-    assert server.speech.calls[-1]["words"] == text
+    assert server.speech.calls[-1]["words"] == as_said(text)
     assert (again["audioProviderId"], again["audioModelId"], again["audioVoice"]) == (
         before["audioProviderId"], before["audioModelId"], before["audioVoice"])
 
