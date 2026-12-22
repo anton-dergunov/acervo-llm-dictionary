@@ -144,7 +144,11 @@ step; at that hour one
 not stop the next, a night the server missed runs once when it comes back, and missed nights do not
 accumulate. There is no cron and no host scheduler. Reading Anki back is not a nightly step: it is
 queued every hour, for an owner who has it on, by a tick of the runner the way the nightly run is.
-A third tick sets off `music.samples` a minute after the server starts, and hourly after that while
+A tick that is not work for an owner takes the day's database snapshot, skipped when nothing has
+changed, and the served application takes one more as it starts, before the runner
+([`durability.md`](durability.md)). Neither is a job: a copy of everybody's data is not one owner's
+to switch off, and a row a day in Activity would say nothing.
+Another tick sets off `music.samples` a minute after the server starts, and hourly after that while
 any style's sample is missing or the loop generator is away, since a deploy is what changes the engine
 the samples were made with ([`../features/loops.md`](../features/loops.md) §2.18).
 

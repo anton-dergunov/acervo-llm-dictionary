@@ -1,16 +1,11 @@
 # Backups · the layers not built yet
 
-**Status:** planned, not scheduled. What exists today — never-collected tombstones, a database copy on
-every deploy, the export bundle, and the restore procedure — is
+**Status:** planned, not scheduled. What exists today — never-collected tombstones, the server's own
+daily and start snapshots of the database, the Anki copies on every deploy, the export bundle, and the
+restore procedure — is
 [`../architecture/durability.md`](../architecture/durability.md). This is the rest of the design.
 
-## 1 · Scheduled database snapshots on the NAS
-
-Hourly keep 24, daily keep 30, monthly keep 12. The database is ~50 MB, so this is nearly free. Taken
-with `sqlite3 .backup` against the live database, never `cp`. Today a copy exists only when somebody
-deploys.
-
-## 2 · An automated, off-machine semantic export
+## 1 · An automated, off-machine semantic export
 
 Settings ▸ Data already writes the right tree — one YAML file per word under its language, named after
 the latinised lemma, plus the Obsidian mirror. What is missing is the automation: a scheduled exporter
@@ -30,13 +25,24 @@ that commits that tree to a private git repository somewhere the owner does not 
 The nightly run ([`../architecture/jobs.md`](../architecture/jobs.md)) is the natural place for it: one
 more step with its own switch in Settings ▸ Activity.
 
-## 3 · Media and the Anki collection, off the machine
+## 2 · Snapshots, media and the Anki collection, off the machine
 
-Media is 2–10 GB, so git is the wrong tool: restic or rclone to another disk or cheap object storage,
+The database's snapshots sit on the same disks as the database (`data/snapshots`). They are tens of
+megabytes, so copying them elsewhere is cheap, and it is the first thing this tier should do. Media is
+2–10 GB, so git is the wrong tool: restic or rclone to another disk or cheap object storage,
 content-addressed so deduplication is free. Media is regenerable in principle, but regenerating
-thousands of pictures costs real time and allowance. **The Anki collection joins this tier**: review
-history is as irreplaceable as the vocabulary, because years of FSRS state cannot be regenerated at any
-price. The corpus's caption cache and channel catalogue belong here too.
+thousands of pictures costs real time and allowance. The Anki collection matters least here: its
+cards are made from the vocabulary, and its review state is read back into Acervo. The corpus's caption
+cache and channel catalogue belong here too.
+
+## 3 · Restore a snapshot
+
+`admin snapshots restore NAME`, run against a stopped server: put the snapshot in place of
+`acervo.db` (the WAL files gone with it), give it a **new `datasetId`** so every device stops rather
+than reporting itself in sync against an older revision sequence
+([`../architecture/durability.md`](../architecture/durability.md), "Restoring"), and keep the database
+it replaced as a manual snapshot. Today a restore is done by hand, and the `datasetId` step is easy to
+miss.
 
 ## 4 · Restore drills
 

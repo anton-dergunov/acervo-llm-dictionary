@@ -605,6 +605,9 @@ def test_installer_accepts_streamed_credential_file_and_network_options(
     assert "ACERVO_APP_BIND_ADDRESS=127.0.0.1\n" in deployment
     assert "ACERVO_APP_PORT=27802\n" in deployment
     assert f"ACERVO_SERVER_DATA={root}/data/server\n" in deployment
+    # The snapshots sit outside data/server, which --reset-database removes.
+    assert f"ACERVO_SNAPSHOTS={root}/data/snapshots\n" in deployment
+    assert (root / "data" / "snapshots").is_dir()
     assert f"ACERVO_DOWNLOADS={root}/downloads\n" in deployment
 
 
@@ -2085,3 +2088,14 @@ def test_the_speech_image_carries_every_acervo_module_its_launcher_imports() -> 
     for module in imported:
         assert re.search(rf"^COPY (?:--\S+ )*src/acervo/{module}(?:\.py)? ", dockerfile, re.MULTILINE), \
             f"acervo.{module} is not in the image"
+
+
+def test_the_server_keeps_its_snapshots_on_a_mount_of_their_own() -> None:
+    """Beside the database would put them inside data/server, which --reset-database removes."""
+    import yaml
+
+    compose = yaml.safe_load((REPO_ROOT / "deploy/acervo/compose.yaml").read_text(encoding="utf-8"))
+    server = compose["services"]["server"]
+    assert server["environment"]["ACERVO_SNAPSHOTS_PATH"] == "/var/lib/acervo/snapshots"
+    assert "${ACERVO_SNAPSHOTS:-acervo-snapshots}:/var/lib/acervo/snapshots" in server["volumes"]
+    assert "acervo-snapshots" in compose["volumes"]

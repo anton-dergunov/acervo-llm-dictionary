@@ -66,6 +66,7 @@ def running(tmp_path_factory):
     tag = f"acervo-server-test:{uuid.uuid4().hex[:8]}"
     name = f"acervo-server-test-{uuid.uuid4().hex[:8]}"
     state = tmp_path_factory.mktemp("state")
+    snapshots = tmp_path_factory.mktemp("snapshots")
     downloads = tmp_path_factory.mktemp("downloads")
     (downloads / "Acervo-test.zip").write_bytes(b"test archive bytes")
     (downloads / "release.json").write_text(
@@ -86,6 +87,7 @@ def running(tmp_path_factory):
             "-e", "ACERVO_APP_BUILD=1",
             "-e", "ACERVO_JWT_SECRET=integration-test-secret",
             "-v", f"{state}:/var/lib/acervo/server",
+            "-v", f"{snapshots}:/var/lib/acervo/snapshots",
             "-v", f"{downloads}:/var/lib/acervo/downloads:ro",
             tag,
         )
@@ -102,7 +104,8 @@ def running(tmp_path_factory):
 
     base = start()
     try:
-        yield type("Running", (), {"base": base, "name": name, "restart": lambda self: None})()
+        yield type("Running", (), {"base": base, "name": name, "snapshots": snapshots,
+                                   "restart": lambda self: None})()
     finally:
         docker("stop", name)
         docker("image", "rm", "-f", tag)
@@ -312,3 +315,32 @@ def test_an_unreachable_server_is_told_apart_from_one_that_refuses(running):
             client.health()
     assert refused.value.code == ""
     assert refused.value.status == 0
+
+
+def test_the_server_snapshots_its_database_as_it_starts_and_an_account_can_be_deleted(running):
+    """The start snapshot lands in its own mount and opens as a database, and the deletion runs
+    inside the image against the live server."""
+    import sqlite3
+
+    taken = sorted(running.snapshots.glob("acervo-*-start.db"))
+    assert taken, list(running.snapshots.iterdir())
+    connection = sqlite3.connect(f"file:{taken[-1]}?mode=ro", uri=True)
+    try:
+        assert connection.execute("SELECT count(*) FROM users").fetchone()[0] >= 0
+    finally:
+        connection.close()
+
+    created = docker("exec", "-i", running.name, "python", "-m", "acervo.admin", "accounts", "create",
+                     "--email", "leaving@account.example.com", input="a long password\n")
+    assert created.returncode == 0, created.stderr
+    dry = docker("exec", running.name, "python", "-m", "acervo.admin", "accounts", "delete",
+                 "--email", "leaving@account.example.com", "--dry-run")
+    assert dry.returncode == 0 and "Nothing was deleted." in dry.stdout, dry.stderr
+    deleted = docker("exec", "-i", running.name, "python", "-m", "acervo.admin", "accounts", "delete",
+                     "--email", "leaving@account.example.com", input="leaving@account.example.com\n")
+    assert deleted.returncode == 0, deleted.stderr
+    assert "Deleted leaving@account.example.com" in deleted.stdout
+    assert sorted(running.snapshots.glob("acervo-*-account-delete.db"))
+    _, session = request(running.base, "POST", f"{API}/session",
+                         {"email": "leaving@account.example.com", "password": "a long password"})
+    assert session["error"]["code"] == "invalid_credentials"

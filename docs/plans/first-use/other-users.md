@@ -17,7 +17,9 @@ towards it.
 
 ## What is shared by a deployment, not owned by an account
 
-Accounts already exist and every record is owner-scoped. Some things are not per owner, and each
+Accounts already exist and every record is owner-scoped. The operator makes one with
+`--create-account` and deletes one, with its rows and the files only it names, with `admin accounts
+delete` ([`../../operations/deployment.md`](../../operations/deployment.md), "Accounts"). Some things are not per owner, and each
 needs deciding before there is a second account:
 
 - **The clip corpus.** Schedule settings are per owner and each owner's nightly run updates the

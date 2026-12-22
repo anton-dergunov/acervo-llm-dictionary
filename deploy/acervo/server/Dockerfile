@@ -66,7 +66,7 @@ ENV HF_HUB_OFFLINE=1 \
     NUMBA_CACHE_DIR=/tmp/numba
 
 RUN mkdir -p /var/lib/acervo/server /var/lib/acervo/downloads /var/lib/acervo/dictionaries \
-    /var/lib/acervo/worker \
+    /var/lib/acervo/worker /var/lib/acervo/snapshots \
     && chmod -R a+rwX /var/lib/acervo
 
 # **Everything below is ordered by how often it changes, rarest first**, and nothing runs after it.

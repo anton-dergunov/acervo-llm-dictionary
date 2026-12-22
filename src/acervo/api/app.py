@@ -47,7 +47,7 @@ from acervo.api.routes import (
     words,
 )
 from acervo.repository.session import open_database
-from acervo.services import bundle_import
+from acervo.services import bundle_import, snapshots
 from acervo.services.models import open_call_log
 from acervo.services.usage import open_usage
 from acervo.settings import Settings
@@ -55,6 +55,7 @@ from acervo.settings import settings as read_settings
 from acervo.work import anki as anki_jobs
 from acervo.work import music as music_jobs
 from acervo.work import nightly, photos
+from acervo.work import snapshots as snapshot_jobs
 from acervo.work.runner import Runner
 
 API_ROOT = "/api/acervo/v1"
@@ -115,9 +116,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     runner.ticks.append(photos.timer(settings, runner.clock))
     # And the music styles' samples, made once a new engine or bundle answers: after a deploy.
     runner.ticks.append(music_jobs.timer(settings, runner.clock))
+    # And the day's copy of the database, skipped when nothing has changed since the last one.
+    runner.ticks.append(snapshot_jobs.timer(settings, runner.clock))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # A copy of the database before this version has done anything with it: this is what
+        # makes a deploy's backup. Before the runner, so no job writes while it is taken; a failure
+        # is an activity line, never a server that will not start.
+        snapshots.at_start(settings)
         # The runner lives exactly as long as the served application. A test client that is not
         # entered as a context manager never starts it, and drives `runner.run_until_idle()` itself.
         if settings.runner_enabled:

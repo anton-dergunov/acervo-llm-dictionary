@@ -70,8 +70,13 @@ def _lock(owner: str, vocabulary: str) -> threading.Lock:
         return _locks.setdefault((owner, vocabulary), threading.Lock())
 
 
+def owner_maps(settings: Settings, owner: str) -> Path:
+    """The directory of one owner's drawn maps, which `services/accounts` removes with the account."""
+    return Path(settings.maps_path) / "artifacts" / owner
+
+
 def _map_path(settings: Settings, owner: str, vocabulary: str) -> Path:
-    return Path(settings.maps_path) / "artifacts" / owner / f"{vocabulary}.json"
+    return owner_maps(settings, owner) / f"{vocabulary}.json"
 
 
 def _cache(settings: Settings, model: str) -> EmbeddingCache:

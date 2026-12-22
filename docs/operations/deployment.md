@@ -296,6 +296,8 @@ Everything is under the deployment root, and a deploy replaces only the release 
 data/server            the vocabulary database, the providers' keys (providers.secrets.json, mode 600),
                        the take cache, the style samples and the meaning maps beside it
 data/media             pictures and recordings (ACERVO_MEDIA_PATH)
+data/snapshots         the database's own snapshots: daily and at each start, skipped when nothing
+                       changed (ACERVO_SNAPSHOTS_PATH); --reset-database leaves them alone
 data/dictionaries      compiled dictionaries, merged in from each release
 data/speech-cache      the corpus's downloaded captions — not regenerable, never deleted
 data/speech-index      the corpus's index — rebuilt from the captions
@@ -305,7 +307,8 @@ data/lexibeat-out      finished tracks waiting to be stored
 data/anki-server       the Anki sync server's collection
 data/acervo-worker     the headless Anki robot's collection
 downloads              the macOS release, outside the served directory so no service worker precaches it
-backups                a dated copy of the database and the Anki files from every deploy; ten are kept
+backups                a dated copy of the Anki files from every deploy, and of the database on
+                       --reset-database and --transition; ten are kept
 releases               the unpacked releases
 deployment.env, secrets.env   the deployment's settings and credentials, mode 600
 ```
@@ -451,6 +454,36 @@ from the terminal and never placed on a command line:
 
 Without a terminal it reads the two lines, address then password, from stdin, which is how scripts
 call it.
+
+An account is deleted in the server container, by an admin command that runs against the live server:
+
+```bash
+docker exec acervo-server-1 python -m acervo.admin accounts delete --email learner@account.example.com --dry-run
+docker exec -it acervo-server-1 python -m acervo.admin accounts delete --email learner@account.example.com
+```
+
+The dry run prints the rows per table and the files and megabytes that would go, and changes nothing.
+The real run asks for the address again, refuses while the account has open jobs, takes an
+`account-delete` snapshot of the database first (and deletes nothing if it cannot), then removes the
+account's rows in one transaction and the files only that account named. A file another account also
+names stays. The snapshot still holds the account's rows, but **not its pictures and recordings**:
+those are gone for good. Each removed file is a `media removed … reason=account` line in the activity
+log, and the whole deletion one `account deleted` line, by account id.
+
+### Snapshots of the database
+
+The server copies its database on its own: once a day, and each time it starts, which covers every
+deploy. Either is skipped when the vocabulary has not changed since the last copy of the same kind
+([`../architecture/durability.md`](../architecture/durability.md), "What exists").
+
+```bash
+docker exec acervo-server-1 python -m acervo.admin snapshots list   # name and size, oldest first
+docker exec acervo-server-1 python -m acervo.admin snapshots take   # one now, kept until deleted by hand
+```
+
+They are in `data/snapshots` on the host. Each is a complete SQLite database that opens on its own.
+Restoring one is not a command yet: see [`../plans/backups.md`](../plans/backups.md) §3 before
+copying one back.
 
 ### Installing the starter vocabularies
 

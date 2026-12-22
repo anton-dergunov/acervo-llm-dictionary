@@ -190,9 +190,9 @@ def test_a_runner_built_outside_the_application_queues_no_nights(server):
 
 
 def test_the_served_application_carries_the_timer(server):
-    """The nightly timer, the hourly Anki read, the sweep of photos nobody added, and the look for
-    music styles with no sample."""
-    assert len(server.client.app.state.runner.ticks) == 4
+    """The nightly timer, the hourly Anki read, the sweep of photos nobody added, the look for
+    music styles with no sample, and the day's database snapshot."""
+    assert len(server.client.app.state.runner.ticks) == 5
 
 
 # ── the nightly run ─────────────────────────────────────────────────────────

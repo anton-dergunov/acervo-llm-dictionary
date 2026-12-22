@@ -113,6 +113,7 @@ mkdir -p \
   "$acervo_root/data/server" \
   "$acervo_root/data/dictionaries" \
   "$acervo_root/data/media" \
+  "$acervo_root/data/snapshots" \
   "$acervo_root/data/speech-cache" \
   "$acervo_root/data/speech-index" \
   "$acervo_root/data/speech-catalogues" \
@@ -277,6 +278,7 @@ ACERVO_WORKER_DATA=$acervo_root/data/acervo-worker
 ACERVO_DICTIONARIES=$acervo_root/data/dictionaries
 ACERVO_SERVER_DATA=$acervo_root/data/server
 ACERVO_MEDIA=$acervo_root/data/media
+ACERVO_SNAPSHOTS=$acervo_root/data/snapshots
 ACERVO_SPEECH_CACHE=$acervo_root/data/speech-cache
 ACERVO_SPEECH_INDEX=$acervo_root/data/speech-index
 ACERVO_SPEECH_CATALOGUES=$acervo_root/data/speech-catalogues

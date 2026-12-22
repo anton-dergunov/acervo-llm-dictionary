@@ -56,13 +56,13 @@ BUNDLE_LIMIT = 8 * 1024 * 1024 * 1024
 FILE_LIMIT = 128 * 1024 * 1024
 
 
-def _owner_directory(settings: Settings, owner: str) -> Path:
+def owner_directory(settings: Settings, owner: str) -> Path:
     return Path(settings.media_path) / IMPORTS / owner
 
 
 def waiting_file(settings: Settings, owner: str) -> tuple[str, Path]:
     """A new import id and the file its upload is written to, replacing one the owner left waiting."""
-    directory = _owner_directory(settings, owner)
+    directory = owner_directory(settings, owner)
     if directory.exists():
         shutil.rmtree(directory, ignore_errors=True)
         activity.note("import replaced", owner=owner)
@@ -72,7 +72,7 @@ def waiting_file(settings: Settings, owner: str) -> tuple[str, Path]:
 
 
 def discard(settings: Settings, owner: str, import_id: str) -> None:
-    shutil.rmtree(_owner_directory(settings, owner) / import_id, ignore_errors=True)
+    shutil.rmtree(owner_directory(settings, owner) / import_id, ignore_errors=True)
 
 
 def sweep(settings: Settings) -> None:
@@ -157,7 +157,7 @@ def apply(settings: Settings, owner: str, device: str, import_id: str | None,
     if import_id is not None:
         if not is_record_id(import_id):
             raise ApiError(404, "not_found", "That upload is not waiting; import the bundle again.")
-        directory = _owner_directory(settings, owner) / import_id
+        directory = owner_directory(settings, owner) / import_id
         if not (directory / BUNDLE).is_file():
             raise ApiError(404, "not_found", "That upload is not waiting; import the bundle again.",
                            noted={"import": import_id})

@@ -15,7 +15,7 @@ import time
 from collections import defaultdict
 from typing import Any
 
-from acervo import activity, seed_data
+from acervo import activity, logfiles, seed_data
 from acervo.domain.projection import COLLECTION_BY_NAME, projected
 from acervo.models import journal
 from acervo.repository import accounts, graph, jobs
@@ -60,6 +60,89 @@ def create_account(settings: Settings, email: str) -> int:
     # not a secret — but an unexplained 15-character string next to a password prompt reads like one,
     # and nobody typing this command has a use for it.
     print(f"Created {created['email']}.")
+    return 0
+
+
+def _open_activity_log(settings: Settings) -> None:
+    """Write this command's lines into the server's activity log, as the server's own would be.
+
+    A command run with `docker exec` is a second process beside the server; `admin log` reads the
+    one file, so what this command did is found where everything else is. Not fatal, for the
+    server's reason: a log that cannot be opened must not stop the work.
+    """
+    if not settings.activity_log_path:
+        return
+    try:
+        logfiles.open_rotating(activity.LOGGER, settings.activity_log_path,
+                               settings.activity_log_bytes, settings.activity_log_keep)
+    except OSError as unwritable:
+        print(f"The activity log could not be opened ({unwritable}); this command's lines are not kept.",
+              file=sys.stderr)
+
+
+def delete_account(settings: Settings, email: str, dry_run: bool) -> int:
+    """Delete an account, its rows and the files only it names, after a snapshot of the database.
+
+    Without `--dry-run` it asks for the address again: there is no undoing this for the media, which
+    no snapshot holds. Read the way the password is, so it works over `docker exec -i` too.
+    """
+    from acervo.services import accounts as account_service
+
+    open_database(settings.database_path)
+    _open_activity_log(settings)
+    if not dry_run:
+        typed = _read_password(f"This deletes {email}, its words and its files for good. "
+                               "Type the address again to go on: ")
+        if typed.strip() != email.strip():
+            print("The address did not match; nothing was deleted.", file=sys.stderr)
+            return 2
+    try:
+        outcome = account_service.delete_account(settings, email, dry_run=dry_run)
+    except account_service.Refused as refusal:
+        print(str(refusal), file=sys.stderr)
+        return 2
+    rows = sum(outcome.rows.values())
+    verb = "Would delete" if dry_run else "Deleted"
+    print(f"{verb} {email}: {rows:,} rows, {outcome.files:,} files ({outcome.bytes / 1_000_000:,.1f} MB).")
+    for table, count in sorted(outcome.rows.items(), key=lambda item: (-item[1], item[0])):
+        print(f"  {table:<24} {count:>8,}")
+    if outcome.shared:
+        print(f"{outcome.shared:,} file(s) another account also names are kept.")
+    if outcome.missing:
+        print(f"{outcome.missing:,} file(s) its rows named were already gone.")
+    if dry_run:
+        print("Nothing was deleted.")
+    else:
+        print(f"The database as it was before is in {outcome.snapshot}")
+        print("  (its pictures and recordings are not in it; delete that file once you are sure)")
+    return 0
+
+
+def list_snapshots(settings: Settings) -> int:
+    from acervo.services import snapshots
+
+    found = snapshots.listed(settings)
+    if not found:
+        print(f"No snapshots in {settings.snapshots_path}.")
+        return 0
+    for one in found:
+        print(f"{one.name:<48} {one.size / 1_000_000:>8.1f} MB")
+    print(f"{len(found)} snapshot(s) in {settings.snapshots_path}.")
+    return 0
+
+
+def take_snapshot(settings: Settings) -> int:
+    from acervo.services import snapshots
+
+    open_database(settings.database_path)
+    _open_activity_log(settings)
+    try:
+        taken = snapshots.take(settings, snapshots.MANUAL)
+    except snapshots.SnapshotFailed as failure:
+        print(str(failure), file=sys.stderr)
+        return 2
+    assert taken is not None
+    print(f"{taken.path}  {taken.size / 1_000_000:.1f} MB")
     return 0
 
 
@@ -530,6 +613,15 @@ def main(argv: list[str] | None = None) -> int:
     account_commands = account_parser.add_subparsers(dest="account_command", required=True)
     create = account_commands.add_parser("create", help="create an account, reading the password from stdin")
     create.add_argument("--email", required=True)
+    delete = account_commands.add_parser(
+        "delete", help="delete an account, its rows and the files only it names, after a snapshot")
+    delete.add_argument("--email", required=True)
+    delete.add_argument("--dry-run", action="store_true", help="say what would go, delete nothing")
+
+    snapshots_parser = commands.add_parser("snapshots", help="the database's own copies")
+    snapshot_commands = snapshots_parser.add_subparsers(dest="snapshot_command", required=True)
+    snapshot_commands.add_parser("list", help="every snapshot, oldest first")
+    snapshot_commands.add_parser("take", help="take one now; kept until deleted by hand")
 
     seed_parser = commands.add_parser("seed", help="insert disposable demonstration vocabulary")
     seed_parser.add_argument("--owner-email", required=True)
@@ -622,7 +714,13 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.command == "log":
         return show_log(settings, arguments.id, arguments.failed, arguments.lines)
     if arguments.command == "accounts":
+        if arguments.account_command == "delete":
+            return delete_account(settings, arguments.email, arguments.dry_run)
         return create_account(settings, arguments.email)
+    if arguments.command == "snapshots":
+        if arguments.snapshot_command == "list":
+            return list_snapshots(settings)
+        return take_snapshot(settings)
     if arguments.command == "seed":
         return seed(settings, arguments.owner_email)
     if arguments.command == "providers":

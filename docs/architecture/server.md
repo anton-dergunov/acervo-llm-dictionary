@@ -183,7 +183,13 @@ existed.
   answers a bare one with a 403 no client handles.
 
 Registration is closed. Accounts are made by `admin.py accounts create`, reading the password from
-stdin, and the owner's `sync_state` row is created in the same transaction.
+stdin, and the owner's `sync_state` row is created in the same transaction. They are deleted by
+`admin.py accounts delete`. Every owner-scoped table references `users` with `ON DELETE CASCADE`, so
+deleting the account row removes all of them in one transaction, which counts each table again and
+rolls back if a row is left. Before that it takes an `account-delete` snapshot
+([`durability.md`](durability.md)); after it, it removes the files only that account named, read from
+the media columns listed in `repository/accounts.MEDIA_COLUMNS` (a test holds that list against every
+`*_ref` column), through `services/media.remove`.
 
 ---
 

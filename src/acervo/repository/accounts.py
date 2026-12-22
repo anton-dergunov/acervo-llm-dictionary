@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError, VerifyMismatchError
-from sqlalchemy import select
+from sqlalchemy import Connection, Table, func, select
 
 from acervo.db import tables
 from acervo.domain.ids import new_record_id, now_instant
@@ -115,3 +116,112 @@ def set_password(identifier: str, password: str) -> None:
                 updated_at=now_instant(),
             )
         )
+
+
+# Every column that names a file under the media root, as (table, column). `clip_ref` and `video_ref`
+# are not here: one is the corpus's segment id, the other a video's address. A test holds this list
+# against every `*_ref` column in the schema, so a new media column cannot be left out of it.
+MEDIA_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("attestations", "photo_ref"),
+    ("examples", "image_ref"),
+    ("image_prompts", "image_ref"),
+    ("pronunciations", "audio_ref"),
+    ("loops", "audio_ref"),
+    ("beds", "audio_ref"),
+    ("story_parts", "image_ref"),
+)
+# And the one list of files: a story part's passages, `[{"audioRef", …}]` (`db/tables.py`).
+SEGMENTS = ("story_parts", "audio_segments")
+
+_CHUNK = 500
+
+
+@dataclass(frozen=True)
+class Holdings:
+    """What an account holds: its rows per table, and the files only it names.
+
+    `shared` are files the account names that another account's rows name too, so deleting the
+    account must leave them.
+    """
+
+    rows: dict[str, int] = field(default_factory=dict)
+    files: list[str] = field(default_factory=list)
+    shared: list[str] = field(default_factory=list)
+
+
+def _owned_tables() -> list[Table]:
+    return [table for table in tables.metadata.sorted_tables if "owner" in table.c]
+
+
+def _segment_refs(connection: Connection, condition) -> set[str]:
+    table = tables.metadata.tables[SEGMENTS[0]]
+    found: set[str] = set()
+    for (segments,) in connection.execute(select(table.c[SEGMENTS[1]]).where(condition)):
+        for one in segments or []:
+            if isinstance(one, Mapping) and one.get("audioRef"):
+                found.add(str(one["audioRef"]))
+    return found
+
+
+def _named_by_others(connection: Connection, owner: str, references: Iterable[str]) -> set[str]:
+    wanted = sorted(set(references))
+    named: set[str] = set()
+    for table_name, column_name in MEDIA_COLUMNS:
+        table = tables.metadata.tables[table_name]
+        column = table.c[column_name]
+        for start in range(0, len(wanted), _CHUNK):
+            named.update(connection.execute(
+                select(column).where(table.c.owner != owner, column.in_(wanted[start:start + _CHUNK]))
+            ).scalars())
+    segments = tables.metadata.tables[SEGMENTS[0]]
+    named.update(_segment_refs(connection, segments.c.owner != owner) & set(wanted))
+    return named
+
+
+def _holdings(connection: Connection, owner: str) -> Holdings:
+    rows = {}
+    for table in _owned_tables():
+        count = connection.execute(
+            select(func.count()).select_from(table).where(table.c.owner == owner)
+        ).scalar_one()
+        if count:
+            rows[table.name] = int(count)
+    # Tombstones included: a deleted record whose file was never removed still names it.
+    references: set[str] = set()
+    for table_name, column_name in MEDIA_COLUMNS:
+        table = tables.metadata.tables[table_name]
+        column = table.c[column_name]
+        references.update(connection.execute(
+            select(column).where(table.c.owner == owner, column != "")
+        ).scalars())
+    segments = tables.metadata.tables[SEGMENTS[0]]
+    references.update(_segment_refs(connection, segments.c.owner == owner))
+    shared = _named_by_others(connection, owner, references)
+    return Holdings(rows=rows, files=sorted(references - shared), shared=sorted(shared))
+
+
+def holdings(owner: str) -> Holdings:
+    """What `delete` would remove, without removing it."""
+    with reading() as connection:
+        return _holdings(connection, owner)
+
+
+def delete(owner: str) -> Holdings:
+    """Remove an account and every row it owns, in one transaction, and say what it held.
+
+    Every owner-scoped table references `users` with `ON DELETE CASCADE` (`db/tables.py`), and the
+    engine turns foreign keys on for every connection, so deleting the account row is what removes
+    the rest. Each table is counted again afterwards: a row left behind rolls the whole deletion back
+    rather than leaving half an account. The files are the caller's (`services/accounts.py`), because
+    a file is removed only through `services/media.remove`.
+    """
+    with transaction() as connection:
+        held = _holdings(connection, owner)
+        connection.execute(tables.users.delete().where(tables.users.c.id == owner))
+        for table in _owned_tables():
+            left = connection.execute(
+                select(func.count()).select_from(table).where(table.c.owner == owner)
+            ).scalar_one()
+            if left:
+                raise RuntimeError(f"{left} row(s) of {table.name} were left behind; nothing was deleted.")
+    return held

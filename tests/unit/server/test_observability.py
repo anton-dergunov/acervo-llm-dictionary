@@ -616,3 +616,29 @@ def test_a_render_that_gave_up_waiting_for_a_take_is_what_admin_log_failed_shows
     lines(logs["job"])
     failed = [text for _, _, _, text in activity.select(activity.entries(logs), failed=True)]
     assert any("loops_failed" in text and "Acervo refused a take (503)" in text for text in failed), failed
+
+
+def test_a_snapshot_that_could_not_be_taken_is_what_admin_log_failed_shows(logs, server):
+    """The daily copy runs where nobody is watching: its sentence is the only sign it stopped."""
+    from acervo.services import snapshots
+
+    server.settings.snapshots_path.parent.mkdir(parents=True, exist_ok=True)
+    server.settings.snapshots_path.write_text("a file where the directory should be")
+    with pytest.raises(snapshots.SnapshotFailed):
+        snapshots.take(server.settings, snapshots.DAILY)
+
+    failed = [text for _, _, _, text in activity.select(activity.entries(logs), failed=True)]
+    assert any(text.startswith("snapshot failed") and "reason=daily" in text
+               and "could not be copied" in text for text in failed), failed
+
+
+def test_a_refused_account_deletion_is_what_admin_log_failed_shows(logs, server, other):
+    from acervo.services import accounts as account_service
+    from acervo.repository import jobs
+
+    jobs.enqueue(other.owner, "enrich", trigger="save", subject_kind="lexeme", subject_id="a" * 15)
+    with pytest.raises(account_service.Refused):
+        account_service.delete_account(server.settings, "second@account.example.com")
+
+    failed = [text for _, _, _, text in activity.select(activity.entries(logs), failed=True)]
+    assert any(text.startswith("account delete refused") and "open job" in text for text in failed), failed

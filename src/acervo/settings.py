@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # Sense images and, later, audio. Served like a dictionary artifact rather than like the
     # interface: behind auth, Range-capable, and outside anything a service worker precaches.
     media_path: Path = Field(default=Path("/var/lib/acervo/media"), alias="ACERVO_MEDIA_PATH")
+    # The database's own snapshots (`services/snapshots.py`). A mount of its own rather than a
+    # directory beside the database, because `--reset-database` removes that directory, and a reset
+    # is exactly when a snapshot is wanted.
+    snapshots_path: Path = Field(default=Path("/var/lib/acervo/snapshots"), alias="ACERVO_SNAPSHOTS_PATH")
     prompts_path: Path = Field(default=Path("/app/prompts"), alias="ACERVO_PROMPTS_PATH")
     # The pinned stroke data, fetched into the image at build time (`deploy/acervo/strokes/`). A
     # laptop points this at `vendor/strokes`, which the same script writes.

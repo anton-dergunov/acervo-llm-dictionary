@@ -349,6 +349,8 @@ def server(tmp_path, monkeypatch) -> Server:
     monkeypatch.setenv("ACERVO_DOWNLOADS_PATH", str(downloads))
     monkeypatch.setenv("ACERVO_DICTIONARIES_PATH", str(dictionaries))
     monkeypatch.setenv("ACERVO_MEDIA_PATH", str(media))
+    # Ticks run in `run_until_idle`, and the daily snapshot is one of them: never into /var/lib.
+    monkeypatch.setenv("ACERVO_SNAPSHOTS_PATH", str(tmp_path / "snapshots"))
     monkeypatch.setenv("ACERVO_PROMPTS_PATH", str(PROMPTS))
     monkeypatch.setenv("ACERVO_APP_VERSION", "1.4.2")
     monkeypatch.setenv("ACERVO_APP_BUILD", "218")
