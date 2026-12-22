@@ -18,3 +18,27 @@ must be measured before it ships, on the 2,032 stored loop lines of that experim
 by ear, per language: Whisper base mishears short single words in some languages, and a laugh or
 exclamation in place of the word may count as the text unheard. Run it over the twenty starters'
 loops too, where it would have caught this take.
+
+## A take that says one of its words differently is kept
+
+A voice that reads like a language model may change a word in place, and no check sees it. Of the
+5,215 starter takes a Gemini voice read for ru, ar, th-TH and ja-JP (2026-12-22), the owner heard
+three such in Russian, all kept by the check: «Я мою пол.» and «В анкете нужно указать пол.» as
+«…половину» (the closing full stop read as the abbreviation, now left out of what a voice is sent,
+`docs/features/pronunciation.md`), and the headword «работа» as «Работа-прайс». Whisper heard all
+three as said; the check missed them because `hearing.rule.added` counts only words *outside* the
+run of the transcript closest to the text, and only from three on (a story passage's threshold).
+In the app nothing listens to a word's or an example's recording at all: only loop takes (for their
+direction) and story passages are heard.
+
+To do: a rule that flags a transcript whose closest run still differs from the text by a word — one
+heard word longer than, or unlike, the text word it stands for — measured before it ships, then
+used by `record.py` and, if it holds, by the app's recordings from a directed voice. The data is in
+hand: each starter's `data/starter/<id>/heard.jsonl` (text, transcript) for the four Gemini
+vocabularies, and the 17 others in the owner's listening, heard as right. The journal now holds the
+three retakes, so the faults' transcripts are kept here: «Я – мою половину.», «Ванкисти нужно
+указать половину.», «Работа-прайс.».
+What a rule must survive, seen in the Russian scan: Whisper runs a preposition into the next word
+(«на столе» → «настали»), hears single headwords loosely («отец» → «Айт-тец», right by ear), and
+in Arabic (no short vowels), Thai (no spaces) and Japanese (kana for kanji) it is weaker still;
+a by-ear sample per language sets the false-alarm rate it may cost.
