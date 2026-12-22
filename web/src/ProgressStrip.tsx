@@ -52,6 +52,8 @@ function phase(step: JobStep, job?: Job): string | null {
       return `Drawing${waiting}`;
     case "corpus.update":
       return `Updating recorded speech${waiting}`;
+    case "backup":
+      return "Backing up to git";
     case "anki.push":
       return `Sending changes to Anki${waiting}`;
     case "anki.pull":
@@ -133,6 +135,8 @@ function failureOf(step: JobStep): string {
       return step.message ? `Some parts could not be recorded — ${step.message}` : "Some parts could not be recorded";
     case "corpus.update":
       return "The recorded-speech corpus could not be updated";
+    case "backup":
+      return step.message ? `The backup could not be made — ${step.message}` : "The backup could not be made";
     default:
       return step.message || "Something could not be finished";
   }

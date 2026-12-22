@@ -7,7 +7,7 @@ PATH="$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/pa
 export PATH
 
 usage() {
-  echo "usage: install.sh [--root PATH] [--archive FILE] [--credentials-stdin | --credentials-file FILE] [--bind-address ADDRESS] [--port PORT] [--app-bind-address ADDRESS] [--app-port PORT] [--timezone ZONE] [--reset-anki] [--reset-database | --transition] [--rebuild]" >&2
+  echo "usage: install.sh [--root PATH] [--archive FILE] [--credentials-stdin | --credentials-file FILE] [--bind-address ADDRESS] [--port PORT] [--app-bind-address ADDRESS] [--app-port PORT] [--timezone ZONE] [--reset-anki] [--reset-database | --transition | --restore-snapshot NAME] [--rebuild]" >&2
   exit 2
 }
 
@@ -37,6 +37,7 @@ credentials_file=
 reset_anki=false
 reset_database=false
 transition=false
+restore_snapshot=
 rebuild=false
 requested_timezone=
 requested_bind_address=
@@ -57,6 +58,7 @@ while [ "$#" -gt 0 ]; do
     --timezone) [ "$#" -ge 2 ] || usage; requested_timezone=$2; shift 2 ;;
     --reset-database) reset_database=true; shift ;;
     --transition) transition=true; shift ;;
+    --restore-snapshot) [ "$#" -ge 2 ] || usage; restore_snapshot=$2; shift 2 ;;
     --rebuild) rebuild=true; shift ;;
     *) usage ;;
   esac
@@ -64,6 +66,10 @@ done
 [ "$credentials_stdin" = false ] || [ -z "$credentials_file" ] || usage
 # Rebuilding the database and converting it are opposite answers to the same schema change.
 [ "$reset_database" = false ] || [ "$transition" = false ] || usage
+# Restoring a snapshot replaces the database as well, so it goes with neither of them.
+[ -z "$restore_snapshot" ] || { [ "$reset_database" = false ] && [ "$transition" = false ]; } || usage
+case "$restore_snapshot" in ''|acervo-*.db) ;; *) usage ;; esac
+case "$restore_snapshot" in *[!A-Za-z0-9.-]*) usage ;; esac
 case "$requested_bind_address" in *[!A-Za-z0-9:._-]*) usage ;; esac
 case "$requested_app_bind_address" in *[!A-Za-z0-9:._-]*) usage ;; esac
 case "$requested_timezone" in /*|*/|*[!A-Za-z0-9/_+-]*) usage ;; esac
@@ -393,6 +399,39 @@ if [ "$transition" = true ]; then
   fi
 fi
 
+# **A snapshot put back in place of the database** (`admin snapshots restore`). The same shape as the
+# transition above, for the same reasons: the new image, because the command checks the snapshot
+# against the schema that image serves; the server's user, so the file stays readable to it; and a
+# stopped server, because the database is replaced under nothing. The command keeps the database it
+# replaces as a before-restore snapshot and prints its name, so no dated backup is taken here. On a
+# refusal the previous server is started again and nothing is deployed.
+if [ -n "$restore_snapshot" ]; then
+  run_quietly "Building the server image" compose -p "$compose_project" \
+    --env-file "$acervo_root/deployment.env" \
+    --env-file "$acervo_root/secrets.env" \
+    -f "$compose_file" build server
+  echo "Stopping the server to restore $restore_snapshot..."
+  compose -p "$compose_project" \
+    --env-file "$acervo_root/deployment.env" \
+    --env-file "$acervo_root/secrets.env" \
+    -f "$compose_file" stop server >/dev/null 2>&1 || true
+  restore_status=0
+  compose -p "$compose_project" \
+    --env-file "$acervo_root/deployment.env" \
+    --env-file "$acervo_root/secrets.env" \
+    -f "$compose_file" run --rm --no-deps \
+    server python -m acervo.admin snapshots restore "$restore_snapshot" || restore_status=$?
+  if [ "$restore_status" -ne 0 ]; then
+    echo "The snapshot was not restored. Starting the previous server again." >&2
+    compose -p "$compose_project" \
+      --env-file "$acervo_root/deployment.env" \
+      --env-file "$acervo_root/secrets.env" \
+      -f "$compose_file" start server >/dev/null 2>&1 || true
+    echo "Nothing was deployed, and the database is as it was." >&2
+    exit "$restore_status"
+  fi
+fi
+
 # Replacing PocketBase renamed the compose service, so an already-deployed server still carries the
 # old container — and it still holds the app port, which makes the new one fail to bind with "port is
 # already allocated". Compose calls it an orphan and warns rather than removing it, and the warning
@@ -543,5 +582,9 @@ echo "Acervo internal HTTP backend is healthy at http://$app_bind_address:$app_p
 # delete, by hand, once the converted database has proved itself.
 if [ "$transition" = true ]; then
   echo "The database was converted. Its backup, from before the conversion, is at $backup_dir/server"
+fi
+if [ -n "$restore_snapshot" ]; then
+  echo "Restored $restore_snapshot. The database it replaced is the newest before-restore snapshot"
+  echo "  (admin snapshots list); restoring that one undoes this. Each device now asks before replacing its copy."
 fi
 echo "Open the separately configured HTTPS reverse-proxy or Tailscale Serve address; this deployment does not claim the host's default HTTPS endpoint."

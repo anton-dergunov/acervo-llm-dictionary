@@ -876,6 +876,27 @@ export interface ScheduleSettings {
 }
 
 /** Settings ▸ Anki: whether Anki is kept up to date by the server, and how it last went. */
+/** How the git backup's last run went (`docs/features/export.md`, "Backup to git"). */
+export interface BackupRun {
+  at: string;
+  outcome: "committed" | "unchanged" | "failed";
+  commit: string | null;
+  words: number | null;
+  pictures: number | null;
+  /** The failure's own sentence. */
+  error?: string | null;
+  /** What the commit changed, as its message says it. */
+  message?: string | null;
+  lastSuccessAt?: string | null;
+}
+
+/** The repository the server backs this account up to. The token is only its ends, never itself. */
+export interface BackupStatus {
+  remote: string | null;
+  token: string | null;
+  lastRun: BackupRun | null;
+}
+
 export interface AnkiStatus {
   /** False on a server with no Anki sync server behind it; then neither switch can be turned on. */
   configured: boolean;
@@ -1275,6 +1296,16 @@ export const backendSession = {
   /** Whether the server keeps Anki up to date, and how the last push and read went. */
   ankiStatus(): Promise<AnkiStatus> {
     return client.call<AnkiStatus>("/anki");
+  },
+  backupStatus(): Promise<BackupStatus> {
+    return client.call<BackupStatus>("/backup");
+  },
+  /** Checked against the repository before it is kept. No token keeps the one already kept. */
+  saveBackup(change: { remote: string; token?: string }): Promise<BackupStatus> {
+    return client.call<BackupStatus>("/backup", { method: "PUT", body: JSON.stringify(change) });
+  },
+  removeBackup(): Promise<BackupStatus> {
+    return client.call<BackupStatus>("/backup", { method: "DELETE" });
   },
   saveAnkiSettings(changes: { push?: boolean; pull?: boolean }): Promise<AnkiStatus> {
     return client.call<AnkiStatus>("/anki/settings", { method: "PUT", body: JSON.stringify(changes) });

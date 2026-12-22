@@ -36,6 +36,7 @@ export const SETTINGS = {
   languages: resource("languages", () => backendSession.languages(), "The list of languages is on the server, which could not be reached."),
   schedule: resource("schedule", () => backendSession.scheduleSettings(), UNREACHABLE),
   anki: resource("anki", () => backendSession.ankiStatus(), UNREACHABLE),
+  backup: resource("backup", () => backendSession.backupStatus(), UNREACHABLE),
   jobs: resource("jobs", () => backendSession.jobs(false), "The server’s activity could not be read."),
   clips: resource("clips", () => backendSession.clipSettings(), UNREACHABLE),
   corpus: resource("corpus", () => backendSession.clipCorpus(), "The clip corpus could not be asked."),

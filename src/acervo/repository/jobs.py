@@ -26,8 +26,9 @@ FINISHED = ("done", "failed", "cancelled")
 TRIGGERS = ("save", "import", "ingest", "manual", "schedule", "backfill")
 
 # Kinds whose running job already answers a second request: a corpus update asked for while one is
-# being followed is the same update, and a second nightly run the same night is not wanted.
-WHILE_RUNNING = frozenset({"corpus.update", "nightly"})
+# being followed is the same update, a second nightly run the same night is not wanted, and a backup
+# asked for while one runs would find nothing new to commit.
+WHILE_RUNNING = frozenset({"corpus.update", "nightly", "backup"})
 
 # The error a job carries when the process that ran it went away. Nothing resumes: Try again
 # enqueues a new job, and a job that resumed would have to version its half-done state.

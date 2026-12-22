@@ -122,6 +122,15 @@ def test_nothing_is_due_when_every_step_is_off(server, madrid):
     assert nightly.due(madrid, server.owner, at("2026-09-17T03:00:00+02:00")) is False
 
 
+def test_the_backup_makes_a_night_due_only_once_a_repository_is_set(server, madrid):
+    from acervo.services import backup
+
+    schedule_settings.save(server.owner, steps={"corpus.update": False, "backup": True})
+    assert nightly.due(madrid, server.owner, at("2026-09-17T03:00:00+02:00")) is False
+    backup.store(madrid, server.owner, "https://git.example.com/you/words.git", "a-token")
+    assert nightly.due(madrid, server.owner, at("2026-09-17T03:00:00+02:00")) is True
+
+
 def test_the_timer_queues_one_run_and_looks_at_most_once_a_minute(server, madrid, monkeypatch):
     clock = Clock("2026-09-17T02:00:30+02:00")
     looks = []
@@ -215,7 +224,7 @@ def test_the_nightly_run_updates_the_corpus_and_skips_what_is_off(server, corpus
     finished = jobs.get(server.owner, job["id"])
     assert finished["state"] == "done"
     assert [(step["name"], step["state"]) for step in finished["steps"]] == [
-        ("corpus.update", "done")
+        ("corpus.update", "done"), ("backup", "skipped"),
     ]
     assert corpus.started == 1
     # The operator token goes to the corpus and nowhere else.
@@ -231,7 +240,7 @@ def test_a_failed_step_fails_the_run_and_says_why(server, corpus, madrid):
     finished = jobs.get(server.owner, job["id"])
     assert finished["state"] == "failed"
     assert [(step["name"], step["state"], step.get("error")) for step in finished["steps"]] == [
-        ("corpus.update", "failed", "corpus_failed"),
+        ("corpus.update", "failed", "corpus_failed"), ("backup", "skipped", None),
     ]
 
 
@@ -292,7 +301,7 @@ def test_update_now_is_one_job_however_often_it_is_pressed(server, corpus):
 def test_the_schedule_follows_the_defaults_until_chosen(server, madrid):
     view = server.get("/schedule/settings").json()["data"]
     assert (view["hour"], view["steps"], view["chosen"]) == (
-        2, {"corpus.update": True}, False
+        2, {"corpus.update": True, "backup": True}, False
     )
     assert view["timezone"] == "Europe/Madrid"
     assert view["nextRunAt"].endswith("Z")

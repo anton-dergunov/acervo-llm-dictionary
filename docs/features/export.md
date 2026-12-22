@@ -203,3 +203,51 @@ that names no directory is the one whose words are under its language's code, si
 held at most one per language). Anything harder
 is refused, naming both versions. It is the one place in the application that knows an earlier schema
 existed, and it must not grow into a second pipeline.
+
+## Backup to git
+
+**The server pushes each owner's words and pictures to a repository of theirs, every night something
+changed.** It is the copy that leaves the machine, and the only automatic one: a bundle is written
+when somebody asks for it, and the snapshots sit on the same disks as the database
+([`../architecture/durability.md`](../architecture/durability.md)). The code is
+`services/backup.py`; Settings ▸ Data ▸ Back up to git is `BackupPanel.tsx`.
+
+| Path | Is |
+|---|---|
+| `acervo-backup.json` | the tree's format (`1`) and the schema version of the records |
+| `<language>/<lemma>.<lexeme id>.json` | one word: the lexeme, and its senses, examples, attestations, picture prompts, pronunciations and study states |
+| `loops/<id>.json`, `stories/<id>.json` | a loop with its items and cues; a story with its parts and words |
+| `vocabularies.json`, `topics.json`, `beds.json`, `plays.json` | the rest, one file per collection |
+| `pictures/<name>` | every picture a live word or story names |
+| `README.md` | what the tree is |
+
+- **JSON, written by the server, and not the bundle's YAML.** Only the device can write the YAML
+  (`yaml.ts` is the one place it is understood), and the server would need a second writer or a
+  second runtime to produce it. The records are the wire projection a device pulls, sorted by id with
+  sorted keys, so a diff shows what changed and nothing else. Nothing in the application reads it
+  back: a restore from it is a one-off script, written when it is needed.
+- **The tree is regenerated whole and committed on top of the remote's head.** A run fetches the
+  branch (`--depth=1`), rewrites the working copy, and commits only if `git add --all` staged
+  something, with a message that counts what changed ("Backup: words: 2 added, 3 changed; picture:
+  1 added"). So a run never merges, a lost working copy costs one shallow fetch, and a commit whose
+  push failed is simply made again next time. One file per word makes `git log --follow -- <file>`
+  that word's whole history. Deleted records are left out of the tree; the history holds them.
+- **Pictures go in; recordings do not.** Picture names carry a digest of their bytes, so git stores
+  each once. The owner's 2,885 pictures were 0.66 GB, well inside what a hosted repository takes.
+  Recordings, loop tracks and story narration are left out, so the repository stays small enough to
+  host anywhere.
+- **No commit when nothing changed, and no heartbeat commit.** The last run is in Settings ▸ Data
+  ("Backed up …", "Up to date, checked …", or the failure's sentence), as a `backup committed`,
+  `backup unchanged` or `backup failed` line in the activity log, and as the step's state in
+  Activity. A stopped backup shows there, not as a gap in the repository's history.
+- **When.** A step of the nightly run, after the corpus update, with its own switch in Settings ▸
+  Activity; a night is not queued for it until a repository is set. Back up now is a `backup` job.
+- **The token.** An HTTPS address and a token pasted in Settings: for GitHub, a fine-grained token
+  with *Contents: read and write* on that one repository. It is checked with `git ls-remote` before it
+  is kept, then kept beside the database in `backup.secrets.json` (mode 600, per account), like the
+  providers' keys, and never sent back but for its first and last four characters. git reads it
+  from the child's environment through an inline credential helper, so it is never on a command line,
+  in a URL, in the working copy's configuration or in a log. The GitHub API that the rumbo app uses
+  was ruled out: content writes are limited to a few hundred an hour, so the first upload of ~5,000
+  files would take most of a day, while `git push` sends everything in one go.
+

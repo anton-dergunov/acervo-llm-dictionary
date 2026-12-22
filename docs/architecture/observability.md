@@ -21,7 +21,7 @@ docker exec acervo-server-1 python -m acervo.admin calls            # how long e
 |---|---|---|---|
 | `model-calls.log` | `models/journal.py` | attempt on a provider, what it used up, and what the caller did with the answer | which provider refused, and how long a call really takes |
 | `jobs.log` | `work/journal.py` | job start, step outcome, job end | why a job failed |
-| `activity.log` | `activity.py` | request refused, chat proposal the device would not apply, media file removed, a provider added, changed, checked or removed, a model call that could not be counted, server start and stop, a database snapshot taken, skipped, removed or failed, an account deleted or refused deletion | why was I told no, and what was running when |
+| `activity.log` | `activity.py` | request refused, chat proposal the device would not apply, media file removed, a provider added, changed, checked or removed, a model call that could not be counted, server start and stop, a database snapshot taken, skipped, removed, restored or failed, an account deleted or refused deletion | why was I told no, and what was running when |
 
 They are separate files because they are read for different questions and written at very different
 rates; mixing them makes every `grep` worse. All three keep the same shape:

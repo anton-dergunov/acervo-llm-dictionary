@@ -37,9 +37,11 @@ ENQUEUEABLE: dict[str, str] = {
     "story": "story",
     # Try again on a kept bed whose music was not made.
     "music": "bed",
+    # Back up now, in Settings ▸ Data. About the owner's repository rather than a record.
+    "backup": "backup",
 }
 # Kinds about one fixed thing rather than a record the request names.
-FIXED_SUBJECTS: dict[str, str] = {"corpus.update": "corpus"}
+FIXED_SUBJECTS: dict[str, str] = {"corpus.update": "corpus", "backup": "backup"}
 # What a request may carry into its job, per kind. Edit-and-draw is a redraw with its own wording.
 INPUTS: dict[str, tuple[str, ...]] = {
     "image.redraw": ("prompt", "styleId"),

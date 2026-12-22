@@ -642,3 +642,15 @@ def test_a_refused_account_deletion_is_what_admin_log_failed_shows(logs, server,
 
     failed = [text for _, _, _, text in activity.select(activity.entries(logs), failed=True)]
     assert any(text.startswith("account delete refused") and "open job" in text for text in failed), failed
+
+
+def test_a_refused_restore_is_what_admin_log_failed_shows(logs, server):
+    from acervo.services import snapshots
+
+    with pytest.raises(snapshots.RestoreRefused):
+        snapshots.restore(server.settings, "acervo-20261222T090000Z-manual.db",
+                          server_address=("127.0.0.1", 9))
+
+    failed = [text for _, _, _, text in activity.select(activity.entries(logs), failed=True)]
+    assert any(text.startswith("snapshot restore failed") and "There is no snapshot called" in text
+               for text in failed), failed

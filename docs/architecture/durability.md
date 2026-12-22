@@ -5,10 +5,6 @@ seriously — and the real threat is not a dead disk. It is **logical corruption
 change or a mis-tap removes 200 words, and by the time anyone notices every device has faithfully
 agreed.
 
-What is not built yet — a command that restores a snapshot, an automated off-machine export, backups
-of media and the Anki collection off the machine, restore drills, and rebuilding the server from a
-device — is [`../plans/backups.md`](../plans/backups.md).
-
 ---
 
 ## Tombstones are never collected
@@ -26,8 +22,9 @@ snapshot is a different procedure for a different failure. They feel identical f
 ## What exists
 
 - **The replicas.** Every device holds a complete copy. Devices never push, so a replica does not
-  repair a restored server by itself — it is *evidence*: enough to see what was lost, and the copy to
-  rebuild from by hand.
+  repair a restored server — it is *evidence*: enough to see what was lost, and to write it again by
+  hand. Uploading a replica as the new truth was considered and left out: a restore loses at most the
+  edits since its snapshot, and the snapshots are daily.
 - **Snapshots of the database, taken by the server itself** (`services/snapshots.py`). No host
   scheduler is involved, so every deployment has them without configuring anything. A snapshot is
   written with `VACUUM INTO`: a consistent, compacted copy read from the live database while it goes
@@ -41,8 +38,9 @@ snapshot is a different procedure for a different failure. They feel identical f
     This is what backs up a deploy, which restarts the server: the database is copied before the
     new version has done anything with it. It adds a second or two to startup and nothing to the
     deploy itself. The newest five are kept.
-  - **manual**, by `admin snapshots take`, and **account-delete**, by `admin accounts delete` before
-    it removes anything. Somebody asked for each, so neither is ever pruned automatically.
+  - **manual**, by `admin snapshots take`; **account-delete**, by `admin accounts delete` before
+    it removes anything; and **before-restore**, the database a restore replaced (below). Somebody
+    asked for each, so none is ever pruned automatically.
 
   **A daily or start snapshot is skipped when nothing has changed** since the newest one of the same
   kind. Every write to a replicated record takes its revision from its owner's `sync_state` sequence,
@@ -60,8 +58,12 @@ snapshot is a different procedure for a different failure. They feel identical f
 - **The export bundle.** Settings ▸ Data writes a zip of the whole vocabulary as a *different
   representation*: one YAML file per word under its language, in exactly the document the editor reads,
   plus an Obsidian mirror ([`../features/export.md`](../features/export.md)). It survives a schema bug
-  that corrupts the database, and it restores without any of this software working. One file per word
-  means a git history of the tree is the complete edit history of each word.
+  that corrupts the database, and it restores without any of this software working.
+- **The git backup, off the machine.** Every night something changed, the server commits each
+  owner's words, as one JSON file per word, and their pictures to a repository of the owner's and
+  pushes it ([`../features/export.md`](../features/export.md), "Backup to git"). It is another
+  representation and a copy somewhere else, versioned by somebody else; `git log` on a word's file is
+  that word's history, and `git diff` shows the day 200 words vanished.
 
 ## Restoring
 
@@ -71,32 +73,35 @@ nothing, reports itself in sync, and shows a collection no other device can see.
 is the `sync_state` row's id, a rebuilt database gets a new one for free; a restore into an existing
 database must change it deliberately.
 
-**A new `datasetId` stops every device rather than resetting it**, because there is nothing to re-push
-and discarding a replica could throw away the most complete copy left. So a restore has a manual step
-by design:
+**A restore is a command, because the `datasetId` step is the one a hand restore misses.** A snapshot
+copied over `acervo.db` keeps the `sync_state` ids it was taken with, so it carries the old
+`datasetId` and the guard above never fires. `./deploy.sh --restore-snapshot NAME` runs
+`admin snapshots restore NAME` (`services/snapshots.py`) against the stopped server:
 
-1. Restore the snapshot. Every device notices and stops syncing.
-2. Decide, per device, which copy is more complete — the devices are the evidence.
-3. Either rebuild the server from the best replica, or accept the snapshot and let each device
-   replace its copy with the server's.
+1. It refuses a name that is not in the snapshot directory, a snapshot stamped with another schema
+   revision, and a server listening in its container.
+2. It copies the database it is about to replace into a `before-restore` snapshot, and changes
+   nothing if that copy fails. A wrong restore is undone by restoring that copy.
+3. It puts the snapshot in place with every `sync_state` row given a new id, and the replaced
+   database's write-ahead files removed. Replaying them would bring back what the restore removed.
 
-That manual step is the price of online-only writes, and worth paying: it costs a step in a rare
-procedure and buys the absence of merge conflicts in the everyday one.
-
-**Restoring a snapshot is not a command yet.** A snapshot copied over `acervo.db` keeps the
-`sync_state` ids it was taken with, so it carries the old `datasetId`, and the guard above never
-fires: a device whose cursor is ahead of the snapshot reports itself in sync while missing records.
-Until the command exists, a restore is done by hand, and the `datasetId` has to be changed with it.
+**A new `datasetId` stops every device rather than resetting it.** Nothing is re-pushed, and a device
+may hold edits made after the snapshot, so the device says so and waits. The owner compares by hand:
+what a device holds beyond the snapshot can be written again, and the `before-restore` copy holds
+everything the server had. Then each device replaces its copy with the server's. That manual step is
+the price of online-only writes, and worth paying: it costs a step in a rare procedure and buys the
+absence of merge conflicts in the everyday one.
 
 ## What is not backed up
 
-- **Media** — pictures and recordings, 2–10 GB — is in no snapshot and no deploy backup. It is
-  regenerable in principle, at real cost in time and provider allowance. An export bundle with
-  pictures and recordings is the one copy of it there is.
-- **Nothing leaves the machine.** The snapshots and deploy backups sit on the same disks as the
-  database. They protect against a mistake and a bad version, not against losing the server: an
-  off-machine copy of `data/snapshots` (and of `data/media`) is the operator's, for example the NAS's
-  own backup tool.
+- **Recordings, loop tracks and story narration** are in no snapshot, no deploy backup and not in
+  the git backup. They are regenerable, at real cost in time and provider allowance; an export bundle
+  with them is the one copy there is. Pictures are in the git backup once a repository is set, and
+  otherwise in no copy either.
+- **Only the git backup leaves the machine.** The snapshots, the deploy backups and the Anki
+  collections sit on the same disks as the database. They protect against a mistake and a bad
+  version, not against losing the server: an off-machine copy of them is the operator's, for example
+  the NAS's own backup tool.
 - **The corpus's index** is rebuilt from the captions whenever the service updates.
 - **The caption cache and the channel catalogue are not regenerable, and no deploy backup covers
   them.** The caption cache cost bandwidth to download and cannot politely be fetched again at will;

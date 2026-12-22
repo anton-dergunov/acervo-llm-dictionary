@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-PROTOCOL=15
+PROTOCOL=16
 HELPER_PATH=/usr/local/sbin/deploy-acervo
 SUDOERS_PATH=/etc/sudoers.d/deploy-acervo
 PATH="$PATH:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin"
@@ -242,6 +242,7 @@ deploy_release() {
   reset_anki=false
   reset_database=false
   transition=false
+  restore_snapshot=
   rebuild=false
   timezone=
   bind_address=
@@ -260,6 +261,7 @@ deploy_release() {
       --timezone) [ "$#" -ge 2 ] || exit 2; timezone=$2; shift 2 ;;
       --reset-database) reset_database=true; shift ;;
       --transition) transition=true; shift ;;
+      --restore-snapshot) [ "$#" -ge 2 ] || exit 2; restore_snapshot=$2; shift 2 ;;
       --rebuild) rebuild=true; shift ;;
       *) echo "Unsupported deploy argument: $1" >&2; exit 2 ;;
     esac
@@ -267,6 +269,10 @@ deploy_release() {
   case "$acervo_root" in ''|/*/acervo) ;; *) echo "Acervo root must be an absolute path ending in /acervo" >&2; exit 2 ;; esac
   case "$bind_address$app_bind_address" in *[!A-Za-z0-9:._-]*) echo "Unsafe bind address" >&2; exit 2 ;; esac
   case "$timezone" in /*|*/|*[!A-Za-z0-9/_+-]*) echo "Unsafe timezone" >&2; exit 2 ;; esac
+  if [ -n "$restore_snapshot" ]; then
+    case "$restore_snapshot" in acervo-*.db) ;; *) echo "Unsafe snapshot name" >&2; exit 2 ;; esac
+    case "$restore_snapshot" in *[!A-Za-z0-9.-]*) echo "Unsafe snapshot name" >&2; exit 2 ;; esac
+  fi
   validate_port "Anki port" "$anki_port"
   validate_port "App port" "$app_port"
   [ "$anki_port" != "$app_port" ] || {
@@ -307,6 +313,7 @@ deploy_release() {
   [ -z "$timezone" ] || set -- "$@" --timezone "$timezone"
   [ "$reset_database" = false ] || set -- "$@" --reset-database
   [ "$transition" = false ] || set -- "$@" --transition
+  [ -z "$restore_snapshot" ] || set -- "$@" --restore-snapshot "$restore_snapshot"
   [ "$rebuild" = false ] || set -- "$@" --rebuild
   sh "$installer" "$@"
 }

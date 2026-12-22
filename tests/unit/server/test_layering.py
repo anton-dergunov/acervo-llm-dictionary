@@ -507,6 +507,9 @@ def test_a_media_file_is_removed_in_one_place(path):
     vanishes with no line saying which or why."""
     if path == PACKAGE / "services" / "media.py":
         return
+    # The git backup removes files from its own working copy and its own state, never media.
+    if path == PACKAGE / "services" / "backup.py":
+        return
     assert ".unlink(" not in path.read_text(encoding="utf-8"), (
         f"{path.relative_to(PACKAGE)} unlinks a file itself; go through acervo.services.media.remove"
     )

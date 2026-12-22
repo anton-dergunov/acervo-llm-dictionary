@@ -137,7 +137,9 @@ stays small enough for that, and it is the first thing to measure if that change
 
 **The providers' keys live beside the database file and in no table**: `providers.secrets.json`,
 mode 600, so a backup of the database, a deploy's copy of it and an export never carry a key
-([`models.md`](models.md), "Credentials").
+([`models.md`](models.md), "Credentials"). The git backup's address and token are kept the same way,
+in `backup.secrets.json`, with each account's working copy under `git-backup/`; the image carries
+`git` for it ([`../features/export.md`](../features/export.md), "Backup to git").
 
 **Reference data built into the image lives in no table either**: the stroke data the Write sheet
 draws and checks characters with, at `/app/strokes` (`ACERVO_STROKES_PATH`). It is somebody else's

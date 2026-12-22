@@ -150,6 +150,67 @@ def take_snapshot(settings: Settings) -> int:
     return 0
 
 
+def restore_snapshot(settings: Settings, name: str) -> int:
+    """Put a snapshot in place of the database. Run beside a stopped server: `./deploy.sh
+    --restore-snapshot NAME` does exactly that, in a one-off container of the new image."""
+    from acervo.services import snapshots
+
+    _open_activity_log(settings)
+    try:
+        restored = snapshots.restore(settings, name)
+    except snapshots.RestoreRefused as refusal:
+        print(str(refusal), file=sys.stderr)
+        return 2
+    print(f"Restored {restored.snapshot.name}.")
+    if restored.replaced is not None:
+        print(f"The database it replaced is kept as {restored.replaced.path}")
+        print(f"  (to undo this, restore {restored.replaced.name})")
+    print(f"{restored.accounts} account(s) have a new dataset identity: each device stops syncing "
+          "and asks whether to replace its copy with the server's.")
+    return 0
+
+
+def show_backups(settings: Settings) -> int:
+    """Each account's repository and its last run. Never the token."""
+    from acervo.services import backup
+
+    open_database(settings.database_path)
+    for owner in accounts.all_ids():
+        account = accounts.by_id(owner) or {}
+        found = backup.view(settings, owner)
+        last = found["lastRun"] or {}
+        if not found["remote"]:
+            print(f"{account.get('email', owner)}: no repository")
+            continue
+        said = last.get("error") or last.get("message") or last.get("outcome") or "never run"
+        print(f"{account.get('email', owner)}: {found['remote']}  last run {last.get('at', '-')}: {said}")
+    return 0
+
+
+def run_backup(settings: Settings, email: str) -> int:
+    """Back one account up now, in this process: what Back up now queues as a job."""
+    from acervo.errors import ApiError
+    from acervo.services import backup
+
+    open_database(settings.database_path)
+    _open_activity_log(settings)
+    owner = _owner(email)
+    if owner is None:
+        return 2
+    try:
+        outcome = backup.run(settings, owner)
+    except ApiError as failure:
+        print(failure.message, file=sys.stderr)
+        return 2
+    if outcome is None:
+        print(f"{email} has set no repository (Settings ▸ Data ▸ Back up to git).", file=sys.stderr)
+        return 2
+    print(f"{outcome.outcome} {outcome.commit}: {outcome.words:,} words, {outcome.pictures:,} pictures"
+          + (f" ({outcome.missing} named but missing)" if outcome.missing else "")
+          + (f"\n{outcome.message}" if outcome.message else ""))
+    return 0
+
+
 def seed(settings: Settings, email: str) -> int:
     open_database(settings.database_path)
     owner = accounts.by_email(email)
@@ -626,6 +687,15 @@ def main(argv: list[str] | None = None) -> int:
     snapshot_commands = snapshots_parser.add_subparsers(dest="snapshot_command", required=True)
     snapshot_commands.add_parser("list", help="every snapshot, oldest first")
     snapshot_commands.add_parser("take", help="take one now; kept until deleted by hand")
+    restore_parser = snapshot_commands.add_parser(
+        "restore", help="put a snapshot in place of the database; only with the server stopped")
+    restore_parser.add_argument("name", help="as `snapshots list` shows it")
+
+    backup_parser = commands.add_parser("backup", help="the git backup of each account's words and pictures")
+    backup_commands = backup_parser.add_subparsers(dest="backup_command", required=True)
+    backup_commands.add_parser("show", help="each account's repository and its last run")
+    run_backup_parser = backup_commands.add_parser("run", help="back one account up now")
+    run_backup_parser.add_argument("--email", required=True)
 
     seed_parser = commands.add_parser("seed", help="insert disposable demonstration vocabulary")
     seed_parser.add_argument("--owner-email", required=True)
@@ -724,7 +794,13 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.command == "snapshots":
         if arguments.snapshot_command == "list":
             return list_snapshots(settings)
+        if arguments.snapshot_command == "restore":
+            return restore_snapshot(settings, arguments.name)
         return take_snapshot(settings)
+    if arguments.command == "backup":
+        if arguments.backup_command == "show":
+            return show_backups(settings)
+        return run_backup(settings, arguments.email)
     if arguments.command == "seed":
         return seed(settings, arguments.owner_email)
     if arguments.command == "providers":

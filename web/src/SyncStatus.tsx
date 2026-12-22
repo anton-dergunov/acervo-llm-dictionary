@@ -70,8 +70,8 @@ export function SyncPanel({ status, lexemeCount, onSyncNow, onDownloadAgain }: {
       This device could not open its local storage, so your words are held only until you reload.
     </Notice>}
     {status.state === "datasetChanged" && <Notice>
-      The server’s database changed. Nothing here has been touched, and this copy may be the more
-      complete one: replace it with the server’s, or rebuild the server from this device first.
+      The server’s database was restored or rebuilt. Nothing here has been touched, and this copy
+      may hold changes made since: replacing it with the server’s copy discards them.
     </Notice>}
     {status.message && status.state !== "idle" && <p className="pref-foot sync-message">{status.message}</p>}
 

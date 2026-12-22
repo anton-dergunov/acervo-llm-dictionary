@@ -7,19 +7,23 @@ on its own, with no host scheduler to configure (`docs/architecture/durability.m
 - `start`: the served application takes one as it starts, which is what makes a deploy's backup: the
   database is copied before the new version has changed anything;
 - `manual`: `admin snapshots take`;
-- `account-delete`: taken by `admin accounts delete` before it removes anything.
+- `account-delete`: taken by `admin accounts delete` before it removes anything;
+- `before-restore`: the database a restore replaced (`restore`), so a wrong restore is undone by
+  restoring this one.
 
 A daily or a start snapshot is skipped when the vocabulary is what the newest snapshot of the same
 kind already holds. Each series then holds only states that differ, so two weeks of dailies are two
 weeks of edits however long the owner was away. Manual and account-delete snapshots are always
-taken, because somebody asked for that copy.
+taken, because somebody asked for that copy, and so is the copy a restore leaves.
 
 Copying and removing a file is `repository/snapshots.py`'s; this decides.
 """
 
 from __future__ import annotations
 
+import difflib
 import re
+import socket
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -34,7 +38,10 @@ DAILY = "daily"
 START = "start"
 MANUAL = "manual"
 ACCOUNT_DELETE = "account-delete"
-REASONS = (DAILY, START, MANUAL, ACCOUNT_DELETE)
+BEFORE_RESTORE = "before-restore"
+REASONS = (DAILY, START, MANUAL, ACCOUNT_DELETE, BEFORE_RESTORE)
+# Somebody asked for each of these, so retention never removes one.
+ASKED_FOR = (MANUAL, ACCOUNT_DELETE, BEFORE_RESTORE)
 
 KEEP_DAILY = 14
 KEEP_MONTHLY = 12
@@ -152,7 +159,8 @@ def kept(snapshots: list[Snapshot]) -> set[Path]:
     """Which snapshots retention keeps.
 
     Daily: the newest fourteen, and the first of each of the twelve newest months that have one.
-    Start: the newest five. Manual and account-delete: every one, because somebody asked for each.
+    Start: the newest five. Manual, account-delete and before-restore: every one, because somebody
+    asked for each.
     """
     keep: set[Path] = set()
     dailies = [one for one in snapshots if one.reason == DAILY]
@@ -164,7 +172,7 @@ def kept(snapshots: list[Snapshot]) -> set[Path]:
         keep.add(first_of_month[month].path)
     starts = [one for one in snapshots if one.reason == START]
     keep.update(one.path for one in starts[-KEEP_START:])
-    keep.update(one.path for one in snapshots if one.reason in (MANUAL, ACCOUNT_DELETE))
+    keep.update(one.path for one in snapshots if one.reason in ASKED_FOR)
     return keep
 
 
@@ -198,3 +206,89 @@ def note_unchanged(settings: Settings, reason: str) -> None:
     same_kind = [one for one in listed(settings) if one.reason == reason]
     activity.note("snapshot unchanged", reason=reason,
                   since=same_kind[-1].name if same_kind else "")
+
+
+# ── restoring ──────────────────────────────────────────────────────────────
+
+# The served application's port inside the container. Something listening there means the restore
+# was run with `docker exec` in the running server, beside a process that holds the database open.
+SERVER_ADDRESS = ("127.0.0.1", 8000)
+
+
+class RestoreRefused(RuntimeError):
+    """Nothing was changed. The message is the sentence the log and the command show."""
+
+
+@dataclass(frozen=True)
+class Restored:
+    snapshot: Snapshot
+    replaced: Snapshot | None  # the copy of the database it replaced; None when there was none
+    accounts: int  # how many accounts were given a new dataset identity
+
+
+def _server_answers(address: tuple[str, int]) -> bool:
+    try:
+        with socket.create_connection(address, timeout=2):
+            return True
+    except OSError:
+        return False
+
+
+def _refuse(name: str, sentence: str) -> RestoreRefused:
+    activity.note("snapshot restore failed", failed=True, name=name, error=sentence)
+    return RestoreRefused(sentence)
+
+
+def _named(settings: Settings, name: str) -> Snapshot:
+    found = listed(settings)
+    for one in found:
+        if one.name == name:
+            return one
+    names = [one.name for one in found]
+    near = difflib.get_close_matches(name, names, n=3, cutoff=0.6) or names[-3:]
+    hint = f" The nearest: {', '.join(near)}." if near else " There are none."
+    raise _refuse(name, f"There is no snapshot called {name} in {settings.snapshots_path}.{hint}")
+
+
+def restore(settings: Settings, name: str, *, now: datetime | None = None,
+            server_address: tuple[str, int] = SERVER_ADDRESS) -> Restored:
+    """Put the snapshot called `name` in place of the database, under a new dataset identity.
+
+    Run beside a stopped server (`./deploy.sh --restore-snapshot NAME`). The database it replaces is
+    kept as a `before-restore` snapshot first, and nothing changes if that copy cannot be made.
+    Raises `RestoreRefused` with the sentence the activity log carries.
+    """
+    snapshot = _named(settings, name)
+    if _server_answers(server_address):
+        raise _refuse(name, "The server is running, and a database cannot be replaced under it. "
+                            f"Restore with ./deploy.sh --restore-snapshot {name}, which stops it first.")
+    expected = copies.expected_revision()
+    try:
+        held = copies.schema_revision_of(snapshot.path)
+    except sqlite3.Error as failure:
+        raise _refuse(name, f"{name} could not be read as a database: {failure}") from failure
+    if held != expected:
+        raise _refuse(name, f"{name} was taken under schema revision {held or 'none'}, and this "
+                            f"server expects {expected}. Restore it with the release it was taken "
+                            "under, or choose a newer snapshot.")
+    live = Path(settings.database_path)
+    now = now or datetime.now(timezone.utc)
+    replaced: Snapshot | None = None
+    if live.is_file():
+        root = Path(settings.snapshots_path)
+        destination = _destination(root, BEFORE_RESTORE, now)
+        try:
+            size = copies.copy_file(live, destination)
+        except (OSError, sqlite3.Error) as failure:
+            raise _refuse(name, f"The database being replaced could not be copied into {root}, "
+                                f"so nothing was restored: {failure}") from failure
+        activity.note("snapshot taken", name=destination.name, reason=BEFORE_RESTORE, bytes=size)
+        replaced = _parsed(destination) or Snapshot(destination, now, BEFORE_RESTORE)
+    try:
+        accounts = copies.put_in_place(snapshot.path, live)
+    except (OSError, sqlite3.Error) as failure:
+        kept_note = f" The database it was replacing is kept as {replaced.name}." if replaced else ""
+        raise _refuse(name, f"{name} could not be put in place: {failure}.{kept_note}") from failure
+    activity.note("snapshot restored", name=name, replaced=replaced.name if replaced else "",
+                  accounts=accounts)
+    return Restored(snapshot, replaced, accounts)

@@ -65,6 +65,12 @@ ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \
     NUMBA_CACHE_DIR=/tmp/numba
 
+# git, for the nightly backup of each owner's words and pictures to their own repository
+# (`services/backup.py`). Below the models, so adding it rebuilt none of them.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN mkdir -p /var/lib/acervo/server /var/lib/acervo/downloads /var/lib/acervo/dictionaries \
     /var/lib/acervo/worker /var/lib/acervo/snapshots \
     && chmod -R a+rwX /var/lib/acervo

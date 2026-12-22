@@ -769,7 +769,7 @@ export function exportBundle(
   const chosen = exported(graph, options);
 
   // No study state: review history is irreplaceable but it is not vocabulary, and it is backed up
-  // with the Anki collection it belongs to (`docs/plans/backups.md`).
+  // with the Anki collection it belongs to (`docs/architecture/durability.md`).
   const words = chosen.flatMap(({ vocabulary, directory }) =>
     namedWords(lexemesIn(graph, vocabulary.id)).flatMap(({ lexeme, name }) => {
       const article = articleOf(lexeme.id);

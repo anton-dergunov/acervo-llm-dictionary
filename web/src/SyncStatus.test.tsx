@@ -47,7 +47,7 @@ describe("the sync panel", () => {
 
   it("explains a changed server database without offering to act blindly", () => {
     render(<SyncPanel status={status({ state: "datasetChanged" })} lexemeCount={12} onSyncNow={() => {}} onDownloadAgain={() => {}} />);
-    expect(screen.getByRole("status")).toHaveTextContent(/may be the more complete one/);
+    expect(screen.getByRole("status")).toHaveTextContent(/may hold changes made since/);
     expect(screen.getByRole("button", { name: "Sync now" })).toBeDisabled();
   });
 

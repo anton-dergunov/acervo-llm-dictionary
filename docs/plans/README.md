@@ -7,7 +7,6 @@ what it said.
 **Core**
 
 - [`capture-transports.md`](capture-transports.md) — getting a word in from every device.
-- [`backups.md`](backups.md) — an off-machine export, off-machine copies, restoring a snapshot, restore drills.
 
 **Study material**
 

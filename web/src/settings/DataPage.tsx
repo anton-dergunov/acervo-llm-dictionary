@@ -1,5 +1,5 @@
 /**
- * Settings ▸ Data: export, import, and deleting every word.
+ * Settings ▸ Data: export, import, the git backup, and deleting every word.
  *
  * Delete All Words is the one action here that re-syncing cannot undo, so it asks for the word
  * typed rather than a click, and the Mac menu's "Delete All Words…" opens straight onto that.
@@ -8,6 +8,7 @@
 import { useState } from "react";
 import type { ReplicaSnapshot } from "../repository";
 import { syncEngine } from "../sync";
+import BackupPanel from "./BackupPanel";
 import { Action, Group } from "./kit";
 import { ExportPanel, ImportPanel } from "./TransferPanel";
 
@@ -34,6 +35,7 @@ export default function DataPage({ snapshot, arm, onNotify, onChanged }: {
   return <>
     {snapshot && <ExportPanel snapshot={snapshot} />}
     <ImportPanel onChanged={onChanged} onNotify={onNotify} />
+    <BackupPanel onNotify={onNotify} />
 
     {!confirming && <Group foot="Removes every entry from the server and from all your devices.">
       <Action danger onClick={() => setConfirming(true)}>Delete all words…</Action>

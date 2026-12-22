@@ -7,7 +7,7 @@ profile=${ACERVO_DEPLOY_PROFILE:-"$repo_root/.acervo-deploy"}
 # and as disposable: without it the next deploy sends everything, which is only slower.
 deploy_state=${ACERVO_DEPLOY_STATE:-"$repo_root/build/deploy-state"}
 helper_path=/usr/local/sbin/deploy-acervo
-helper_protocol=15
+helper_protocol=16
 worker_arguments=
 
 mode=
@@ -18,6 +18,7 @@ reset_anki=false
 timezone=
 reset_database=false
 transition=false
+restore_snapshot=
 rebuild=false
 cancel_jobs=false
 jobs_arguments=
@@ -35,14 +36,15 @@ usage() {
 usage:
   ./deploy.sh --local [--root PATH] [--bind-address ADDRESS] [--port PORT]
               [--app-bind-address ADDRESS] [--app-port PORT]
-              [--configure-credentials] [--reset-anki] [--reset-database | --transition]
+              [--configure-credentials] [--reset-anki]
+              [--reset-database | --transition | --restore-snapshot NAME]
               [--cancel-jobs] [--rebuild] [--timezone ZONE]
   ./deploy.sh [--target USER@HOST] [--root PATH] [--configure-credentials]
               [--bind-address ADDRESS] [--port PORT] [--remember-target]
               [--app-bind-address ADDRESS] [--app-port PORT]
               [--https-port PORT] [--service NAME] [--reset-anki]
-              [--reset-database | --transition] [--cancel-jobs] [--rebuild]
-              [--timezone ZONE]
+              [--reset-database | --transition | --restore-snapshot NAME]
+              [--cancel-jobs] [--rebuild] [--timezone ZONE]
        deploy.sh --jobs open | cancel
   ./deploy.sh [--target USER@HOST] [--remember-target] --install-helper
   ./deploy.sh [--target USER@HOST] [--https-port PORT | --service NAME] --configure-https
@@ -68,6 +70,14 @@ usage:
                       left alone; one no converter fits is refused and nothing is deployed.
                       The backup goes in the dated directory under the deployment's
                       backups/, and its path is printed
+  --restore-snapshot NAME
+                      put one of the server's own database snapshots back in place of the
+                      database, with the server stopped. NAME is as `admin snapshots list`
+                      shows it. Every account gets a new dataset identity, so each device
+                      stops and asks before replacing its copy. The database it replaces
+                      is kept as a before-restore snapshot, whose name is printed: restoring
+                      that one undoes the restore. A snapshot from another schema revision
+                      is refused, and the previous server is started again
   --rebuild           rebuild everything instead of only what changed: every image from
                       its first layer, with the base image pulled again, and every compiled
                       dictionary sent again. A deploy otherwise reuses each image layer
@@ -145,6 +155,7 @@ while [ "$#" -gt 0 ]; do
     --timezone) [ "$#" -ge 2 ] || usage; timezone=$2; shift 2 ;;
     --reset-database) reset_database=true; shift ;;
     --transition) transition=true; shift ;;
+    --restore-snapshot) [ "$#" -ge 2 ] || usage; restore_snapshot=$2; shift 2 ;;
     --rebuild) rebuild=true; shift ;;
     --cancel-jobs) cancel_jobs=true; shift ;;
     *) usage ;;
@@ -269,6 +280,19 @@ if [ "$transition" = true ] && [ "$action" != deploy ]; then usage; fi
 if [ "$rebuild" = true ] && [ "$action" != deploy ]; then usage; fi
 # Opposite answers to the same schema change: rebuild it, or carry it across.
 if [ "$transition" = true ] && [ "$reset_database" = true ]; then usage; fi
+# A restore replaces the database too, so it is a third answer, never combined with the other two.
+if [ -n "$restore_snapshot" ]; then
+  [ "$action" = deploy ] || usage
+  [ "$transition" = false ] && [ "$reset_database" = false ] || usage
+  # The shape `services/snapshots.py` names them in, and nothing a shell or a path could act on.
+  case "$restore_snapshot" in
+    acervo-*.db) ;;
+    *) echo "Not a snapshot name: $restore_snapshot (see admin snapshots list)" >&2; exit 2 ;;
+  esac
+  case "$restore_snapshot" in
+    *[!A-Za-z0-9.-]*) echo "Not a snapshot name: $restore_snapshot (see admin snapshots list)" >&2; exit 2 ;;
+  esac
+fi
 
 # The zone the server reads days and the nightly hour in, which is the owner's and so this machine's:
 # `--timezone`, else `TZ`, else what /etc/localtime links to. Written into deployment.env on every
@@ -516,6 +540,7 @@ if [ "$action" = install-samples ]; then
   [ -z "$effective_timezone" ] || set -- "$@" --timezone "$effective_timezone"
   [ "$reset_database" = false ] || set -- "$@" --reset-database
   [ "$transition" = false ] || set -- "$@" --transition
+  [ -z "$restore_snapshot" ] || set -- "$@" --restore-snapshot "$restore_snapshot"
   [ "$rebuild" = false ] || set -- "$@" --rebuild
   if [ -n "$credential_args" ]; then
     printf '%s\n%s\n' "$sync_username" "$sync_password" | "$repo_root/deploy/acervo/install.sh" "$@"
@@ -696,6 +721,7 @@ installer_arguments="$installer_arguments --app-bind-address $effective_app_bind
 [ -z "$effective_timezone" ] || installer_arguments="$installer_arguments --timezone $effective_timezone"
 [ "$reset_database" = false ] || installer_arguments="$installer_arguments --reset-database"
 [ "$transition" = false ] || installer_arguments="$installer_arguments --transition"
+[ -z "$restore_snapshot" ] || installer_arguments="$installer_arguments --restore-snapshot $restore_snapshot"
 [ "$rebuild" = false ] || installer_arguments="$installer_arguments --rebuild"
 
 if [ "$remote_mode" = helper ]; then

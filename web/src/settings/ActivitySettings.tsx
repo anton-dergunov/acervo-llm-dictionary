@@ -19,7 +19,8 @@ import { SETTINGS, useServerSetting } from "./cache";
 import { Divider, Group, Notice, Placeholder, Row, Select, Toggle, Value } from "./kit";
 
 const STEPS: Record<string, { title: string; hint: string }> = {
-  "corpus.update": { title: "Update recorded speech", hint: "New videos from your clip channels" }
+  "corpus.update": { title: "Update recorded speech", hint: "New videos from your clip channels" },
+  backup: { title: "Back up to git", hint: "Your words and pictures, to your repository" }
 };
 
 const KIND_LABELS: Record<string, string> = {
@@ -35,7 +36,8 @@ const KIND_LABELS: Record<string, string> = {
   music: "Saving music",
   "music.samples": "Preparing style samples",
   story: "Making a story",
-  "map.name": "Naming the map's regions"
+  "map.name": "Naming the map's regions",
+  backup: "Backing up to git"
 };
 
 export function describeJob(job: Job, snapshot: ReplicaSnapshot | null): string {

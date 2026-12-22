@@ -188,3 +188,112 @@ def test_the_commands_list_and_take(server, monkeypatch, capsys):
     assert "-manual.db" in capsys.readouterr().out
     assert admin.main(["snapshots", "list"]) == 0
     assert "1 snapshot(s)" in capsys.readouterr().out
+
+
+# ── restoring ──────────────────────────────────────────────────────────────
+
+NOBODY = ("127.0.0.1", 9)  # the discard port: nothing listens there
+
+
+def _headwords(server) -> set[str]:
+    return {one["headword"] for one in server.pull().json()["data"]["changes"]["lexemes"]
+            if not one["deleted"]}
+
+
+def test_a_restore_brings_the_snapshot_back_under_a_new_dataset_identity(server, other):
+    _word(server, "picar")
+    taken = snapshots.take(server.settings, snapshots.MANUAL, now=MOMENT)
+    _word(server, "cortar")
+    before = {server.pull().json()["data"]["datasetId"], other.pull().json()["data"]["datasetId"]}
+
+    restored = snapshots.restore(server.settings, taken.name, now=MOMENT + timedelta(hours=1),
+                                 server_address=NOBODY)
+
+    assert _headwords(server) == {"picar"}, "the word written after the snapshot is gone"
+    after = {server.pull().json()["data"]["datasetId"], other.pull().json()["data"]["datasetId"]}
+    assert restored.accounts == 2
+    assert not before & after, "every account's devices stop rather than claim to be in sync"
+    assert restored.replaced.reason == snapshots.BEFORE_RESTORE
+    assert _lexemes(restored.replaced.path) == 2, "the replaced database, with both words, is kept"
+    assert restored.replaced.path in snapshots.kept(snapshots.listed(server.settings))
+    assert not list(server.settings.snapshots_path.parent.glob("acervo.db.part"))
+
+
+def test_a_restore_removes_the_replaced_databases_write_ahead_files(server):
+    _word(server)
+    taken = snapshots.take(server.settings, snapshots.MANUAL, now=MOMENT)
+    live = Path(server.settings.database_path)
+    wal = live.with_name(live.name + "-wal")
+    _word(server, "cortar")
+    assert wal.exists(), "the server writes through a write-ahead log"
+
+    snapshots.restore(server.settings, taken.name, server_address=NOBODY)
+
+    assert not wal.exists(), "the log belonged to the replaced database, and replaying it would undo the restore"
+    assert _headwords(server) == {"picar"}
+
+
+def test_restoring_the_before_restore_copy_undoes_a_restore(server):
+    _word(server, "picar")
+    taken = snapshots.take(server.settings, snapshots.MANUAL, now=MOMENT)
+    _word(server, "cortar")
+    first = snapshots.restore(server.settings, taken.name, server_address=NOBODY)
+
+    snapshots.restore(server.settings, first.replaced.name, server_address=NOBODY)
+
+    assert _headwords(server) == {"picar", "cortar"}
+
+
+def _unchanged(server, refusal: str) -> None:
+    assert _headwords(server) == {"picar"}, refusal
+    assert not [one for one in snapshots.listed(server.settings)
+                if one.reason == snapshots.BEFORE_RESTORE], "nothing was copied either"
+
+
+def test_a_restore_refuses_a_name_that_is_not_a_snapshot(server):
+    _word(server)
+    taken = snapshots.take(server.settings, snapshots.MANUAL, now=MOMENT)
+
+    for name in ("acervo-20261222T090000Z-manul.db", "../acervo.db"):
+        with pytest.raises(snapshots.RestoreRefused) as refused:
+            snapshots.restore(server.settings, name, server_address=NOBODY)
+        assert taken.name in str(refused.value), "the nearest names are offered"
+    _unchanged(server, "an unknown name")
+
+
+def test_a_restore_refuses_a_snapshot_from_another_schema(server):
+    _word(server)
+    taken = snapshots.take(server.settings, snapshots.MANUAL, now=MOMENT)
+    connection = sqlite3.connect(taken.path)
+    connection.execute("UPDATE alembic_version SET version_num = 'older'")
+    connection.commit()
+    connection.close()
+
+    with pytest.raises(snapshots.RestoreRefused, match="schema revision older"):
+        snapshots.restore(server.settings, taken.name, server_address=NOBODY)
+    _unchanged(server, "another schema")
+
+
+def test_a_restore_refuses_while_the_server_answers(server, monkeypatch):
+    _word(server)
+    taken = snapshots.take(server.settings, snapshots.MANUAL, now=MOMENT)
+    monkeypatch.setattr(snapshots, "_server_answers", lambda address: True)
+
+    with pytest.raises(snapshots.RestoreRefused, match="--restore-snapshot"):
+        snapshots.restore(server.settings, taken.name)
+    _unchanged(server, "a running server")
+
+
+def test_the_restore_command_says_what_it_replaced_and_how_to_undo_it(server, monkeypatch, capsys):
+    monkeypatch.setattr(admin, "read_settings", lambda: server.settings)
+    monkeypatch.setattr(snapshots, "_server_answers", lambda address: False)
+    _word(server)
+    taken = snapshots.take(server.settings, snapshots.MANUAL, now=MOMENT)
+
+    assert admin.main(["snapshots", "restore", taken.name]) == 0
+    out = capsys.readouterr().out
+    assert f"Restored {taken.name}." in out
+    assert "-before-restore.db" in out and "to undo this, restore" in out
+
+    assert admin.main(["snapshots", "restore", "acervo-nothing.db"]) == 2
+    assert "There is no snapshot called acervo-nothing.db" in capsys.readouterr().err

@@ -842,6 +842,93 @@ def test_the_deployer_forwards_a_transition_through_the_launcher(tmp_path: Path)
     assert " --transition" in ssh_log.read_text(encoding="utf-8")
 
 
+SNAPSHOT = "acervo-20261222T090000Z-daily.db"
+
+
+def test_a_restore_stops_the_server_then_puts_the_snapshot_back_before_the_new_server_starts(
+    tmp_path: Path,
+) -> None:
+    """The command runs in the new image against a stopped server; it keeps the database it replaces
+    as a snapshot itself, so no dated backup is taken here."""
+    env, root = deployment_env(tmp_path)
+    log = tmp_path / "docker.log"
+    env["ACERVO_TEST_DOCKER_LOG"] = str(log)
+
+    result = run_installer(root, env, "--restore-snapshot", SNAPSHOT)
+
+    assert result.returncode == 0, result.stderr
+    commands = _commands(log)
+    build = _index(commands, "build server")
+    stop = _index(commands, "stop server")
+    restore = _index(commands, " run ", "--no-deps", "acervo.admin snapshots restore", SNAPSHOT)
+    up = _index(commands, " up -d")
+    assert build < stop < restore < up
+    assert "--rm" in commands[restore]
+    assert "before-restore" in result.stdout, "the way back is said at the end, past the build output"
+    assert not list((root / "backups").glob("*/server"))
+
+
+def test_a_refused_restore_starts_the_old_server_again_and_deploys_nothing(tmp_path: Path) -> None:
+    env, root = deployment_env(tmp_path)
+    log = tmp_path / "docker.log"
+    env["ACERVO_TEST_DOCKER_LOG"] = str(log)
+    env["ACERVO_TEST_DOCKER_FAIL_RUN"] = "1"
+
+    result = run_installer(root, env, "--restore-snapshot", SNAPSHOT)
+
+    assert result.returncode == 7, "the command's own status"
+    assert "not restored" in result.stderr
+    commands = _commands(log)
+    assert _index(commands, "start server") > _index(commands, "snapshots restore")
+    assert not any(" up -d" in command for command in commands)
+    assert not (root / "current-release").exists()
+
+
+@pytest.mark.parametrize("other", ["--transition", "--reset-database"])
+def test_a_restore_goes_with_neither_a_transition_nor_a_reset(tmp_path: Path, other: str) -> None:
+    env, root = deployment_env(tmp_path)
+
+    installer = run_installer(root, env, "--restore-snapshot", SNAPSHOT, other)
+    deployer = subprocess.run(
+        [str(REPO_ROOT / "deploy.sh"), "--local", "--restore-snapshot", SNAPSHOT, other],
+        cwd=REPO_ROOT, env=env, text=True, capture_output=True, check=False,
+    )
+
+    assert installer.returncode == 2
+    assert deployer.returncode == 2
+
+
+@pytest.mark.parametrize("name", ["../server/acervo.db", "acervo-x.db; reboot", "snapshot.db",
+                                  "acervo-$(id).db"])
+def test_a_restore_refuses_anything_that_is_not_a_snapshot_name(tmp_path: Path, name: str) -> None:
+    env, root = deployment_env(tmp_path)
+    log = tmp_path / "docker.log"
+    env["ACERVO_TEST_DOCKER_LOG"] = str(log)
+
+    deployer = subprocess.run(
+        [str(REPO_ROOT / "deploy.sh"), "--local", "--restore-snapshot", name],
+        cwd=REPO_ROOT, env=env, text=True, capture_output=True, check=False,
+    )
+    installer = run_installer(root, env, "--restore-snapshot", name)
+    launcher = subprocess.run(
+        [str(runnable_remote_helper(tmp_path)), "deploy", "--restore-snapshot", name],
+        env=env, text=True, capture_output=True, check=False, input="",
+    )
+
+    assert deployer.returncode == 2
+    assert installer.returncode == 2
+    assert launcher.returncode == 2
+    assert not log.exists() or "snapshots restore" not in log.read_text(encoding="utf-8")
+
+
+def test_the_deployer_forwards_a_restore_through_the_launcher(tmp_path: Path) -> None:
+    env, ssh_log = _jobs_ssh(tmp_path, '{"open": 0, "byKind": {}}')
+    result = _deploy_remotely(env, "--restore-snapshot", SNAPSHOT)
+    assert result.returncode == 0, result.stderr
+    assert "deploy-acervo deploy" in ssh_log.read_text(encoding="utf-8")
+    assert f" --restore-snapshot {SNAPSHOT}" in ssh_log.read_text(encoding="utf-8")
+
+
 def test_installing_the_samples_sends_every_pinned_part_and_the_whole_digest(tmp_path: Path) -> None:
     """GitHub refuses a release asset of 2 GiB or more, so the bundle is published in parts. Each
     part must reach the fetch, in order, beside the digest of the archive they join into."""
@@ -2099,3 +2186,12 @@ def test_the_server_keeps_its_snapshots_on_a_mount_of_their_own() -> None:
     assert server["environment"]["ACERVO_SNAPSHOTS_PATH"] == "/var/lib/acervo/snapshots"
     assert "${ACERVO_SNAPSHOTS:-acervo-snapshots}:/var/lib/acervo/snapshots" in server["volumes"]
     assert "acervo-snapshots" in compose["volumes"]
+
+
+def test_the_server_image_carries_git_for_the_backup() -> None:
+    """The nightly backup pushes with the git command line; python's slim image has none."""
+    dockerfile = (REPO_ROOT / "deploy/acervo/server/Dockerfile").read_text(encoding="utf-8")
+    install = next(line for line in dockerfile.splitlines() if "apt-get install" in line)
+    assert " git " in f"{install} "
+    assert dockerfile.index("apt-get install") < dockerfile.index("COPY --chmod=755 src"), \
+        "above the code, so a code change does not install it again"

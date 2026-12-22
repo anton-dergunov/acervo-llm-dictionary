@@ -131,9 +131,9 @@ the graph and is pure, so the interface is testable without a replica.
   vocabulary again while showing none of it. Memory is only for a device whose storage cannot be opened
   at all. Replicas are never transformed.
 - **A replica whose `datasetId` no longer matches the server is not wiped.** The server was rebuilt or
-  restored, so this replica may be the most complete copy left: sync stops, the device explains what
-  happened, and nothing destructive happens until the owner chooses
-  ([`durability.md`](durability.md)).
+  restored, so this replica may hold edits the server no longer has: sync stops, the device explains
+  what happened, and nothing destructive happens until the owner replaces the copy
+  ([`durability.md`](durability.md), "Restoring").
 
 ## Resetting
 

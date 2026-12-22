@@ -20,7 +20,8 @@ from acervo.repository.session import reading, transaction
 DEFAULT_HOUR = 2
 # The nightly steps, in the order they run, and whether each is on until the owner says otherwise.
 # Reading Anki back is not one of them: it runs every hour, on its own switch (`anki_settings`).
-STEPS: dict[str, bool] = {"corpus.update": True}
+# The backup is skipped, switch or not, until the owner sets a repository in Settings ▸ Data.
+STEPS: dict[str, bool] = {"corpus.update": True, "backup": True}
 
 
 class ScheduleSettings(Mapping):

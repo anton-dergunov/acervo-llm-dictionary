@@ -294,7 +294,9 @@ Everything is under the deployment root, and a deploy replaces only the release 
 
 ```text
 data/server            the vocabulary database, the providers' keys (providers.secrets.json, mode 600),
-                       the take cache, the style samples and the meaning maps beside it
+                       the git backup's address and token (backup.secrets.json, mode 600) and
+                       working copies (git-backup/), the take cache, the style samples and the
+                       meaning maps beside it
 data/media             pictures and recordings (ACERVO_MEDIA_PATH)
 data/snapshots         the database's own snapshots: daily and at each start, skipped when nothing
                        changed (ACERVO_SNAPSHOTS_PATH); --reset-database leaves them alone
@@ -423,7 +425,7 @@ with a different schema, by name, rather than half-working.
 ### DSM emails "Container acervo-server-1 stopped unexpectedly" after a deploy
 
 Harmless. A deploy stops the old server container itself from the command line (`up -d --build`
-recreates it; `--reset-database` and `--transition` run `compose stop server`), and Container
+recreates it; `--reset-database`, `--transition` and `--restore-snapshot` run `compose stop server`), and Container
 Manager's event watcher cannot tell that from a crash, so it raises its "Container stopped
 unexpectedly" notification. The new server starts and passes its healthcheck as usual.
 
@@ -482,8 +484,48 @@ docker exec acervo-server-1 python -m acervo.admin snapshots take   # one now, k
 ```
 
 They are in `data/snapshots` on the host. Each is a complete SQLite database that opens on its own.
-Restoring one is not a command yet: see [`../plans/backups.md`](../plans/backups.md) §3 before
-copying one back.
+
+**Restoring one** is a deploy option, run from the laptop:
+
+```bash
+./deploy.sh --restore-snapshot acervo-20261222T020000Z-daily.db   # a name from `snapshots list`
+```
+
+It builds the server image, stops the server and runs `admin snapshots restore NAME` in a one-off
+container of the new image. That command refuses a snapshot taken under another schema revision, and
+refuses to run while a server is listening in its container, so it cannot be used with `docker exec`
+on the running server. It copies the database it is about to replace into a **`before-restore`**
+snapshot, which is never pruned, and then puts the snapshot in place, giving every account a new
+dataset identity. If anything is refused, the previous server starts again and nothing is deployed.
+The output names the `before-restore` copy, and restoring that one with the same option undoes the
+restore.
+
+After a restore every device stops syncing and asks whether to replace its copy with the server's
+([`../architecture/durability.md`](../architecture/durability.md), "Restoring"). Replacing it discards
+anything the device holds that was written after the snapshot. The restore is a `snapshot restored`
+line in the activity log, and a refusal a `snapshot restore failed` line with its sentence
+(`admin log --failed`).
+
+### The git backup
+
+Each account can push its words and pictures to a repository of its own every night
+([`../features/export.md`](../features/export.md), "Backup to git"). To set it up for an account:
+
+1. Create an empty private repository, for example on GitHub.
+2. Make a token that may write to it and nothing else. On GitHub: Settings ▸ Developer settings ▸
+   Fine-grained tokens, that one repository, *Contents: read and write*.
+3. In the app, Settings ▸ Data ▸ Back up to git: paste the repository's HTTPS address and the token,
+   then Check and save. Back up now makes the first commit; the first push carries every picture, so
+   it takes a few minutes.
+
+```bash
+docker exec acervo-server-1 python -m acervo.admin backup show                  # each account's repository and last run
+docker exec acervo-server-1 python -m acervo.admin backup run --email learner@account.example.com
+```
+
+A failed run is a `backup failed` line with its sentence (`admin log --failed`) and a failed step in
+Settings ▸ Activity. `--reset-database` takes `backup.secrets.json` with the database, so the token
+is pasted again afterwards; the repository's history is untouched, and the next run carries on from it.
 
 ### Installing the starter vocabularies
 
