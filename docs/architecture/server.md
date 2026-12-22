@@ -123,7 +123,12 @@ Four connection settings, each silently wrong if omitted:
 And one that is easy to miss: **`BEGIN IMMEDIATE`**, via an engine `begin` listener. Under WAL a
 deferred transaction that reads and then writes fails its lock upgrade with `SQLITE_BUSY` at once —
 the busy handler is not invoked for an upgrade — and the revision counter reads-then-writes on every
-write.
+write. **A read opens a deferred `BEGIN` through the same listener** (`repository.session.reading`
+marks its connection): under WAL it takes nothing the writer needs, so a read never waits behind a
+write, an import's half-minute transaction included, and a pull's reads of every table see one
+moment. SQLAlchemy fires `begin` even on an `AUTOCOMMIT` connection, so the mark, not the isolation
+level, is what tells a read apart. A read that took the write lock would fail every request, since
+each reads its account first, with "database is locked" for as long as an import ran.
 
 **`GET /graph` is a pure read.** It is the most frequent request, once a minute per visible device,
 so the owner's `sync_state` row is created with the account rather than on first pull. **A

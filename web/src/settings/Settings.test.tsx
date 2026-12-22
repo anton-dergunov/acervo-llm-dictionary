@@ -71,6 +71,13 @@ describe("the Settings window", () => {
     expect(screen.getByRole("heading", { name: "Reading", level: 3 })).toBeInTheDocument();
   });
 
+  it("takes a downloaded starter from Vocabularies to the import on Data", () => {
+    open("vocabularies");
+    fireEvent.click(screen.getByRole("button", { name: "Import a downloaded starter…" }));
+    expect(screen.getByRole("heading", { name: "Data", level: 3 })).toBeInTheDocument();
+    expect(screen.getByLabelText("Bundle to import")).toBeInTheDocument();
+  });
+
   it("closes on Escape", () => {
     const onClose = vi.fn();
     open(undefined, onClose);

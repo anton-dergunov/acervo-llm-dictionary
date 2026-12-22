@@ -8,25 +8,23 @@
  * and nothing else.
  */
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { strToU8, zipSync } from "fflate";
 import { bundleArchive, mediaPaths, type BundleArchive } from "../bundleZip";
-import { flagFor, languageOf, presentationOf } from "../languages";
+import { flagFor, presentationOf } from "../languages";
 import { repository, type ReplicaSnapshot } from "../repository";
 import { syncEngine } from "../sync";
-import { vocabularies, vocabularyOptions } from "../selectors";
+import { vocabularyOptions } from "../selectors";
 import { bytesFor } from "../media";
 import { clipBytes } from "../pronunciation";
 import { trackBytes } from "../loops";
 import { backendSession } from "../api";
 import { importThroughServer, type ImportProgress } from "../importRun";
-import { starterUrl, startersFor, type Starter, type StarterCatalogue } from "../starters";
-import catalogue from "../../../vocabularies/catalogue.json";
 import {
   bundledName, bundleName, defaultTargets, exportBundle, intoChoices, loopsIn, picturesIn, pronunciationsIn, readBundle,
   storiesIn, targetProblems, type LoopScripts, type BundlePlan, type BundleVocabulary, type ImportReport, type ImportTarget
 } from "../transfer";
-import { Action, Download, Group, More, Notice, Option, OptionField, Options, Row, Select, Toggle } from "./kit";
+import { Action, Group, Notice, Option, OptionField, Options, Row, Select, Toggle } from "./kit";
 
 function save(name: string, bytes: Uint8Array): void {
   const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: "application/zip" }));
@@ -218,77 +216,125 @@ export function ExportPanel({ snapshot }: { snapshot: ReplicaSnapshot }) {
   </Group>;
 }
 
-type Stage =
-  | { at: "idle" }
-  | {
-      /** The file as picked: what is uploaded, as it is. */
-      at: "chosen"; file: File; plan: BundlePlan; archive: Omit<BundleArchive, "files">;
-      /** Where each of the bundle's vocabularies goes, by its directory, as the owner has chosen so far. */
-      targets: Map<string, ImportTarget>;
-    }
-  | { at: "running"; progress: ImportProgress }
-  | { at: "done"; report: ImportReport };
+/** The file the owner picked and where its vocabularies go: this panel's own, until Import. */
+interface Chosen {
+  /** The file as picked: what is uploaded, as it is. */
+  file: File;
+  plan: BundlePlan;
+  archive: Omit<BundleArchive, "files">;
+  /** Where each of the bundle's vocabularies goes, by its directory, as the owner has chosen so far. */
+  targets: Map<string, ImportTarget>;
+}
 
-export function ImportPanel({ onChanged }: { onChanged(): void }) {
-  const [stage, setStage] = useState<Stage>({ at: "idle" });
+/**
+ * The import this window is running, or last ran. It lives here rather than in the panel because a
+ * run outlives the panel: switching page or closing Settings unmounts it, and the panel shown next
+ * must still say "Adding the words…", or the report, instead of an empty picker that reads as
+ * though the import had finished. A run that ends while no panel is shown says so in a notice.
+ */
+type Run =
+  | { at: "running"; progress: ImportProgress; stop: AbortController }
+  | { at: "done"; report: ImportReport }
+  | { at: "failed"; message: string };
+
+let current: Run | null = null;
+const watchers = new Set<() => void>();
+const watch = (listener: () => void) => { watchers.add(listener); return () => { watchers.delete(listener); }; };
+const runNow = () => current;
+function settle(next: Run | null) {
+  current = next;
+  watchers.forEach((listener) => listener());
+}
+
+/** Forgets the last run's report or refusal, as "Import another file" does. A running one stays. */
+export function forgetImport(): void {
+  if (current?.at !== "running") settle(null);
+}
+
+/** The one line said when an import ends with no panel showing it. */
+function finished(report: ImportReport, chosen: Chosen): string {
+  const into = [...new Set([...chosen.targets.entries()].map(([directory, target]) => {
+    if (target.kind === "new") {
+      const entry = chosen.plan.vocabularies.find((one) => one.directory === directory);
+      return `${entry ? flagFor(entry) : ""} ${target.name}`.trim();
+    }
+    const kept = repository.snapshot().vocabularies.find((one) => one.id === target.vocabularyId);
+    if (!kept) return "";
+    const shown = presentationOf(kept);
+    return `${shown.flag} ${shown.name}`;
+  }))].filter(Boolean);
+  return `Import finished: ${report.added} ${report.added === 1 ? "word" : "words"} added${into.length === 1 ? ` to ${into[0]}` : ""}.`;
+}
+
+function startImport(chosen: Chosen, restoreClips: boolean, onChanged: () => void, onNotify: (message: string) => void) {
+  const stop = new AbortController();
+  settle({ at: "running", progress: { at: "uploading", fraction: 0 }, stop });
+  void importThroughServer({
+    repository, pull: () => syncEngine.syncNow(), plan: chosen.plan, targets: chosen.targets,
+    media: mediaPaths(chosen.archive), restoreClips,
+    upload: (onProgress, signal) => backendSession.uploadImport(chosen.file, onProgress, signal),
+    onProgress: (progress) => settle({ at: "running", progress, stop }),
+    signal: stop.signal
+  }).then((report) => {
+    const unseen = watchers.size === 0;
+    settle({ at: "done", report });
+    onChanged();
+    if (unseen) onNotify(finished(report, chosen));
+  }, (error: unknown) => {
+    // Nothing was written: stopped, refused by the server, a run started earlier from this window
+    // still going, or what was chosen no longer fits what the account holds.
+    const message = error instanceof Error ? error.message : String(error);
+    const unseen = watchers.size === 0;
+    settle({ at: "failed", message });
+    if (unseen) onNotify(message);
+  });
+}
+
+export function ImportPanel({ onChanged, onNotify }: { onChanged(): void; onNotify(message: string): void }) {
+  const run = useSyncExternalStore(watch, runNow);
+  const [chosen, setChosen] = useState<Chosen | null>(null);
   const [problem, setProblem] = useState("");
   const picker = useRef<HTMLInputElement>(null);
-  const cancel = useRef(new AbortController());
   const [restoreClips, setRestoreClips] = useState(true);
 
   async function choose(file: File | undefined) {
     if (!file) return;
     setProblem("");
+    forgetImport();
     try {
       const { files, ...archive } = await filesIn(file);
       const plan = readBundle(files);
-      setStage({ at: "chosen", file, plan, archive, targets: defaultTargets(plan) });
+      setChosen({ file, plan, archive, targets: defaultTargets(plan) });
     } catch (error) {
-      setStage({ at: "idle" });
+      setChosen(null);
       setProblem(error instanceof Error ? error.message : "That file could not be read.");
     }
   }
 
-  async function run(chosen: Extract<Stage, { at: "chosen" }>) {
-    cancel.current = new AbortController();
-    setStage({ at: "running", progress: { at: "uploading", fraction: 0 } });
-    const report = await importThroughServer({
-      repository, pull: () => syncEngine.syncNow(), plan: chosen.plan, targets: chosen.targets,
-      media: mediaPaths(chosen.archive), restoreClips,
-      upload: (onProgress, signal) => backendSession.uploadImport(chosen.file, onProgress, signal),
-      onProgress: (progress) => setStage({ at: "running", progress }),
-      signal: cancel.current.signal
-    }).catch((error: unknown) => {
-      // Nothing was written: stopped, refused by the server, a run started earlier from this window
-      // still going, or what was chosen no longer fits what the account holds.
-      setStage(chosen);
-      setProblem(error instanceof Error ? error.message : String(error));
-      return null;
-    });
-    if (!report) return;
-    onChanged();
-    setStage({ at: "done", report });
-  }
-
   function reset() {
-    setStage({ at: "idle" });
+    setChosen(null);
     setProblem("");
+    forgetImport();
     if (picker.current) picker.current.value = "";
   }
 
+  /* What the panel shows: the run while one is going or has just ended, else the owner's choice. A
+     refused run goes back to the choice, to try again, saying why. */
+  const stage = run?.at === "running" || run?.at === "done" ? run : chosen ? { at: "chosen" as const, ...chosen } : { at: "idle" as const };
+  const said = problem || (run?.at === "failed" ? run.message : "");
   const snapshot = repository.snapshot();
   const problems = stage.at === "chosen" ? targetProblems(snapshot, stage.plan, stage.targets) : new Map<string, string>();
   const retarget = (directory: string, target: ImportTarget) => {
-    if (stage.at === "chosen") setStage({ ...stage, targets: new Map(stage.targets).set(directory, target) });
+    if (chosen) setChosen({ ...chosen, targets: new Map(chosen.targets).set(directory, target) });
   };
 
-  return <><Group title="Import" foot={problem
-    ? <span className="transfer-problem" role="alert">{problem}</span>
+  return <><Group title="Import" foot={said
+    ? <span className="transfer-problem" role="alert">{said}</span>
     : "Each vocabulary in the file comes in as a new one, or joins one of yours. Words you already have are left as they are."}>
     {stage.at === "idle" && <label className="pref-row stack">
       <span className="pref-text">
         <span className="pref-label">Choose a bundle</span>
-        <span className="pref-hint">A zip exported from Acervo, or one YAML file</span>
+        <span className="pref-hint">A zip exported from Acervo or a starter vocabulary, or one YAML file</span>
       </span>
       <input
         ref={picker} type="file" accept=".zip,.yaml,.yml" className="transfer-file" aria-label="Bundle to import"
@@ -318,7 +364,7 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
 
     {stage.at === "running" && (stage.progress.at === "uploading"
       ? <Row label={`Uploading ${Math.round(stage.progress.fraction * 100)}%`} hint="Nothing is added until the whole file has arrived">
-        <button type="button" className="tb-btn" onClick={() => cancel.current.abort()}>Stop</button>
+        <button type="button" className="tb-btn" onClick={() => stage.stop.abort()}>Stop</button>
       </Row>
       : <Row label="Adding the words…" hint="All of them at once, or none" />)}
 
@@ -351,7 +397,6 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
       <Action onClick={reset}>Import another file</Action>
     </>}
   </Group>
-  {stage.at === "idle" && <StarterList snapshot={snapshot} />}
   {stage.at === "chosen" && <>
     {stage.plan.vocabularies.map((entry) => <TargetChoice
       key={entry.directory} entry={entry} target={stage.targets.get(entry.directory)!}
@@ -362,36 +407,11 @@ export function ImportPanel({ onChanged }: { onChanged(): void }) {
       <button type="button" className="tb-btn" onClick={reset}>Cancel</button>
       <button
         type="button" className="tb-btn primary" disabled={stage.plan.articles.length === 0 || problems.size > 0}
-        onClick={() => void run(stage)}
+        onClick={() => { setProblem(""); if (chosen) startImport(chosen, restoreClips, onChanged, onNotify); }}
       >Import {stage.plan.articles.length} {stage.plan.articles.length === 1 ? "entry" : "entries"}</button>
     </div>
   </>}
   </>;
-}
-
-const STARTERS: StarterCatalogue = catalogue;
-
-/**
- * The starter vocabularies, each a link to its zip on the release, which the person then chooses
- * above: those of the languages they keep first, the rest behind More languages, open when they keep
- * none (`docs/features/starter-vocabularies.md`, "Reaching them from the app").
- */
-function StarterList({ snapshot }: { snapshot: ReplicaSnapshot }) {
-  const { yours, others } = useMemo(() => startersFor(STARTERS.starters, vocabularies(snapshot)), [snapshot]);
-  const [open, setOpen] = useState(yours.length === 0);
-  const row = (starter: Starter) => <Download
-    key={starter.id} label={`${starter.flag} ${starter.displayName}`}
-    hint={`Defined in ${languageOf(starter.definitionLang).name} · ${starter.words} words`}
-    value={`${Math.round(starter.bytes / 1e6)} MB`}
-    href={starterUrl(STARTERS.repository, STARTERS.tag, starter.file)}
-  />;
-  return <Group title="Starter vocabularies" foot="About 500 everyday words each, with pictures. Download one, then choose it above.">
-    {yours.map(row)}
-    {yours.length > 0 && others.length > 0 && <More
-      label="More languages" value={String(others.length)} open={open} onToggle={() => setOpen(!open)}
-    />}
-    {open && others.map(row)}
-  </Group>;
 }
 
 /** The skipped words, a vocabulary's together, in the order the vocabularies first appear. */

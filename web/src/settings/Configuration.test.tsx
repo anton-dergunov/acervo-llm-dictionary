@@ -12,6 +12,7 @@ import { testGraph } from "../testGraph";
 import { VocabularyEditor } from "./Configuration";
 import { search } from "./LanguageSearch";
 import { SubPages } from "./testVoices";
+import catalogue from "../../../vocabularies/catalogue.json";
 
 const LANGUAGES: LanguageEntry[] = [
   { tag: "en", name: "English", autonym: "English", region: "US", varieties: ["US", "GB"] },
@@ -31,8 +32,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-function editor(snapshot = testGraph()) {
-  render(<SubPages><VocabularyEditor snapshot={snapshot as never} onNotify={() => undefined} onChanged={() => undefined} /></SubPages>);
+function editor(snapshot = testGraph(), onImport = () => undefined) {
+  render(<SubPages><VocabularyEditor
+    snapshot={snapshot as never} onNotify={() => undefined} onChanged={() => undefined} onImport={onImport}
+  /></SubPages>);
 }
 
 function withSpanish(changes: object) {
@@ -208,5 +211,35 @@ describe("Settings ▸ Vocabularies", () => {
     fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "russ" } });
     const list = (await screen.findByRole("button", { name: /Russian/ })).closest("section")!;
     expect(within(list).getAllByRole("button")).toHaveLength(1);
+  });
+});
+
+describe("Settings ▸ Vocabularies ▸ Starter vocabularies", () => {
+  it("lists every starter, each a link to its zip, to someone who keeps no vocabulary", () => {
+    editor({ ...testGraph(), vocabularies: [] } as never);
+    const list = within(screen.getByRole("region", { name: "Starter vocabularies" }));
+    const links = list.getAllByRole("link");
+    expect(links).toHaveLength(catalogue.starters.length);
+    expect(links[0]).toHaveAttribute("href",
+      `${catalogue.repository}/releases/download/${catalogue.tag}/${catalogue.starters[0].file}`);
+    expect(list.queryByRole("button", { name: /More languages/ })).toBeNull();
+  });
+
+  it("puts the starters of the languages kept first and the rest behind More languages", () => {
+    // The test graph keeps Spanish, then English, neither naming a variety.
+    editor();
+    const list = within(screen.getByRole("region", { name: "Starter vocabularies" }));
+    expect(list.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      expect.stringContaining("Spanish (Mexico)"), expect.stringContaining("Spanish (Spain)"), expect.stringContaining("English (US)")
+    ]);
+    fireEvent.click(list.getByRole("button", { name: /More languages/ }));
+    expect(list.getAllByRole("link")).toHaveLength(catalogue.starters.length);
+  });
+
+  it("sends a downloaded starter to the import", () => {
+    const onImport = vi.fn();
+    editor(testGraph(), onImport);
+    fireEvent.click(screen.getByRole("button", { name: "Import a downloaded starter…" }));
+    expect(onImport).toHaveBeenCalledOnce();
   });
 });

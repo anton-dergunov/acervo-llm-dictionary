@@ -126,6 +126,11 @@ A vocabulary's page has three groups:
   know well and what they don't. Both reach the writers ([`standing-rules.md`](standing-rules.md),
   "The reader"), the level firmly and the paragraph lightly.
 
+**Starter vocabularies** are listed below *Add a vocabulary…*, those of the languages kept first, each
+a link to its zip, and *Import a downloaded starter…* opens Data, where the one import takes it
+([`starter-vocabularies.md`](starter-vocabularies.md), "Reaching them from the app"). Someone after
+words to begin with looks here, not under Data.
+
 ## 7 · On the Mac there is one Settings
 
 The application's own settings — opening at login, showing the window at login, checking for and

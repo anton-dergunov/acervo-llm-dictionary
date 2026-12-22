@@ -10,7 +10,7 @@ guide would take a new user through the three things that make it work:
 
 1. **A vocabulary**: the language they are learning and the languages to translate into.
 2. **Words to start with**: a starter vocabulary for the language chosen, downloaded from the list in
-   Settings ▸ Data ▸ Import and imported there, or none
+   Settings ▸ Vocabularies and imported in Settings ▸ Data ▸ Import, or none
    ([`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md), "Reaching them
    from the app").
 3. **Providers**, with exactly two choices:

@@ -1,10 +1,10 @@
 /**
- * The starter vocabularies a person can download from Settings ▸ Data ▸ Import
- * (`docs/features/starter-vocabularies.md`, "Reaching them from the app").
+ * The starter vocabularies a person can download from Settings ▸ Vocabularies and import from
+ * Settings ▸ Data ▸ Import (`docs/features/starter-vocabularies.md`, "Reaching them from the app").
  *
  * The list is `vocabularies/catalogue.json`, compiled into the build, so showing it makes no network
  * call. Each starter is a link to its zip on the GitHub release: the browser downloads it and the
- * person chooses it with the panel's own picker. The app never fetches a zip itself, because
+ * person chooses it with the import panel's picker. The app never fetches a zip itself, because
  * github.com's redirect to a release asset carries no CORS header. Pure, so the laptop's bundler
  * builds the same links for the README.
  */

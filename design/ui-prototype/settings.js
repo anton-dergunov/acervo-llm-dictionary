@@ -198,8 +198,9 @@ const starters = () => {
   return group("Starter vocabularies", [
     ...yours.map(entry),
     more("More languages", String(others.length), startersOpen),
-    ...(startersOpen ? others.map(entry) : [])
-  ], "About 500 everyday words each, with pictures. Download one, then choose it above.");
+    ...(startersOpen ? others.map(entry) : []),
+    action("Import a downloaded starter…")
+  ], "About 500 everyday words each, with pictures. Download one, then import it.");
 };
 
 const PAGES = {
@@ -251,7 +252,8 @@ const PAGES = {
       link("🇲🇽  Spanish (Mexico) · Everyday words", "510 words", "vocabulary", "Mexico · A2 · translated into English"),
       link("🇨🇳  Chinese (Simplified)", "316 words", "vocabulary", "translated into Russian, English")
     ]),
-    `<section class="pref-group"><div class="pref-card"><button class="pref-row pref-action" data-sub="addLanguage">Add a vocabulary…</button></div></section>`
+    `<section class="pref-group"><div class="pref-card"><button class="pref-row pref-action" data-sub="addLanguage">Add a vocabulary…</button></div></section>`,
+    starters()
   ],
 
   topics: () => [
@@ -403,7 +405,6 @@ Never use the word "literally" in a gloss.</textarea>
       action("Export…")
     ]),
     group("Import", [action("Choose a file…")], "Each vocabulary in the file comes in as a new one, or joins one of yours. Words you already have are left as they are."),
-    starters(),
     group("", [action("Delete all words…", "danger")])
   ],
 

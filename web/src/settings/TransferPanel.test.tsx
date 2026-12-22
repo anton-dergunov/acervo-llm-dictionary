@@ -9,8 +9,7 @@ import { fakeRemote, type FakeRemote } from "../testRemote";
 import { syncEngine } from "../sync";
 import { exportBundle } from "../transfer";
 import { IMPORT_STOPPED } from "../importRun";
-import { ExportPanel, ImportPanel } from "./TransferPanel";
-import catalogue from "../../../vocabularies/catalogue.json";
+import { ExportPanel, forgetImport, ImportPanel } from "./TransferPanel";
 
 const AT = "2026-09-01T12:00:00.000Z";
 
@@ -111,6 +110,8 @@ describe("the export panel", () => {
 
 describe("the import panel", () => {
   let server: FakeRemote;
+  // The window's last import is kept past its panel, so each test starts with none.
+  afterEach(() => forgetImport());
   beforeEach(async () => {
     // The panel reads through the shared repository, the way every other surface does.
     Object.assign(repository, new LocalAcervoRepository(new MemoryDatabase()));
@@ -138,7 +139,7 @@ describe("the import panel", () => {
   };
 
   it("says what a bundle holds before writing any of it", async () => {
-    render(<ImportPanel onChanged={() => {}} />);
+    render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
     await choose(bundleFile());
     expect(screen.getByText("4 entries, 2 topics, 2 vocabularies")).toBeInTheDocument();
     expect(repository.snapshot().lexemes).toEqual([]);
@@ -146,7 +147,7 @@ describe("the import panel", () => {
 
   it("imports the bundle and reports what it did", async () => {
     const changed = vi.fn();
-    render(<ImportPanel onChanged={changed} />);
+    render(<ImportPanel onChanged={changed} onNotify={() => {}} />);
     await choose(bundleFile());
     fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
 
@@ -159,7 +160,7 @@ describe("the import panel", () => {
   });
 
   it("uploads the file as it was picked, and the plan names its pictures by their paths", async () => {
-    render(<ImportPanel onChanged={() => {}} />);
+    render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
     const file = bundleWithPicture();
     await choose(file);
     fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
@@ -183,7 +184,7 @@ describe("the import panel", () => {
       written = () => resolve(server.applyImport(plan));
     }));
 
-    render(<ImportPanel onChanged={() => {}} />);
+    render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
     await choose(bundleWithPicture());
     fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
     expect(await screen.findByText("Uploading 40%")).toBeInTheDocument();
@@ -193,12 +194,46 @@ describe("the import panel", () => {
     expect(await screen.findByText("Import finished")).toBeInTheDocument();
   });
 
+  it("still shows the words being added to a panel opened again, and says when they are in", async () => {
+    let written = () => {};
+    vi.mocked(backendSession.applyImport).mockImplementation((_device, plan) => new Promise((resolve) => {
+      written = () => resolve(server.applyImport(plan));
+    }));
+    const notify = vi.fn();
+    const { unmount } = render(<ImportPanel onChanged={() => {}} onNotify={notify} />);
+    await choose(bundleFile());
+    fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
+    await screen.findByText("Adding the words…");
+    // Settings closed, or another page chosen, while the server writes.
+    unmount();
+
+    const again = render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
+    expect(screen.getByText("Adding the words…")).toBeInTheDocument();
+    again.unmount();
+
+    written();
+    await waitFor(() => expect(notify).toHaveBeenCalledOnce());
+    expect(notify.mock.calls[0][0]).toMatch(/^Import finished: 4 words added\.$/);
+    render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
+    expect(screen.getByText("Import finished")).toBeInTheDocument();
+    expect(screen.getByText("4 added, 2 new topics, 2 new vocabularies")).toBeInTheDocument();
+  });
+
+  it("says nothing more when the panel showing the import is still open", async () => {
+    const notify = vi.fn();
+    render(<ImportPanel onChanged={() => {}} onNotify={notify} />);
+    await choose(bundleFile());
+    fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
+    await screen.findByText("Import finished");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it("stops the upload, adds nothing and says so", async () => {
     vi.mocked(backendSession.uploadImport).mockImplementation((_file, _onProgress, signal) => new Promise((_resolve, reject) => {
       signal!.addEventListener("abort", () => reject(new DOMException("The upload was stopped.", "AbortError")));
     }));
 
-    render(<ImportPanel onChanged={() => {}} />);
+    render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
     await choose(bundleWithPicture());
     fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
@@ -211,7 +246,7 @@ describe("the import panel", () => {
   });
 
   it("puts a story back whole, after its words, and says so", async () => {
-    render(<ImportPanel onChanged={() => {}} />);
+    render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
     await choose(bundleWithStory());
     expect(screen.getByText("4 entries, 2 topics, 2 vocabularies, 1 story")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
@@ -224,7 +259,7 @@ describe("the import panel", () => {
   });
 
   it("puts a loop back whole, with its track, and says so", async () => {
-    render(<ImportPanel onChanged={() => {}} />);
+    render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
     await choose(bundleWithLoop());
     expect(screen.getByText("4 entries, 2 topics, 2 vocabularies, 1 loop")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
@@ -237,13 +272,15 @@ describe("the import panel", () => {
   });
 
   it("lists the words it left alone on a second import", async () => {
-    const { unmount } = render(<ImportPanel onChanged={() => {}} />);
+    const { unmount } = render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
     await choose(bundleFile());
     fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
     await screen.findByText("Import finished");
     unmount();
 
-    render(<ImportPanel onChanged={() => {}} />);
+    // The report outlives the panel, until another file is wanted.
+    render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Import another file" }));
     await choose(bundleFile());
     // As a new vocabulary, each would take a name already shown, so Import waits for another
     // name or for the other choice.
@@ -262,34 +299,8 @@ describe("the import panel", () => {
     expect(repository.snapshot().lexemes.filter((lexeme) => !lexeme.deleted)).toHaveLength(4);
   });
 
-  it("lists every starter, each a link to its zip, to someone who keeps no vocabulary", () => {
-    render(<ImportPanel onChanged={() => {}} />);
-    const list = within(screen.getByRole("region", { name: "Starter vocabularies" }));
-    const links = list.getAllByRole("link");
-    expect(links).toHaveLength(catalogue.starters.length);
-    expect(links[0]).toHaveAttribute("href",
-      `${catalogue.repository}/releases/download/${catalogue.tag}/${catalogue.starters[0].file}`);
-    expect(list.queryByRole("button", { name: /More languages/ })).toBeNull();
-  });
-
-  it("puts the starters of the languages kept first and the rest behind More languages", async () => {
-    render(<ImportPanel onChanged={() => {}} />);
-    await choose(bundleFile());
-    expect(screen.queryByRole("region", { name: "Starter vocabularies" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Import 4 entries" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Import another file" }));
-
-    // The bundle keeps Spanish, then English, neither naming a variety.
-    const list = within(screen.getByRole("region", { name: "Starter vocabularies" }));
-    expect(list.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      expect.stringContaining("Spanish (Mexico)"), expect.stringContaining("Spanish (Spain)"), expect.stringContaining("English (US)")
-    ]);
-    fireEvent.click(list.getByRole("button", { name: /More languages/ }));
-    expect(list.getAllByRole("link")).toHaveLength(catalogue.starters.length);
-  });
-
   it("refuses a file that is not an export, and says so", async () => {
-    render(<ImportPanel onChanged={() => {}} />);
+    render(<ImportPanel onChanged={() => {}} onNotify={() => {}} />);
     const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
     Object.defineProperty(input, "files", {
       value: [fileOf(strToU8("hello"), "notes.txt")], configurable: true

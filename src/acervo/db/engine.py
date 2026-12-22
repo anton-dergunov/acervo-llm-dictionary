@@ -6,6 +6,9 @@ from pathlib import Path
 
 from sqlalchemy import Engine, create_engine, event
 
+READ = "acervo_read"
+"""The execution option that marks a connection as a read: `repository.session.reading` sets it."""
+
 
 def create_database_engine(path: Path, *, echo: bool = False) -> Engine:
     """An engine for the Acervo core, configured the way SQLite has to be configured for this load."""
@@ -38,7 +41,14 @@ def create_database_engine(path: Path, *, echo: bool = False) -> Engine:
         cursor.close()
 
     @event.listens_for(engine, "begin")
-    def _begin_immediate(connection):  # pragma: no cover - exercised by every write
+    def _begin(connection):  # pragma: no cover - exercised by every request
+        # A read opens a deferred transaction: under WAL it takes no lock the writer wants, so it
+        # never waits behind a write (an import holds one for half a minute), and every statement in
+        # it sees the same snapshot. SQLAlchemy fires this event even for an AUTOCOMMIT connection,
+        # so the mark is what tells a read apart.
+        if connection.get_execution_options().get(READ):
+            connection.exec_driver_sql("BEGIN")
+            return
         # Under WAL a deferred transaction that reads and then writes fails its lock upgrade with
         # SQLITE_BUSY *immediately* — the busy handler is not invoked for an upgrade, so
         # `busy_timeout` does not save you. The revision counter reads-then-writes on every single

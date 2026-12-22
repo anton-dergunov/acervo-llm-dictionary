@@ -203,7 +203,7 @@ export default function Settings({ update, email, status, snapshot, language, ca
       case "reading": return <ReadingPage />;
       case "dictionaries": return <DictionaryPanel onNotify={onNotify} />;
       case "vocabularies": return snapshot
-        ? <VocabularyEditor snapshot={snapshot} onNotify={onNotify} onChanged={onChanged} />
+        ? <VocabularyEditor snapshot={snapshot} onNotify={onNotify} onChanged={onChanged} onImport={() => choose("data")} />
         : <Placeholder />;
       case "topics": return snapshot
         ? <TopicEditor snapshot={snapshot} language={language} onNotify={onNotify} onChanged={onChanged} />

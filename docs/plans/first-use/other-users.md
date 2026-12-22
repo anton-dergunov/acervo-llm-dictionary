@@ -34,7 +34,7 @@ needs deciding before there is a second account:
 ## Starting with words already there
 
 Twenty starter vocabularies are released, with recordings, stories and loops, and listed in Settings ▸
-Data ▸ Import ([`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md));
+Vocabularies ([`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md));
 each is imported like any other bundle.
 
 ## Other platforms

@@ -33,7 +33,7 @@ export default function DataPage({ snapshot, arm, onNotify, onChanged }: {
 
   return <>
     {snapshot && <ExportPanel snapshot={snapshot} />}
-    <ImportPanel onChanged={onChanged} />
+    <ImportPanel onChanged={onChanged} onNotify={onNotify} />
 
     {!confirming && <Group foot="Removes every entry from the server and from all your devices.">
       <Action danger onClick={() => setConfirming(true)}>Delete all words…</Action>

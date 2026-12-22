@@ -11,9 +11,9 @@ The files people read and download are in [`../../vocabularies/`](../../vocabula
 bundle ([`export.md`](export.md)) with no format of its own, it comes in through the one import, and
 there is no kind of vocabulary that marks it ([`../architecture/data-model.md`](../architecture/data-model.md)).
 Only its name tells it apart: `<Language (Variety)> · Everyday words`, a vocabulary beside the owner's
-own words of that language. It is installed from Settings ▸ Data ▸ Import, which lists the twenty
-("Reaching them from the app"), or several at once from the laptop with the same import run headless
-([`../operations/deployment.md`](../operations/deployment.md), "Installing the starter vocabularies").
+own words of that language. It is listed in Settings ▸ Vocabularies and installed from Settings ▸
+Data ▸ Import ("Reaching them from the app"), or several at once from the laptop with the same
+import run headless ([`../operations/deployment.md`](../operations/deployment.md), "Installing the starter vocabularies").
 The import queues nothing and spends nothing.
 
 ---
@@ -340,10 +340,12 @@ and publish it. It is kept apart from the builder's record in `data/starter/`.
 
 ## Reaching them from the app
 
-**Settings ▸ Data ▸ Import lists the starters, each a link to its zip on the release.** The person taps
-one, the browser downloads it, and they choose it with the same panel's picker: the one import, with no
-route of its own. The app never downloads a zip itself, because github.com answers an asset with a
-redirect that carries no CORS header, so a script cannot follow it, while a link can. The list is
+**Settings ▸ Vocabularies lists the starters, below *Add a vocabulary…*, each a link to its zip on the
+release.** That is where someone looking for words to start with looks, rather than at Data. The person
+taps one, the browser downloads it, and *Import a downloaded starter…* under the list opens Settings ▸
+Data ▸ Import, where they choose it with the panel's picker: the one import, with no route of its
+own. The app never downloads a zip itself, because github.com answers an asset with a redirect that
+carries no CORS header, so a script cannot follow it, while a link can. The list is
 `catalogue.json` compiled into the web build (`web/src/starters.ts`), so showing it makes no network
 call and a new release reaches the app with the next build; the README's table builds its links with
 the same function.

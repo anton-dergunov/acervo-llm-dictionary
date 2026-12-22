@@ -6,6 +6,7 @@ import { automaticFlag, flagFor, flagOf, languageName, mainRegion, newGlossLangu
 import { CloseIcon } from "../icons";
 import { SETTINGS, useServerSetting } from "./cache";
 import { LanguageSearch } from "./LanguageSearch";
+import StarterList from "./StarterList";
 import { repository, type ReplicaSnapshot } from "../repository";
 import { topicOptions, vocabularies as configuredVocabularies } from "../selectors";
 
@@ -212,10 +213,12 @@ function GlossLanguages({ draft, onChange }: {
   </>;
 }
 
-export function VocabularyEditor({ snapshot, onNotify, onChanged }: {
+export function VocabularyEditor({ snapshot, onNotify, onChanged, onImport }: {
   snapshot: ReplicaSnapshot;
   onNotify(message: string): void;
   onChanged(): void;
+  /** Opens Data ▸ Import, where a downloaded starter is imported. */
+  onImport(): void;
 }) {
   const entries = configuredVocabularies(snapshot);
   const { sub, open, close } = useSubPage();
@@ -334,8 +337,9 @@ export function VocabularyEditor({ snapshot, onNotify, onChanged }: {
           onOpen={() => { setDraft(draftOf(vocabulary)); open({ id: `vocabulary:${vocabulary.id}`, title: name }); }}
         />;
       })}
-    </Group> : <Notice>None yet. Add the first language you are learning: a word needs one to be captured.</Notice>}
+    </Group> : <Notice>None yet. Add the first language you are learning, or start from a starter vocabulary below.</Notice>}
     <Group><Action onClick={() => open({ id: "vocabulary:add", title: "Add a vocabulary" })}>Add a vocabulary…</Action></Group>
+    <StarterList snapshot={snapshot} onImport={onImport} />
   </>;
 }
 

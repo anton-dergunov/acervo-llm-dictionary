@@ -142,9 +142,8 @@ when it starts.
 > it: a restored picture is an ordinary drawn one. Drawing any of the others is the per-sense Draw,
 > which says the sense is set to have no picture and turns that off.
 
-- **Before a file is chosen, the panel lists the starter vocabularies**, each a link to download
-  ([`starter-vocabularies.md`](starter-vocabularies.md), "Reaching them from the app"); a downloaded
-  one is chosen here like any bundle.
+- **A starter vocabulary is chosen here like any bundle**, once downloaded from the list in Settings ▸
+  Vocabularies ([`starter-vocabularies.md`](starter-vocabularies.md), "Reaching them from the app").
 - **The owner chooses, per vocabulary in the bundle, where it goes**: *Add as a new vocabulary*, under
   the name typed inside that option — the bundle's own to begin with — last in the owner's order; or
   *Add to* one of their vocabularies of the same language, which keeps its own name and drops the
@@ -163,6 +162,11 @@ when it starts.
   replicated collections carry no uniqueness constraint
   ([`../architecture/data-model.md`](../architecture/data-model.md)), so two runs deciding from the same
   replica would each add every word. A second run is refused, naming the one still going.
+- **The window keeps its import, not the panel.** Switching page or closing Settings unmounts the panel,
+  and a panel shown again must still say *Uploading* with Stop, *Adding the words…*, or the report, not
+  an empty picker that reads as though the import had finished; the report stays until *Import another
+  file*. A run that ends while no panel shows it says so in a notice: "Import finished: 517 words added
+  to 🇯🇵 Japanese · Everyday words.", or why nothing was added.
 - **Every id is re-minted**, so a bundle depends on no account and can be handed to someone else.
 - **A word waiting in the Inbox is filed on the way in.** A bundle is chosen from a picker and applied
   on a button press, so nothing in it arrived unattended; `aside` is curation the owner did and is
