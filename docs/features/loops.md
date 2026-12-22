@@ -200,7 +200,7 @@ server, so the server is up whenever a call comes home.
   voices; unset, the usual voice says it. A role that is neither is refused.
 - **Not uncached.** §2.5.
 - **Not taken on trust.** A new take that was sent a direction is listened to before it is kept, and
-  recorded once more when it spoke part of that direction (below).
+  recorded again when it did not say its text, or said more than it (below).
 - **Not read plainly for want of a minute.** When every directed voice refuses for a reason that
   passes — `llm_rate_limited`, `llm_unavailable`, `llm_unreachable` — the route answers that refusal
   instead of handing the line to the plain voice, and the generator asks again (§2.3). In the
@@ -211,26 +211,47 @@ server, so the server is up whenever a call comes home.
   guidelines is one of these: it passes when asked again, so it is `llm_unavailable`, not the
   configuration error its 400 would make it ([`models.md`](../architecture/models.md), "Providers and families").
 
-**A take may be recorded twice.** Now and then a directed voice says some of its direction instead
-of, or after, its text: «Seek relief from irritation in the throat» for «cough», «to provide **more**»
-for a host "offering more food". A word clip or a story passage has "Record again"; a loop line does
-not. So Whisper base (`src/acervo/hearing/`, CTranslate2 int8, baked into the image) transcribes each
-new directed take, the text is aligned to the closest run of the transcript, and when a word heard
-*outside* that run is a word of the director note (three letters or more, not a stop word, not in the
-text) or an accent word, the route asks the same pair and voice for it once more and keeps the second
-take whatever it says. Nothing else counts as wrong: an exclamation around the word, a laugh or a
-shout is the emotion asked for, and an exclamation is never in the direction, so the rule needs no
-list of them. It fired on exactly the three of 2,032 stored lines the owner judged wrong
-([`experiments/take-verification/`](../../experiments/take-verification/README.md)). A check costs
-about two seconds on the NAS, and only a take nobody is waiting for can afford it. Nor does the loop
-wait for it: LexiBeat keeps two directed takes in flight, so the server checks take N while the
+**A take may be recorded up to three times.** Now and then a directed voice says something other than
+its text: some of its direction («to provide **more**» for a host "offering more food"), a sentence of
+its own («F you!» for *angry*), or a sigh where the word should be. A word clip or a story passage has
+"Record again"; a loop line does not. So Whisper base (`src/acervo/hearing/`, CTranslate2 int8, baked
+into the image) transcribes each new directed take, and the take is wrong when the transcript
+
+- has a word of the director note (three letters or more, not a stop word, not in the text) or an accent
+  word outside the run of it closest to the text (`leaked`);
+- has three words or more of anything outside that run, six characters in a script written without
+  spaces (`added`, the story passages' rule);
+- comes nowhere near the text: even its closest stretch is 60% of the text's letters away (`unheard`).
+  Whisper hears a one-character word as any homophone, so in a script written without spaces the take
+  must also be silent or say six characters more than its text. A transcript in digits, or in a script
+  the text is not in, is not compared.
+
+Nothing else counts as wrong: an exclamation around the word, a laugh after it or a shout is the emotion
+asked for. A laugh *instead of* the word does count, since the word is what the line teaches. On the loop
+lines judged by ear `unheard` catches 41 wrong takes and also fires on 55 right ones Whisper misheard,
+about one line in a hundred, which costs each another take and nothing else
+([`experiments/said-otherwise/`](../../experiments/said-otherwise/README.md),
+[`experiments/take-verification/`](../../experiments/take-verification/README.md)).
+
+**The retake is asked of the next directed voice in the order**, with the same direction: a model that
+reads a direction aloud, or answers it, mostly does so each time it is asked, and another model mostly
+does not. **The second and last retake goes back to the first voice with the accent alone** (`accent_only=1`
+in the log): a line neither can say with that feeling is better said without it (the measurement is in
+the experiment, "Retakes"). Each reads in the
+voice it always reads loops in. The first right take is kept; when none is, the closest: one that says a
+sentence that is not its text comes last, then the one furthest from it. A second voice out of its
+allowance is passed over, and the plain voice is never asked.
+
+A check costs about two seconds on the NAS, and only a take nobody is waiting for can afford it. Nor does
+the loop wait for it: LexiBeat keeps two directed takes in flight, so the server checks take N while the
 provider records take N+1 (2–3.6 s a call), and a render with the check takes about as long as one
 without. The call log shows it: each take's `check_s=` falls inside the next take's provider attempt.
 
-The take's `pronounce-take outcome` line says what happened: `heard=` and `leaked=` with `retook=1`
-when it was recorded again; `result=leaked-twice` (with `reheard=`, `releaked=`) when the second take
-leaked too, `result=leaked-kept` with `retake=refused:<code>` when the second could not be recorded,
-and `result=unchecked` with `check="<sentence>"` when the check could not run. Those three are
+The take's `pronounce-take outcome` line says what happened: what was heard in the first take (`heard=`)
+and what was wrong with it (`leaked=`, `added=`, `unheard=`), with `retook=` counting the retakes;
+`result=kept-wrong` with a `message=`, and the same facts of the take that was kept (`kept_heard=` and
+so on), when none was right, with `retake=refused:<code>` when a retake could not be recorded; and
+`result=unchecked` with `check="<sentence>"` when the check could not run. Those two results are
 warnings, so `admin log --failed` shows them. **The check is never why a loop fails**: each of them
 keeps a take and answers it.
 
@@ -262,9 +283,9 @@ voice's are two recordings, never one. The digest *is* the filename, so there is
 no table and no schema. FLAC because it is lossless and about half of WAV: this is the one place in
 Acervo where FLAC is the right answer, and the delivery format is not it.
 
-**The cache holds the checked take.** The second recording of a line that leaked its direction has
-the first one's key — same pair, voice and direction — so the first is never stored, and a take read
-back from the cache is not listened to again: it was when it was recorded.
+**The cache holds the checked take.** Of a line recorded more than once only the take kept is stored,
+under the pair that recorded it and the direction the line asked for, and the look-up below tries every pair, so it is found whichever that
+was. A take read back from the cache is not listened to again: it was when it was recorded.
 
 It pays for itself twice. A word that appears in two loops is recorded once. And a render that dies
 half way — a rate limit, a restart, a deploy — resumes against the takes that already exist, which is

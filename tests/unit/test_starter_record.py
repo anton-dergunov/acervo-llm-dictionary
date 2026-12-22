@@ -81,7 +81,7 @@ class Ear:
 
 def test_a_take_heard_saying_more_is_recorded_once_more_and_the_second_kept(monkeypatch: pytest.MonkeyPatch,
                                                                             providers: Providers) -> None:
-    takes = iter([b"first", b"second", b"third", b"plain"])
+    takes = iter([b"first", b"second", b"third"])
     monkeypatch.setattr(record, "say", lambda text, reader, catalogue, wait=None: (next(takes), "audio/wav", "Achernar"))
     monkeypatch.setattr(record.encode, "compact", lambda data, mime: (data, "audio/ogg"))
     gemini = record.Reader("vertex", "google-cloud", "gemini-3.1-flash-tts-preview", "Achernar", "es-MX", checked=True)
@@ -93,6 +93,11 @@ def test_a_take_heard_saying_more_is_recorded_once_more_and_the_second_kept(monk
                                      Ear("Te abrazo, dijo ella con mucho cariño.", "Te abrazo, y luego se fue lejos."))
     assert data == b"third"
     assert check["retook"] == 1 and check["added"] and check["readded"]
+
+    # One word said as a longer one is as wrong as a sentence added.
+    takes = iter([b"first", b"second", b"plain"])
+    data, voice, check = record.take("Я мою пол.", gemini, providers, Ear("Я – мою половину.", "Я мою пол."))
+    assert (data, check["changed"], check["rechanged"]) == (b"second", ["пол→половину"], [])
 
     # A plain voice is not listened to.
     assert record.take("Te abrazo.", reader(), providers, None)[2] is None

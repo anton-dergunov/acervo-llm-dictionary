@@ -1,23 +1,31 @@
-"""Whether a take spoke its direction: the rule `experiments/take-verification/` settled.
+"""Whether a take said its text: four rules, each settled by its own measurement.
 
-A loop's voice is told how to sound, and now and then it says part of that instead of, or after, its
-text: «to provide **more**» for a host "offering more food", «Seek relief from irritation in the
-throat» for «cough». So the text is aligned to the closest run of the transcript's words, and the take
-counts as wrong when a word *outside* that run is a word of the direction it was sent. Nothing else
-counts: an exclamation around the word, a laugh or a drawn-out word is the emotion the direction asked
-for, and an exclamation is never in the direction, so the rule needs no list of them in any language.
-It fired on the three takes the owner judged wrong out of 2,032, and on nothing else.
+**`leaked`, a loop line that spoke its direction** (`experiments/take-verification/`). A loop's voice is
+told how to sound, and now and then it says part of that instead of, or after, its text: «to provide
+**more**» for a host "offering more food". So the text is aligned to the closest run of the
+transcript's words, and the take counts as wrong when a word *outside* that run is a word of the
+direction it was sent. An exclamation around the word is the emotion the direction asked for, and it is
+never in the direction, so the rule needs no list of them in any language.
 
-A story passage is held to more than that (`added`): any run of words outside its stretch is wrong,
-whatever they are. A passage is narration, not a word said with feeling, so it has no exclamation of
-its own to allow for, and the faults it has are words of no list — a voice that finished an unfinished
-sentence with words of its own, and a voice that read its direction aloud in the story's language,
-which Whisper writes in that language («con un hint de defianza»), so `leaked` matches none of it
-(`experiments/story-fragments/`).
+**`unheard`, a loop line whose text is not heard at all** (`experiments/said-otherwise/`): «F you!» for
+«angry», a sigh for «sad». Even the closest stretch of the transcript is most of the text away. A laugh
+or a sigh *in place of* the word counts, since the word is what the line is there to teach; around the
+word it does not.
+
+**`changed`, a word or an example with one word said as a longer one** (the same experiment): «пол»
+read as «половину». Only for recordings made unattended by `scripts/starter/record.py`.
+
+**`added`, a story passage or a loop line that went on in words of its own**: a run of words outside the
+text's stretch is wrong, whatever they are. A passage is narration, so it has no exclamation of its own
+to allow for, and the faults it has are words of no list — a voice that finished an unfinished sentence
+with words of its own, and a voice that read its direction aloud in the story's language, which Whisper
+writes in that language («con un hint de defianza»), so `leaked` matches none of it
+(`experiments/story-fragments/`). A loop line does have exclamations, and they stay under the limit:
+of 7,884 lines it fires on 18 the other two rules pass, most of them the direction said in translation.
 
 The sets and functions below are the experiments' own (`take-verification/check.py`, `sweep.leak`;
-`story-fragments/`), so what ships is what was measured. Changing them is a new measurement, not an
-edit.
+`story-fragments/`; `said-otherwise/rules.py`), so what ships is what was measured. Changing them is a
+new measurement, not an edit.
 """
 
 from __future__ import annotations
@@ -140,7 +148,147 @@ MORE_CHARACTERS = 6
 
 
 def added(heard: str, text: str, language: str) -> list[str]:
-    """What a story passage said beyond its own words, folded; empty when the take is right."""
+    """What a take said beyond its text, folded; empty when that is too little to be wrong."""
     outside = around(heard, text, language)
     limit = MORE_CHARACTERS if by_character(text, language) else MORE_WORDS
     return outside if len(outside) >= limit else []
+
+
+# ── a loop line whose text is not heard ─────────────────────────────────────
+
+# How far the closest stretch of the transcript may be from the text, as a share of the text's letters.
+# Of the loop lines judged by ear, 0.6 catches 41 wrong ones and 0.8 catches 19; 0.6 also fires on about
+# one right line in a hundred, which costs that line one more take.
+UNHEARD = 0.6
+
+
+def substring_distance(text: str, heard: str) -> int:
+    """The edit distance from `text` to the closest substring of `heard`."""
+    previous = [0] * (len(heard) + 1)
+    for i, x in enumerate(text, 1):
+        current = [i]
+        for j, y in enumerate(heard, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (x != y)))
+        previous = current
+    return min(previous)
+
+
+def comparable(heard: str, text: str) -> bool:
+    """Whether the transcript can be held against the text letter by letter: not when one writes in
+    digits what the other spells («13!» for «thirteen»), nor when it lacks a script of the text (kana for
+    a Japanese text's kanji). A silent take is comparable: nothing was heard."""
+    if bool(re.search(r"\d", heard)) != bool(re.search(r"\d", text)) and heard.strip():
+        return False
+    said, wanted = scripts(heard), scripts(text)
+    return not said or not wanted - said
+
+
+def _pieces(text: str, language: str) -> list[str]:
+    folded = (chars(plain(piece), language, True) for piece in text.split())
+    return [piece for piece in folded if piece]
+
+
+def _run_distance(text: str, pieces: list[str], words: int) -> int:
+    """The edit distance from `text`, `words` long, to the closest run of whole heard words, joined."""
+    return min((distance(text, "".join(pieces[i:j]))
+                for i in range(len(pieces)) for j in range(i + 1, min(len(pieces), i + 2 * words + 2) + 1)),
+               default=len(text))
+
+
+def unheard(heard: str, text: str, language: str) -> float | None:
+    """How far the take is from its text, as a share of the text's letters, when that is far enough to
+    say the text was not spoken; None when it was, or when the two cannot be compared.
+
+    Compared without spaces, so a word Whisper splits or joins costs nothing. A transcript with
+    `MORE_WORDS` words more than the text is another matter: some stretch of a sentence's letters is
+    always near a short word («explain **any w**ords» is two letters from "angry"), so there the text must
+    be near a run of whole words, still joined. In a script written without spaces a word is one or two characters, and a homophone («接到» for «街道») is as far away as
+    another word, so there the take must also be silent or say `MORE_CHARACTERS` beyond the text."""
+    wanted, said = chars(plain(text), language, True), chars(plain(heard), language, True)
+    if not wanted or not comparable(heard, text):
+        return None
+    if said and by_character(text, language) and len(said) - len(wanted) < MORE_CHARACTERS:
+        return None
+    if not by_character(text, language) and len(plain(heard)) - len(plain(text)) >= MORE_WORDS:
+        nearest = _run_distance(wanted, _pieces(heard, language), len(plain(text)))
+    else:
+        nearest = substring_distance(wanted, said)
+    score = nearest / len(wanted)
+    return score if score >= UNHEARD else None
+
+
+# ── a word said as a longer one ─────────────────────────────────────────────
+
+# Letters (characters, in a script written without spaces) a heard word may have beyond the word it
+# stands for. Four catches the three takes known wrong and fires on none of the other 1,364 Russian ones.
+LONGER = 4
+# What joining two pieces costs over a plain pair, so a tie keeps them apart.
+_MERGE = 0.01
+
+
+def _aligned(heard: str, text: str, language: str) -> list[tuple[str, str]]:
+    """The text's words paired with the heard ones that stand for them, from the first to the last.
+
+    Two words may stand for one and one for two, since Whisper runs a preposition into the next word
+    («на столе» → «настали»). Every heard word costs its letters wherever it falls: with free ends the
+    alignment would drop a word rather than pair it with a longer one. What comes before the first word
+    or after the last is left out: that is `added`'s."""
+    t, h = _pieces(text, language), _pieces(heard, language)
+    n, m = len(t), len(h)
+    cost = [[float("inf")] * (m + 1) for _ in range(n + 1)]
+    back = [[(0, 0)] * (m + 1) for _ in range(n + 1)]
+    cost[0][0] = 0
+    for i in range(n + 1):
+        for j in range(m + 1):
+            for di, dj in ((1, 0), (0, 1), (1, 1), (2, 1), (1, 2)):
+                if i + di > n or j + dj > m:
+                    continue
+                step = distance("".join(t[i:i + di]), "".join(h[j:j + dj])) + (_MERGE if di + dj == 3 else 0)
+                if cost[i][j] + step < cost[i + di][j + dj]:
+                    cost[i + di][j + dj] = cost[i][j] + step
+                    back[i + di][j + dj] = (di, dj)
+    i, j, pairs = n, m, []
+    while i or j:
+        di, dj = back[i][j]
+        pairs.append(("".join(t[i - di:i]), "".join(h[j - dj:j])))
+        i, j = i - di, j - dj
+    pairs.reverse()
+    while pairs and not pairs[0][0]:
+        pairs.pop(0)
+    while pairs and not pairs[-1][0]:
+        pairs.pop()
+    return pairs
+
+
+def _inserted(heard: str, text: str, language: str) -> list[str]:
+    """For a text written without spaces: the runs of characters inside the closest stretch of the
+    transcript that stand for none of the text's."""
+    t, s = chars(plain(text), language, True), chars(plain(heard), language, True)
+    n, m = len(t), len(s)
+    cost = [[0] * (m + 1)] + [[i] + [0] * m for i in range(1, n + 1)]
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            cost[i][j] = min(cost[i - 1][j] + 1, cost[i][j - 1] + 1, cost[i - 1][j - 1] + (t[i - 1] != s[j - 1]))
+    i, j, runs, run = n, min(range(m + 1), key=lambda end: (cost[n][end], -end)), [], ""
+    while i > 0:
+        if j > 0 and cost[i][j] == cost[i - 1][j - 1] + (t[i - 1] != s[j - 1]):
+            i, j, ended = i - 1, j - 1, True
+        elif cost[i][j] == cost[i - 1][j] + 1:
+            i, ended = i - 1, True
+        else:
+            j, run, ended = j - 1, s[j - 1] + run, False
+        if ended and run:
+            runs.append(run)
+            run = ""
+    return runs[::-1]
+
+
+def changed(heard: str, text: str, language: str) -> list[str]:
+    """Each word said as a longer one, `text→heard`, or `+heard` for one said between two of the text's;
+    empty when the take is right or cannot be compared."""
+    if not comparable(heard, text):
+        return []
+    if by_character(text, language):
+        return [f"+{run}" for run in _inserted(heard, text, language) if len(run) >= LONGER]
+    return [f"{word}→{said}" if word else f"+{said}"
+            for word, said in _aligned(heard, text, language) if len(said) - len(word) >= LONGER]

@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import os
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +75,9 @@ HEDGE = {"plain": 3.0, "expressive": 8.0}
 # bound is on how long one line may take, not on how long a person will wait.
 TAKE_LIMIT = 500
 TAKES = 8
+# How many times a wrong take is asked for again: once of the next directed voice, once with the accent
+# alone, which put 54 of 58 wrong lines right (`experiments/said-otherwise/`, "Retakes").
+RETAKES = 2
 
 # A selection is read aloud from the page, not stored; this bounds what one press can cost.
 UTTERANCE_LIMIT = 2000
@@ -483,10 +487,10 @@ def take(settings: Settings, owner: str, body: dict[str, Any]) -> tuple[bytes, s
     of the master. It would save one call per word in the plain case and none in the directed case.
 
     **A new take that was sent a direction is listened to before it is kept** (`acervo.hearing`), and
-    recorded once more, by the same pair and voice, when it spoke part of that direction — the one
-    fault the owner cannot fix, since a loop line has no "Record again". The second take is kept
-    whatever it says; a cached take was checked when it was recorded. Only here: a word or a story
-    passage is waited on, and two seconds of Whisper on the NAS is too much for that.
+    recorded again, by the next directed voice in the order, up to `RETAKES` times, while it speaks part
+    of that direction, goes on in words of its own or does not say its text, the last time with the
+    accent alone — faults the owner cannot fix, since a loop line has no "Record again". The first right
+    take is kept, else the closest; a cached take was checked when it was recorded. Only here: a word is waited on, and two seconds of Whisper on the NAS is too much for that.
     """
     started = time.monotonic()
     words = str(body.get("text") or "").strip()
@@ -588,26 +592,45 @@ def take(settings: Settings, owner: str, body: dict[str, Any]) -> tuple[bytes, s
     # The master, not Opus: this is the one place in Acervo that keeps audio uncompressed on purpose.
     data, mime = encode.master(result.data, result.mime)
     heard = _heard(data, language, words, direction_text) if spoken.direction else {}
-    if heard.get("leaked"):
-        # Asked again of the very pair and voice that answered, with the same direction, so the
-        # second take has the first one's key and is the only one ever stored.
-        pinned = (result.answer.provider_id, result.answer.model, spoken.asked_voice)
-        try:
-            again = _speak(settings, owner, words, language, asked_order, asked,
-                           speaking.CALLERS["loops"], lambda *_, **__: None, pinned=pinned)
-        except ApiError as refused:
-            heard.update(result="leaked-kept", failed=True, retake=f"refused:{refused.code}")
-        else:
-            spoken, result = again, again.result
-            data, mime = encode.master(result.data, result.mime)
-            second = _heard(data, language, words, direction_text)
-            heard["retook"] = 1
-            if second.get("leaked"):
-                heard.update(result="leaked-twice", failed=True, reheard=second["heard"],
-                             releaked=second["leaked"])
-            elif second.get("check"):
-                heard.update(result="unchecked", failed=True, check=second["check"])
-            heard["check_s"] = heard.get("check_s", 0.0) + second.get("check_s", 0.0)
+    if _wrong(heard):
+        # Asked of the next directed pair, and round to the first again: a line one model cannot say with
+        # a given direction it mostly cannot say when asked again, and another can. The last is asked with
+        # the accent alone: a line no voice can say with that feeling is better said without it. Only the
+        # take kept is stored, under its own pair and the direction asked for, where `kept` finds it.
+        tries = [(heard, spoken, data, mime)]
+        refused = ""
+        while _wrong(tries[-1][0]) and len(tries) <= RETAKES:
+            try:
+                again = _speak(settings, owner, words, language, asked_order,
+                               asked if len(tries) < RETAKES else directed(settings, language, None),
+                               speaking.CALLERS["loops"], lambda *_, **__: None, preferences=preferences,
+                               among=_after(settings, owner, asked_order, language, preferences,
+                                            tries[-1][1].result.answer))
+            except ApiError as refusal_:
+                refused = refusal_.code
+                break
+            master, kind = encode.master(again.result.data, again.result.mime)
+            tries.append((_heard(master, language, words, direction_text), again, master, kind))
+        kept, spoken, data, mime = min(tries, key=lambda one: _distance(one[0]))
+        result = spoken.result
+        _, would_send = speaking.asked_of(catalogue.find(result.answer.provider_id), result.answer.model, language,
+                                          asked, preferences.reader(asked_order))
+        accent_only = spoken.direction != would_send
+        spoken = replace(spoken, direction=would_send)
+        heard = {**tries[0][0], "retook": len(tries) - 1 or None,
+                 "accent_only": 1 if accent_only else None,
+                 "check_s": sum(one[0].get("check_s", 0.0) for one in tries)}
+        if refused:
+            heard["retake"] = f"refused:{refused}"
+        if _wrong(kept):
+            heard.update(
+                result="kept-wrong", failed=True, kept_heard=kept["heard"],
+                kept_leaked=kept.get("leaked"), kept_added=kept.get("added"), kept_unheard=kept.get("unheard"),
+                message=f"None of {len(tries)} takes said only its text; the closest was kept."
+                if len(tries) > 1 else "The take did not say only its text and could not be recorded again; it was kept.",
+            )
+        elif kept.get("check"):
+            heard.update(result="unchecked", failed=True, check=kept["check"])
     digest = take_store.key(
         text=words, language=language, direction=spoken.direction, take=index,
         provider=result.answer.provider_id, model=result.answer.model, voice=spoken.asked_voice,
@@ -623,21 +646,50 @@ def take(settings: Settings, owner: str, body: dict[str, Any]) -> tuple[bytes, s
     )
 
 
+def _after(settings: Settings, owner: str, order: str, language: str, preferences, answered) -> list[tuple[str, str]]:
+    """The pairs of `order` that take a direction in `language`, beginning after the one that
+    `answered` and coming round to it last."""
+    _, chosen = readers(settings, owner, order, language, preferences=preferences)
+    pairs = [(candidate.row.id, candidate.model)
+             for candidate in speaking.speakers(chosen, load_providers(settings), language)
+             if candidate.row.takes_direction(candidate.model)]
+    last = (answered.provider_id, answered.model)
+    start = pairs.index(last) + 1 if last in pairs else 0
+    return pairs[start:] + pairs[:start] or [last]
+
+
 def _heard(audio: bytes, language: str, text: str, direction: str) -> dict[str, Any]:
-    """What the take's log line says about listening to it: how long it took; the transcript and the
-    leaked words when it spoke its direction (`acervo.hearing`); and the sentence
-    when the check could not run at all — which lets the take through, because the check is never
-    why a loop fails."""
+    """What the take's log line says about listening to it: how long it took; when it is wrong, the
+    transcript with what is wrong — words of its direction around the text (`leaked`), a run of any
+    other words around it (`added`), or how far it is from its text (`unheard`, `acervo.hearing`); and
+    the sentence when the check could not run at all — which lets the take through, because the check is
+    never why a loop fails."""
     started = time.monotonic()
     try:
         found = hearing.check(hearing.shared(), audio, language, text, direction)
     except Exception as failure:  # noqa: BLE001 — any reason it could not listen is the same answer
         return {"result": "unchecked", "failed": True, "check": f"{type(failure).__name__}: {failure}",
                 "check_s": time.monotonic() - started}
-    spent = time.monotonic() - started
-    if not found.leaked:
-        return {"check_s": spent}
-    return {"heard": found.heard, "leaked": ",".join(found.leaked), "check_s": spent}
+    said: dict[str, Any] = {"check_s": time.monotonic() - started}
+    if found.leaked:
+        said["leaked"] = ",".join(found.leaked)
+    if found.added:
+        said["added"] = " ".join(found.added)
+    if found.unheard is not None:
+        said["unheard"] = round(found.unheard, 2)
+    return {"heard": found.heard or "(nothing)", **said} if len(said) > 1 else said
+
+
+def _wrong(heard: dict[str, Any]) -> bool:
+    """Whether a take is worth recording again: it spoke its direction, went on in words
+    of its own, or did not say its text."""
+    return any(fault in heard for fault in ("leaked", "added", "unheard"))
+
+
+def _distance(heard: dict[str, Any]) -> tuple[bool, float]:
+    """The order in which takes of one line are preferred: the lowest is the one kept, and of equals
+    the first. A sentence that is not the text is worse than a word said too freely to be made out."""
+    return "leaked" in heard or "added" in heard, heard.get("unheard", 0.0)
 
 
 def _spoken_headers(provider: str, model: str, voice: str | None, direction: str, *, sent: bool) -> dict[str, str]:
@@ -730,7 +782,7 @@ def readers(settings: Settings, owner: str, order: str, language: str,
 def _speak(settings: Settings, owner: str, text: str, language: str, order: str,
            style: str | None, caller: str, on_failure,
            preferences=None, pinned: tuple[str, str, str | None] | None = None,
-           directed_only: bool = False) -> speaking.Spoken:
+           directed_only: bool = False, among: list[tuple[str, str]] | None = None) -> speaking.Spoken:
     """Say `text` in `order`, by the rule `readers` states. `Spoken.direction` says what was sent.
 
     `pinned` is `(provider, model, voice)`: ask exactly that pair and that voice, and never another.
@@ -738,6 +790,9 @@ def _speak(settings: Settings, owner: str, text: str, language: str, order: str,
     its first part. The chain is then a chain of one, so there is nothing to hedge onto, and a caller
     that would rather change voice than stall asks again **without** the pin when it refuses; that
     judgement belongs to the caller and not here.
+
+    `among` walks exactly these pairs, each in the voice it reads `order` in, and hands over to no other:
+    a loop line's retake, which has a take to keep if they all refuse.
 
     Directed voices that are all out of reach — every one refused for a quota, a busy provider or an
     unusable answer — are the same case as none being configured: the plain order is walked once
@@ -761,6 +816,11 @@ def _speak(settings: Settings, owner: str, text: str, language: str, order: str,
                 chosen=[(provider_id, model)], catalogue=load_providers(settings),
                 style=style, voice=lambda provider, model_id, lang: voice_name,
                 caller=caller, hedge_after=None,
+            )
+        if among is not None:
+            return speaking.speak(
+                text, language, chosen=among, catalogue=load_providers(settings),
+                style=style, voice=preferences.reader(order), caller=caller, hedge_after=None,
             )
         reading, chosen = readers(settings, owner, order, language, caller, preferences)
         chain_name = CHAINS[reading]

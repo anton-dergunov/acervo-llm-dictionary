@@ -1,7 +1,8 @@
 """The rules that decide whether a take is recorded again, on the cases that settled them.
 
-Every transcript and direction below is one of `experiments/take-verification/`'s: Whisper's own
-words for a stored take, and the director note that take was sent. The owner judged each by ear.
+Every transcript and direction below is one of `experiments/take-verification/`'s or
+`experiments/said-otherwise/`'s: Whisper's own words for a stored take, and the director note that take
+was sent. The owner judged each by ear, but for the languages the owner does not speak.
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from acervo import hearing
-from acervo.hearing.rule import added, by_character, leaked
+from acervo.hearing.rule import added, by_character, changed, leaked, unheard
 
 COUGH = ("Speak annoyed and raspy, seeking relief from irritation in the throat, but clearly, at a "
          "natural pace, with a natural pitch range.")
@@ -142,3 +143,60 @@ def test_a_japanese_passage_is_caught_saying_its_direction_and_not_for_its_full_
     text = "図書館に行きました"
     assert added("図書館に行きました。", text, "ja") == []
     assert added("図書館に行きました。ゆっくり話してください。", text, "ja")
+
+
+# ── a loop line whose text is not heard ─────────────────────────────────────
+
+
+@pytest.mark.parametrize(("heard", "text", "language"), [
+    ("F you!", "angry", "en"),
+    ("I am just sick and tired of this all the time!", "angry", "en"),
+    ("But clearly, at a natural pace and blunt, holding a clear grudge against someone.", "angry", "en"),
+    ("Hahaha.", "laugh", "en"),
+    ("", "sad", "en"),
+    ("噢,今年下班這路堵的呀!負兒被人也不知道是怎麼回事", "饿", "zh"),
+], ids=["another sentence", "a long one that holds some of its letters", "the direction, with a stretch near the text", "a laugh in its place", "a sigh",
+        "a sentence for one character"])
+def test_a_take_that_does_not_say_its_text_is_caught(heard, text, language):
+    assert unheard(heard, text, language) >= 0.6
+
+
+@pytest.mark.parametrize(("heard", "text", "language"), [
+    ("Boss", "bus", "en"),
+    ("Oh, frivolous.", "frivolous", "en"),
+    ("Hazel nut.", "hazelnut", "en"),
+    ("13!", "thirteen", "en"),
+    ("Thirteen!", "13", "en"),
+    ("ひつじ", "羊", "ja"),
+    ("接到", "街道", "zh"),
+], ids=["a mishearing", "an exclamation", "a word split in two", "a number in digits", "digits read out",
+        "kana for a kanji", "a homophone"])
+def test_a_take_misheard_or_not_comparable_is_not(heard, text, language):
+    assert unheard(heard, text, language) is None
+
+
+# ── a word said as a longer one ─────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(("heard", "text", "found"), [
+    ("Я – мою половину.", "Я мою пол.", ["пол→половину"]),
+    ("Ванкисти нужно указать половину.", "В анкете нужно указать пол.", ["пол→половину"]),
+    ("Работа-прайс.", "работа", ["работа→работапраис"]),
+])
+def test_a_word_said_as_a_longer_one_is_caught(heard, text, found):
+    assert changed(heard, text, "ru") == found
+
+
+@pytest.mark.parametrize(("heard", "text", "language"), [
+    ("Настелест ойал полный стакан воды.", "На столе стоял полный стакан воды.", "ru"),
+    ("Айт-тец", "отец", "ru"),
+    ("Не уходи.", "нюхать", "ru"),
+    ("ขอใส่นำแข็งเยอะเยอะครับ", "ขอใส่น้ำแข็งเยอะๆ ครับ", "th"),
+], ids=["a preposition run into its word", "a headword heard loosely", "another misheard one",
+        "a repetition mark written out"])
+def test_a_word_misheard_is_not(heard, text, language):
+    assert changed(heard, text, language) == []
+
+
+def test_a_character_run_said_inside_a_text_without_spaces_is_caught():
+    assert changed("昨日の午後に図書館にゆっくりと行きました", "昨日の午後に図書館に行きました", "ja") == ["+ゆっくりと"]

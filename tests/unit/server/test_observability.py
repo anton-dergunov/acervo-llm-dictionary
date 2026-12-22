@@ -188,9 +188,10 @@ def test_a_take_asked_for_with_a_renders_token_is_filed_under_that_render(logs, 
 
 
 @pytest.mark.parametrize(("hearing", "result"), [
-    (["Asco. Repulsed.", "Asco, recoiling."], "result=leaked-twice"),
+    (["Asco. Repulsed.", "Asco, recoiling.", "Asco. Repulsed."], "kept_leaked=repulsed"),
+    (["¡F you!", "", "¡Uf!"], 'message="None of 3 takes said only its text; the closest was kept."'),
     (RuntimeError("Invalid data found when processing input"), 'check="RuntimeError: Invalid data'),
-], ids=["a take that spoke its direction twice", "a check that could not run"])
+], ids=["a take that spoke its direction every time", "a take that never said its text", "a check that could not run"])
 def test_a_take_kept_with_a_fault_is_what_admin_log_failed_shows(logs, server, monkeypatch, ear, hearing, result):
     """Both are kept — the check never fails a loop — so the line is the only place they surface."""
     server.add_provider(GOOGLE)

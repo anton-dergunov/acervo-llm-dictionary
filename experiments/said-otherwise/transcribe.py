@@ -38,6 +38,7 @@ from make_showcase import take_fields  # noqa: E402
 RUN = ROOT / "data" / "starter" / "showcase-run" / "server"
 OUT = HERE / "results" / "starter-loops-base.jsonl"
 KEPT = {"recorded", "leaked-kept", "leaked-twice"}
+MEASURED_UNTIL = "2026-12-22 19:00:00"      # the lines recorded again after it are after.py's
 
 
 def stamp(seconds: float) -> str:
@@ -59,6 +60,8 @@ def takes() -> tuple[list[dict], Counter]:
     for line in lines:
         fields = take_fields(line)
         if not fields or fields.get("result") not in KEPT or fields.get("style") != "sent":
+            continue
+        if fields["at"] >= MEASURED_UNTIL:
             continue
         size = int(fields.get("bytes") or -1)
         when = time.mktime(time.strptime(fields["at"], "%Y-%m-%d %H:%M:%S"))

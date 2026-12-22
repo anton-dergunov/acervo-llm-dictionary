@@ -369,7 +369,7 @@ def outcome(caplog) -> logging.LogRecord:
             if record.name == journal.LOGGER and " outcome " in record.getMessage()][-1]
 
 
-def test_a_take_that_spoke_its_direction_is_recorded_once_more_by_the_same_voice(server, ear, caplog, monkeypatch):
+def test_a_take_that_spoke_its_direction_is_recorded_again_by_the_other_directed_model(server, ear, caplog, monkeypatch):
     answers = iter([wav("a"), wav("a much longer second take")])
     styles = []
 
@@ -386,8 +386,8 @@ def test_a_take_that_spoke_its_direction_is_recorded_once_more_by_the_same_voice
     assert answer.status_code == 200, answer.text
     calls = server.speech.calls
     assert len(calls) == 2 and len(ear.calls) == 2, "recorded exactly once more, and heard again"
-    assert (calls[0]["provider"], calls[0]["model"], calls[0]["voice"]) == \
-        (calls[1]["provider"], calls[1]["model"], calls[1]["voice"])
+    assert calls[0]["model"] != calls[1]["model"], "one model stuck on a direction mostly stays stuck"
+    assert calls[0]["voice"] == calls[1]["voice"]
     assert styles[0] == styles[1], "asked with the same direction"
     line = outcome(caplog)
     assert line.levelno == logging.INFO
@@ -399,17 +399,66 @@ def test_a_take_that_spoke_its_direction_is_recorded_once_more_by_the_same_voice
     assert again.content == answer.content and len(server.speech.calls) == 2 and len(ear.calls) == 2
 
 
-def test_a_second_leak_is_kept_and_logged_as_a_warning(server, ear, caplog):
-    ear.saying = [LEAK, "Asco, recoiling."]
+@pytest.mark.parametrize("wrong", ["¡F you!", "", "Asco, qué rico está todo esto."],
+                         ids=["something else", "nothing at all", "a sentence of its own"])
+def test_a_take_that_does_not_say_its_text_is_recorded_again(server, ear, caplog, wrong):
+    ear.saying = [wrong, "¡Asco!"]
+    with caplog.at_level(logging.INFO, logger=journal.LOGGER):
+        assert ask(server).status_code == 200
+    assert len(server.speech.calls) == 2
+    line = outcome(caplog)
+    assert line.levelno == logging.INFO
+    assert "result=recorded" in line.getMessage() and "retook=1" in line.getMessage()
+    assert ("unheard=" in line.getMessage() or "added=" in line.getMessage()) and "kept_" not in line.getMessage()
+
+
+def numbered(server, monkeypatch) -> None:
+    """Each recording a different length, so the one kept can be told."""
+    def speech(row, model, words, **kwargs):
+        server.speech.calls.append({"provider": row.id, "model": model, "words": words, **kwargs})
+        return wav("a" * len(server.speech.calls)), "audio/wav"
+
+    monkeypatch.setattr("acervo.models.google_tts.speech", speech)
+
+
+def seconds_of(answer) -> float:
+    import soundfile
+
+    return round(soundfile.info(io.BytesIO(answer.content)).duration, 1)
+
+
+def test_the_last_retake_can_be_the_right_one(server, ear, caplog, monkeypatch):
+    numbered(server, monkeypatch)
+    ear.saying = ["¡F you!", LEAK, "Asco."]
     with caplog.at_level(logging.INFO, logger=journal.LOGGER):
         answer = ask(server)
-    assert answer.status_code == 200
-    assert len(server.speech.calls) == 2, "only once more"
+    assert seconds_of(answer) == 0.3, "the third recording"
+    assert "result=recorded" in outcome(caplog).getMessage() and "retook=2" in outcome(caplog).getMessage()
+    styles = [str(call.get("style")) for call in server.speech.calls]
+    assert "repulsed" in styles[0] and styles[0] == styles[1], "the first retake is asked with the same direction"
+    assert "repulsed" not in styles[2], "the last without it"
+    assert "accent_only=1" in outcome(caplog).getMessage()
+    assert ask(server).content == answer.content and len(server.speech.calls) == 3, "found again under the direction"
+
+
+@pytest.mark.parametrize(("heard", "kept"), [
+    (["Hmm.", "¡F you!", "Hmm."], 0.2),
+    ([LEAK, "¡F you!", "Asco, recoiling."], 0.2),
+    ([LEAK, LEAK, LEAK], 0.1),
+], ids=["the nearest to its text", "any before one that spoke its direction", "the first of equals"])
+def test_a_line_never_said_right_keeps_the_closest_take_and_warns(server, ear, caplog, monkeypatch, heard, kept):
+    numbered(server, monkeypatch)
+    ear.saying = list(heard)
+    with caplog.at_level(logging.INFO, logger=journal.LOGGER):
+        answer = ask(server)
+    assert answer.status_code == 200, "the check never fails a loop"
+    assert len(server.speech.calls) == 3, "and never asks for more"
+    assert seconds_of(answer) == kept
     line = outcome(caplog)
     assert line.levelno == logging.WARNING
-    message = line.getMessage()
-    assert "result=leaked-twice" in message and "retook=1" in message
-    assert "leaked=repulsed" in message and "releaked=recoiling" in message
+    assert "result=kept-wrong" in line.getMessage() and "retook=2" in line.getMessage()
+    assert "kept_heard=" in line.getMessage()
+    assert ask(server).content == answer.content and len(server.speech.calls) == 3, "cached, and not heard again"
 
 
 def test_a_retake_that_cannot_be_recorded_keeps_the_first_and_says_so(server, ear, caplog, monkeypatch):
@@ -429,11 +478,11 @@ def test_a_retake_that_cannot_be_recorded_keeps_the_first_and_says_so(server, ea
         answer = ask(server)
     assert answer.status_code == 200, answer.text
     assert answer.content[:4] == b"fLaC"
-    assert len({call["model"] for call in original.calls}) == 1, "the retake asked only the pair that answered"
     line = outcome(caplog)
     assert line.levelno == logging.WARNING
-    assert "result=leaked-kept" in line.getMessage() and "retake=refused:" in line.getMessage()
-    assert len(original.calls) == 2
+    assert "result=kept-wrong" in line.getMessage() and "retake=refused:" in line.getMessage()
+    assert "could not be recorded again" in line.getMessage()
+    assert len(original.calls) == 3, "both directed models were asked, and never the plain voice"
     assert ask(server).content == answer.content, "the first take was stored"
 
 

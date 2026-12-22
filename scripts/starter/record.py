@@ -31,7 +31,8 @@ vocabulary again and resumes the same way.
 
 **A voice that takes a direction is listened to** (`acervo.hearing`, Whisper): such a voice now and then
 says more than its text, which a plain voice never does. A take heard with words beyond its own
-(`hearing.added`, the stories' rule) is recorded once more and the second kept whatever it says; each
+(`hearing.added`, the stories' rule), or with a word said as a longer one («пол» as «половину»,
+`hearing.changed`), is recorded once more and the second kept whatever it says; each
 check is a line of `data/starter/<id>/heard.jsonl`, so the takes kept anyway can be found and heard.
 The Russian, Arabic, Thai and Japanese starters are read by a Gemini voice this way
 (`docs/features/starter-vocabularies.md`, "Recordings"):
@@ -208,25 +209,27 @@ class Stop(Exception):
 
 
 def heard(text: str, reader: Reader, master: bytes, listen: hearing.Transcriber) -> dict[str, Any]:
-    """What Whisper heard in one take, and the words it said beyond its text (empty when right). A check
+    """What Whisper heard in one take, the words it said beyond its text and those it said as longer
+    ones (both empty when right). A check
     that cannot run (a transcript in another script) says so and counts as right."""
     try:
         found = hearing.check(listen, master, reader.locale, text, "")
     except hearing.OtherScript as error:
-        return {"heard": None, "added": [], "unchecked": str(error)}
-    return {"heard": found.heard, "added": list(found.added)}
+        return {"heard": None, "added": [], "changed": [], "unchecked": str(error)}
+    return {"heard": found.heard, "added": list(found.added), "changed": list(found.changed)}
 
 
 def take(text: str, reader: Reader, catalogue: Providers, listen: hearing.Transcriber | None,
          wait: Callable[[float], None] = time.sleep) -> tuple[bytes, str | None, dict[str, Any] | None]:
     """One clip, compressed as the server stores it, and what was heard in it: by a voice that may say
-    more than its text, a take heard saying more is recorded once more, and the second kept."""
+    something else than its text, a take heard doing so is recorded once more, and the second kept."""
     master, mime, voice = say(text, reader, catalogue, wait)
     check = heard(text, reader, master, listen) if listen is not None else None
-    if check and check["added"]:
+    if check and (check["added"] or check["changed"]):
         master, mime, voice = say(text, reader, catalogue, wait)
         again = heard(text, reader, master, listen)
-        check = {**check, "retook": 1, "reheard": again["heard"], "readded": again["added"]}
+        check = {**check, "retook": 1, "reheard": again["heard"], "readded": again["added"],
+                 "rechanged": again["changed"]}
     data, _ = encode.compact(master, mime)
     return data, voice, check
 
@@ -346,7 +349,7 @@ def record_vocabulary(vocabulary: dict[str, Any], reader: Reader, catalogue: Pro
         with lock:
             if check is not None:
                 retook += int(bool(check.get("retook")))
-                kept_anyway += int(bool(check.get("readded")))
+                kept_anyway += int(bool(check.get("readded") or check.get("rechanged")))
                 with journal_path.open("a", encoding="utf-8") as out:
                     out.write(json.dumps({"file": f"{folder.name}/{name}", "target": wanted.target,
                                           "text": wanted.text, "voice": voice, **check},
@@ -374,8 +377,8 @@ def record_vocabulary(vocabulary: dict[str, Any], reader: Reader, catalogue: Pro
           f"in {time.monotonic() - started:.0f}s" + (f"; {removed} stale files removed" if removed else ""),
           flush=True)
     if listen is not None:
-        print(f"{vocabulary['id']}: {retook} heard saying more and recorded again, {kept_anyway} of them kept "
-              f"saying more (\"readded\" in {journal_path.relative_to(ROOT)})", flush=True)
+        print(f"{vocabulary['id']}: {retook} heard saying something else and recorded again, {kept_anyway} "
+              f"of them kept doing so (\"readded\", \"rechanged\" in {journal_path.relative_to(ROOT)})", flush=True)
 
 
 def remove_orphans(words: list[tuple[Path, list[Wanted], list[Wanted]]]) -> int:

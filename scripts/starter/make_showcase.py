@@ -61,7 +61,7 @@ row does not show) or kept a passage that said more than its text, with the `--r
 **Recording a loop line again** (`--retake ID:LOOP:TAKE:TEXT`) drops the cached take that loop's last
 render used for that line and renders the loop again in its own style and seed: every other line comes
 back from the take cache, and this one is recorded afresh and heard by Whisper. For a take heard to say
-something else than its text, which the leak check does not look for (`loops.md` §2.4).
+something else than its text and kept by the check (`loops.md` §2.4).
 
     .venv/bin/python scripts/starter/make_showcase.py ... --retake "tr-TR:How do you feel?:0:angry"
 """
@@ -69,6 +69,7 @@ something else than its text, which the leak check does not look for (`loops.md`
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -342,12 +343,17 @@ def retakes(names: Iterable[str], selections: dict[str, Selection]) -> dict[str,
     return wanted
 
 
+@functools.lru_cache(maxsize=None)
 def take_fields(line: str) -> dict[str, str] | None:
-    """The fields of a `pronounce-take outcome` line, with `at` its time, or None for another line."""
+    """The fields of a `pronounce-take outcome` line, with `at` its time, or None for another line.
+    Remembered, since the log is read through once per line recorded again; not to be changed."""
     if " pronounce-take outcome " not in line:
         return None
+    # As `journal.outcome` writes them: only a double quote quotes, so `text=l'avion` is one word.
+    lexer = shlex.shlex(line.split(" pronounce-take outcome ", 1)[1], posix=True)
+    lexer.whitespace_split, lexer.commenters, lexer.quotes = True, "", '"'
     try:
-        words = shlex.split(line.split(" pronounce-take outcome ", 1)[1])
+        words = list(lexer)
     except ValueError:
         return None
     fields = dict(one.split("=", 1) for one in words if "=" in one)
@@ -356,7 +362,7 @@ def take_fields(line: str) -> dict[str, str] | None:
 
 
 def take_recorded(lines: list[str], render: str, text: str, take: int) -> dict[str, str] | None:
-    """The `recorded` line of the take a loop's render used for this line, or None.
+    """The line that recorded the take a loop's render used for this line, or None.
 
     A render again reads most takes from the cache (`result=cached`), so the take it used is found by
     its line in that render (`rid`), then the line where those bytes were recorded, whose time is the
@@ -368,15 +374,24 @@ def take_recorded(lines: list[str], render: str, text: str, take: int) -> dict[s
             used = fields
     if used is None:
         return None
-    if used.get("result") == "recorded":
+    if used.get("result") != "cached":
         return used
     same = ("lang", "text", "emotion", "take", "pair", "bytes")
     found = None
     for line in lines:
         fields = take_fields(line)
-        if fields and fields.get("result") == "recorded" and all(fields.get(k) == used.get(k) for k in same):
+        if fields and fields.get("result") not in ("cached", "refused") and all(fields.get(k) == used.get(k) for k in same):
             found = fields
     return found
+
+
+def recorded_since(lines: list[str], recorded: dict[str, str]) -> bool:
+    """Whether the same line with the same direction was recorded again after `recorded`, by whichever
+    model: another loop that shares the take has had it dropped, and the new one is in the cache."""
+    same = ("lang", "text", "emotion", "take")
+    return any(fields.get("result") not in ("cached", "refused") and fields["at"] > recorded["at"]
+               and all(fields.get(k) == recorded.get(k) for k in same)
+               for line in lines if (fields := take_fields(line)))
 
 
 def take_files(root: Path, recorded: dict[str, str]) -> list[Path]:
@@ -1360,13 +1375,16 @@ class Run:
     def retake(self, identifier: str, wanted: list[tuple[str, int, str]]) -> None:
         """Record the named loop lines again: drop each one's cached take and render the loop again in its
         own style and seed, so every other line comes back from the cache and only these are new (and
-        heard by Whisper, as any new directed take is)."""
+        heard by Whisper, as any new directed take is). Loops share a take of the same line, so one already
+        recorded again for another loop is only rendered with."""
         entry = self.scratch.made.get(identifier, {})
         lines: list[str] = []
         for path in sorted(self.scratch.server.glob("model-calls.log*"),
                            key=lambda one: -int(one.suffix[1:]) if one.suffix[1:].isdigit() else 0):
             lines += path.read_text(encoding="utf-8", errors="replace").splitlines()
         rendering: dict[str, dict[str, Any]] = {}
+        # Every take is found before any is dropped, so a line that cannot be found costs nothing.
+        dropping: dict[Path, str] = {}
         for idea, take, text in wanted:
             held = entry.get("loops", {}).get(idea)
             if held is None:
@@ -1374,14 +1392,19 @@ class Run:
             recorded = take_recorded(lines, held["jobId"], text, take)
             if recorded is None:
                 raise ShowcaseError(f"{identifier}: the loop “{idea}”'s last render has no take {take} of «{text}» in the call log")
+            rendering[idea] = held
+            if recorded_since(lines, recorded):
+                print(f"{identifier}: loop “{idea}”: take {take} of «{text}» was recorded again for another loop", flush=True)
+                continue
             files = take_files(self.scratch.server / "takes", recorded)
             if len(files) != 1:
                 raise ShowcaseError(f"{identifier}: take {take} of «{text}» (recorded {recorded['at']}, {recorded.get('bytes')} "
                                     f"bytes) matches {len(files)} cached files, not one; nothing was dropped")
-            files[0].unlink()
-            print(f"{identifier}: loop “{idea}”: dropped take {take} of «{text}» ({recorded.get('pair')}, "
-                  f"recorded {recorded['at']})", flush=True)
-            rendering[idea] = held
+            dropping[files[0]] = (f"{identifier}: loop “{idea}”: dropped take {take} of «{text}» "
+                                  f"({recorded.get('pair')}, recorded {recorded['at']})")
+        for path, said in dropping.items():
+            path.unlink()
+            print(said, flush=True)
         self.pull()
         for idea, held in rendering.items():
             self.render_loop(identifier, idea, held)

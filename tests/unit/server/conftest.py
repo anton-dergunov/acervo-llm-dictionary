@@ -288,9 +288,10 @@ class Server:
 
 
 class EarStub:
-    """Stands in for Whisper, which every directed take is now heard by. Hears nothing unless told
-    what to hear — `saying` is consumed one take at a time — so no take leaks unless a test says so,
-    and `failure` makes the check unable to run."""
+    """Stands in for Whisper, which every directed take is now heard by. Unless told
+    what to hear — `saying` is consumed one take at a time — it answers a bare number, which no rule can
+    hold against a text in words, so no take is wrong unless a test says so. `failure` makes the check
+    unable to run."""
 
     def __init__(self) -> None:
         self.saying: list[str] = []
@@ -301,7 +302,7 @@ class EarStub:
         self.calls.append((len(audio), language))
         if self.failure is not None:
             raise self.failure
-        return self.saying.pop(0) if self.saying else ""
+        return self.saying.pop(0) if self.saying else "0"
 
 
 @pytest.fixture(autouse=True)

@@ -652,6 +652,26 @@ def test_a_retake_finds_where_the_take_a_render_used_was_recorded():
     assert make.take_recorded(TAKE_LINES, "other00000000cc", "angry", 0) is None
 
 
+def test_an_apostrophe_in_a_take_line_does_not_hide_it():
+    fields = make.take_fields('2026-12-22 19:47:37,422 INFO pronounce-take outcome lang=fr-FR text=l\'avion '
+                              'emotion="Speak \\"slowly\\", it\'s late." take=0 result=recorded heard=L\'eau. bytes=8672')
+    assert (fields["text"], fields["heard"], fields["emotion"]) == ("l'avion", "L'eau.", 'Speak "slowly", it\'s late.')
+
+
+def test_a_take_kept_with_a_fault_is_found_as_well_as_a_right_one():
+    lines = [TAKE_LINES[0].replace("result=recorded", 'result=kept-wrong message="None of 3 takes said only its text."'), *TAKE_LINES[1:]]
+    recorded = make.take_recorded(lines, "again00000000bb", "angry", 0)
+    assert recorded is not None and recorded["at"] == "2026-12-04 08:42:27"
+
+
+def test_a_take_another_loop_had_recorded_again_is_known():
+    recorded = make.take_recorded(TAKE_LINES, "again00000000bb", "angry", 0)
+    assert not make.recorded_since(TAKE_LINES, recorded), "read from the cache since, not recorded"
+    newer = TAKE_LINES[0].replace("2026-12-04 08:42:27", "2026-12-22 20:00:00").replace("bytes=21790", "bytes=18000").replace("gemini-2.5", "gemini-3.1")
+    assert make.recorded_since([*TAKE_LINES, newer], recorded)
+    assert not make.recorded_since([*TAKE_LINES, newer.replace("take=0", "take=1")], recorded)
+
+
 def test_retakes_are_named_by_starter_loop_take_and_text():
     _, selections = make.load_showcase(make.SHOWCASE)
     assert make.retakes(["tr-TR:How do you feel?:0:angry"], selections) == {"tr-TR": [("How do you feel?", 0, "angry")]}
@@ -659,3 +679,26 @@ def test_retakes_are_named_by_starter_loop_take_and_text():
         make.retakes(["tr-TR:How do you feel?:angry"], selections)
     with pytest.raises(make.ShowcaseError, match="has no loop"):
         make.retakes(["tr-TR:No such loop:0:angry"], selections)
+
+
+def test_a_retake_drops_nothing_when_one_of_its_takes_cannot_be_found(tmp_path: Path) -> None:
+    import os
+    import time
+
+    scratch = make.Scratch(tmp_path)
+    scratch.open({"account": ACCOUNT})
+    scratch.made = {"tr-TR": {"vocabularyId": VOCABULARY, "stories": {},
+                              "loops": {"Feel": {"id": "loop1", "jobId": "first00000000aa"}}}}
+    held = scratch.server / "takes" / "aa" / "bb" / "take.flac"
+    held.parent.mkdir(parents=True)
+    held.write_bytes(b"0" * 21790)
+    when = time.mktime(time.strptime("2026-12-04 08:42:27", "%Y-%m-%d %H:%M:%S"))
+    os.utime(held, (when, when))
+    lost = TAKE_LINES[0].replace("take=0", "take=1").replace("bytes=21790", "bytes=5")
+    scratch.server.joinpath("model-calls.log").write_text("\n".join([TAKE_LINES[0], lost]) + "\n", encoding="utf-8")
+    run = make.Run.__new__(make.Run)
+    run.scratch = scratch
+
+    with pytest.raises(make.ShowcaseError, match="matches 0 cached files"):
+        run.retake("tr-TR", [("Feel", 0, "angry"), ("Feel", 1, "angry")])
+    assert held.exists()

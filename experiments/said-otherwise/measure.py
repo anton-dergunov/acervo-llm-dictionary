@@ -13,6 +13,9 @@ for the English *angry* of the Turkish starter's "How do you feel?" (a loop line
 половину.», «Ванкисти нужно указать половину.», «Работа-прайс.» for three Russian takes
 (`docs/plans/issues.md`). They count as known faults; whether a cell catches them is in the report.
 
+The report ends with the rules as they ship (`acervo.hearing.rule.unheard`, `changed`) against every label
+the owner gave (`results/labels.json`, `keep` counted as wrong: the word was not said).
+
 `firings.jsonl` holds every row either rule fires on at its loosest listed cell, with its scores, so
 the labels the owner gives cover every tighter cell (`goldset_task.py` reads it).
 """
@@ -29,6 +32,8 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
 import rules  # noqa: E402
+
+from acervo.hearing import rule as shipped  # noqa: E402
 
 RESULTS = HERE / "results"
 VERIFY = ROOT / "experiments" / "take-verification" / "results"
@@ -89,6 +94,65 @@ def table(header: list[str], body: list[list]) -> list[str]:
     lines = ["| " + " | ".join(header) + " |", "| " + " | ".join("---" for _ in header) + " |"]
     lines += ["| " + " | ".join(str(cell) for cell in row) + " |" for row in body]
     return lines
+
+
+def judged() -> dict[str, str]:
+    """`right` or `wrong` for every take judged by ear, here or in `take-verification/`."""
+    path = RESULTS / "labels.json"
+    labels = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    named = {"right": "right", "retake": "wrong", "keep": "wrong"}
+    return {key: named[one["verdict"]] for key, one in labels.items() if one.get("verdict") in named}
+
+
+def as_shipped(loops: list[dict], words: list[dict]) -> list[str]:
+    """The labels against each threshold, and what the shipped functions fire on per language."""
+    ear = judged()
+    verdict = {row["key"]: ear.get(row["key"]) or row.get("verdict") for row in loops}
+    out = ["## Against every label", "",
+           "`unheard` by threshold, over the loop lines judged by ear here and in `take-verification/`.", ""]
+    body = []
+    for tau in TAUS:
+        fired = Counter(verdict[row["key"]] for row in loops if row["unheard"] is not None and row["unheard"] >= tau)
+        body.append([tau, fired["wrong"], fired["right"]])
+    out += table(["τ", "wrong caught", "right fired on"], body) + [""]
+    out += ["`unheard` as it ships (τ 0.6; in a script written without spaces only a silent take or six characters "
+            "more than the text; a transcript of three words more held to whole words), rows fired per language; "
+            "and `added` (three words heard outside the text), rows it fires on that `unheard` does not and that "
+            "did not leak a word of a known direction:", ""]
+    count: dict[str, Counter] = defaultdict(Counter)
+    more: list[list[str]] = []
+    for row in loops:
+        lang = primary(row["lang"])
+        count[lang]["rows"] += 1
+        if shipped.unheard(row["heard"], row["text"], lang) is not None:
+            count[lang]["fired"] += 1
+            count[lang][verdict[row["key"]] or "unjudged"] += 1
+        elif (shipped.comparable(row["heard"], row["text"]) and shipped.added(row["heard"], row["text"], lang)
+              and not shipped.leaked(row["heard"], row["text"], row.get("direction", ""), lang)):
+            count[lang]["added"] += 1
+            more.append([lang, row["text"][:40], row["heard"][:90]])
+    out += table(["lang", "rows", "fired", "judged wrong", "judged right", "not judged", "added"],
+                 [[lang, one["rows"], one["fired"], one["wrong"], one["right"], one["unjudged"], one["added"]]
+                  for lang, one in sorted(count.items())]) + [""]
+    out += ["What `added` alone fires on, none of it judged by ear:", ""]
+    out += table(["lang", "text", "heard"], more) + [""]
+    out += ["Over the word and example takes, `changed` as it ships (four letters longer) and what `unheard` "
+            "would fire on:", ""]
+    count = defaultdict(Counter)
+    for row in words:
+        if row["source"] == "known":
+            continue
+        lang = primary(row["lang"])
+        count[lang]["rows"] += 1
+        count[lang]["changed"] += bool(shipped.changed(row["heard"], row["text"], lang))
+        if shipped.unheard(row["heard"], row["text"], lang) is not None:
+            count[lang]["unheard"] += 1
+            count[lang]["right"] += ear.get(row["key"]) == "right"
+    out += table(["lang", "rows", "changed", "unheard", "of those judged right"],
+                 [[lang, one["rows"], one["changed"], one["unheard"], one["right"]]
+                  for lang, one in sorted(count.items())])
+    known = sum(bool(shipped.changed(row["heard"], row["text"], "ru")) for row in words if row["source"] == "known")
+    return out + ["", f"Known changed words caught: {known} of {len(KNOWN_WORD)}.", ""]
 
 
 def main() -> int:
@@ -186,6 +250,7 @@ def main() -> int:
                f"`unheard` τ ≥ {LOOSE_TAU}; `changed` k = {LOOSE_K}, θ = {LOOSE_THETA}, m = {LOOSE_M}. "
                f"{len(firings)} rows fired: "
                f"{dict(Counter((row['rule'], row['lang']) for row in firings).most_common())}", ""]
+    report += as_shipped(loops, words)
     (RESULTS / "report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
     with (RESULTS / "firings.jsonl").open("w", encoding="utf-8") as out:
         for row in firings:

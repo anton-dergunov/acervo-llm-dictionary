@@ -199,15 +199,19 @@ register their pause, and each silences the others before it plays.
 
 ## Listening to a recording, for loop lines and story passages
 
-A directed voice now and then says more than its text: part of its direction, or words of its own.
+A directed voice now and then says something other than its text: part of its direction, words of its
+own, or a sigh where the word should be.
 Two kinds of recording are listened to — transcribed by Whisper base on the server — because each is
 made in the background, where two seconds a take is nobody's wait, and neither is easy to put right by
 hand:
 
-- **A loop line**, which the owner cannot record again, is recorded once more when a word of its
-  direction is heard around its text ([`loops.md`](loops.md) §2.4). Nothing else counts against it —
-  an exclamation, a laugh, an accent — since those are what the owner asked for
-  ([`experiments/take-verification/`](../../experiments/take-verification/README.md)).
+- **A loop line**, which the owner cannot record again, is recorded again, by another directed voice where there is one,
+  when words of its direction or a run of any others are heard around its text, or when its text is not
+  heard at all ([`loops.md`](loops.md)
+  §2.4). Nothing else counts against it — an exclamation around the word, a laugh after it, an accent —
+  since those are what the owner asked for
+  ([`experiments/take-verification/`](../../experiments/take-verification/README.md),
+  [`experiments/said-otherwise/`](../../experiments/said-otherwise/README.md)).
 - **A story passage** is held to more: three words heard outside its own (six characters, in a
   script written without spaces) and it is recorded again, then joined to its neighbour
   ([`stories.md`](stories.md), "Read aloud in one voice"). Narration has no exclamation of its own to
