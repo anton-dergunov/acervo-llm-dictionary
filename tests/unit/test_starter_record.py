@@ -55,6 +55,49 @@ def test_what_is_recorded_is_skipped_and_a_lost_file_is_recorded_again(tmp_path:
     assert record.missing(wanted, held, tmp_path) == wanted[1:]
 
 
+def test_replacing_counts_a_text_another_reader_recorded_as_missing(tmp_path: Path) -> None:
+    wanted = record.wanted_in(DRAFT)
+    gemini = record.Reader("vertex", "google-cloud", "gemini-3.1-flash-tts-preview", "Achernar", "es-MX", checked=True)
+    held = []
+    for one, model, voice in ((wanted[0], "gemini-3.1-flash-tts-preview", "Achernar"),
+                              (wanted[1], "Wavenet", "es-US-Wavenet-A"),
+                              (wanted[2], "gemini-3.1-flash-tts-preview", "Puck")):
+        (tmp_path / record.file_name(one)).write_bytes(b"ogg")
+        held.append({"target": one.target, "text": one.text, "file": record.file_name(one),
+                     "providerId": "google-cloud", "modelId": model, "voice": voice})
+    assert record.missing(wanted, held, tmp_path) == []
+    assert record.missing(wanted, held, tmp_path, gemini) == wanted[1:]
+
+
+class Ear:
+    """A transcriber that hears what it is told to, one answer a take."""
+
+    def __init__(self, *heard: str) -> None:
+        self.heard = list(heard)
+
+    def hear(self, audio: bytes, language: str) -> str:
+        return self.heard.pop(0)
+
+
+def test_a_take_heard_saying_more_is_recorded_once_more_and_the_second_kept(monkeypatch: pytest.MonkeyPatch,
+                                                                            providers: Providers) -> None:
+    takes = iter([b"first", b"second", b"third", b"plain"])
+    monkeypatch.setattr(record, "say", lambda text, reader, catalogue, wait=None: (next(takes), "audio/wav", "Achernar"))
+    monkeypatch.setattr(record.encode, "compact", lambda data, mime: (data, "audio/ogg"))
+    gemini = record.Reader("vertex", "google-cloud", "gemini-3.1-flash-tts-preview", "Achernar", "es-MX", checked=True)
+
+    data, voice, check = record.take("Te abrazo.", gemini, providers, Ear("Te abrazo."))
+    assert (data, check["added"], "retook" in check) == (b"first", [], False)
+
+    data, voice, check = record.take("Te abrazo.", gemini, providers,
+                                     Ear("Te abrazo, dijo ella con mucho cariño.", "Te abrazo, y luego se fue lejos."))
+    assert data == b"third"
+    assert check["retook"] == 1 and check["added"] and check["readded"]
+
+    # A plain voice is not listened to.
+    assert record.take("Te abrazo.", reader(), providers, None)[2] is None
+
+
 def test_an_entry_the_draft_no_longer_says_is_dropped_with_its_file(tmp_path: Path) -> None:
     stale = {"target": "example", "text": "Ya no.", "file": "example-old.ogg"}
     fresh = {"target": "lexeme", "text": "abrazar", "file": record.file_name(Wanted("lexeme", "abrazar"))}
@@ -112,8 +155,8 @@ def test_a_busy_provider_is_waited_out_and_asked_again(monkeypatch: pytest.Monke
 
     monkeypatch.setattr(record, "speak", speak)
     waits = []
-    data, voice = record.say("Hola.", reader(), providers, wait=waits.append)
-    assert (data, voice) == (b"mp3", "es-US-Wavenet-A")
+    data, mime, voice = record.say("Hola.", reader(), providers, wait=waits.append)
+    assert (data, mime, voice) == (b"mp3", "audio/mpeg", "es-US-Wavenet-A")
     assert waits == [5.0, 10.0]
     # Always the one pair and its one voice: never a backup halfway through a vocabulary.
     assert set(asked) == {("es-MX", (("plain", "Wavenet"),), "es-US-Wavenet-A")}

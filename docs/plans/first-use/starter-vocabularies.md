@@ -2,64 +2,55 @@
 
 **Status:** open. The twenty vocabularies are released (`vocabularies/catalogue.json` names the
 release) as words and pictures, and listed in Settings ▸ Data ▸ Import. Everything for the next
-release is made: the recordings of all twenty, and their stories and loops, collected in
-`data/starter/showcase/`, every loop rendered again in directed voices and every text correction
-made. What is left is reading six story parts again, the owner's listening, and the release. How they are designed and made is
-[`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md).
+release is made and heard: the recordings of all twenty, and their stories and loops, collected in
+`data/starter/showcase/`, every text correction made, every story part read in directed voices. The
+owner listened to all twenty on the tablet, in a listening account on their server (2026-12-22). What
+is left is reading four vocabularies again in a better voice, and the release. How they are designed
+and made is [`../../features/starter-vocabularies.md`](../../features/starter-vocabularies.md).
 
 **The owner installs the starters once, from the release in step 2.** A rebuilt starter installs only
 under another name (the feature doc, "The package").
 
-The runs below go in the owner's terminal, with the exports of the earlier runs
-(`STARTER_EXPECT_ACCOUNT`, `STARTER_EXPECT_PROJECT`, `LEXIBEAT_BUNDLE_ROOT`). They start their own
-server and LexiBeat from this checkout, so nothing needs deploying first. Re-running resumes.
+The runs below go in the owner's terminal. Every paid call goes to the digest Google Cloud project,
+through the `vertex` row of `providers.local.json`.
 
-## 1 · The corrections, made and heard
+## 1 · Russian, Arabic, Thai and Japanese read again
 
-`--revise` has made every correction of `scripts/starter/revisions.yaml` for all twenty (2026-12-06),
-and the checks below pass but one. Each vocabulary's whole text, with the corrected lines marked and
-the reason, is `data/starter/showcase-run/<id>-review.md` (ignored).
-
-**What is left:** three stories have a passage read in Wavenet and one a passage reading its direction
-aloud. Read them again:
+What the owner heard: WaveNet misplaces Russian stress often. Arabic (unwritten short vowels), Thai
+(only a Standard voice) and Japanese (kanji readings, pitch) have the same weakness. They are read
+again by a Gemini voice, headwords and examples, every take heard by Whisper (feature doc,
+"Recordings"). About 5,200 clips, ~$3, ~5 hours at the voice's per-minute allowance:
 
 ```bash
-caffeinate -i nice -n 15 .venv/bin/python scripts/starter/make_showcase.py \
-  --reread "id-ID:A dog at the wedding:1,2,3" --reread "id-ID:The rice terraces of Bali:4" \
-  --reread "nl-NL:Why bees dance:2,3"
+caffeinate -i nice -n 15 .venv/bin/python scripts/starter/record.py run \
+  --chain vertex:gemini-3.1-flash-tts-preview --only ru,ar,th-TH,ja-JP --replace --workers 2
 ```
 
-It ends by naming any part still read badly (the quota can run out again), with its `--reread`.
-
-**Checked before the release** (each a few lines of Python over ignored files, read-only):
-
-- every `to` of `revisions.yaml` is in `data/starter/showcase/<id>/showcase.json` and no `from` is
-  left (compare the decoded strings, not `json.dumps` text, which escapes quotes) — 634 of 634;
-- every story and loop job named in `data/starter/showcase-run/showcase-made.json` is `done` in the
-  scratch database (`showcase-run/server/acervo.db`, table `jobs`) — 120 of 120;
-- every `pronounce-take outcome` line of the run in `showcase-run/server/model-calls.log*` names a
-  directed voice (`order=expressive`), none a plain one — all of them;
-- `--render-again` would render no loop (every held loop job is a done change of music since
-  `VOICES_WAIT`) — none;
-- no held story part's latest reading has a passage in a plain voice or one kept saying more
-  (`narration_faults` over the call log, which `make_showcase.py` now prints at the end of every run)
-  — the parts above.
-
-**For the ear**, as the owner listens to all twenty (step 2): four loop takes said their direction
-twice and were kept, as `loops.md` §2.4 allows, and the take cache gives them to every render again
-(es-MX's loop with *llegar*; pt-BR "At the table", *eat*; ar "How do you feel?", *to smile*; nl-NL
-"How do you feel?", *angry*); ja-JP "Urashima Tarō" part 1 was heard saying more, likely a drawn-out
-むかーしむかし; seven Hindi loop lines went unchecked, because Whisper hears Hindi in Arabic script.
+- **Watch:** it prints every 100 clips; `record.py plan --chain vertex:gemini-3.1-flash-tts-preview
+  --only ru,ar,th-TH,ja-JP --replace` says what is left, spending nothing.
+- **Resume:** if it stops ("Stopped: … Run the same command again"), run the same command; a clip
+  already in the Gemini voice is skipped. A trial on 2026-12-22 recorded the first 44 Russian clips.
+- **When it ends**, each vocabulary prints how many takes were heard saying more and recorded again,
+  and how many were kept saying more: those are the `"readded"` lines of
+  `data/starter/<id>/heard.jsonl` (tracked, like the rest of the builder's record). Read them; a wrong one is recorded again by deleting its
+  file and its `clips.json` entry and running the command once more.
+- **The owner listens to ten random Russian sentences** (`data/starter/ru/audio/*/example-*.ogg`),
+  since nothing automatic judges stress.
 
 ## 2 · The release
 
-As the feature doc's "The package" says, except that the owner listens to all twenty first, on the
-tablet: re-bundle; install the zips into a listening account on the owner's server (`./deploy.sh
---create-account`, then `install-bundle.ts`, `docs/operations/deployment.md`), since a starter
-installed into the owner's own account cannot be replaced by a later release; fix what is heard; the
-owner's go-ahead, `--tag vocabularies-YYYY.MM.N`, `gh release create`, one link checked. Then in the
-README, the "Importing costs nothing" paragraph says what arrives with the words (recordings
-included, so "Recordings are made only when you play a word" goes), and "Each one is the
-vocabulary's folder plus its pictures" names the recordings. The feature doc's zip sizes (~125 MB)
-are updated too. Three loops are ~13 MB and three stories ~7 MB a vocabulary, so a zip comes to
-~150–180 MB.
+1. **Re-bundle:** `cd web && npx tsx scripts/starter-bundle.ts`. The other sixteen zips come out byte for
+   byte as they are; ru, ar, th-TH and ja-JP change, and so does tr-TR (the Turkish loop's *angry*,
+   heard as «F you!», recorded again on 2026-12-22 and collected, not yet bundled). id-ID and nl-NL
+   (story parts read again) are bundled already.
+2. **Deploy** (`./deploy.sh`): the reader now marks an Arabic word behind its article (`الكلب`), so the
+   Arabic stories' words light up. Marks are found when a story is shown, so this is not in the zips.
+3. **The owner's go-ahead**, then `npx tsx scripts/starter-bundle.ts --tag vocabularies-2026.12.2`,
+   `gh release create vocabularies-2026.12.2 vocabularies/out/*.zip vocabularies/out/SHA256SUMS`, and
+   one download link checked (`vocabularies/README.md`, "How they are made").
+4. **Text:** in `vocabularies/README.md`, the "Importing costs nothing" paragraph says the recordings
+   arrive with the words ("Recordings are made only when you play a word" goes), and "Each one is the
+   vocabulary's folder plus its pictures" names the recordings, stories and loops. The feature doc's
+   "~125 MB" a zip becomes ~165–175 MB (the zips of 2026-12-22 are 163–174 MB).
+
+The listening account on the owner's server can be deleted after the release.

@@ -58,6 +58,13 @@ log, had a passage in a plain voice (the directed voices ran out partway through
 row does not show) or kept a passage that said more than its text, with the `--reread` for it.
 
     .venv/bin/python scripts/starter/make_showcase.py ... --reread "nl-NL:Why bees dance:2,3"
+
+**Recording a loop line again** (`--retake ID:LOOP:TAKE:TEXT`) drops the cached take that loop's last
+render used for that line and renders the loop again in its own style and seed: every other line comes
+back from the take cache, and this one is recorded afresh and heard by Whisper. For a take heard to say
+something else than its text, which the leak check does not look for (`loops.md` §2.4).
+
+    .venv/bin/python scripts/starter/make_showcase.py ... --retake "tr-TR:How do you feel?:0:angry"
 """
 
 from __future__ import annotations
@@ -67,6 +74,7 @@ import hashlib
 import json
 import os
 import secrets
+import shlex
 import shutil
 import signal
 import socket
@@ -314,6 +322,73 @@ def rereads(names: Iterable[str], selections: dict[str, Selection], parts: int) 
             raise ShowcaseError(f"--reread {name!r}: name the parts as numbers from 1 to {parts}, such as {identifier}:{idea}:2,3")
         wanted.setdefault(identifier, []).append((idea, positions))
     return wanted
+
+
+def retakes(names: Iterable[str], selections: dict[str, Selection]) -> dict[str, list[tuple[str, int, str]]]:
+    """`ID:IDEA:TAKE:TEXT` names of loop lines to record again, by starter, each as (idea, take, text)."""
+    wanted: dict[str, list[tuple[str, int, str]]] = {}
+    for name in names:
+        pieces = [one.strip() for one in name.split(":", 3)]
+        if len(pieces) != 4 or not pieces[3] or not pieces[2].isdigit():
+            raise ShowcaseError(f"--retake {name!r}: name the line as ID:LOOP:TAKE:TEXT, such as "
+                                f"\"tr-TR:How do you feel?:0:angry\"")
+        identifier, idea, take, text = pieces
+        selection = selections.get(identifier)
+        if selection is None:
+            raise ShowcaseError(f"--retake {name!r}: no starter {identifier!r} in showcase.yaml")
+        if not any(one.idea == idea for one in selection.loops):
+            raise ShowcaseError(f"--retake {name!r}: {identifier} has no loop {idea!r}; its loops are "
+                                f"{', '.join(one.idea for one in selection.loops)}")
+        wanted.setdefault(identifier, []).append((idea, int(take), text))
+    return wanted
+
+
+def take_fields(line: str) -> dict[str, str] | None:
+    """The fields of a `pronounce-take outcome` line, with `at` its time, or None for another line."""
+    if " pronounce-take outcome " not in line:
+        return None
+    try:
+        words = shlex.split(line.split(" pronounce-take outcome ", 1)[1])
+    except ValueError:
+        return None
+    fields = dict(one.split("=", 1) for one in words if "=" in one)
+    fields["at"] = line[:19]
+    return fields
+
+
+def take_recorded(lines: list[str], render: str, text: str, take: int) -> dict[str, str] | None:
+    """The `recorded` line of the take a loop's render used for this line, or None.
+
+    A render again reads most takes from the cache (`result=cached`), so the take it used is found by
+    its line in that render (`rid`), then the line where those bytes were recorded, whose time is the
+    time the file was written."""
+    used = None
+    for line in lines:
+        fields = take_fields(line)
+        if fields and fields.get("rid") == render and fields.get("text") == text and fields.get("take") == str(take):
+            used = fields
+    if used is None:
+        return None
+    if used.get("result") == "recorded":
+        return used
+    same = ("lang", "text", "emotion", "take", "pair", "bytes")
+    found = None
+    for line in lines:
+        fields = take_fields(line)
+        if fields and fields.get("result") == "recorded" and all(fields.get(k) == used.get(k) for k in same):
+            found = fields
+    return found
+
+
+def take_files(root: Path, recorded: dict[str, str]) -> list[Path]:
+    """The cached take files of exactly that size, written in that second (the take cache is keyed on
+    what was sent, which this cannot rebuild, and a file is written just before its line)."""
+    size = int(recorded.get("bytes") or -1)
+    stamps = {recorded["at"]}
+    when = time.mktime(time.strptime(recorded["at"], "%Y-%m-%d %H:%M:%S"))
+    stamps.add(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(when - 1)))
+    return [path for path in root.glob("*/*/*") if path.is_file() and path.stat().st_size == size
+            and time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(path.stat().st_mtime)) in stamps]
 
 
 def voiced(job: dict[str, Any]) -> bool:
@@ -950,6 +1025,16 @@ class Run:
 
     # Waiting, and judging.
 
+    def job(self, job_id: str) -> dict[str, Any]:
+        """A job's state. The server forgets an ended job after two weeks (`runner.RETENTION`; an
+        undismissed failure is kept), so one it no longer has ended, and the replica says the rest."""
+        try:
+            return self.client.job(job_id)
+        except AcervoError as error:
+            if error.code != "not_found":
+                raise
+            return {"state": "done", "forgotten": True}
+
     def judge(self, identifier: str, selection: Selection, narrated: bool, retry: bool) -> dict[str, str | None]:
         """Every item of one vocabulary asked for: None when whole, else what it lacks or is doing."""
         entry = self.scratch.made[identifier]
@@ -958,7 +1043,7 @@ class Run:
                  for ask in asks if ask.idea in entry[kind]]
         # The jobs first, then the replica: a job that has ended has written everything it will, so
         # a replica read after it cannot be older than what the job's state says.
-        jobs = {held["jobId"]: self.client.job(held["jobId"]) for _, _, held in asked}
+        jobs = {held["jobId"]: self.job(held["jobId"]) for _, _, held in asked}
         self.pull()
         verdicts: dict[str, str | None] = {}
         for kind, ask, held in asked:
@@ -1029,7 +1114,7 @@ class Run:
                 print(f"{identifier}: the {SINGULAR[kind]} “{idea}” was made again already; "
                       f"--remake-again makes it once more", flush=True)
                 continue
-            state = self.client.job(held["jobId"]).get("state")
+            state = self.job(held["jobId"]).get("state")
             if state in ("queued", "running"):
                 raise ShowcaseError(f"{identifier}: the {SINGULAR[kind]} “{idea}” is still being made ({state}); "
                                     f"let it finish, then remake it")
@@ -1186,7 +1271,7 @@ class Run:
     def settle_job(self, job_id: str) -> None:
         # One render at a time: two at once ran the Gemini voices out of their per-minute quota,
         # and 21 of the Russian loops' lines fell through to a plain voice in another speaker.
-        while self.client.job(job_id).get("state") in ("queued", "running"):
+        while self.job(job_id).get("state") in ("queued", "running"):
             time.sleep(POLL_SECONDS)
 
     def render_again(self, identifier: str, selection: Selection) -> tuple[int, int]:
@@ -1203,11 +1288,15 @@ class Run:
             held = entry.get("loops", {}).get(loop.idea)
             if held is None:
                 raise ShowcaseError(f"{identifier}: the loop “{loop.idea}” is not made, so it cannot be rendered again")
-            job = self.client.job(held["jobId"])
+            job = self.job(held["jobId"])
             if job.get("state") in ("queued", "running"):
                 print(f"{identifier}: loop “{loop.idea}”: a render is open; waiting for it", flush=True)
                 self.settle_job(held["jobId"])
-                job = self.client.job(held["jobId"])
+                job = self.job(held["jobId"])
+            if job.get("forgotten"):
+                raise ShowcaseError(f"{identifier}: the loop “{loop.idea}”'s last render is older than the server "
+                                    f"keeps jobs, so whether its lines are all in directed voices cannot be told; "
+                                    f"read the call log for it instead of rendering every loop again")
             if voiced(job):
                 kept += 1
                 continue
@@ -1268,6 +1357,45 @@ class Run:
                 entry["reread"] = int(entry.get("reread", 0)) + 1
                 self.scratch.save_made()
                 print(f"{identifier}: story “{idea}” part {number}: read again", flush=True)
+
+    def retake(self, identifier: str, wanted: list[tuple[str, int, str]]) -> None:
+        """Record the named loop lines again: drop each one's cached take and render the loop again in its
+        own style and seed, so every other line comes back from the cache and only these are new (and
+        heard by Whisper, as any new directed take is)."""
+        entry = self.scratch.made.get(identifier, {})
+        lines: list[str] = []
+        for path in sorted(self.scratch.server.glob("model-calls.log*"),
+                           key=lambda one: -int(one.suffix[1:]) if one.suffix[1:].isdigit() else 0):
+            lines += path.read_text(encoding="utf-8", errors="replace").splitlines()
+        rendering: dict[str, dict[str, Any]] = {}
+        for idea, take, text in wanted:
+            held = entry.get("loops", {}).get(idea)
+            if held is None:
+                raise ShowcaseError(f"{identifier}: the loop “{idea}” is not made, so no line of it can be recorded again")
+            recorded = take_recorded(lines, held["jobId"], text, take)
+            if recorded is None:
+                raise ShowcaseError(f"{identifier}: the loop “{idea}”'s last render has no take {take} of «{text}» in the call log")
+            files = take_files(self.scratch.server / "takes", recorded)
+            if len(files) != 1:
+                raise ShowcaseError(f"{identifier}: take {take} of «{text}» (recorded {recorded['at']}, {recorded.get('bytes')} "
+                                    f"bytes) matches {len(files)} cached files, not one; nothing was dropped")
+            files[0].unlink()
+            print(f"{identifier}: loop “{idea}”: dropped take {take} of «{text}» ({recorded.get('pair')}, "
+                  f"recorded {recorded['at']})", flush=True)
+            rendering[idea] = held
+        self.pull()
+        for idea, held in rendering.items():
+            self.render_loop(identifier, idea, held)
+            entry["rendered"] = int(entry.get("rendered", 0)) + 1
+            self.scratch.save_made()
+            new = [fields for line in self.scratch.server.joinpath("model-calls.log").read_text(
+                       encoding="utf-8", errors="replace").splitlines()
+                   if (fields := take_fields(line)) and fields.get("rid") == held["jobId"]
+                   and fields.get("result") != "cached"]
+            for fields in new:
+                heard = f", first heard «{fields['heard']}»" if fields.get("heard") else ""
+                print(f"{identifier}: loop “{idea}”: take {fields.get('take')} of «{fields.get('text')}» "
+                      f"{fields.get('result')} by {fields.get('pair')}{heard}", flush=True)
 
     # The audit.
 
@@ -1356,6 +1484,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reread", action="append", default=[], metavar="ID:IDEA:N[,N]",
                         help="read these parts of a story again, in the story's own voice, then collect "
                              "again (repeatable; without --only, only the starters named here are visited)")
+    parser.add_argument("--retake", action="append", default=[], metavar="ID:LOOP:TAKE:TEXT",
+                        help="record this line of a loop again (its cached take is dropped and the loop "
+                             "rendered again in its own seed), then collect again (repeatable)")
     arguments = parser.parse_args(argv)
     for name in ("expect_account", "expect_project", "lexibeat_bundle"):
         if not getattr(arguments, name):
@@ -1374,6 +1505,12 @@ def main(argv: list[str] | None = None) -> int:
         rereading = rereads(arguments.reread, selections, parts)
     except ShowcaseError as wrong:
         parser.error(str(wrong))
+    try:
+        retaking = retakes(arguments.retake, selections)
+    except ShowcaseError as wrong:
+        parser.error(str(wrong))
+    if retaking and (rereading or arguments.revise or arguments.render_again or arguments.check or remaking):
+        parser.error("--retake records loop lines again; run it on its own")
     if rereading and (arguments.revise or arguments.render_again or arguments.check or remaking):
         parser.error("--reread reads made story parts again; run --revise, --render-again, --check "
                      "or --remake on their own")
@@ -1385,6 +1522,7 @@ def main(argv: list[str] | None = None) -> int:
     only = ([one.strip() for one in arguments.only.split(",")] if arguments.only
             else [one for one in selections if one in remaking] if remaking
             else [one for one in selections if one in rereading] if rereading
+            else [one for one in selections if one in retaking] if retaking
             else [one for one in selections if one in revising] if arguments.revise else list(selections))
     unknown = [one for one in only if one not in selections]
     if unknown:
@@ -1429,6 +1567,15 @@ def main(argv: list[str] | None = None) -> int:
             if arguments.check:
                 print(f"{identifier}: installed, and every word of its {len(selection.stories)} stories and "
                       f"{len(selection.loops)} loops is found", flush=True)
+                continue
+            if retaking:
+                run.retake(identifier, retaking.get(identifier, []))
+                ok = run.wait(identifier, selection, narrated, arguments.retry)
+                run.audit()
+                settle(identifier, ok)
+                failed = failed or not ok
+                if ok and not arguments.no_collect:
+                    run.collect(identifier)
                 continue
             if rereading:
                 run.reread(identifier, rereading.get(identifier, []))

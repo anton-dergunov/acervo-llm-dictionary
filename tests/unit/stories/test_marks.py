@@ -24,6 +24,14 @@ from acervo.stories.marks import found, marks, spelled
     # A Korean word followed by its particle, but not a word inside a longer one before it.
     ("고양이", "고양이가 좋아요", True),
     ("양이", "고양이가 좋아요", False),
+    # An Arabic or Hebrew word behind its article and other prefixes, vowelled or not, but not behind
+    # a letter that is no prefix.
+    ("كلب", "لم يكن الكلب ضيفاً", True),
+    ("كلب", "ذهب وبالكلب", True),
+    ("كلب", "ذهب للكلب", True),
+    ("كلب", "رأيتُ الْكَلْبَ", True),
+    ("ساعد", "يريد مساعدة", False),
+    ("כלב", "ראיתי את הכלב", True),
     # A Thai vowel sign or a Devanagari matra after a match is part of the word, not its end.
     ("क", "काम करो", False),
 ])
@@ -35,6 +43,11 @@ def test_a_match_is_cut_from_the_text_as_it_is_written():
     text = "الصغير عَطْشَانٌ جداً"
     [(start, end)] = found("عطشان", text)
     assert text[start:end] == "عَطْشَانٌ"
+
+
+def test_a_form_behind_its_prefixes_marks_the_whole_written_word():
+    assert found("كلب", "رأيت الكلب") == [(5, 10)]
+    assert found("כלב", "את הכלב") == [(3, 7)]
 
 
 def test_spelled_gives_the_texts_spelling_or_nothing():

@@ -25,7 +25,19 @@ headword's recording is a reference and a change of voice in it is heard. A busy
 out and asked again; one that keeps refusing stops the run, which picks up where it stopped.
 
 Resumable by looking at the filesystem: a text already recorded is skipped, and a text the draft no
-longer says is dropped from `clips.json` with its file.
+longer says is dropped from `clips.json` with its file. **`--replace`** moves a vocabulary to another
+voice: a text recorded by any other pair or voice counts as missing, so the run records the whole
+vocabulary again and resumes the same way.
+
+**A voice that takes a direction is listened to** (`acervo.hearing`, Whisper): such a voice now and then
+says more than its text, which a plain voice never does. A take heard with words beyond its own
+(`hearing.added`, the stories' rule) is recorded once more and the second kept whatever it says; each
+check is a line of `data/starter/<id>/heard.jsonl`, so the takes kept anyway can be found and heard.
+The Russian, Arabic, Thai and Japanese starters are read by a Gemini voice this way
+(`docs/features/starter-vocabularies.md`, "Recordings"):
+
+    .venv/bin/python scripts/starter/record.py run --chain vertex:gemini-3.1-flash-tts-preview \
+        --only ru,ar,th-TH,ja-JP --replace --workers 2
 """
 
 from __future__ import annotations
@@ -45,6 +57,8 @@ from typing import Any, Callable, Iterable
 
 import yaml
 
+from acervo import hearing
+from acervo.hearing import ear
 from acervo.models import chain, locales
 from acervo.models.errors import ChainExhausted, ProviderRefused
 from acervo.models.local import load_local
@@ -58,8 +72,12 @@ BUILDER = ROOT / "data" / "starter"
 VOCABULARIES = HERE / "vocabularies.yaml"
 CLIPS = "clips.json"
 
-ATTEMPTS = 6            # tries of one clip while the provider is busy, before the run stops
-FIRST_WAIT = 5.0        # seconds before the second try; doubled each time (5, 10, 20, 40, 80)
+# Tries of one clip while the provider is busy, before the run stops: about twenty minutes of waiting
+# (5, 10, 20, 40, 80, 160, then 300 s), since a Gemini voice's per-minute allowance is spent all the
+# time over a run of hours, and a run that stops at night waits for the morning.
+ATTEMPTS = 10
+FIRST_WAIT = 5.0        # seconds before the second try; doubled each time up to LONGEST_WAIT
+LONGEST_WAIT = 300.0
 
 
 @dataclass(frozen=True)
@@ -79,6 +97,7 @@ class Reader:
     model: str
     voice: str | None
     locale: str
+    checked: bool = False   # a voice that takes a direction, so may say more than its text: heard
 
 
 def file_name(wanted: Wanted) -> str:
@@ -97,9 +116,12 @@ def wanted_in(draft: dict[str, Any]) -> list[Wanted]:
     return found
 
 
-def missing(wanted: Iterable[Wanted], held: list[dict[str, Any]], folder: Path) -> list[Wanted]:
-    """What is not recorded yet: no entry for its words, or an entry whose file is gone."""
-    have = {(entry["target"], entry["text"]) for entry in held if (folder / entry["file"]).exists()}
+def missing(wanted: Iterable[Wanted], held: list[dict[str, Any]], folder: Path,
+            reader: Reader | None = None) -> list[Wanted]:
+    """What is not recorded yet: no entry for its words, or an entry whose file is gone. Given a
+    `reader` (`--replace`), also every text recorded by another pair or voice."""
+    have = {(entry["target"], entry["text"]) for entry in held if (folder / entry["file"]).exists()
+            and (reader is None or by(entry, reader))}
     seen: set[Wanted] = set()
     out = []
     for one in wanted:
@@ -107,6 +129,13 @@ def missing(wanted: Iterable[Wanted], held: list[dict[str, Any]], folder: Path) 
             seen.add(one)
             out.append(one)
     return out
+
+
+def by(entry: dict[str, Any], reader: Reader) -> bool:
+    """Whether a `clips.json` entry was recorded by this reader. A voice the provider chose itself
+    (`reader.voice` None) matches any voice of the same pair."""
+    return (entry.get("providerId") == reader.family and entry.get("modelId") == reader.model
+            and (reader.voice is None or entry.get("voice") == reader.voice))
 
 
 def current(held: list[dict[str, Any]], wanted: Iterable[Wanted]) -> list[dict[str, Any]]:
@@ -123,7 +152,8 @@ def reader_for(candidates: Iterable[chain.Candidate], locale: str) -> Reader | N
         if not row.speaks(model, locale):
             continue
         voices = row.voices_for(model, locale)
-        return Reader(row.id, row.family.id, model, voices[0] if voices else None, locale)
+        return Reader(row.id, row.family.id, model, voices[0] if voices else None, locale,
+                      checked=row.takes_direction(model))
     return None
 
 
@@ -177,9 +207,33 @@ class Stop(Exception):
     """The run cannot go on: a refusal, or a provider that stayed busy through every try."""
 
 
+def heard(text: str, reader: Reader, master: bytes, listen: hearing.Transcriber) -> dict[str, Any]:
+    """What Whisper heard in one take, and the words it said beyond its text (empty when right). A check
+    that cannot run (a transcript in another script) says so and counts as right."""
+    try:
+        found = hearing.check(listen, master, reader.locale, text, "")
+    except hearing.OtherScript as error:
+        return {"heard": None, "added": [], "unchecked": str(error)}
+    return {"heard": found.heard, "added": list(found.added)}
+
+
+def take(text: str, reader: Reader, catalogue: Providers, listen: hearing.Transcriber | None,
+         wait: Callable[[float], None] = time.sleep) -> tuple[bytes, str | None, dict[str, Any] | None]:
+    """One clip, compressed as the server stores it, and what was heard in it: by a voice that may say
+    more than its text, a take heard saying more is recorded once more, and the second kept."""
+    master, mime, voice = say(text, reader, catalogue, wait)
+    check = heard(text, reader, master, listen) if listen is not None else None
+    if check and check["added"]:
+        master, mime, voice = say(text, reader, catalogue, wait)
+        again = heard(text, reader, master, listen)
+        check = {**check, "retook": 1, "reheard": again["heard"], "readded": again["added"]}
+    data, _ = encode.compact(master, mime)
+    return data, voice, check
+
+
 def say(text: str, reader: Reader, catalogue: Providers,
-        wait: Callable[[float], None] = time.sleep) -> tuple[bytes, str | None]:
-    """One clip, by this vocabulary's reader only, compressed as the server stores it."""
+        wait: Callable[[float], None] = time.sleep) -> tuple[bytes, str, str | None]:
+    """One take's master, by this vocabulary's reader only, its type, and the voice that read it."""
     delay = FIRST_WAIT
     for attempt in range(1, ATTEMPTS + 1):
         try:
@@ -192,22 +246,23 @@ def say(text: str, reader: Reader, catalogue: Providers,
                 raise Stop(f"{reader.provider_id}/{reader.model} stayed unavailable after {ATTEMPTS} tries: "
                            f"{error.last}") from error
             wait(delay)
-            delay *= 2
+            delay = min(delay * 2, LONGEST_WAIT)
             continue
-        data, _ = encode.compact(spoken.result.data, spoken.result.mime)
-        return data, spoken.result.voice
+        return spoken.result.data, spoken.result.mime, spoken.result.voice
     raise AssertionError("unreachable")
 
 
-def vocabulary_work(vocabulary: dict[str, Any], out: Path) -> tuple[str, list[tuple[Path, list[Wanted], list[Wanted]]]]:
-    """The vocabulary's locale, and per word its folder, everything it says, and what is missing."""
+def vocabulary_work(vocabulary: dict[str, Any], out: Path, replacing: Reader | None = None
+                    ) -> tuple[str, list[tuple[Path, list[Wanted], list[Wanted]]]]:
+    """The vocabulary's locale, and per word its folder, everything it says, and what is missing
+    (with `replacing`, also what another reader recorded)."""
     locale = locales.with_region(vocabulary["language"], vocabulary.get("region"))
     folder = BUILDER / vocabulary["id"]
     words = []
     for key, draft in drafts(folder):
         word_folder = out / vocabulary["id"] / "audio" / key
         wanted = wanted_in(draft)
-        words.append((word_folder, wanted, missing(wanted, read_clips(word_folder), word_folder)))
+        words.append((word_folder, wanted, missing(wanted, read_clips(word_folder), word_folder, replacing)))
     return locale, words
 
 
@@ -228,8 +283,9 @@ def command_plan(args: argparse.Namespace) -> int:
     total_clips = total_chars = 0
     print(f"{'vocabulary':<8} {'locale':<7} {'reader':<38} {'missing':>8} {'chars':>8}")
     for vocabulary in chosen_vocabularies(args.only):
-        locale, words = vocabulary_work(vocabulary, BUILDER)
+        locale = locales.with_region(vocabulary["language"], vocabulary.get("region"))
         reader = reader_for(candidates, locale)
+        _, words = vocabulary_work(vocabulary, BUILDER, reader if args.replace else None)
         todo = [one for _, _, missing_ in words for one in missing_]
         chars = sum(len(one.text) for one in todo)
         total_clips += len(todo)
@@ -254,19 +310,23 @@ def command_run(args: argparse.Namespace) -> int:
 
     for vocabulary in vocabularies:
         try:
-            record_vocabulary(vocabulary, readers[vocabulary["id"]], catalogue, args.workers)
+            record_vocabulary(vocabulary, readers[vocabulary["id"]], catalogue, args.workers, args.replace)
         except Stop as error:
             print(f"Stopped: {error}\nRun the same command again to carry on.", file=sys.stderr)
             return 1
     return 0
 
 
-def record_vocabulary(vocabulary: dict[str, Any], reader: Reader, catalogue: Providers, workers: int) -> None:
+def record_vocabulary(vocabulary: dict[str, Any], reader: Reader, catalogue: Providers, workers: int,
+                      replace: bool = False) -> None:
     started = time.monotonic()
-    locale, words = vocabulary_work(vocabulary, BUILDER)
+    locale, words = vocabulary_work(vocabulary, BUILDER, reader if replace else None)
     todo = [(folder, one) for folder, _, missing_ in words for one in missing_]
     print(f"{vocabulary['id']}: {len(todo)} to record in {locale} by {reader.provider_id}/{reader.model} "
-          f"· {reader.voice}", flush=True)
+          f"· {reader.voice}" + (", each take heard" if reader.checked else ""), flush=True)
+    listen = ear.shared() if reader.checked and todo else None
+    journal_path = BUILDER / vocabulary["id"] / "heard.jsonl"
+    retook = kept_anyway = 0
 
     # Entries per word folder, written after each clip so an interrupted run keeps what it made.
     entries = {folder: current(read_clips(folder), wanted) for folder, wanted, _ in words}
@@ -277,13 +337,20 @@ def record_vocabulary(vocabulary: dict[str, Any], reader: Reader, catalogue: Pro
     done = chars = size = 0
 
     def one(folder: Path, wanted: Wanted) -> None:
-        nonlocal done, chars, size
-        data, voice = say(wanted.text, reader, catalogue)
+        nonlocal done, chars, size, retook, kept_anyway
+        data, voice, check = take(wanted.text, reader, catalogue, listen)
         name = file_name(wanted)
         write_atomic(folder / name, data)
         entry = {"file": name, "target": wanted.target, "text": wanted.text, "lang": vocabulary["language"],
                  "emotion": None, "providerId": reader.family, "modelId": reader.model, "voice": voice}
         with lock:
+            if check is not None:
+                retook += int(bool(check.get("retook")))
+                kept_anyway += int(bool(check.get("readded")))
+                with journal_path.open("a", encoding="utf-8") as out:
+                    out.write(json.dumps({"file": f"{folder.name}/{name}", "target": wanted.target,
+                                          "text": wanted.text, "voice": voice, **check},
+                                         ensure_ascii=False) + "\n")
             kept = [held for held in entries[folder] if (held["target"], held["text"]) != (wanted.target, wanted.text)]
             entries[folder] = kept + [entry]
             write_clips(folder, entries[folder])
@@ -306,6 +373,9 @@ def record_vocabulary(vocabulary: dict[str, Any], reader: Reader, catalogue: Pro
     print(f"{vocabulary['id']}: {done} recorded, {chars:,} characters, {size / 1e6:.1f} MB "
           f"in {time.monotonic() - started:.0f}s" + (f"; {removed} stale files removed" if removed else ""),
           flush=True)
+    if listen is not None:
+        print(f"{vocabulary['id']}: {retook} heard saying more and recorded again, {kept_anyway} of them kept "
+              f"saying more (\"readded\" in {journal_path.relative_to(ROOT)})", flush=True)
 
 
 def remove_orphans(words: list[tuple[Path, list[Wanted], list[Wanted]]]) -> int:
@@ -332,6 +402,9 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--chain", required=True,
                              help="The voices to choose from, in order, e.g. vertex:Wavenet,vertex:Standard")
         command.add_argument("--only", default="", help="Comma-separated vocabulary ids (default: all)")
+        command.add_argument("--replace", action="store_true",
+                             help="Count a text recorded by another pair or voice as missing, so the "
+                                  "vocabulary moves to this reader")
         command.set_defaults(handler=handler)
         if name == "run":
             command.add_argument("--workers", type=int, default=4)

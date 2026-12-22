@@ -1308,7 +1308,8 @@ export interface StorySpan {
  * Only whole words are marked: `pan` must not light up the middle of `panadería`. Where a word ends
  * is the browser's word segmenter's to say, because a non-letter on both sides says nothing in Thai,
  * Chinese or Japanese, written without spaces; a Korean word may be followed by its particle
- * (`고양이가`). The server checks a form the same way, as near as it can (`stories/marks.py`).
+ * (`고양이가`), and an Arabic or Hebrew one preceded by its prefixes, which are marked with it
+ * (`الكلب`). The server checks a form the same way, as near as it can (`stories/marks.py`).
  *
  * `field` says which language is being searched: the forms the story was written with, or the words
  * the translator reported for its translation. The same rules serve both, because they are the same
@@ -1336,9 +1337,9 @@ export function storySpans(
     const needle = fold(form).flat;
     if (!needle) return;
     for (let found = flat.indexOf(needle); found >= 0; found = flat.indexOf(needle, found + 1)) {
-      const start = at[found];
       const end = at[found + needle.length];
-      if (!wholeWord(text, start, end, breaks)) continue;
+      const start = markStart(text, at[found], end, breaks);
+      if (start === null) continue;
       if (taken.slice(start, end).some(Boolean)) continue;
       for (let index = start; index < end; index += 1) taken[index] = true;
       claimed[start] = { lexemeId, length: end - start };
@@ -1448,15 +1449,36 @@ function wordBreaks(text: string): Set<number> | null {
 
 const HANGUL = /\p{Script=Hangul}/u;
 
-/** Whether [start, end) of `text` is a whole word, or whole words, rather than part of a longer one. */
-function wholeWord(text: string, start: number, end: number, breaks: Set<number> | null): boolean {
+/**
+ * Where the mark of a form found at [start, end) of `text` begins, or null when the form is part of a
+ * longer word. A form behind its Arabic or Hebrew prefixes marks the whole written word from its
+ * first letter (`الكلب`, not `ال` + `كلب`): a bold run that starts inside a word breaks the joining of
+ * its letters, and the prefix's `ل` is drawn in its final shape, cut off from the rest.
+ */
+function markStart(text: string, start: number, end: number, breaks: Set<number> | null): number | null {
   const before = characterBefore(text, start);
-  const after = characterAt(text, end);
   const opens = !isWordish(before) || (breaks?.has(start) ?? false);
-  if (!opens) return false;
-  if (!isWordish(after) || (breaks?.has(end) ?? false)) return true;
+  const from = opens ? start : prefixedFrom(text, start);
+  if (from === null) return null;
+  const after = characterAt(text, end);
+  if (!isWordish(after) || (breaks?.has(end) ?? false)) return from;
   // A Korean word is followed by its particle or ending with no space between them.
-  return HANGUL.test(after ?? "") && HANGUL.test(characterBefore(text, end) ?? "");
+  return HANGUL.test(after ?? "") && HANGUL.test(characterBefore(text, end) ?? "") ? from : null;
+}
+
+// What Arabic and Hebrew write onto the front of a word: Arabic's "and"/"so" (و ف), "with", "like",
+// "to" (ب ك ل), the future's س and the article ال, with ل + ال written لل; Hebrew's ו ה ב כ ל מ ש, up
+// to three. Compared folded, so with or without their vowels. Mirrored in `stories/marks.py`.
+const PROCLITIC = /^(?:[\u0648\u0641]?(?:[\u0628\u0643\u0644]?\u0627\u0644|\u0644\u0644|[\u0628\u0643\u0644\u0633])?|[\u05D5\u05D4\u05D1\u05DB\u05DC\u05DE\u05E9]{1,3})$/u;
+
+/** Where the word holding `start` begins, when its letters before `start` are only its prefixes. */
+function prefixedFrom(text: string, start: number): number | null {
+  let begin = start;
+  for (let previous = characterBefore(text, begin); isWordish(previous); previous = characterBefore(text, begin)) {
+    begin -= previous!.length;
+  }
+  const prefix = fold(text.slice(begin, start)).flat;
+  return prefix.length > 0 && PROCLITIC.test(prefix) ? begin : null;
 }
 
 function characterBefore(text: string, index: number): string | undefined {

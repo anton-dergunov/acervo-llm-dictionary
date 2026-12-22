@@ -15,12 +15,14 @@ is cut from the original text exactly as it is written there.
 Whole words are the reader's rule, and the reader finds words with the browser's word segmenter,
 which Python does not have. `marks` approximates it from the scripts around a match: a letter
 beside it blocks the mark only in a script written with spaces between words, so in Thai, Chinese or
-Japanese running text a form is found wherever it is, and a Korean form may be followed by its
-particle (`고양이가`). It accepts slightly more than the reader marks there; elsewhere it is the same.
+Japanese running text a form is found wherever it is, a Korean form may be followed by its particle
+(`고양이가`), and an Arabic or Hebrew one preceded by its prefixes, marked with them (`الكلب`). It
+accepts slightly more than the reader marks there; elsewhere it is the same.
 """
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 TATWEEL = "ـ"
@@ -37,6 +39,11 @@ UNSPACED = (
     (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF), (0xFF66, 0xFF9F), (0x20000, 0x3FFFF),
 )
 HANGUL = ((0x1100, 0x11FF), (0x3130, 0x318F), (0xAC00, 0xD7AF))
+# What Arabic and Hebrew write onto the front of a word: Arabic's "and"/"so" (و ف), "with", "like",
+# "to" (ب ك ل), the future's س and the article ال, with ل + ال written لل; Hebrew's ו ה ב כ ל מ ש, up
+# to three. Compared folded. The reader's `PROCLITIC` in `selectors.ts` is the same.
+PROCLITIC = re.compile("(?:[\u0648\u0641]?(?:[\u0628\u0643\u0644]?\u0627\u0644|\u0644\u0644|[\u0628\u0643\u0644\u0633])?"
+                       "|[\u05D5\u05D4\u05D1\u05DB\u05DC\u05DE\u05E9]{1,3})")
 
 
 def _within(character: str, ranges: tuple[tuple[int, int], ...]) -> bool:
@@ -79,6 +86,16 @@ def _blocks(neighbour: str, *, after: bool, last: str) -> bool:
     return not (after and _within(neighbour, HANGUL) and _within(last, HANGUL))
 
 
+def _prefixed_from(text: str, begin: int) -> int | None:
+    """Where the word holding `begin` starts, when its letters before `begin` are only its prefixes.
+    The reader marks that whole written word (`الكلب`), so a bold run never splits an Arabic word."""
+    start = begin
+    while start and _wordish(text[start - 1]):
+        start -= 1
+    prefix, _ = fold(text[start:begin])
+    return start if prefix and PROCLITIC.fullmatch(prefix) else None
+
+
 def found(form: str, text: str) -> list[tuple[int, int]]:
     """Every place in `text` the reader would mark `form`, as [start, end) offsets into `text`."""
     needle, _ = fold(form.strip())
@@ -91,9 +108,11 @@ def found(form: str, text: str) -> list[tuple[int, int]]:
         begin, end = at[start], at[start + len(needle)]
         before = text[begin - 1] if begin else ""
         after = text[end] if end < len(text) else ""
-        if not ((before and _blocks(before, after=False, last=""))
-                or (after and _blocks(after, after=True, last=text[end - 1]))):
-            spans.append((begin, end))
+        opens: int | None = begin
+        if before and _blocks(before, after=False, last=""):
+            opens = _prefixed_from(text, begin)
+        if opens is not None and not (after and _blocks(after, after=True, last=text[end - 1])):
+            spans.append((opens, end))
         start = flat.find(needle, start + 1)
     return spans
 

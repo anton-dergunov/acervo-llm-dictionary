@@ -628,3 +628,34 @@ def test_reread_asks_for_each_named_part_in_the_story_and_counts_it(tmp_path: Pa
     assert json.loads((tmp_path / "showcase-made.json").read_text())["id-ID"]["reread"] == 2
     with pytest.raises(make.ShowcaseError, match="not made"):
         run.reread("id-ID", [("Bees", [1])])
+
+
+TAKE_LINES = [
+    '2026-12-04 08:42:27,849 INFO pronounce-take outcome lang=en-US chars=5 text=angry emotion="Speak sharp." '
+    'take=0 order=expressive seconds=2.54 result=recorded check_s=0.52 pair=vertex:gemini-2.5-flash-tts '
+    'voice=Achernar bytes=21790 mime=audio/flac rid=first00000000aa',
+    '2026-12-06 21:26:47,603 INFO pronounce-take outcome lang=en-US chars=5 text=angry emotion="Speak sharp." '
+    'take=0 order=expressive seconds=0.01 result=cached pair=vertex:gemini-2.5-flash-tts bytes=21790 '
+    'mime=audio/flac rid=again00000000bb',
+    '2026-12-06 21:26:58,848 INFO pronounce-take outcome lang=en-US chars=5 text=angry emotion="Speak sharp." '
+    'take=1 order=expressive seconds=0.00 result=cached pair=vertex:gemini-3.1-flash-tts-preview bytes=16991 '
+    'mime=audio/flac rid=again00000000bb',
+]
+
+
+def test_a_retake_finds_where_the_take_a_render_used_was_recorded():
+    recorded = make.take_recorded(TAKE_LINES, "again00000000bb", "angry", 0)
+    assert recorded is not None
+    assert (recorded["at"], recorded["bytes"], recorded["rid"]) == ("2026-12-04 08:42:27", "21790", "first00000000aa")
+    # A take the render did not use, or a render that never said the line, is not found.
+    assert make.take_recorded(TAKE_LINES, "again00000000bb", "angry", 1) is None
+    assert make.take_recorded(TAKE_LINES, "other00000000cc", "angry", 0) is None
+
+
+def test_retakes_are_named_by_starter_loop_take_and_text():
+    _, selections = make.load_showcase(make.SHOWCASE)
+    assert make.retakes(["tr-TR:How do you feel?:0:angry"], selections) == {"tr-TR": [("How do you feel?", 0, "angry")]}
+    with pytest.raises(make.ShowcaseError, match="ID:LOOP:TAKE:TEXT"):
+        make.retakes(["tr-TR:How do you feel?:angry"], selections)
+    with pytest.raises(make.ShowcaseError, match="has no loop"):
+        make.retakes(["tr-TR:No such loop:0:angry"], selections)

@@ -171,6 +171,17 @@ day. Definitions are in the support language and are spoken on demand, like any 
   WaveNet voice, a Standard one. The first voice is pinned for the whole vocabulary: a busy provider is
   waited out rather than passed to a backup, so a voice never changes partway through. `record.py plan`
   prints each vocabulary's voice and what is left, spending nothing.
+- **Russian, Arabic, Thai and Japanese are read by a Gemini voice** (`gemini-3.1-flash-tts-preview`,
+  `--replace`), headwords and examples alike, because their writing leaves out how a word is said and
+  WaveNet guesses it word by word: Russian stress (the owner, a native speaker, heard it misplaced
+  often), Arabic's unwritten short vowels and case endings, Japanese kanji readings and pitch, and
+  Thai, which had only a Standard voice and no spaces between words. A Gemini voice reads the
+  sentence and places them from context. It may also say more than its text, which WaveNet never
+  does, so each take is heard by Whisper and one saying more is recorded once more (`record.py`'s
+  docstring); `heard.jsonl` beside the vocabulary's audio lists every check. Chinese stays on
+  WaveNet: its risk is a character with several readings recorded alone, where context does not help.
+  About 5,200 clips and 96,000 characters, ~$3; the voice's per-minute allowance makes it ~18 clips a
+  minute.
 - **Vietnamese is meant to be Hanoi's**, and `region: VN` cannot say so. Google labels no `vi-VN` voice
   by region; a third-party voice directory lists all four WaveNet voices as northern. Nobody who
   speaks Vietnamese has listened to them.

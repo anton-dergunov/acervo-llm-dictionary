@@ -94,6 +94,24 @@ describe("marking words in other scripts", () => {
     expect(marked("고양이가 좋아요", [word("l1", ["양이"])])).toEqual([]);
   });
 
+  it("marks an Arabic word behind its article and other prefixes, the whole written word", () => {
+    // From the Arabic starter: the form is `كلب`, and the text says «the dog» far more often than «a dog».
+    const text = "لم يكن الكلب ضيفاً عادياً. ركض وراء الكلب وبالكلب وللكلب، وكلبٌ آخر نام.";
+    expect(marked(text, [word("l1", ["كلب"])])).toEqual(["الكلب", "الكلب", "وبالكلب", "وللكلب", "وكلبٌ"]);
+    // Vowelled prefixes fold like the rest. A bold run starting inside a word would break its joining.
+    expect(marked("رأيتُ الْكَلْبَ.", [word("l1", ["كلب"])])).toEqual(["الْكَلْبَ"]);
+  });
+
+  it("still marks nothing behind Arabic letters that are not prefixes", () => {
+    // `م` is no prefix: `مساعدة` is not `ساعد` marked.
+    expect(marked("يريد مساعدة.", [word("l1", ["ساعد"])])).toEqual([]);
+    expect(marked("نام الكلبان.", [word("l1", ["كلب"])])).toEqual([]);
+  });
+
+  it("marks a Hebrew word behind its prefixes", () => {
+    expect(marked("ראיתי את הכלב ובכלב.", [word("l1", ["כלב"])])).toEqual(["הכלב", "ובכלב"]);
+  });
+
   it("matches Arabic with or without its short vowels, keeping the text as written", () => {
     const text = "الصغير عَطْشَانٌ جداً، وهو عطشان دائماً.";
     expect(marked(text, [word("l1", ["عطشان"])])).toEqual(["عَطْشَانٌ", "عطشان"]);

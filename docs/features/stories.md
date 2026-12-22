@@ -82,7 +82,11 @@ is compared. Only whole words are marked, so `pan` never lights up the middle of
 browser's word segmenter (`Intl.Segmenter`) says where a word ends: a non-letter on both sides said
 nothing in Thai, Chinese or Japanese, which are written without spaces, and marked none of the Japanese
 and Chinese starters' words and 2 of the Thai's 18. A Korean word may be followed by its particle
-(`고양이가`), and only the word is marked. The segmenter's words are what count, so a one-character
+(`고양이가`), and only the word is marked. An Arabic or Hebrew word may be preceded by what those
+scripts write onto its front: the article `ال`, `و`, `ف`, `ب`, `ك`, `ل`, `س` (and `لل` for `ل` + `ال`),
+or Hebrew's `ו ה ב כ ל מ ש`; the whole written word is marked, prefixes and all, because a bold run
+starting inside an Arabic word breaks the joining of its letters. The Arabic starter's form `كلب`
+stood in its stories mostly as `الكلب` and was not marked there. The segmenter's words are what count, so a one-character
 Chinese word it joins to the next (`甜的`) goes unmarked, rather than marking `天` inside `今天`. The
 server checks a form the same way as near as Python can without a segmenter (`stories/marks.py`): in a
 script without spaces it finds a form wherever it is, so it accepts slightly more than the reader marks.
