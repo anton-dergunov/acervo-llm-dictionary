@@ -79,11 +79,18 @@ def test_the_routes_need_an_account(server):
 
 def test_try_again_queues_an_enrich_for_a_held_word(server):
     entry, job_id = save(server)
-    jobs.request_cancel(server.owner, job_id)
+    jobs.finish(job_id, "failed", error="llm_unavailable")
     answer = ask(server, entry)
     assert answer.status_code == 202, answer.json()
     queued = answer.json()["data"]
     assert (queued["kind"], queued["trigger"], queued["state"]) == ("enrich", "manual", "queued")
+
+
+def test_a_word_with_nothing_failed_has_nothing_to_try_again(server):
+    entry, job_id = save(server)
+    jobs.request_cancel(server.owner, job_id)
+    answer = ask(server, entry)
+    assert (answer.status_code, answer.json()["error"]["code"]) == (409, "nothing_to_retry")
 
 
 def test_asking_while_one_is_queued_returns_that_one(server):

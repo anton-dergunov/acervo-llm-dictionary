@@ -13,7 +13,7 @@ const spanish = {
 const lexemeInput = {
   vocabularyId: SPANISH, language: "es", headword: "la balsa", lemma: "balsa", reading: null, ipa: null, pos: "noun" as const,
   gender: "feminine" as const, register: "neutral" as const, dialect: null, emoji: "🛶",
-  topicIds: [], status: "active" as const, shortGloss: null, notes: [], primaryGloss: null, emotion: null, clipsSearchedAt: null
+  topicIds: [], status: "active" as const, shortGloss: null, notes: [], primaryGloss: null, emotion: null
 };
 
 describe("IndexedDB Acervo repository", () => {

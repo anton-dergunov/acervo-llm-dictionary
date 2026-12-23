@@ -100,6 +100,6 @@ def test_a_picture_brief_carries_them(ruled):
         "senseId": food["id"], "styleId": "oil-painting", "anchorExampleId": None,
         "situation": "a kitchen", "subject": "steamed carrots", "brief": "Steamed carrots.",
     }]}
-    brief_lexeme(ruled.settings, ruled.owner, "device000000001", entry["id"])
+    brief_lexeme(ruled.settings, ruled.owner, "device000000001", entry["id"], senses=[food["id"]])
 
     assert RULES in users_of(ruled)[0]

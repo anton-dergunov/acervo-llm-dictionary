@@ -4,8 +4,9 @@ Owner-scoped server state, never replicated (`docs/architecture/jobs.md`). Every
 here is a transaction of its own, except `enqueue_enrich` and `enqueue_later`, which take the
 caller's connection on purpose: a word and the job it calls for are written together or not at all.
 
-A job says *which word*. What that word still lacks is read from the graph when each step runs, so a
-job run twice does nothing the second time and a job lost to a restart costs latency, not work.
+An `enrich` job says *which word, and which of its meanings*: the ones the write that queued it
+created (`filling`). What those still lack is read from the graph when each step runs, so a job lost to
+a restart costs latency, not work, and a meaning no job names is never filled in by itself.
 """
 
 from __future__ import annotations
@@ -19,11 +20,12 @@ from sqlalchemy import Connection, delete, or_, select, update
 from acervo import notify
 from acervo.db import tables
 from acervo.domain.ids import instant_of, new_record_id, now_instant
+from acervo.errors import ApiError
 from acervo.repository.session import reading, transaction
 
 OPEN = ("queued", "running")
 FINISHED = ("done", "failed", "cancelled")
-TRIGGERS = ("save", "import", "ingest", "manual", "schedule", "backfill")
+TRIGGERS = ("save", "import", "ingest", "manual", "schedule")
 
 # Kinds whose running job already answers a second request: a corpus update asked for while one is
 # being followed is the same update, a second nightly run the same night is not wanted, and a backup
@@ -95,7 +97,7 @@ def _insert(
             state="queued",
             trigger=trigger,
             steps=[],
-            rerun=False,
+            rerun={},
             cancel_requested=False,
             dismissed=False,
             not_before=not_before,
@@ -166,34 +168,78 @@ def _open_enrich(connection: Connection, owner: str, lexeme_id: str) -> Mapping[
     ).mappings().first()
 
 
+def filling(senses: Sequence[str] = (), *, headword: bool = False) -> dict[str, Any]:
+    """What an `enrich` job is for: the meanings to fill in, and whether the word itself is new, which
+    is what its headword's recording goes by."""
+    return {"senses": list(dict.fromkeys(senses)), "headword": headword}
+
+
+def _together(*asked: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Several requests about one word as one."""
+    return filling(
+        [sense for one in asked for sense in (one or {}).get("senses") or []],
+        headword=any(bool((one or {}).get("headword")) for one in asked),
+    )
+
+
+def _failed_enrich(connection: Connection, owner: str, lexeme_id: str) -> dict[str, Any] | None:
+    """What this word's failed jobs were for, or nothing when none is left to try again.
+
+    A job the server's restart interrupted never handed on what was waiting behind it, so that counts
+    too.
+    """
+    rows = connection.execute(
+        select(_jobs.c.input, _jobs.c.rerun).where(
+            _jobs.c.owner == owner, _jobs.c.kind == "enrich", _jobs.c.subject_id == lexeme_id,
+            _jobs.c.state == "failed", _jobs.c.dismissed.is_(False),
+        ).order_by(_jobs.c.created_at, _jobs.c.id)
+    ).all()
+    return _together(*(one for row in rows for one in row)) if rows else None
+
+
 def enqueue_enrich(
     connection: Connection,
     owner: str,
     lexeme_id: str,
+    asked: Mapping[str, Any],
     *,
     trigger: str,
     parent: str | None = None,
 ) -> dict[str, Any]:
-    """Ask for a word to be enriched, inside the caller's transaction.
+    """Ask for meanings of a word to be filled in (`filling`), inside the caller's transaction.
 
-    A queued job already covers the request, so meeting one does nothing. A running one may have read
-    the word before this write, so it is marked to run again once it finishes rather than joined by a
-    second job — which the partial unique index would refuse anyway.
+    Two saves of one word add up, and the partial unique index allows one open job. One that has not
+    started takes the new meanings on. One that has — running, or resting with steps already behind
+    it — would pass them by, so it keeps them for the job that follows it (`finish`).
+
+    A new job also takes on what the word's failed ones were for, because it dismisses them: a meaning
+    added after a failure must not cost the owner that failure's Try again.
 
     The caller publishes the returned job once its transaction has committed.
     """
     existing = _open_enrich(connection, owner, lexeme_id)
     if existing is not None:
-        if existing["state"] == "running" and not existing["rerun"]:
-            connection.execute(
-                update(_jobs).where(_jobs.c.id == existing["id"]).values(rerun=True)
-            )
-            existing = _row(connection, existing["id"])
-        return project(existing)  # type: ignore[arg-type]
+        column = "rerun" if existing["started_at"] else "input"
+        connection.execute(
+            update(_jobs).where(_jobs.c.id == existing["id"])
+            .values(**{column: _together(existing[column], asked)})
+        )
+        return project(_row(connection, existing["id"]))  # type: ignore[arg-type]
     return _insert(
-        connection, owner, "enrich", trigger=trigger, subject_kind="lexeme",
-        subject_id=lexeme_id, parent=parent,
+        connection, owner, "enrich", trigger=trigger, subject_kind="lexeme", subject_id=lexeme_id,
+        input=_together(_failed_enrich(connection, owner, lexeme_id), asked), parent=parent,
     )
+
+
+def _enrich_again(connection: Connection, owner: str, lexeme_id: str, trigger: str) -> dict[str, Any]:
+    """Try again: the meanings the failed job was for, and no others. Pressed twice, it is one job."""
+    existing = _open_enrich(connection, owner, lexeme_id)
+    if existing is not None:
+        return project(existing)
+    failed = _failed_enrich(connection, owner, lexeme_id)
+    if failed is None:
+        raise ApiError(409, "nothing_to_retry", "There is nothing left to try again for that word.")
+    return enqueue_enrich(connection, owner, lexeme_id, failed, trigger=trigger)
 
 
 def enqueue(
@@ -227,10 +273,13 @@ def enqueue_in(
 ) -> dict[str, Any]:
     """`enqueue` inside the caller's transaction, for a write that asks for work as it lands.
 
+    Asked for by name, `enrich` is always Try again: what a new meaning needs is asked for by the save
+    that creates it (`enqueue_enrich`).
+
     The caller publishes the returned job once its transaction has committed.
     """
     if kind == "enrich":
-        return enqueue_enrich(connection, owner, subject_id, trigger=trigger, parent=parent)
+        return _enrich_again(connection, owner, subject_id, trigger)
     waiting = (
         _open_for(connection, owner, kind, subject_id)
         if kind in WHILE_RUNNING and subject_id
@@ -364,7 +413,9 @@ def finish(
     error: str | None = None,
     message: str | None = None,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-    """Close a job. Returns it, and the fresh job its `rerun` asked for, if any.
+    """Close a job. Returns it, and the job for the meanings that were waiting behind it, if any.
+
+    A cancelled job hands nothing on: Cancel stops the word's filling in, whatever was waiting.
 
     A job somebody already cancelled stays cancelled: a late finish from the thread that was running
     it must not bring it back to life.
@@ -384,9 +435,9 @@ def finish(
                           finished_at=now_instant(), not_before="")
         if values:
             connection.execute(update(_jobs).where(_jobs.c.id == job_id).values(**values))
-        if row["rerun"] and row["kind"] == "enrich" and row["state"] in OPEN:
+        if row["rerun"] and row["kind"] == "enrich" and row["state"] in OPEN and state != "cancelled":
             follow_up = enqueue_enrich(
-                connection, row["owner"], row["subject_id"], trigger=row["trigger"]
+                connection, row["owner"], row["subject_id"], row["rerun"], trigger=row["trigger"]
             )
         finished = project(_row(connection, job_id))  # type: ignore[arg-type]
     return finished, follow_up

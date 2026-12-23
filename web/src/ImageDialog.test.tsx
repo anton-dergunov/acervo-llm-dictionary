@@ -55,4 +55,13 @@ describe("the picture dialog", () => {
     expect(props.onDraw).toHaveBeenCalledWith({ prompt: "An onion on a board.", styleId: "flat-vector" });
     expect(props.onClose).toHaveBeenCalled();
   });
+
+  it("draws a typed brief for a sense that has no picture record yet", () => {
+    const { props } = dialog({ prompt: null });
+    expect(screen.getByRole("button", { name: "Draw" })).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "An onion on a board." } });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "flat-vector" } });
+    fireEvent.click(screen.getByRole("button", { name: "Draw" }));
+    expect(props.onDraw).toHaveBeenCalledWith({ prompt: "An onion on a board.", styleId: "flat-vector" });
+  });
 });

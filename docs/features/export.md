@@ -141,12 +141,10 @@ when it starts.
 > provider's money filling it in would be the worst first hour possible. So an import's merge queues
 > **no job** — no enrichment, no clip search, no picture, no
 > recording, no music — and the only provider calls an imported word ever causes are ones the owner
-> asks for by hand. Every sense that arrives without a picture gets a bare picture record that is
-> `suppressed` ("No picture"), so a later enrichment of the word, when the owner adds a sense of
-> their own, draws only that sense. The record has no brief and no file, so the document never shows
-> it and a save carries it through, like `suppressed` itself. A picture the import puts back clears
-> it: a restored picture is an ordinary drawn one. Drawing any of the others is the per-sense Draw,
-> which says the sense is set to have no picture and turns that off.
+> asks for by hand. Nothing has to mark the imported meanings: the job a later save queues names only
+> the meanings that save created ([`../architecture/jobs.md`](../architecture/jobs.md)), so adding a
+> meaning of your own to an imported word fills in that meaning alone, without even recording the
+> headword. Drawing any of the others is the per-sense *Add a picture*.
 
 - **A starter vocabulary is chosen here like any bundle**, once downloaded from the list in Settings ▸
   Vocabularies ([`starter-vocabularies.md`](starter-vocabularies.md), "Reaching them from the app").

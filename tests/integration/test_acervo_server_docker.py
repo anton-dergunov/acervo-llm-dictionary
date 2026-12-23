@@ -261,7 +261,7 @@ def test_a_map_is_drawn_inside_the_image_with_the_encoder_it_carries(running):
                         "reading": None, "ipa": None, "pos": "verb", "gender": None, "register": "neutral",
                         "dialect": None, "emoji": None, "topicIds": [], "status": "active",
                         "shortGloss": headword, "primaryGloss": None, "emotion": None, "notes": [],
-                        "clipsSearchedAt": None, **stamp})
+                        **stamp})
         senses.append({"id": sense_id, "lexemeId": lexeme_id, "definition": definition,
                        "definitionLang": "es", "glosses": [{"lang": "en", "terms": [headword]}],
                        "domain": None, "emoji": None, "order": 0, **stamp})

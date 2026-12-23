@@ -7,19 +7,19 @@ tests; the services, the runner and the graph are real.
 
 from __future__ import annotations
 
+import time
+
 import litellm
 import pytest
 
-from acervo import admin
-from acervo.domain import SCHEMA_VERSION
 from acervo.images.ids import image_prompt_id
 from acervo.pronunciation.ids import pronunciation_id
 from acervo.repository import jobs
+from acervo.repository.session import transaction
 from acervo.work.runner import Runner
 
-from conftest import OWNER_EMAIL
 from graph_records import example, lexeme, sense, vocabulary
-from test_clips import SPEECH_URL, CorpusStub, recorded
+from test_clips import SPEECH_URL, STATUS, CorpusStub, recorded
 from test_pronunciations import wav
 from provider_rows import GOOGLE, VERTEX_IMAGE
 
@@ -140,13 +140,125 @@ def test_a_new_sense_on_a_held_word_queues_it_again(server, runner, corpus):
     assert [job["subject"]["id"] for job in jobs.open_jobs(server.owner)] == [entry["id"]]
 
 
+def add(server, entry, definition="Morder un pez el anzuelo.", order=2, **fields):
+    """The owner adds a meaning to a word they have."""
+    bite = sense(entry["id"], definition=definition, order=order, **fields)
+    answer = server.push({"senses": [bite]})
+    assert answer.status_code == 200, answer.json()
+    return bite, answer.json()["data"]["enrich"].get(entry["id"])
+
+
+def pictured(*senses):
+    return {"senses": [
+        {"senseId": one["id"], "styleId": "oil-painting", "anchorExampleId": None,
+         "situation": "a river", "subject": "a fish", "brief": f"A picture for {one['id']}"}
+        for one in senses]}
+
+
+def clipped(server, *senses):
+    """The model finds a passage for each of these, a different one apiece."""
+    server.model.selection = {"senses": [
+        {"senseId": one["id"], "segmentId": result["segment_id"], "translation": "It bites.",
+         "matchedTranslationForm": "bites"}
+        for one, result in zip(senses, recorded()["results"])]}
+
+
+def by_sense(server, key="imagePrompts"):
+    return {row["senseId"]: row for row in held(server, key)}
+
+
+def test_the_job_names_the_meanings_the_save_created(server, runner, corpus):
+    entry, itch, chop, _, written = save(server)
+    first = jobs.get(server.owner, written["enrich"][entry["id"]])
+    assert first["input"] == {"senses": [itch["id"], chop["id"]], "headword": True}
+    answers(server, itch, chop)
+    runner.run_until_idle()
+    bite, job = add(server, entry)
+    assert jobs.get(server.owner, job)["input"] == {"senses": [bite["id"]], "headword": False}
+
+
+def test_two_saves_before_it_starts_are_one_job_for_both(server, corpus):
+    entry, itch, chop, _, written = save(server)
+    bite, job = add(server, entry)
+    assert job == written["enrich"][entry["id"]]
+    assert jobs.get(server.owner, job)["input"] == {
+        "senses": [itch["id"], chop["id"], bite["id"]], "headword": True}
+
+
+def test_undoing_the_removal_of_a_meaning_queues_nothing(server, runner, corpus):
+    """It was filled in once, or left as it was on purpose, when it was created."""
+    entry, itch, *_ = save(server)
+    runner.run_until_idle()
+    for deleted in (True, False):
+        stored = next(row for row in server.pull().json()["data"]["changes"]["senses"] if row["id"] == itch["id"])
+        assert server.push({"senses": [{**stored, "deleted": deleted}]}).status_code == 200
+    assert jobs.open_jobs(server.owner) == []
+
+
+# ── a meaning is filled in once ─────────────────────────────────────────────
+
+
+def test_a_removed_picture_and_clip_stay_removed_when_a_meaning_is_added(server, runner, everything):
+    entry, itch, chop, *_ = save(server)
+    answers(server, itch, chop)
+    runner.run_until_idle()
+    assert server.delete(f"/images/prompts/{image_prompt_id(itch['id'])}").status_code == 200
+    clip = next(row for row in held(server, "examples") if row["origin"] == "subtitle")
+    assert server.push({"examples": [{**clip, "deleted": True}]}).status_code == 200
+    drawn = len(server.painter.calls)
+
+    bite, job = add(server, entry)
+    server.model.brief = pictured(itch, chop, bite)
+    clipped(server, itch, chop, bite)
+    runner.run_until_idle()
+
+    assert jobs.get(server.owner, job)["state"] == "done"
+    pictures = by_sense(server)
+    assert pictures[itch["id"]]["imageRef"] is None and pictures[itch["id"]]["prompt"], "gone, its brief kept"
+    assert pictures[bite["id"]]["imageRef"], "the added meaning gets its picture"
+    assert len(server.painter.calls) == drawn + 1
+    clips = [row["senseId"] for row in held(server, "examples") if row["origin"] == "subtitle"]
+    assert clips == [bite["id"]], "and its clip, and no other meaning is given one"
+
+
+def test_a_picture_removed_while_the_job_rests_is_not_drawn_when_it_goes_on(server, runner, everything):
+    entry, itch, chop, _, written = save(server)
+    answers(server, itch, chop)
+    server.painter.error = litellm.RateLimitError(message="quota", llm_provider="openai", model="gpt-image-1")
+    runner.run_until_idle()
+    job = jobs.get(server.owner, written["enrich"][entry["id"]])
+    assert job["state"] == "queued", "resting, both briefs written"
+    assert server.delete(f"/images/prompts/{image_prompt_id(itch['id'])}").status_code == 200
+
+    server.painter.error = None
+    later = Runner(server.settings, clock=lambda: time.time() + 7200)
+    later.run_until_idle()
+    assert jobs.get(server.owner, job["id"])["state"] == "done"
+    pictures = by_sense(server)
+    assert pictures[itch["id"]]["imageRef"] is None and pictures[chop["id"]]["imageRef"]
+
+
+def test_an_own_picture_removed_before_try_again_stays_removed(server, runner, everything):
+    from conftest import PNG
+
+    corpus, _ = everything
+    entry, itch, chop, _, written = save(server)
+    answers(server, itch, chop)
+    corpus.status = (500, {"detail": "down"})
+    assert server.send(f"/images/senses/{itch['id']}/picture", PNG).status_code == 200
+    runner.run_until_idle()
+    assert jobs.get(server.owner, written["enrich"][entry["id"]])["state"] == "failed"
+    assert server.delete(f"/images/prompts/{image_prompt_id(itch['id'])}").status_code == 200
+
+    again = server.post("/jobs", {"kind": "enrich", "subject": {"kind": "lexeme", "id": entry["id"]}})
+    assert again.status_code == 202, again.json()
+    corpus.status = STATUS
+    runner.run_until_idle()
+    assert itch["id"] not in by_sense(server)
+    assert [row["origin"] for row in held(server, "examples")].count("subtitle") == 1, "what failed was done"
+
+
 # ── an import asks for nothing ──────────────────────────────────────────────
-
-
-def sense_document(order, definition, images):
-    return {"id": None, "order": order, "definition": definition, "definitionLang": "es",
-            "glosses": [{"lang": "en", "terms": ["word"]}], "domain": None, "emoji": None,
-            "examples": [], "images": images}
 
 
 def imported(server):
@@ -157,61 +269,39 @@ def imported(server):
     picar = word("picar", [sense_draft(0, "Causar picor.", images=[brief()]), sense_draft(1, "Cortar en trozos.")])
     answer = server.import_bundle({"words": [picar]})
     assert answer.status_code == 200, answer.json()
-    data = {"lexemeId": picar["draft"]["id"]}
-    senses = sorted((row for row in held(server, "senses") if row["lexemeId"] == data["lexemeId"]),
+    senses = sorted((row for row in held(server, "senses") if row["lexemeId"] == picar["draft"]["id"]),
                     key=lambda row: row["order"])
-    return data, senses
+    return picar["draft"], senses
 
 
-def test_an_import_queues_nothing_and_nothing_draws_its_senses_later(server, runner, everything):
-    data, (itch, chop) = imported(server)
+def test_an_import_queues_nothing(server, runner, everything):
+    imported(server)
     assert jobs.open_jobs(server.owner) == []
     assert runner.run_until_idle() == 0
 
-    pictures = {row["senseId"]: row for row in held(server, "imagePrompts")}
-    # The brief the bundle carried, ruled out until its picture is put back; a bare record saying the
-    # other sense has none — at the id the sense would have had, so nothing briefs it either.
-    assert pictures[itch["id"]]["suppressed"] and pictures[itch["id"]]["prompt"]
-    bare = pictures[chop["id"]]
-    assert (bare["id"], bare["suppressed"], bare["prompt"], bare["imageRef"]) == \
-        (image_prompt_id(chop["id"]), True, "", None)
-    # So no later enrichment of the word would draw either: its pictures step has nothing to do.
-    from acervo.work.enrich import lacking
-    assert "pictures" not in lacking(server.settings, server.owner, data["lexemeId"])
 
+def test_an_imported_word_spends_nothing_when_a_meaning_is_added_except_on_that_meaning(
+    server, runner, everything
+):
+    _, said = everything
+    word, (itch, chop) = imported(server)
+    before = by_sense(server)
+    assert set(before) == {itch["id"]}, "only the brief the bundle carried"
 
-def test_expanding_an_imported_word_draws_only_the_sense_the_owner_added(server, runner, everything):
-    data, (itch, chop) = imported(server)
-    word = next(row for row in held(server, "lexemes") if row["id"] == data["lexemeId"])
-    prompts = {row["senseId"]: row for row in held(server, "imagePrompts")}
-    shown = lambda row: [{key: row[key] for key in (  # noqa: E731 — what the projection writes
-        "id", "exampleId", "prompt", "styleId", "seed", "modelId", "promptVersion", "imageRef", "imageModelId")}
-        ] if row["prompt"].strip() or row["imageRef"] else []
-    later = {
-        "id": word["id"], "language": "es", "headword": "picar", "lemma": "picar", "pos": "verb",
-        "status": "active", "notes": [], "topics": [], "attestations": [], "images": [],
-        "senses": [{**sense_document(row["order"], row["definition"], shown(prompts[row["id"]])), "id": row["id"]}
-                   for row in (itch, chop)] + [sense_document(2, "Morder un pez el anzuelo.", [])],
-    }
-    answer = server.post("/articles", {"schemaVersion": SCHEMA_VERSION, "deviceId": "device000000001",
-                                       "draft": later, "minted": []})
-    assert answer.status_code == 200, answer.json()
-    assert answer.json()["data"]["jobId"] is not None
-    bite = next(row for row in held(server, "senses") if row["order"] == 2)
-    # The writers see every sense of the word, so they answer for all three; only the owner's is drawn.
-    server.model.selection = {"senses": [{"senseId": row["id"], "segmentId": None} for row in (itch, chop, bite)]}
-    server.model.brief = {"senses": [
-        {"senseId": row["id"], "styleId": "oil-painting", "anchorExampleId": None,
-         "situation": "a river", "subject": "a fish", "brief": f"A picture for {row['id']}"}
-        for row in (itch, chop, bite)]}
-
+    bite, job = add(server, word)
+    # The writers see every sense of the word, so they answer for all three; only the owner's is kept.
+    server.model.brief = pictured(itch, chop, bite)
+    clipped(server, itch, chop, bite)
     runner.run_until_idle()
-    pictures = {row["senseId"]: row for row in held(server, "imagePrompts")}
-    assert pictures[bite["id"]]["imageRef"]
-    # The bare record survived a save whose document did not show it, and neither imported sense
-    # was drawn.
-    assert not pictures[itch["id"]]["imageRef"] and pictures[itch["id"]]["suppressed"]
-    assert not pictures[chop["id"]]["imageRef"] and pictures[chop["id"]]["suppressed"]
+
+    assert jobs.get(server.owner, job)["state"] == "done"
+    pictures = by_sense(server)
+    assert set(pictures) == {itch["id"], bite["id"]}
+    assert pictures[itch["id"]] == before[itch["id"]]
+    assert pictures[bite["id"]]["imageRef"] and len(server.painter.calls) == 1
+    assert [row["senseId"] for row in held(server, "examples") if row["origin"] == "subtitle"] == [bite["id"]]
+    # Its definition alone: not the headword, which is the word's, and nobody asked for that.
+    assert said == ["Morder un pez el anzuelo"]
 
 
 def test_a_word_saved_as_a_tombstone_queues_nothing(server):
@@ -237,11 +327,10 @@ def test_a_saved_word_gets_clips_pictures_and_recordings_with_no_client(
     assert [(step["name"], step["state"]) for step in job["steps"]] == [
         ("clips", "done"), ("pictures", "done"), ("pronunciations", "done"),
     ]
-    assert job["steps"][0]["detail"] == {"found": 1}
+    clip = next(row for row in held(server, "examples") if row["origin"] == "subtitle")
+    assert job["steps"][0]["detail"] == {"found": 1, "clips": {itch["id"]: clip["id"]}}
     assert (job["steps"][1]["done"], job["steps"][1]["total"]) == (2, 2)
 
-    word = next(row for row in held(server, "lexemes") if row["id"] == entry["id"])
-    assert word["clipsSearchedAt"] is not None
     assert [row["origin"] for row in held(server, "examples")].count("subtitle") == 1
 
     pictures = {row["senseId"]: row for row in held(server, "imagePrompts")}
@@ -283,15 +372,17 @@ def test_the_steps_run_in_order_clips_pictures_recordings(
     assert first["find_clips"] < first["brief_lexeme"] < first["render_prompt"] < first["pronounce"]
 
 
-def test_a_second_job_for_the_same_word_writes_nothing(server, runner, everything):
+def test_a_job_whose_meanings_have_everything_writes_nothing(server, runner, everything):
     entry, itch, chop, *_ = save(server)
-    answers(server, itch, chop)
+    server.model.brief = pictured(itch, chop)
+    clipped(server, itch, chop)
     runner.run_until_idle()
     cursor = server.pull().json()["data"]["cursor"]
     calls = len(server.model.calls), len(server.painter.calls)
 
-    again = jobs.enqueue(server.owner, "enrich", trigger="manual", subject_kind="lexeme",
-                         subject_id=entry["id"])
+    with transaction() as connection:
+        again = jobs.enqueue_enrich(connection, server.owner, entry["id"],
+                                    jobs.filling([itch["id"], chop["id"]], headword=True), trigger="manual")
     runner.run_until_idle()
     finished = jobs.get(server.owner, again["id"])
     assert finished["state"] == "done"
@@ -312,9 +403,12 @@ def test_a_failed_clip_search_still_leaves_the_word_its_pictures(server, runner,
     assert job["steps"][0]["error"] == "corpus_unavailable"
     assert job["steps"][1]["state"] == "done"
     assert all(row["imageRef"] for row in held(server, "imagePrompts"))
-    # Unconsulted, so Try again will find it.
-    word = next(row for row in held(server, "lexemes") if row["id"] == entry["id"])
-    assert word["clipsSearchedAt"] is None
+    # Try again finds it, for the meanings that job was for.
+    corpus.status = STATUS
+    again = jobs.enqueue(server.owner, "enrich", trigger="manual", subject_kind="lexeme", subject_id=entry["id"])
+    assert again["input"] == job["input"]
+    runner.run_until_idle()
+    assert [row["origin"] for row in held(server, "examples")].count("subtitle") == 1
 
 
 def test_a_busy_image_provider_rests_the_job_and_nothing_is_counted(server, runner, everything):
@@ -392,7 +486,7 @@ def test_a_word_set_aside_before_its_job_ran_is_left_alone(server, runner, corpu
     assert server.model.calls == [] and corpus.calls == []
 
 
-def test_a_brief_the_writer_refuses_suppresses_the_sense_rather_than_failing(
+def test_a_brief_the_writer_refuses_is_recorded_on_the_sense_rather_than_failing(
     server, runner, corpus
 ):
     entry, itch, chop, _, written = save(server)
@@ -406,90 +500,6 @@ def test_a_brief_the_writer_refuses_suppresses_the_sense_rather_than_failing(
     job = jobs.get(server.owner, written["enrich"][entry["id"]])
     assert job["steps"][1]["state"] == "done", job["steps"][1]
     pictures = {row["senseId"]: row for row in held(server, "imagePrompts")}
-    assert pictures[itch["id"]]["suppressed"] is True
+    assert (pictures[itch["id"]]["prompt"], pictures[itch["id"]]["failureReason"]) == ("", "nothing to picture")
     assert pictures[chop["id"]]["imageRef"]
     assert image_prompt_id(itch["id"]) == pictures[itch["id"]]["id"]
-
-
-# ── backfill ────────────────────────────────────────────────────────────────
-
-
-def test_the_backfill_queues_an_ordinary_enrich_for_what_is_missing(server, runner, everything, capsys):
-    """Words that predate the design, or an import that asked for nothing. The same job a save
-    queues, so it is not a second pipeline."""
-    entry, itch, chop, sentence, written = save(server)
-    answers(server, itch, chop)
-    runner.run_until_idle()  # this one is complete
-    jobs.request_cancel(server.owner, written["enrich"][entry["id"]])
-
-    second = lexeme(headword="toalla", lemma="toalla")
-    assert server.push({"lexemes": [second], "senses": [sense(second["id"])]}).status_code == 200
-    for job in jobs.open_jobs(server.owner):
-        jobs.request_cancel(server.owner, job["id"])
-
-    assert admin.main(["jobs", "enqueue", "enrich", "--missing",
-                       "--owner-email", OWNER_EMAIL]) == 0
-    printed = capsys.readouterr().out
-    assert "toalla" in printed and "picar" not in printed
-    assert "1 word(s) queued." in printed
-    queued = jobs.open_jobs(server.owner)
-    assert [(job["kind"], job["subject"]["id"], job["trigger"]) for job in queued] == [
-        ("enrich", second["id"], "backfill")
-    ]
-
-
-def test_the_backfill_can_be_looked_at_first_and_bounded(server, spanish, everything, capsys):
-    for headword in ("toalla", "sobremesa"):
-        word = lexeme(headword=headword, lemma=headword)
-        assert server.push({"lexemes": [word], "senses": [sense(word["id"])]}).status_code == 200
-    for job in jobs.open_jobs(server.owner):
-        jobs.request_cancel(server.owner, job["id"])
-
-    assert admin.main(["jobs", "enqueue", "enrich", "--missing", "--owner-email", OWNER_EMAIL,
-                       "--dry-run"]) == 0
-    assert "would be enriched" in capsys.readouterr().out
-    assert jobs.open_jobs(server.owner) == []
-
-    assert admin.main(["jobs", "enqueue", "enrich", "--missing", "--owner-email", OWNER_EMAIL,
-                       "--limit", "1"]) == 0
-    assert len(jobs.open_jobs(server.owner)) == 1
-
-
-def test_the_backfill_leaves_out_a_word_set_aside(server, spanish, everything, capsys):
-    word = lexeme(headword="toalla", lemma="toalla", status="aside")
-    assert server.push({"lexemes": [word], "senses": [sense(word["id"])]}).status_code == 200
-    for job in jobs.open_jobs(server.owner):
-        jobs.request_cancel(server.owner, job["id"])
-
-    assert admin.main(["jobs", "enqueue", "enrich", "--missing", "--owner-email", OWNER_EMAIL]) == 0
-    assert "toalla" not in capsys.readouterr().out
-    assert jobs.open_jobs(server.owner) == []
-
-
-def test_the_backfill_takes_one_vocabulary_at_a_time(server, spanish, everything, capsys):
-    english_vocabulary = vocabulary(language="en", definitionLang="en", displayName="English", order=1)
-    assert server.push({"vocabularies": [english_vocabulary]}).status_code == 200
-    english = lexeme(language="en", headword="towel", lemma="towel", reading=None)
-    assert server.push({"lexemes": [english], "senses": [sense(english["id"], definitionLang="en")]}).status_code == 200
-    for job in jobs.open_jobs(server.owner):
-        jobs.request_cancel(server.owner, job["id"])
-
-    assert admin.main(["jobs", "enqueue", "enrich", "--missing", "--owner-email", OWNER_EMAIL,
-                       "--vocabulary", "es"]) == 0
-    assert jobs.open_jobs(server.owner) == []
-    assert admin.main(["jobs", "enqueue", "enrich", "--missing", "--owner-email", OWNER_EMAIL,
-                       "--vocabulary", "English"]) == 0
-    assert [job["subject"]["id"] for job in jobs.open_jobs(server.owner)] == [english["id"]]
-
-
-def test_the_backfill_names_the_vocabularies_when_it_cannot_tell_which(server, spanish, capsys):
-    assert server.push({"vocabularies": [vocabulary(id="vocabstarter001", displayName="Everyday")]}).status_code == 200
-    assert admin.main(["jobs", "enqueue", "enrich", "--missing", "--owner-email", OWNER_EMAIL,
-                       "--vocabulary", "es"]) == 2
-    said = capsys.readouterr().err
-    assert "No one vocabulary is called 'es'" in said and "vocabstarter001" in said and "Everyday" in said
-
-
-def test_the_backfill_says_when_the_account_is_not_one(server, capsys):
-    assert admin.main(["jobs", "enqueue", "enrich", "--missing",
-                       "--owner-email", "nobody@account.example.com"]) == 2

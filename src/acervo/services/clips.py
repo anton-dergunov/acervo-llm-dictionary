@@ -16,6 +16,7 @@ a phone's writes take, with the same validation and the same revision allocation
 
 from __future__ import annotations
 
+from collections.abc import Collection, Iterable
 from dataclasses import replace
 from typing import Any
 
@@ -149,8 +150,19 @@ def _clips_of(records: dict[str, list[dict]], sense_id: str) -> list[dict]:
             if row["senseId"] == sense_id and row["origin"] == CLIP_ORIGIN]
 
 
-def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str) -> dict[str, Any]:
-    """One corpus search and one model call for one word, and the rows they produce.
+def unclipped(records: dict[str, list[dict]], senses: Iterable[str]) -> list[str]:
+    """Which of these senses never held a clip. One the owner took off counts as held: a removed clip
+    stays removed, and only they put another in its place."""
+    held = {row["senseId"] for row in records.get("examples", []) if row["origin"] == CLIP_ORIGIN}
+    return [sense for sense in senses if sense not in held]
+
+
+def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str,
+               senses: Collection[str]) -> dict[str, Any]:
+    """One corpus search and one model call for a word, and the clips they find for these senses.
+
+    The model is shown every sense of the word, because a passage is only this sense's if it is not
+    better another's. What it chooses for a sense that was not asked about is dropped.
 
     The order is deliberately the opposite of capture's (§2.5): the article is written first from
     the definition and the owner's own attestations, and only then does anything go looking for real
@@ -171,8 +183,7 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str) -> d
         raise _corpus_refusal(error) from None
 
     if article.language not in indexed:
-        # Not a failure, and deliberately **not** marked as searched: the corpus may index this
-        # language later, and no rescan ships (§2.12), so marking it would bury the word forever.
+        # Not a failure: the corpus holds nothing in this language, and was not asked.
         return _answer(article, [], 0, None, searched=False, skipped="language_not_indexed")
 
     try:
@@ -182,12 +193,11 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str) -> d
         if error.reason != "rejected":
             raise _corpus_refusal(error) from None
         # A 400 is the corpus answering: this query is one it will never accept — over five tokens,
-        # or a language it does not know. That word's query will not get shorter, so it counts as
-        # consulted and is *marked*, or the sweep spends a search on the same refusal forever.
-        return _write(owner, device, article, records, [], 0, None, skipped="query_rejected")
+        # or a language it does not know. So it is an answer of nothing rather than a failure.
+        return _answer(article, [], 0, None, searched=True, skipped="query_rejected")
 
     if not candidates:
-        return _write(owner, device, article, records, [], 0, None)
+        return _answer(article, [], 0, None, searched=True)
 
     # The name inlined rather than held in a constant: `test_server_bundle_contents.py` scrapes
     # this exact call shape to prove the prompt ships in the release image, and a constant escapes it.
@@ -198,8 +208,6 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str) -> d
     selector = ClipSelector(load_providers(settings), resolved, with_rules(template, owner))
     gloss_lang = (article.gloss_langs or ["en"])[0]
     try:
-        # Nothing is stamped on any path that raises, so a word refused here stays unconsulted and
-        # a later job will find it again — which is exactly what must happen when no model answered.
         selections, dropped, usage = selector.select(article, candidates, gloss_lang)
     except ChainExhausted as exhausted:
         raise refusal(exhausted) from None
@@ -210,16 +218,12 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str) -> d
             502, "llm_unusable", "The language model did not return a usable clip selection."
         ) from unusable
 
-    # Read again: a model call is long enough for the owner to have taken a clip of their own, and a
-    # meaning that holds one is never given a second beside it. Nor is a passage it held before put
-    # back: a deleted row at that id is a clip the owner took off, and only they bring it back.
+    # Read again: a model call is long enough for the owner to have taken a clip of their own, or
+    # taken one off, or removed the meaning.
     article, records = _article(owner, lexeme_id)
-    held = {row["id"] for row in records.get("examples", [])}
-    selections = [
-        one for one in selections
-        if not _clips_of(records, one.sense_id)
-        and clip_example_id(one.sense_id, one.candidate.segment_id) not in held
-    ]
+    present = {sense.id for sense in article.senses}
+    open_to = set(unclipped(records, [sense for sense in senses if sense in present]))
+    selections = [one for one in selections if one.sense_id in open_to]
     return _write(owner, device, article, records, selections, dropped, usage, gloss_lang)
 
 
@@ -302,8 +306,8 @@ def take_clip(settings: Settings, owner: str, device: str, sense_id: str, segmen
 
 def _write(owner: str, device: str, article: ArticleView, records: dict[str, list[dict]],
            selections: list[Selection], dropped: int, usage: dict[str, Any] | None,
-           gloss_lang: str = "en", *, skipped: str | None = None) -> dict[str, Any]:
-    """One transaction: the chosen examples and the mark saying this word has been consulted."""
+           gloss_lang: str) -> dict[str, Any]:
+    """The chosen examples, in one transaction."""
     at = now_instant()
     # From the raw records rather than from the view, and the difference is a real bug rather than a
     # nicety: `build_articles` filters tombstones, which is right for the pipeline and wrong here. A
@@ -314,13 +318,9 @@ def _write(owner: str, device: str, article: ArticleView, records: dict[str, lis
         _clip_row(selection, held, article, at, device, usage, gloss_lang)
         for selection in selections
     ]
-    lexeme = {**article.lexeme, "clipsSearchedAt": at, "editedAt": at, "editedBy": device}
-
-    changes: dict[str, list[dict]] = {"lexemes": [lexeme]}
     if examples:
-        changes["examples"] = examples
-    graph.merge_graph(owner, device, changes, enqueue=None)
-    return _answer(article, examples, dropped, usage, searched=True, skipped=skipped)
+        graph.merge_graph(owner, device, {"examples": examples}, enqueue=None)
+    return _answer(article, examples, dropped, usage, searched=True)
 
 
 def _clip_row(selection: Selection, held: dict[str, dict], article: ArticleView, at: str,

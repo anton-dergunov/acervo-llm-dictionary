@@ -23,11 +23,8 @@ export const nowInstant = () => new Date().toISOString();
 
    That is load-bearing rather than tidy. It is what lets a saved document and the server's own
    enrichment both work on a sense with no coordination at all — they compute the same id, so the second to arrive
-   finds the work done or is refused as stale — and it is why a picture's `suppressed` is a field
-   rather than a tombstone, since a tombstoned row would be re-created at the same id.
-
-   A removed clip is an ordinary tombstone instead: the automatic search runs once, before a word has
-   any clip, so after that only the owner puts one at an id.
+   finds the work done or is refused as stale. It also means a removed picture or clip still holds its
+   id: the server fills a meaning in once, and counts a tombstone there as the owner's answer.
 
    This function used to exist only in Python (`acervo.images.ids.image_prompt_id`), and
    `saveArticle` minted a random id instead. Importing a bundle then produced *two* rows for one

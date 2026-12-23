@@ -113,17 +113,39 @@ def test_a_new_brief_rewrites_every_sense_of_the_word(server, drawn, runner):
     assert prompt(server, chop["id"])["styleId"] == "ukiyo-e"
 
 
-def test_a_new_brief_asked_from_a_ruled_out_sense_briefs_that_sense(server, drawn, runner):
+def test_a_new_brief_after_removing_pictures_is_written_and_nothing_is_drawn(server, drawn, runner):
     entry, itch, chop = drawn
     for one in (itch, chop):
         assert server.delete(f"/images/prompts/{image_prompt_id(one['id'])}").status_code == 200
     server.model.brief = a_brief_for((itch, None), (chop, None), style="ukiyo-e")
-    job = ask(server, "image.rebrief", "lexeme", entry["id"], input={"senseId": chop["id"]}).json()["data"]
+    ask(server, "image.rebrief", "lexeme", entry["id"], input={"senseId": chop["id"]})
     runner.run_until_idle()
-    assert jobs.get(server.owner, job["id"])["state"] == "done"
-    assert prompt(server, chop["id"])["suppressed"] is False
-    assert prompt(server, chop["id"])["styleId"] == "ukiyo-e"
-    assert prompt(server, itch["id"])["suppressed"] is True, "the sense that did not ask stays ruled out"
+    assert [prompt(server, one["id"])["styleId"] for one in (itch, chop)] == ["ukiyo-e", "ukiyo-e"]
+    assert not server.painter.calls
+
+
+def test_a_typed_brief_is_drawn_for_a_sense_that_has_no_record_yet(server, runner):
+    """What an imported sense without a picture looks like: the dialog has nothing but its sense."""
+    entry, itch, chop, sentence = word(server)
+    for job in jobs.open_jobs(server.owner):
+        jobs.request_cancel(server.owner, job["id"])
+    target = image_prompt_id(chop["id"])
+    wording = {"prompt": "An onion on a board", "styleId": "ukiyo-e"}
+    assert ask(server, "image.redraw", "imagePrompt", target, input=wording).status_code == 404
+    assert ask(server, "image.redraw", "imagePrompt", target,
+               input={**wording, "senseId": itch["id"]}).status_code == 404, "the id must be that sense's"
+    answer = ask(server, "image.redraw", "imagePrompt", target, input={**wording, "senseId": chop["id"]})
+    assert answer.status_code == 202, answer.json()
+    runner.run_until_idle()
+    row = prompt(server, chop["id"])
+    assert row["imageRef"] and (row["prompt"], row["senseId"]) == ("An onion on a board", chop["id"])
+    assert not server.model.calls, "no text call was spent"
+
+
+def test_a_sense_of_somebody_elses_cannot_be_drawn_for(server, other, runner):
+    entry, itch, chop, sentence = word(server)
+    assert ask(other, "image.redraw", "imagePrompt", image_prompt_id(chop["id"]),
+               input={"prompt": "x", "styleId": "ukiyo-e", "senseId": chop["id"]}).status_code == 404
 
 
 def test_somebody_elses_picture_cannot_be_redrawn(server, other, drawn):

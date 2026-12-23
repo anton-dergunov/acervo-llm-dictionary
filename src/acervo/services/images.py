@@ -25,6 +25,7 @@ client could have produced.
 from __future__ import annotations
 
 import os
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -43,11 +44,6 @@ from acervo.services.models import chain_for, refusal
 from acervo.services.rules import with_rules
 from acervo.settings import Settings
 from acervo.services.providers import load as load_providers
-
-# How many times a sense is drawn before the sweep leaves it alone. In code rather than in the
-# record, which is what keeps `attempts` a count and stops it becoming a status enum: the record
-# says what happened, the threshold says what to do about it, and only one of those is data.
-MAX_ATTEMPTS = 4
 
 # Every call here makes one attempt. Whether to ask again after a quota or an outage is the job
 # runner's decision (`acervo/work/retry.py`), made in one place.
@@ -101,7 +97,6 @@ def settings_view(settings: Settings, owner: str) -> dict[str, Any]:
     candidates = _candidates(settings, owner, "image")
     return {
         **chosen,
-        "maxAttempts": MAX_ATTEMPTS,
         "styles": [
             {"id": style.id, "label": style.label, "mono": style.mono,
              "photographic": style.photographic}
@@ -165,20 +160,21 @@ def _flag(value: Any, field: str) -> bool:
 
 
 def brief_lexeme(settings: Settings, owner: str, device: str, lexeme_id: str,
-                 revive: str | None = None) -> dict[str, Any]:
+                 *, senses: Collection[str] | None = None, asked: str | None = None) -> dict[str, Any]:
     """One text call for every sense of one word, and the rows it produces.
 
     Batched per lexeme because §03's batching is load-bearing: a writer that sees both senses of
     *venom* can deliberately make them look nothing alike, which is the whole reason per-sense
     pictures beat one per word. It is also why this is per lexeme and rendering is per sense.
 
-    A sense the writer **refuses** gets a row too, with no brief, the reason it gave, and
-    `suppressed`. That refusal is a finished outcome, and a row is the only place it can be recorded
-    where the sweep will see it; leaving the sense bare would have it re-briefed every night forever.
+    The writer always sees every sense; what differs is whose briefs are kept. A job filling meanings
+    in names them in `senses`, and nothing else is touched. Without it the owner asked for a new brief,
+    from the picture dialog of the sense `asked`: every sense is rewritten, except one holding a
+    picture of the owner's own, whose brief would then describe a picture it never drew.
 
-    `revive` names the one sense whose picture dialog asked, and that sense is briefed even though
-    the owner ruled it out — asking for a new brief from its own dialog is taking the ruling back,
-    exactly as drawing there is. Every other ruled-out sense stays ruled out.
+    A sense the writer **refuses** gets the reason on its row, with no brief if it had none. It takes
+    nothing away: a brief or a picture already there stays. When the owner asked, only the sense they
+    asked from says so.
     """
     chosen = image_settings.settings(owner)
     candidates = _candidates(settings, owner, "text")
@@ -223,14 +219,18 @@ def brief_lexeme(settings: Settings, owner: str, device: str, lexeme_id: str,
     written = [
         _brief_row(brief, view, held, version, usage["model"], at, device)
         for brief in briefs
-        # A sense the owner has ruled on is not re-briefed, and this is the check that makes
-        # `suppressed` mean something rather than being a field nothing reads.
-        if brief.sense_id == revive
-        or not (held.get(image_prompt_id(brief.sense_id)) or {}).get("suppressed")
+        if (brief.sense_id in senses if senses is not None
+            else brief.sense_id == asked
+            or not (brief.refused or _supplied(held.get(image_prompt_id(brief.sense_id)))))
     ]
     if written:
         graph.merge_graph(owner, device, {"imagePrompts": written}, enqueue=None)
     return {"lexemeId": lexeme_id, "imagePrompts": [_readable(row, table) for row in written]}
+
+
+def _supplied(row: dict[str, Any] | None) -> bool:
+    """Whether this row holds a picture the owner supplied: one no model drew."""
+    return bool(row and not row["deleted"] and row["imageRef"] and not row["imageModelId"])
 
 
 def _brief_row(brief: SenseBrief, view: ArticleView, held: dict[str, dict],
@@ -257,15 +257,13 @@ def _brief_row(brief: SenseBrief, view: ArticleView, held: dict[str, dict],
         "revision": (existing or {}).get("revision", 0),
     }
     if brief.refused:
+        kept = existing if existing and not existing["deleted"] else blank_row(view.id, brief.sense_id, at)
         return {
-            **base,
-            "prompt": "",
-            "styleId": "",
-            "seed": 0,
-            "imageRef": None,
-            "imageModelId": None,
+            **kept,
+            "editedAt": at,
+            "editedBy": device,
+            "revision": base["revision"],
             "failureReason": brief.refusal_reason or "the writer declined to describe this sense",
-            "suppressed": True,
         }
     return {
         **base,
@@ -277,7 +275,16 @@ def _brief_row(brief: SenseBrief, view: ArticleView, held: dict[str, dict],
         "imageRef": (existing or {}).get("imageRef"),
         "imageModelId": (existing or {}).get("imageModelId"),
         "failureReason": None,
-        "suppressed": False,
+    }
+
+
+def blank_row(lexeme_id: str, sense_id: str, at: str) -> dict[str, Any]:
+    """A picture's row before anything has been written or drawn for its sense."""
+    return {
+        "id": image_prompt_id(sense_id), "lexemeId": lexeme_id, "senseId": sense_id, "exampleId": None,
+        "prompt": "", "styleId": "", "seed": 0, "modelId": "", "promptVersion": "",
+        "imageRef": None, "imageModelId": None, "attempts": 0, "failureReason": None,
+        "deleted": False, "createdAt": at, "editedAt": at, "revision": 0,
     }
 
 
@@ -318,10 +325,15 @@ def render_prompt(settings: Settings, owner: str, device: str, prompt_id: str,
 
     `body` may carry a `prompt` and a `styleId` — edit-and-draw, which costs no text call. Without
     them the stored brief is drawn again with a fresh seed, so a picture you disliked is genuinely
-    different rather than the same one back.
+    different rather than the same one back. A sense that has no row yet is named by its `senseId`,
+    and its row comes into being with the picture.
     """
     body = body or {}
-    record = _held(owner, prompt_id)
+    record = graph.image_prompt(owner, prompt_id)
+    if record is None and body.get("senseId") and image_prompt_id(body["senseId"]) == prompt_id:
+        record = _row_for(owner, body["senseId"])
+    if record is None:
+        raise _not_held()
     table = _styles()
 
     brief = str(body.get("prompt") or record["prompt"] or "").strip()
@@ -359,9 +371,9 @@ def render_prompt(settings: Settings, owner: str, device: str, prompt_id: str,
     except ProviderRefused as declined:
         if declined.reason == "refused":
             # The provider looked at the prompt and said no. Terminal for this wording, so it is
-            # recorded rather than retried — but not suppressed: a different brief may well pass,
-            # and that is exactly what the edit-and-draw flow is for. The brief it declined is kept,
-            # because "what was tried" is the only useful thing to show next to the reason.
+            # recorded rather than retried; a different brief may well pass, and that is exactly what
+            # the edit-and-draw flow is for. The brief it declined is kept, because "what was tried"
+            # is the only useful thing to show next to the reason.
             return _write(owner, device, {
                 **tried,
                 "failureReason": declined.detail or "the provider declined to draw this",
@@ -388,7 +400,6 @@ def render_prompt(settings: Settings, owner: str, device: str, prompt_id: str,
             "imageRef": reference,
             "imageModelId": drawn.answer.model,
             "failureReason": None,
-            "suppressed": False,
         }, table)
     except Exception:
         # The row never landed, so the picture the owner is looking at is still the old one and this
@@ -418,7 +429,7 @@ def _draw(candidates: tuple[chain.Candidate, ...], prompt: str, seed: int):
     )
 
 
-# ── the picture the owner supplies, and the one they rule out ───────────────
+# ── the picture the owner supplies, and the one they remove ─────────────────
 
 
 def attach_picture(settings: Settings, owner: str, device: str, sense_id: str,
@@ -426,9 +437,8 @@ def attach_picture(settings: Settings, owner: str, device: str, sense_id: str,
     """Put the owner's own file where a drawn picture would have gone.
 
     No model drew it, so `imageModelId` stays empty — the same way an example the learner wrote
-    carries no `modelId` — and the row is `suppressed`, because choosing a picture is choosing it and
-    nothing should draw over it. (A picture an import puts back names the model that drew it and is
-    not suppressed: `services/bundle_import`.)
+    carries no `modelId`. (A picture an import puts back names the model that drew it:
+    `services/bundle_import`.)
 
     Nothing anywhere in Acervo has a "the user supplied this" boolean and this must not be the
     first; the absence of a rendering model is what says it.
@@ -442,35 +452,24 @@ def attach_picture(settings: Settings, owner: str, device: str, sense_id: str,
     the article is one kind of thing and a 12 MB phone photograph does not become a 12 MB download
     (`as_master`).
     """
-    prompt_id = image_prompt_id(sense_id)
-    lexeme_id, existing = _sense_row(owner, sense_id, prompt_id)
+    base = _row_for(owner, sense_id)
+    lexeme_id, prompt_id = base["lexemeId"], base["id"]
     try:
         master = as_master(data)
     except Exception as unreadable:  # noqa: BLE001 — every decoder failure means the same thing here
         raise ApiError(400, "unreadable_image", "That file could not be read as an image.") from unreadable
 
     media = Path(settings.media_path)
-    previous = (existing or {}).get("imageRef")
+    previous = base["imageRef"]
     reference = image_reference(lexeme_id, prompt_id, master)
     _place(media, reference, master)
 
-    at = now_instant()
-    base = existing or {
-        "id": prompt_id, "lexemeId": lexeme_id, "senseId": sense_id, "exampleId": None,
-        "prompt": "", "styleId": "", "seed": 0, "modelId": "", "promptVersion": "",
-        "attempts": 0, "createdAt": at, "revision": 0,
-    }
     try:
         written = _write(owner, device, {
             **base,
-            "editedAt": at,
-            # A tombstoned row is revived: the id is derived, so this is the only row it could be.
-            "deleted": False,
             "imageRef": reference,
             "imageModelId": None,
             "failureReason": None,
-            # Choosing a picture is choosing it, so nothing draws over it.
-            "suppressed": True,
         }, _styles())
     except Exception:
         _discard(media, reference, keep=previous, reason="rollback")
@@ -479,41 +478,45 @@ def attach_picture(settings: Settings, owner: str, device: str, sense_id: str,
     return written
 
 
-def _sense_row(owner: str, sense_id: str, prompt_id: str) -> tuple[str, dict[str, Any] | None]:
-    """The sense's word, and its image prompt if it has one — tombstone included.
+def _row_for(owner: str, sense_id: str) -> dict[str, Any]:
+    """The row a sense's picture is kept in, ready to be written: its own, or a blank one.
 
-    Tombstones included for the reason `brief_lexeme` documents: the id is derived, so a dead row
-    still owns it, and writing revision zero over one is refused as stale.
+    A removed row is brought back rather than passed over: the id is derived from the sense, so it is
+    the only row this picture could occupy, and writing revision zero over it is refused as stale.
     """
     sense = graph.sense_record(owner, sense_id)
     if sense is None:
         raise ApiError(404, "not_found", "That sense is not in your vocabulary.")
+    at = now_instant()
     records = graph.article_records(owner, sense["lexemeId"])
     existing = next(
-        (row for row in records.get("imagePrompts", []) if row["id"] == prompt_id), None
+        (row for row in records["imagePrompts"] if row["id"] == image_prompt_id(sense_id)), None
     )
-    return sense["lexemeId"], existing
+    if existing is None:
+        return blank_row(sense["lexemeId"], sense_id, at)
+    return {**existing, "deleted": False, "editedAt": at}
 
 
-def suppress_prompt(settings: Settings, owner: str, device: str, prompt_id: str) -> dict[str, Any]:
-    """Remove the picture and rule the sense out, permanently and on purpose.
+def remove_picture(settings: Settings, owner: str, device: str, prompt_id: str) -> dict[str, Any]:
+    """Take the picture away and keep its brief, to draw from again if the owner asks.
 
-    Deliberately not a tombstone. `image_prompt_id` is derived from `senseId`, so a tombstoned row
-    is invisible to the sweep, which re-briefs the sense and mints **the same id** — tombstoning
-    does not prevent regeneration, it guarantees a collision at a higher revision. The row stays,
-    visible, saying the owner has ruled on this sense.
+    It counts as an attempt when nothing was ever drawn, because a job draws a brief only at zero: the
+    word may still be filling in, and a picture the owner removed is not drawn again by itself. With
+    no brief to keep — a picture of their own, or a brief the writer refused — the row goes too, and
+    its tombstone says the same thing.
     """
     record = _held(owner, prompt_id)
     if record["imageRef"]:
-        # `missing_ok`: the file may already be gone, and refusing to record the owner's decision
-        # because of that would leave the sweep drawing it again.
+        # `missing_ok`: the file may already be gone, and that is no reason to refuse.
         media_files.remove(settings.media_path, record["imageRef"], "deleted")
 
     return _write(owner, device, {
         **_state(record),
         "imageRef": None,
         "imageModelId": None,
-        "suppressed": True,
+        "failureReason": None,
+        "attempts": max(1, int(record["attempts"] or 0)),
+        "deleted": not record["prompt"].strip(),
     }, _styles())
 
 
@@ -545,10 +548,14 @@ def prompt_view(owner: str, prompt_id: str) -> dict[str, Any]:
     return _readable(_held(owner, prompt_id), _styles())
 
 
+def _not_held() -> ApiError:
+    return ApiError(404, "not_found", "That picture is not in your vocabulary.")
+
+
 def _held(owner: str, prompt_id: str) -> dict[str, Any]:
     record = graph.image_prompt(owner, prompt_id)
     if record is None:
-        raise ApiError(404, "not_found", "That picture is not in your vocabulary.")
+        raise _not_held()
     return record
 
 

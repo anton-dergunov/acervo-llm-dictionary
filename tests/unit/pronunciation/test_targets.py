@@ -33,10 +33,16 @@ def test_each_kind_reads_its_own_text_in_its_own_language_by_its_own_order():
 
 
 def test_recording_in_advance_is_target_language_text_only():
-    chosen = wanted(records(), "lex", {"headword": True, "definitions": True, "examples": True})
+    chosen = wanted(records(), "lex", {"headword": True, "definitions": True, "examples": True}, ["s1", "s2"])
     assert [(target.kind, target.id) for target in chosen] == [("lexeme", "lex"), ("sense", "s1"), ("example", "e1")]
-    assert wanted(records(), "lex", {"examples": True})[0].id == "e1"
-    assert wanted(records(), "lex", {}) == []
+    assert wanted(records(), "lex", {"examples": True}, ["s1"])[0].id == "e1"
+    assert wanted(records(), "lex", {}, ["s1"]) == []
+
+
+def test_recording_in_advance_covers_only_the_senses_asked_for():
+    every = {"headword": False, "definitions": True, "examples": True}
+    assert wanted(records(), "lex", every, ["s2"]) == [], "another sense's text is not this one's"
+    assert wanted(records(), "lex", every, []) == []
 
 
 def test_a_clip_is_current_only_while_its_record_says_the_same_words():

@@ -637,7 +637,7 @@ def test_a_refused_account_deletion_is_what_admin_log_failed_shows(logs, server,
     from acervo.services import accounts as account_service
     from acervo.repository import jobs
 
-    jobs.enqueue(other.owner, "enrich", trigger="save", subject_kind="lexeme", subject_id="a" * 15)
+    jobs.enqueue(other.owner, "story", trigger="save", subject_kind="story", subject_id="a" * 15)
     with pytest.raises(account_service.Refused):
         account_service.delete_account(server.settings, "second@account.example.com")
 

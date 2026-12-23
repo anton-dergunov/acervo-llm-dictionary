@@ -48,7 +48,7 @@ def lexeme(**overrides: Any) -> dict[str, Any]:
         "reading": None, "ipa": None, "pos": "verb", "gender": None, "register": "neutral",
         "dialect": None, "emoji": None, "topicIds": [], "status": "inbox",
         "shortGloss": "to chop", "primaryGloss": None, "emotion": None, "notes": [],
-        "clipsSearchedAt": None, **stamp(), **overrides,
+        **stamp(), **overrides,
     }
 
 
@@ -85,7 +85,7 @@ def image_prompt(lexeme_id: str, **overrides: Any) -> dict[str, Any]:
         "id": new_record_id(), "lexemeId": lexeme_id, "senseId": None, "prompt": "a chopped onion",
         "styleId": "flat", "seed": 7, "modelId": "stub-model", "promptVersion": "v1",
         "imageRef": None, "imageModelId": None, "exampleId": None, "attempts": 0,
-        "failureReason": None, "suppressed": False, **stamp(), **overrides,
+        "failureReason": None, **stamp(), **overrides,
     }
 
 

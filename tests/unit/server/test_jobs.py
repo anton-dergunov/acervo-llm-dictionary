@@ -383,15 +383,17 @@ def test_an_open_job_cannot_be_dismissed(server, script):
 # ── one open enrich per word ────────────────────────────────────────────────
 
 
-def _enrich(server, lexeme="lexemepicar0001"):
+def _enrich(server, lexeme="lexemepicar0001", senses=("sensepicaritch0",), headword=False):
     with transaction() as connection:
-        return jobs.enqueue_enrich(connection, server.owner, lexeme, trigger="save")
+        return jobs.enqueue_enrich(connection, server.owner, lexeme, jobs.filling(senses, headword=headword),
+                                   trigger="save")
 
 
-def test_a_second_request_meets_the_queued_job_and_does_nothing(server, script):
-    first = _enrich(server)
-    second = _enrich(server)
+def test_two_requests_before_it_starts_add_up_to_one_job(server, script):
+    first = _enrich(server, senses=["one"], headword=True)
+    second = _enrich(server, senses=["two", "one"])
     assert second["id"] == first["id"]
+    assert second["input"] == {"senses": ["one", "two"], "headword": True}
     assert len(jobs.open_jobs(server.owner)) == 1
 
 
@@ -400,16 +402,80 @@ def test_a_request_during_a_run_queues_one_more_run_after_it(server, runner, scr
     first = _enrich(server)
 
     def meanwhile(step):
-        again = _enrich(server)
+        again = _enrich(server, senses=["two"])
         assert again["id"] == first["id"]
         assert again["rerun"] is True
-        _enrich(server)  # a third request asks for nothing more
+        assert again["input"] == first["input"], "what it is doing does not change under it"
+        _enrich(server, senses=["three"])
 
     plan["first"].append(meanwhile)
     assert runner.run_until_idle() == 2
     finished = [j for j in jobs.recent(server.owner) if j["kind"] == "enrich"]
     assert [j["state"] for j in finished] == ["done", "done"]
+    assert sorted(j["input"]["senses"] for j in finished) == [["sensepicaritch0"], ["two", "three"]]
     assert seen == ["first", "second", "first", "second"]
+
+
+def test_a_request_while_it_rests_waits_for_the_next_run_too(server, script):
+    """A resting job is queued again, but the steps behind it would pass the new meaning by."""
+    first = _enrich(server)
+    jobs.claim_next("9999-12-31T00:00:00.000Z")
+    jobs.requeue(first["id"], [{"name": "clips", "state": "done"}], "9998-01-01T00:00:00.000Z")
+    again = _enrich(server, senses=["two"])
+    assert (again["state"], again["rerun"], again["input"]) == ("queued", True, first["input"])
+    _, follow_up = jobs.finish(first["id"], "done")
+    assert follow_up["input"] == {"senses": ["two"], "headword": False}
+
+
+@pytest.mark.parametrize("resting", [False, True])
+def test_cancelling_it_cancels_what_was_waiting_behind_it(server, script, resting):
+    first = _enrich(server)
+    jobs.claim_next("9999-12-31T00:00:00.000Z")
+    if resting:
+        jobs.requeue(first["id"], [], "9998-01-01T00:00:00.000Z")
+    _enrich(server, senses=["two"])
+    jobs.request_cancel(server.owner, first["id"])
+    jobs.finish(first["id"], "cancelled")
+    assert jobs.open_jobs(server.owner) == []
+
+
+def test_try_again_is_for_what_the_failed_job_was_for(server, script):
+    first = _enrich(server, senses=["one"], headword=True)
+    jobs.claim_next("9999-12-31T00:00:00.000Z")
+    jobs.finish(first["id"], "failed", error="llm_unavailable")
+    def again():
+        return jobs.enqueue(server.owner, "enrich", trigger="manual", subject_kind="lexeme",
+                            subject_id="lexemepicar0001")
+    retried = again()
+    assert retried["id"] != first["id"]
+    assert retried["input"] == {"senses": ["one"], "headword": True}
+    assert again()["id"] == retried["id"], "pressed twice, it is one job"
+
+
+def test_try_again_after_a_restart_includes_what_was_waiting(server, runner, script):
+    _enrich(server, senses=["one"])
+    jobs.claim_next("9999-12-31T00:00:00.000Z")
+    _enrich(server, senses=["two"])
+    runner.recover()
+    retried = jobs.enqueue(server.owner, "enrich", trigger="manual", subject_kind="lexeme",
+                           subject_id="lexemepicar0001")
+    assert retried["input"]["senses"] == ["one", "two"]
+
+
+def test_a_new_meaning_takes_on_a_failed_ones_place(server, script):
+    """The new job dismisses the failure, so it has to be for its meanings as well."""
+    first = _enrich(server, senses=["one"])
+    jobs.claim_next("9999-12-31T00:00:00.000Z")
+    jobs.finish(first["id"], "failed", error="llm_unavailable")
+    assert _enrich(server, senses=["two"])["input"]["senses"] == ["one", "two"]
+    assert jobs.get(server.owner, first["id"])["dismissed"] is True
+
+
+def test_with_nothing_failed_there_is_nothing_to_try_again(server, script):
+    with pytest.raises(ApiError) as refused:
+        jobs.enqueue(server.owner, "enrich", trigger="manual", subject_kind="lexeme",
+                     subject_id="lexemepicar0001")
+    assert refused.value.code == "nothing_to_retry"
 
 
 def test_each_word_has_its_own_enrich(server, script):
@@ -432,7 +498,7 @@ def test_the_index_refuses_a_second_open_enrich_if_the_check_is_ever_skipped(ser
 def test_a_child_names_its_parent_and_the_parent_lists_it(server, script):
     parent = queue(server, kind="test.script")
     with transaction() as connection:
-        child = jobs.enqueue_enrich(connection, server.owner, "lexemepicar0001",
+        child = jobs.enqueue_enrich(connection, server.owner, "lexemepicar0001", jobs.filling(),
                                     trigger="ingest", parent=parent["id"])
     assert child["parentId"] == parent["id"]
     assert [c["id"] for c in jobs.get(server.owner, parent["id"])["children"]] == [child["id"]]
@@ -441,7 +507,7 @@ def test_a_child_names_its_parent_and_the_parent_lists_it(server, script):
 def test_cancelling_a_parent_cancels_its_open_children(server, script):
     parent = queue(server, kind="test.script")
     with transaction() as connection:
-        child = jobs.enqueue_enrich(connection, server.owner, "lexemepicar0001",
+        child = jobs.enqueue_enrich(connection, server.owner, "lexemepicar0001", jobs.filling(),
                                     trigger="ingest", parent=parent["id"])
     jobs.request_cancel(server.owner, parent["id"])
     assert jobs.get(server.owner, child["id"])["state"] == "cancelled"

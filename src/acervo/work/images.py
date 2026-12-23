@@ -21,8 +21,8 @@ DEVICE = "acervoimages"
 def draw(context: JobContext, step: Step) -> None:
     step.gate()
     # Edit-and-draw carries the edited brief and style; a plain redraw carries neither and draws
-    # the stored brief again with a fresh seed.
-    overrides = {key: context.input[key] for key in ("prompt", "styleId") if context.input.get(key)}
+    # the stored brief again with a fresh seed. The sense is for a picture that has no row yet.
+    overrides = {key: context.input[key] for key in ("prompt", "styleId", "senseId") if context.input.get(key)}
     drawn = images.render_prompt(context.settings, context.owner, DEVICE, context.subject_id, overrides)
     if not drawn.get("imageRef"):
         # Recorded on the picture's own row as `failureReason`; the job says it too.
@@ -31,9 +31,8 @@ def draw(context: JobContext, step: Step) -> None:
 
 def rebrief(context: JobContext, step: Step) -> None:
     step.gate()
-    # Asked from one sense's picture dialog, that sense is briefed even if it was ruled out.
     images.brief_lexeme(context.settings, context.owner, DEVICE, context.subject_id,
-                        revive=context.input.get("senseId") or None)
+                        asked=context.input.get("senseId") or None)
 
 
 register(Kind("image.redraw", ("draw",),

@@ -147,9 +147,9 @@ def parse_reply(payload: Any, article: ArticleView,
         raise ValueError("The clip selector returned no `senses` list.")
     # **Refusing is an answer; saying nothing is not, and the two must not look alike.** A reply of
     # `segmentId: null` for every sense is the expected outcome for most words and passes straight
-    # through below. An *empty list* is not that: it answers nothing at all, and because the caller
-    # stamps `clipsSearchedAt` on a clean return and §2.12 ships no rescan, letting it through marks
-    # the word consulted-and-empty for good. Deliberately only the empty case — an id this article
+    # through below. An *empty list* is not that: it answers nothing at all, and because a
+    # meaning is filled in once, letting it through would leave the word without a clip for good.
+    # Deliberately only the empty case — an id this article
     # does not have stays dropped-and-counted, never a refusal of the whole word.
     if article.senses and not entries:
         raise ValueError("The clip selector returned no senses at all.")
@@ -225,9 +225,8 @@ class ClipSelector:
             # Judged inside the chain's callback, exactly as `images/brief.py` judges its own, so a
             # model that cannot hold the shape is passed over instead of having its answer accepted.
             # This one matters more than the brief's: an unusable reply here is indistinguishable
-            # from an honest refusal, and the caller stamps `clipsSearchedAt` on a clean return with
-            # nothing ever re-searching. Parsed twice on the happy path, which is microseconds
-            # against a model call.
+            # from an honest refusal, and nothing searches again by itself. Parsed twice on the happy
+            # path, which is microseconds against a model call.
             try:
                 parse_reply(answered.parsed, article, candidates)
             except ValueError as unusable:

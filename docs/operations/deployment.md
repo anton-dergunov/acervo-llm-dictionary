@@ -584,7 +584,7 @@ creating a service-account key, among them — is [`../providers.md`](../provide
 
 `acervo-worker` is one-shot work in its own container — a manifest pushed to Anki, compiling a
 dictionary, a by-hand loop render — started for one job and then gone. The same launcher runs the
-vocabulary's Anki operations and a backfill inside the running server instead, which is where the
+vocabulary's Anki operations inside the running server instead, which is where the
 vocabulary is; the server also runs the Anki push and the hourly read by itself. On Synology the Docker socket is root-owned, so reaching
 it means reaching root; the question is how narrow the path is, which the **launcher's fixed operation
 list** answers. Install it once with `./deploy.sh --install-helper` (it is also how the launcher is
@@ -592,12 +592,11 @@ refreshed when its protocol changes), then run operations without a password:
 
 ```bash
 ./deploy.sh --worker anki-pull-state
-./deploy.sh --worker backfill --owner-email learner@account.example.com --dry-run
 ./deploy.sh --worker build-dictionary --id cc-cedict
 ```
 
 On the server itself the same operations are `sudo -n /usr/local/sbin/deploy-acervo worker …`, which is
 what a cron line or DSM Task Scheduler runs. The operations are `anki-bootstrap-vocabulary`,
 `anki-push-vocabulary`, `anki-pull-state`, `anki-export-state`, `anki-adopt-server`,
-`anki-bootstrap-upload`, `anki-push`, `build-dictionary` and `backfill`
+`anki-bootstrap-upload`, `anki-push` and `build-dictionary`
 (`deploy/acervo/run-worker.sh`).

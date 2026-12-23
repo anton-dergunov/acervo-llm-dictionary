@@ -18,7 +18,7 @@ const YAML_TEMPLATE = yamlTemplate(spanish);
 const lexemeInput = {
   vocabularyId: SPANISH, language: "es", headword: "desmayarse", lemma: "desmayarse", reading: null, ipa: null, pos: "verb" as const,
   gender: null, register: "neutral" as const, dialect: null, emoji: "😵‍💫", topicIds: [],
-  status: "active" as const, shortGloss: null, notes: [], primaryGloss: null, emotion: null, clipsSearchedAt: null
+  status: "active" as const, shortGloss: null, notes: [], primaryGloss: null, emotion: null
 };
 
 describe("the Acervo repository", () => {

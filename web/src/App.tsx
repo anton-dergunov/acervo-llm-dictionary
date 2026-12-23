@@ -20,7 +20,7 @@ import {
   applyOps, diffDrafts, EditRefused, refusalOf, type DraftDiff, type EditOp, type FoldedPhoto
 } from "./articleEdit";
 import type { KeptPhoto } from "./PhotoCapture";
-import { newId } from "./ids";
+import { imagePromptId, newId } from "./ids";
 import {
   backendSession, type CaptureFoldable, type CaptureHealth, type CaptureRequest, type QuickLookUpRequest,
   type ChatCapture, type ChatNeighbour,
@@ -64,7 +64,7 @@ import { setSearchScope, useSearchScope, type SearchScope } from "./searchScope"
 import type { StoredSession } from "./session";
 import { syncEngine } from "./sync";
 import {
-  clipSearchOf, clipTakingOf, drawingPictures, enrichmentOf, isEnriching, isOpen, jobFor, jobStream
+  clipSearchOf, clipTakingOf, drawingPictures, enrichmentOf, fillsIn, isEnriching, isOpen, jobFor, jobStream
 } from "./jobs";
 import ProgressStrip from "./ProgressStrip";
 import { ImageDialog } from "./ImageDialog";
@@ -692,6 +692,10 @@ export default function App() {
   const holdsExample = useCallback((id: string) =>
     snapshot?.examples.some((example) => example.id === id && !example.deleted) ?? false, [snapshot]);
 
+  /** Whether this device ever had an example, a removed one included. */
+  const sawExample = useCallback((id: string) =>
+    snapshot?.examples.some((example) => example.id === id) ?? false, [snapshot]);
+
   /** Taking a clip is a job too: the passage is translated first, and the owner has gone on reading. */
   const askForClip = useCallback((senseId: string, input: Record<string, string>) => {
     void backendSession.enqueueJob({ kind: "clip.take", subject: { kind: "sense", id: senseId }, input })
@@ -730,11 +734,12 @@ export default function App() {
       busy: (senseId) => {
         if (replacing.has(senseId)) return true;
         const record = article.senses.find((entry) => entry.sense.id === senseId)?.images[0] ?? null;
-        if (record && isOpen(jobFor(jobsStatus, "image.redraw", record.id))) return true;
+        // By the id its picture will have, since the first one is drawn before there is a record.
+        if (isOpen(jobFor(jobsStatus, "image.redraw", record?.id ?? imagePromptId(senseId)))) return true;
         if (rebriefing && !record?.imageRef) return true;
-        if (!drawing) return false;
-        // Only a sense the job will draw: one with a picture, or one ruled out, is not waiting.
-        return !record || (!record.imageRef && !record.suppressed && !record.failureReason);
+        // Only a sense the job is for, and only until its picture is settled one way or another.
+        return drawing && fillsIn(enrichJob, senseId)
+          && (!record || (!record.imageRef && !record.failureReason && record.attempts === 0));
       }
     };
   }, [article, mode, enrichJob, jobsStatus, replacing, askForPicture]);
@@ -742,8 +747,12 @@ export default function App() {
   const clips = useMemo<ClipSlot | null>(() => {
     if (!article || mode !== "read") return null;
     const lexemeId = article.lexeme.id;
+    const firstAsked = article.senses.find(({ sense }) => fillsIn(enrichJob, sense.id))?.sense.id;
     return {
-      search: clipSearchOf(enrichJob, article.lexeme.clipsSearchedAt),
+      search: (senseId) => {
+        const state = clipSearchOf(enrichJob, senseId, sawExample);
+        return state === "failed" && senseId !== firstAsked ? null : state;
+      },
       retry: () => retryEnrichment(lexemeId),
       remove: (exampleId) => {
         void repository.delete("examples", exampleId)
@@ -761,7 +770,7 @@ export default function App() {
         if (failed) askForClip(senseId, failed.input as Record<string, string>);
       }
     };
-  }, [article, mode, enrichJob, jobsStatus, notify, retryEnrichment, askForClip, holdsExample]);
+  }, [article, mode, enrichJob, jobsStatus, notify, retryEnrichment, askForClip, holdsExample, sawExample]);
 
   /* ── searching the dictionaries ───────────────────────────────────────
      Three speeds, and the difference between them is what each one costs. A dictionary stored on
@@ -2062,7 +2071,7 @@ export default function App() {
       prompt={article.senses.find((entry) => entry.sense.id === editingImage.senseId)?.images[0]
         ?? editingImage.prompt}
       briefing={isOpen(jobFor(jobsStatus, "image.rebrief", article.lexeme.id))}
-      // Asked from this sense's dialog, so a sense ruled out here is briefed again rather than skipped.
+      // Asked from this sense's dialog, so it is briefed even when it holds a picture of your own.
       onRebrief={() => askForPicture("image.rebrief", { kind: "lexeme", id: article.lexeme.id },
         { senseId: editingImage.senseId })}
       headword={article.lexeme.headword}
@@ -2071,15 +2080,18 @@ export default function App() {
       onAttach={(file) => { void replacePicture(editingImage.senseId, () =>
         backendSession.attachImage(editingImage.senseId, snapshot?.deviceId ?? "", file)); }}
       onRemove={() => {
-        const held = editingImage.prompt;
+        // The live row, not the one the dialog opened on: a brief may have been written since.
+        const held = article.senses.find((entry) => entry.sense.id === editingImage.senseId)?.images[0]
+          ?? editingImage.prompt;
         if (held) void replacePicture(editingImage.senseId, () =>
           backendSession.removeImage(held.id, snapshot?.deviceId ?? ""));
       }}
       onDraw={(overrides) => {
-        const held = editingImage.prompt;
-        if (!held) return;
-        // The dialog closes and the picture says it is redrawing while the server draws it.
-        askForPicture("image.redraw", { kind: "imagePrompt", id: held.id }, overrides);
+        // The dialog closes and the picture says it is redrawing while the server draws it. A sense
+        // with no record yet is named, and gets one with its picture.
+        const { senseId, prompt } = editingImage;
+        askForPicture("image.redraw", { kind: "imagePrompt", id: prompt?.id ?? imagePromptId(senseId) },
+          { ...overrides, senseId });
       }}
     />}
     <div className={`toast ${toast ? "show" : ""}`}>

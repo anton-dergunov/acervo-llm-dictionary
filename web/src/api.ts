@@ -8,7 +8,7 @@ type Envelope<T> = { data?: T; error?: { code?: string; message?: string; [askin
 type LoginResponse = { token: string; user: { id: string; email: string } };
 
 /** Shared with the server hook. A mismatch stops synchronisation until the app is updated. */
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 interface SyncEnvelope {
   schemaVersion: number;
@@ -162,7 +162,6 @@ export interface ImagePromptRow {
   imageModelId: string | null;
   attempts: number;
   failureReason: string | null;
-  suppressed: boolean;
   /**
    * The whole prompt the image model is sent — brief, style and frame. Composed on the server and
    * deliberately never stored: the brief, the style id and the version reproduce it exactly, and
@@ -193,7 +192,6 @@ export interface ImageSettings {
   storyContinuity: StoryContinuity;
   /** False means nothing has been chosen and the deployment default is in force. */
   chosen: boolean;
-  maxAttempts: number;
   styles: ImageStyle[];
   /** Whether this server is credentialed to draw at all, so a screen can say so plainly. */
   available: boolean;

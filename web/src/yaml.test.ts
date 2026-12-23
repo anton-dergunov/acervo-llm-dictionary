@@ -18,20 +18,21 @@ const problemsOf = (text: string): string[] => {
 };
 
 describe("the YAML projection", () => {
-  it("leaves out a record that says only that a sense has no picture", () => {
+  it("leaves out a record that says only why a sense has no picture", () => {
     const graph = testGraph();
     const drawn = graph.imagePrompts[0];
     graph.imagePrompts.push(
-      // What an import writes for a sense it brings in without a picture: state, not content.
+      // What the writer leaves when it will not describe a sense: state, not content.
       { ...drawn, id: "imagepicar00020", senseId: "sensepicarchop0", prompt: "", styleId: "", modelId: "",
-        promptVersion: "", imageRef: null, imageModelId: null, exampleId: null, suppressed: true }
+        promptVersion: "", imageRef: null, imageModelId: null, exampleId: null,
+        failureReason: "The model refused to write a brief." }
     );
     const senses = draftFor(articleFor(graph, "lexemepicar0001")!).senses;
     expect(senses.find((sense) => sense.id === "sensepicarchop0")!.images).toEqual([]);
     expect(senses.find((sense) => sense.id === "sensepicaritch0")!.images.map((image) => image.id))
       .toEqual(["imagepicar00010"]);
 
-    // A ruled-out sense that still has a brief, or a chosen picture with none, is content and stays.
+    // A sense that still has a brief, or a chosen picture with none, is content and stays.
     graph.imagePrompts[1] = { ...graph.imagePrompts[1], prompt: "A knife over a board." };
     expect(draftFor(articleFor(graph, "lexemepicar0001")!).senses
       .find((sense) => sense.id === "sensepicarchop0")!.images).toHaveLength(1);
@@ -166,15 +167,14 @@ describe("reading YAML back", () => {
   });
 
   it("keeps a picture's state out of the document, so editing YAML cannot rewrite it", () => {
-    // `attempts`, `failureReason` and `suppressed` are facts about what the server did, like
+    // `attempts` and `failureReason` are facts about what the server did, like
     // `revision` — not things a document can assert. They are carried through a save by the
     // repository's `...existing` spread instead, which is what stops editing a word's YAML from
-    // un-suppressing a picture you deleted or zeroing an attempt counter.
+    // bringing back a picture you removed by zeroing its attempt counter.
     const document = yamlFor(articleFor(testGraph(), "lexemepicar0001")!);
     expect(document).not.toContain("attempts:");
-    expect(document).not.toContain("suppressed:");
     expect(document).not.toContain("failureReason:");
-    expect(problemsOf(document.replace("styleId:", "suppressed: true\n        styleId:"))[0])
+    expect(problemsOf(document.replace("styleId:", "attempts: 0\n        styleId:"))[0])
       .toContain("is not a field Acervo knows");
   });
 

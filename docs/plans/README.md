@@ -7,7 +7,6 @@ what it said.
 **Core**
 
 - [`capture-transports.md`](capture-transports.md) — getting a word in from every device.
-- [`remove-suppressed.md`](remove-suppressed.md) — fill a meaning in once, when it is created, and drop the "no picture" flag.
 
 **Study material**
 

@@ -331,8 +331,8 @@ anki_settings = Table(
 #
 # The row is written in the **same transaction** as the write that makes the work necessary, which
 # is what retires "never let a queue be the only record that work is needed": either both exist or
-# neither does. What the work still lacks is re-derived from the graph when each step runs, so the
-# row says *which word*, never *which pictures*.
+# neither does. The row says which record, and for a word which of its meanings; what those still lack
+# is re-derived from the graph when each step runs, so it never says *which pictures*.
 jobs = Table(
     "jobs",
     metadata,
@@ -347,11 +347,12 @@ jobs = Table(
     Column("input", JSON, nullable=False, default=dict),
     # queued → running → done | failed | cancelled
     Column("state", String(12), nullable=False),
-    # save, import, ingest, manual, schedule, backfill
+    # save, import, ingest, manual, schedule
     Column("trigger", String(12), nullable=False),
     Column("steps", JSON, nullable=False, default=list),
-    # A second request arrived while this one was running; the runner queues a fresh job after it.
-    Column("rerun", Boolean, nullable=False, default=False),
+    # What was asked of the same word once this job had started, as the input of the job that follows
+    # it; `{}` for nothing.
+    Column("rerun", JSON, nullable=False, default=dict),
     # Cancellation is cooperative, and may be asked for by another process (`admin jobs cancel`).
     Column("cancel_requested", Boolean, nullable=False, default=False),
     # A failure stays listed until the owner dismisses it; everything else is pruned by age.
@@ -452,10 +453,6 @@ lexemes = Table(
     Column("primary_gloss", String(240), nullable=False, default=""),
     Column("emotion", String(300), nullable=False, default=""),
     Column("notes", JSON, nullable=False, default=list),
-    # The instant the spoken-usage corpus was last successfully consulted for this lexeme, or "".
-    # Empty means never, which is what the sweep looks for; set with no `subtitle` examples means
-    # consulted and nothing was good enough, which is a normal answer and not a gap.
-    Column("clips_searched_at", String(24), nullable=False, default=""),
     *_sync_fields(),
     Index("idx_lexemes_owner_revision", "owner", "revision"),
     Index("idx_lexemes_owner_vocabulary_headword", "owner", "vocabulary", "headword"),
@@ -553,15 +550,10 @@ image_prompts = Table(
     # Which sentence the picture illustrates. Not a cascade, for the reason `source_attestation`
     # above is not one: deleting the example must not delete the picture drawn from it.
     Column("example", String(15), ForeignKey("examples.id"), nullable=True),
-    # Why an undrawn row is undrawn. Without these three, `image_ref = ""` meant both "briefed, not
-    # yet drawn" and "drawing was refused", so a sweep defined as "which senses lack a picture"
-    # retried a permanently blocked sense forever.
+    # Why an undrawn row is undrawn. `attempts` is zero only while nothing has settled the row: a
+    # drawing, a refusal and the owner removing the picture each count, and a job draws at zero alone.
     Column("attempts", Integer, nullable=False, default=0),
     Column("failure_reason", String(500), nullable=False, default=""),
-    # The owner has ruled on this sense. Deliberately not a tombstone: `image_prompt_id` is derived
-    # from `sense`, so a tombstoned row is invisible to the sweep, which re-briefs the sense and
-    # mints the same id — tombstoning does not prevent regeneration, it guarantees a collision.
-    Column("suppressed", Boolean, nullable=False, default=False),
     *_sync_fields(),
     Index("idx_image_prompts_owner_revision", "owner", "revision"),
     Index("idx_image_prompts_owner_lexeme", "owner", "lexeme"),

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AcervoApiError, backendSession, type Job } from "./api";
 import {
-  FrameReader, JobStream, clipSearchOf, clipTakingOf, drawingPictures, enrichmentOf, isEnriching, isRecording, jobFor
+  FrameReader, JobStream, clipSearchOf, clipTakingOf, drawingPictures, enrichmentOf, fillsIn, isEnriching, isRecording, jobFor
 } from "./jobs";
 import { syncEngine } from "./sync";
 
@@ -171,27 +171,38 @@ describe("the map of jobs", () => {
 });
 
 describe("reading a word's enrichment", () => {
+  const ITCH = "sensepicaritch0", CHOP = "sensepicarchop0";
+  const asked = (overrides: Partial<Job> = {}) => job({ input: { senses: [ITCH], headword: false }, ...overrides });
   const withClips = (state: string, detail?: Record<string, unknown>, jobState: Job["state"] = "running") =>
-    job({ state: jobState, steps: [{ name: "clips", state: state as never, detail }] });
+    asked({ state: jobState, steps: [{ name: "clips", state: state as never, detail }] });
+  const nothing = () => false;
 
   it("holds the clip slot while the search is ahead", () => {
-    expect(clipSearchOf(job(), null)).toBe("searching");
-    expect(clipSearchOf(withClips("pending"), null)).toBe("searching");
-    expect(clipSearchOf(withClips("waiting"), null)).toBe("searching");
+    expect(clipSearchOf(asked(), ITCH, nothing)).toBe("searching");
+    expect(clipSearchOf(withClips("pending"), ITCH, nothing)).toBe("searching");
+    expect(clipSearchOf(withClips("waiting"), ITCH, nothing)).toBe("searching");
   });
 
   it("keeps holding it until the clip it found has been pulled", () => {
-    expect(clipSearchOf(withClips("done", { found: 1 }), null)).toBe("searching");
-    expect(clipSearchOf(withClips("done", { found: 1 }), "2026-09-17T10:00:00.000Z")).toBe("none");
+    const found = withClips("done", { found: 1, clips: { [ITCH]: "exampleclip0001" } });
+    expect(clipSearchOf(found, ITCH, nothing)).toBe("searching");
+    // Seen once is enough: a clip the owner has taken off since is not waited for again.
+    expect(clipSearchOf(found, ITCH, (id) => id === "exampleclip0001")).toBe("none");
   });
 
   it("settles on nothing found, a failure, or nothing at all", () => {
-    expect(clipSearchOf(withClips("done", { found: 0 }, "done"), "2026-09-17T10:00:00.000Z")).toBe("none");
-    expect(clipSearchOf(withClips("failed", undefined, "failed"), null)).toBe("failed");
-    expect(clipSearchOf(withClips("skipped"), null)).toBeNull();
-    expect(clipSearchOf(undefined, null)).toBeNull();
-    // A word searched long ago, enriched again for a new sense, has nothing to wait for.
-    expect(clipSearchOf(job(), "2026-09-17T10:00:00.000Z")).toBeNull();
+    expect(clipSearchOf(withClips("done", { found: 0, clips: {} }, "done"), ITCH, nothing)).toBe("none");
+    expect(clipSearchOf(withClips("failed", undefined, "failed"), ITCH, nothing)).toBe("failed");
+    expect(clipSearchOf(withClips("skipped"), ITCH, nothing)).toBeNull();
+    expect(clipSearchOf(undefined, ITCH, nothing)).toBeNull();
+  });
+
+  it("says nothing about a meaning the job is not for", () => {
+    expect(fillsIn(asked(), ITCH)).toBe(true);
+    expect(fillsIn(asked(), CHOP)).toBe(false);
+    expect(fillsIn(asked({ kind: "image.rebrief" }), ITCH)).toBe(false);
+    expect(clipSearchOf(asked(), CHOP, nothing)).toBeNull();
+    expect(clipSearchOf(withClips("failed", undefined, "failed"), CHOP, nothing)).toBeNull();
   });
 
   it("says pictures are ahead only while the job is open and their step is unfinished", () => {

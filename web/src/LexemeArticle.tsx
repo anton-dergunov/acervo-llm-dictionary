@@ -393,6 +393,7 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
 }) {
   const { sense, examples, images } = entry;
   const taking = clips?.taking(sense.id) ?? null;
+  const search = clips?.search(sense.id) ?? null;
   const record = images[0] ?? null;
   const busy = pictures?.busy(sense.id) ?? false;
   const drawn = Boolean(record && imageStateOf(record) === "ready");
@@ -430,7 +431,7 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
         title={record && imageStateOf(record) === "failed" ? "The picture could not be drawn" : "Add a picture"}
         onClick={() => pictures.open(sense.id, record)}
       ><PictureIcon /></button>}
-      {clips && !hasClip(examples) && !taking?.busy && clips.search !== "searching" && mark !== "removed" && <button
+      {clips && !hasClip(examples) && !taking?.busy && search !== "searching" && mark !== "removed" && <button
         type="button" className="ask-anchor clip-anchor" aria-label="Find a clip" title="Find a clip"
         onClick={() => onFindClip(sense.id)}
       ><FilmIcon /></button>}
@@ -451,12 +452,15 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
     />}
     {pictures && !record && busy && <EmptySenseImage busy onOpen={() => pictures.open(sense.id, null)} />}
     {/* A picture that could not be drawn says why, once, where the picture would be — with the two
-        ways forward: draw it again, or open the dialog to change the brief or use your own. */}
-    {pictures && record && !busy && !record.imageRef && !record.suppressed && record.failureReason
+        ways forward: draw it again, or open the dialog to change the brief or use your own. A brief
+        the writer refused leaves nothing to draw again from. */}
+    {pictures && record && !busy && !record.imageRef && record.failureReason
       && mark !== "removed" && <p className="picture-failed">
         <span>{record.failureReason}</span><span className="sep">·</span>
-        <button type="button" className="strip-action" onClick={() => pictures.retry(record)}>Try again</button>
-        <span className="sep">·</span>
+        {record.prompt.trim() && <>
+          <button type="button" className="strip-action" onClick={() => pictures.retry(record)}>Try again</button>
+          <span className="sep">·</span>
+        </>}
         <button type="button" className="strip-action" onClick={() => pictures.open(sense.id, record)}>Change…</button>
       </p>}
     {orderedExamples(examples).map((example, position) => <ExampleBlock
@@ -473,10 +477,10 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
       <span>{taking.failure}</span> <span className="sep">·</span>{" "}
       <button type="button" className="strip-action" onClick={() => clips.retake(sense.id)}>Try again</button>
     </p>}
-    {!taking?.busy && clips?.search === "searching" && !hasClip(examples) && mark !== "removed" && <ClipPlaceholder />}
-    {!taking?.busy && !taking?.failure && clips?.search === "none" && !hasClip(examples) && mark !== "removed"
+    {!taking?.busy && search === "searching" && !hasClip(examples) && mark !== "removed" && <ClipPlaceholder />}
+    {!taking?.busy && !taking?.failure && search === "none" && !hasClip(examples) && mark !== "removed"
       && <p className="clip-none">No recorded example</p>}
-    {clips?.search === "failed" && index === 0 && <p className="clip-none failed">
+    {clips && search === "failed" && <p className="clip-none failed">
       Couldn't search recorded speech <span className="sep">·</span>{" "}
       <button type="button" className="strip-action" onClick={clips.retry}>Try again</button>
     </p>}
@@ -801,10 +805,11 @@ function cardOnScreen(root: HTMLElement): HTMLElement | null {
  */
 export interface ClipSlot {
   /**
-   * Where this word's clip search stands, per word because one search covers every sense: pending,
-   * settled with nothing for a sense, or failed. Null when there is nothing to show.
+   * Where the clip search for a meaning stands: pending, settled with nothing, or failed. Null when
+   * there is nothing to show, which is every meaning the word's job is not for. One search covers them
+   * all, so a failed one is said once, on the first.
    */
-  search: "searching" | "none" | "failed" | null;
+  search(senseId: string): "searching" | "none" | "failed" | null;
   /** Ask the server to try the word again. */
   retry(): void;
   remove(exampleId: string): void;

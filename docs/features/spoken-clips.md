@@ -148,8 +148,8 @@ same sentence, so this holds by construction — and a candidate where it does n
 ### 4a · A clip example's id is derived, for the reason an image prompt's is
 
 There are two writers here and they do not coordinate: the `enrich` job of the word you just saved,
-and a backfill walking words that predate it. That is the same pair that draws pictures, and it is exactly why an `imagePrompt`'s id is a namespaced hash of its sense rather
-than a random 15 characters — the lesson written into the data rules after a client that minted a
+and the owner taking a clip by hand (§2.12). It is why an `imagePrompt`'s id is a namespaced hash of its
+sense rather than a random 15 characters — the lesson written into the data rules after a client that minted a
 random one gave an imported sense two rows and *nothing failed*.
 
 > **DECISION: a clip example's id is derived from `(senseId, clipRef)`**, by the same namespaced
@@ -232,24 +232,23 @@ The prompt itself is a research question of its own. Five informal readings of i
 experiment is designed and not yet run
 ([`../plans/quality/5-clip-prompt.md`](../plans/quality/5-clip-prompt.md)).
 
-### 8 · The marker is a date, not a flag
+### 8 · A meaning is searched for once, and nothing records it
 
-Two questions need answering later: *which words have never been through this?* and *which words
-were searched against a corpus that has since grown?* One field answers both.
+> **DECISION: no mark on the word says the corpus was consulted.**
 
-> **DECISION: `clipsSearchedAt` on the lexeme — the instant the corpus was last successfully
-> consulted, or null.**
+The job of a word names the meanings a save created ([`../architecture/jobs.md`](../architecture/jobs.md)),
+and only those are given a clip. The search still reads the whole word, since telling its meanings apart
+needs all of them, but what it chose for any other meaning is not written.
 
-- Null → never consulted. The word's enrichment, or a backfill, picks it up. This is what an
-  imported word looks like.
-- Set, no `subtitle` examples → consulted, nothing was good enough. Nothing comes back for it, and
-  no model call is spent re-learning that the corpus is thin.
-- Set and older than the corpus's own `built_at` from `GET /status` → the corpus has moved on. That
-  is the rescan predicate, available for free, with no rescan button built.
+- **A named meaning that ever had a clip is left alone**, a removed one included, so a clip the owner
+  took off is not put back.
+- **Nothing found is a finished answer.** Nothing comes back for it, because no later job names that
+  meaning.
+- **Try again searches again for a meaning where nothing was found**, when something else in the same job
+  failed: one text call, and the price of keeping no mark.
 
-It is written only on a **successful** consultation, so a retrieval service that was down leaves the
-word looking untouched and Try again, or a backfill, finds it later. This is why a save can never fail because the
-corpus was unreachable: the word is already written before anything is asked.
+A retrieval service that was down fails the step and leaves the word as it was, for Try again. A save can
+never fail because the corpus was unreachable: the word is already written before anything is asked.
 
 ### 9 · The browser reaches the corpus through Acervo
 
@@ -319,6 +318,9 @@ is one image call metered by an image provider at roughly one a minute; a clip s
 call metered somewhere else. Sharing one backoff would let an image 429 silence clip search for ten
 minutes for no reason.
 
+The step notes which example it wrote for which meaning, so the article waits for exactly those and says
+nothing about a meaning the job was not for. A search that failed is said once, on the first of them.
+
 The article's empty states differ from pictures, deliberately. A picture's absence is a gap to fill,
 so it keeps a frame; a clip's absence is the expected outcome for most words. A sense whose search
 is pending shows a quiet skeleton row; one whose search found nothing settles into *No recorded
@@ -350,7 +352,7 @@ to remember what the owner had turned down.
 What is deliberately not built:
 
 - **No rescan.** Neither adding a channel nor a completed index update touches words already held.
-  §2.8 leaves the predicate available; the button is not built.
+  A word's meanings are searched for once (§2.8), and the owner looks again by hand.
 - **No cross-service health dashboard.** Settings ▸ Clips shows whether the service answers and what
   its corpus contains, which is what a person actually needs. A dashboard is not that.
 - **No audio, no ranking model.** Additive on the other side.

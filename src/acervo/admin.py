@@ -612,45 +612,6 @@ def export_map(settings: Settings, email: str, given: str, output: str) -> int:
     return 0
 
 
-def enqueue_missing(settings: Settings, email: str, given: str, limit: int, dry_run: bool) -> int:
-    """Queue ordinary `enrich` jobs for words that are missing something.
-
-    The corner case the event-driven design leaves: words that existed before it, or an import that
-    asked for nothing. It is the same job, the same steps and the same progress view as a save's —
-    not a second pipeline — and nothing runs it on a schedule.
-    """
-    from acervo.work.enrich import incomplete
-
-    open_database(settings.database_path)
-    owner = accounts.by_email(email)
-    if owner is None:
-        print(f"No account for {email}.", file=sys.stderr)
-        return 2
-    vocabulary = vocabulary_named(owner["id"], given) if given else None
-    if given and vocabulary is None:
-        return 2
-    words = incomplete(settings, owner["id"], vocabulary=vocabulary["id"] if vocabulary else "", limit=limit)
-    for word in words:
-        print(f"{word['headword']}  {', '.join(word['lacking'])}")
-        if not dry_run:
-            jobs.enqueue(owner["id"], "enrich", trigger="backfill",
-                         subject_kind="lexeme", subject_id=word["id"])
-    what = "would be enriched" if dry_run else "queued"
-    print(f"{len(words)} word(s) {what}.")
-
-    # And the music kept before a kept bed was given its own: the same `music` job keeping one
-    # queues, replaying the bed from its family and seed. Not per vocabulary — a bed belongs to none.
-    beds = [bed for bed in graph.owner_beds(owner["id"]) if not bed.get("audioRef")]
-    for bed in beds:
-        print(f"music  {bed['styleId']}  seed {bed['seed']}  kept {bed['createdAt'][:10]}")
-        if not dry_run:
-            jobs.enqueue(owner["id"], "music", trigger="backfill",
-                         subject_kind="bed", subject_id=bed["id"])
-    what = "would be given their music" if dry_run else "queued for their music"
-    print(f"{len(beds)} kept bed(s) {what}.")
-    return 0
-
-
 def show_samples(settings: Settings) -> int:
     from acervo.loops import samples
 
@@ -737,16 +698,6 @@ def main(argv: list[str] | None = None) -> int:
         "--wait", type=float, default=30.0,
         help="seconds to wait for the runner before abandoning a job still in a model call",
     )
-    enqueue_parser = job_commands.add_parser("enqueue", help="queue work for words that lack it")
-    enqueue_parser.add_argument("kind", choices=("enrich",))
-    enqueue_parser.add_argument("--missing", action="store_true", required=True,
-                                help="every word missing a clip search, a picture or a recording, "
-                                     "and every kept bed missing its music")
-    enqueue_parser.add_argument("--owner-email", required=True)
-    enqueue_parser.add_argument("--vocabulary", default="", help="only this vocabulary: its id, its name, or its language")
-    enqueue_parser.add_argument("--limit", type=int, default=0, help="at most this many words")
-    enqueue_parser.add_argument("--dry-run", action="store_true", help="print them and queue nothing")
-
     story_parser = commands.add_parser("stories", help="stories, as they are stored")
     story_commands = story_parser.add_subparsers(dest="story_command", required=True)
     show_story_parser = story_commands.add_parser("show", help="one story's parts, passages and directions")
@@ -826,9 +777,6 @@ def main(argv: list[str] | None = None) -> int:
             return open_jobs(settings, arguments.json)
         if arguments.job_command == "list":
             return list_jobs(settings)
-        if arguments.job_command == "enqueue":
-            return enqueue_missing(settings, arguments.owner_email, arguments.vocabulary,
-                                   arguments.limit, arguments.dry_run)
         return cancel_jobs(settings, None if arguments.all else arguments.job_id, arguments.wait)
     return serve(settings, arguments.host, arguments.port)
 

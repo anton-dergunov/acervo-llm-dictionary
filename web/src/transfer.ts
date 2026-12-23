@@ -851,15 +851,15 @@ export interface BundlePlan {
  * an example's `audioRef`, a pasted reference nothing ever generated. That line is dropped the way
  * `approved` is; a clip is its own record now, carried under `audio/` rather than in the word file.
  *
- * `clipsSearchedAt` is deliberately not in the format at all. It is state the server keeps, like a
- * picture's attempt counter, so an imported word arrives never-consulted. An import queues no
- * enrichment, so the clips are searched only if the owner later asks for that word.
+ * What the server keeps about a picture, its attempt counter and why it failed, is deliberately not in
+ * the format at all. An import queues no enrichment, so nothing it brings in is searched for, drawn or
+ * recorded unless the owner asks.
  *
  * Note what is not here. A version 6 bundle carries no example ids, so a picture in one cannot name
  * the sentence it illustrates and does not get an anchor invented for it — matching by position or
  * by text would be a guess, and a wrong anchor puts the picture under the wrong sentence.
  */
-const READABLE = new Set([SCHEMA_VERSION, 25, 24, 21, 20, 19, 14, 9, 8, 7, 6]);
+const READABLE = new Set([SCHEMA_VERSION, 26, 25, 24, 21, 20, 19, 14, 9, 8, 7, 6]);
 
 /**
  * Version 15 gave a story part a recording. A story is not in a bundle and no word file changed, so
@@ -884,6 +884,9 @@ const READABLE = new Set([SCHEMA_VERSION, 25, 24, 21, 20, 19, 14, 9, 8, 7, 6]);
  *
  * Version 26 added parts of speech (`pron`, `det`, `num`, `prep`, `conj`, `particle`). A version 25
  * bundle uses none of them, so it is read as it stands.
+ *
+ * Version 27 dropped a picture's `suppressed` and a word's `clipsSearchedAt`. No bundle ever carried
+ * either, so a version 26 bundle is read as it stands.
  */
 function upgradeBundle(files: BundleFile[], from: number): BundleFile[] {
   if (from === SCHEMA_VERSION) return files;

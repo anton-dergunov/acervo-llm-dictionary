@@ -497,7 +497,6 @@ def demo_records(owner_id: str) -> list[tuple[str, dict]]:
             "short_gloss": entry.get("short_gloss", ""),
             "primary_gloss": entry.get("primary_gloss", ""), "emotion": entry.get("emotion", ""),
             "notes": entry.get("notes", []),
-            "clips_searched_at": entry.get("clips_searched_at", ""),
         }))
 
         attestations: dict[str, str] = {}
@@ -548,7 +547,7 @@ def demo_records(owner_id: str) -> list[tuple[str, dict]]:
                     "sense": sense_id, "prompt": image["prompt"], "style_id": image["style_id"],
                     "seed": image["seed"], "model_id": "demo-prompt", "prompt_version": "demo-v1",
                     "image_ref": "", "image_model_id": "", "example": None,
-                    "attempts": 0, "failure_reason": "", "suppressed": False,
+                    "attempts": 0, "failure_reason": "",
                 }))
 
         study = entry.get("study")

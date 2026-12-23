@@ -53,10 +53,10 @@ export interface ExampleDraft {
 /**
  * What a document says about a picture, which is deliberately less than the record holds.
  *
- * `attempts`, `failureReason` and `suppressed` are state, like `revision`, and are not in the
+ * `attempts` and `failureReason` are state, like `revision`, and are not in the
  * projection: they are facts about what the server did, not things a document can assert. A save
  * carries them through untouched (`repository.saveArticle`), so editing a word's YAML cannot
- * un-suppress a picture you deleted or zero an attempt counter.
+ * bring back a picture you removed by zeroing its attempt counter.
  */
 export interface ImagePromptDraft {
   id: string | null;
@@ -270,9 +270,8 @@ function promptDraft(image: ImagePrompt): ImagePromptDraft {
 }
 
 /**
- * A picture record with neither a brief nor a picture says only that the sense has no picture and
- * nothing should draw one — the record an import writes for a sense it brings in without one. That
- * is state, like `suppressed` itself, so the document leaves it out and a save carries it through
+ * A picture record with neither a brief nor a picture says only why the writer would not describe
+ * one. That is state, so the document leaves it out and a save carries it through
  * (`services/articles.py`).
  */
 const isContent = (image: ImagePrompt) => Boolean(image.prompt.trim() || image.imageRef);

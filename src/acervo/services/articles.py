@@ -42,23 +42,17 @@ EXAMPLE_FIELDS = (
     "videoRef", "videoTitle", "videoChannel", "videoStart", "videoEnd", "clipRef", "imageRef",
     "emotion", "note", "matchedForm", "matchedTranslationForm",
 )
-# What a document says about a picture. `attempts`, `failureReason` and `suppressed` are
-# deliberately absent: they are facts about what the server did, carried through from the stored row,
-# so editing a word's YAML cannot un-suppress a picture or zero an attempt counter.
+# What a document says about a picture. `attempts` and `failureReason` are deliberately absent: they
+# are facts about what the server did, carried through from the stored row, so editing a word's YAML
+# cannot zero an attempt counter.
 IMAGE_FIELDS = (
     "exampleId", "prompt", "styleId", "seed", "modelId", "promptVersion", "imageRef", "imageModelId",
 )
 
 
-# The record saying a sense has no picture and nothing should draw one: no brief, no file, ruled.
-NO_PICTURE = {
-    "exampleId": None, "prompt": "", "styleId": "", "seed": 0, "modelId": "", "promptVersion": "",
-    "imageRef": None, "imageModelId": None, "attempts": 0, "failureReason": None, "suppressed": True,
-}
-
-
-def _no_picture(row: Mapping[str, Any]) -> bool:
-    return bool(row.get("suppressed")) and not (row.get("prompt") or "").strip() and not row.get("imageRef")
+def _only_a_reason(row: Mapping[str, Any]) -> bool:
+    """A picture record with neither a brief nor a picture: why the writer would not describe one."""
+    return not (row.get("prompt") or "").strip() and not row.get("imageRef")
 
 
 def refused(message: str) -> ApiError:
@@ -200,7 +194,6 @@ def article_changes(
     *,
     status: str | None = None,
     base: Any = None,
-    imported: bool = False,
     vocabulary: str | None = None,
     held_by: Known | None = None,
 ) -> tuple[dict[str, list[dict[str, Any]]], str]:
@@ -223,13 +216,6 @@ def article_changes(
     `held_by` is the owner's vocabularies and topics, read here when not given.
 
     `status` overrides the document's, for the headless capture that files everything in the Inbox.
-
-    `imported` is a bundle import's, whose merge queues nothing. Nothing an import
-    brings in may ever spend a provider by itself, so every picture record it writes is `suppressed`,
-    and a sense that arrives with none gets a bare one saying it has no picture: enrichment briefs only
-    senses with no record and draws only unsuppressed ones, so neither this save nor any later
-    enrichment of the word draws them. A picture the import then restores clears its record's
-    suppression (`services/bundle_import`); the owner can still draw any of the others by hand.
     """
     draft = _mapping(draft, "The document")
     if base is not None:
@@ -270,9 +256,6 @@ def article_changes(
         "vocabularyId": vocabulary_id,
         "topicIds": topic_ids,
         "notes": _list(draft.get("notes"), "Notes"),
-        # Server-written state: a document cannot assert it, so a save carries whatever is stored and
-        # a new word starts never-consulted.
-        "clipsSearchedAt": (existing_lexeme or {}).get("clipsSearchedAt"),
         **work.stamp(existing_lexeme),
     })
 
@@ -348,7 +331,6 @@ def article_changes(
         work.change("imagePrompts", {
             "attempts": 0,
             "failureReason": None,
-            "suppressed": imported,
             **(existing or {}),
             "id": identifier,
             "lexemeId": lexeme_id,
@@ -409,21 +391,8 @@ def article_changes(
                 **work.stamp(current),
             })
 
-        images = _list(sense.get("images"), "Pictures")
-        for image in images:
+        for image in _list(sense.get("images"), "Pictures"):
             picture(_mapping(image, "A picture"), sense_id)
-        if imported and not images:
-            identifier = image_prompt_id(sense_id)
-            ruled = derived("imagePrompts", identifier)
-            kept["imagePrompts"].add(identifier)
-            work.change("imagePrompts", {
-                **(ruled or {}),
-                **NO_PICTURE,
-                "id": identifier,
-                "lexemeId": lexeme_id,
-                "senseId": sense_id,
-                **work.stamp(ruled),
-            })
 
     for image in loose_images:
         picture(image, None)
@@ -448,10 +417,10 @@ def article_changes(
     for row in live("examples"):
         if row["senseId"] in stored_senses and row["id"] not in kept["examples"]:
             tombstone("examples", row)
-    # A bare "no picture" record is state, not content: the document never shows it (`draftFor`), so a
-    # save carries it through like `suppressed` itself, and drops it only with its sense.
+    # A record holding only the writer's reason is state, not content: the document never shows it
+    # (`draftFor`), so a save carries it through, and drops it only with its sense.
     for row in live("imagePrompts"):
-        if row["id"] not in kept["imagePrompts"] and not (_no_picture(row) and row.get("senseId") in kept["senses"]):
+        if row["id"] not in kept["imagePrompts"] and not (_only_a_reason(row) and row.get("senseId") in kept["senses"]):
             tombstone("imagePrompts", row)
     # A clip of something the document removed reads words that no longer exist. The headword's
     # clip is never among them: the lexeme stays, and an edited headword only makes its clip stale.

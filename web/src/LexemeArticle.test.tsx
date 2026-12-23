@@ -88,11 +88,29 @@ describe("the page", () => {
 
   it("shows no frame for a picture that was removed", () => {
     const graph = testGraph();
-    graph.imagePrompts[0] = { ...graph.imagePrompts[0], imageRef: null, suppressed: true };
+    graph.imagePrompts[0] = { ...graph.imagePrompts[0], imageRef: null, attempts: 1, failureReason: null };
     render(<LexemeArticle article={articleFor(graph, "lexemepicar0001")!} onNotify={() => undefined} pictures={pictures()} />);
     const itch = document.querySelector<HTMLElement>('[data-record="sensepicaritch0"]')!;
     expect(itch.querySelector(".sense-image")).toBeNull();
     expect(within(itch).getByRole("button", { name: "Add a picture" })).toBeInTheDocument();
+  });
+
+  it("says why a picture could not be drawn, and offers to draw it again only from a brief", () => {
+    const graph = testGraph();
+    graph.imagePrompts[0] = { ...graph.imagePrompts[0], imageRef: null, attempts: 1, failureReason: "The provider refused this one." };
+    const slot = pictures();
+    const { rerender } = render(<LexemeArticle article={articleFor(graph, "lexemepicar0001")!} onNotify={() => undefined} pictures={slot} />);
+    expect(screen.getByText(/The provider refused this one\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(slot.retry).toHaveBeenCalledTimes(1);
+
+    // The writer would not describe it, so there is nothing to draw: only a brief of your own helps.
+    graph.imagePrompts[0] = { ...graph.imagePrompts[0], prompt: "", attempts: 0, failureReason: "The writer would not describe this." };
+    rerender(<LexemeArticle article={articleFor(graph, "lexemepicar0001")!} onNotify={() => undefined} pictures={slot} />);
+    expect(screen.getByText(/The writer would not describe this\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Change…" }));
+    expect(slot.open).toHaveBeenCalledWith("sensepicaritch0", graph.imagePrompts[0]);
   });
 
   it("tells each play button what it reads, in that text's own language", async () => {
@@ -207,7 +225,8 @@ describe("cards", () => {
 
 describe("a clip still to come", () => {
   const clips = (search: "searching" | "none" | "failed" | null, retry = vi.fn()) =>
-    ({ search, retry, remove: vi.fn(), take: vi.fn(), retake: vi.fn(),
+    // For the itching sense, the first; one failed search is said once, on the first it was for.
+    ({ search: (senseId: string) => senseId === "sensepicaritch0" ? search : null, retry, remove: vi.fn(), take: vi.fn(), retake: vi.fn(),
       taking: (_: string) => ({ busy: false, failure: null as string | null }) });
 
   it("holds a place at the end of a sense with no clip, and none where one is already", () => {
@@ -239,7 +258,7 @@ describe("a clip still to come", () => {
 
 describe("a clip the owner looks for", () => {
   const slot = (taking: { busy: boolean; failure: string | null } = { busy: false, failure: null }) => ({
-    search: null, retry: vi.fn(), remove: vi.fn(), take: vi.fn(), retake: vi.fn(),
+    search: () => null, retry: vi.fn(), remove: vi.fn(), take: vi.fn(), retake: vi.fn(),
     taking: (senseId: string) => senseId === "sensepicaritch0" ? taking : { busy: false, failure: null }
   });
 

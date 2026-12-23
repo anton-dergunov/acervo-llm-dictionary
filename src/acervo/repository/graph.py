@@ -188,11 +188,12 @@ def merge_record(
     value: Mapping[str, Any],
     place_photo: PlacePhoto | None = None,
     undo: list[Callable[[], None]] | None = None,
-) -> tuple[dict[str, Any], bool]:
-    """Apply one client record. Returns it, and whether it has just come into being.
+) -> tuple[dict[str, Any], str | None]:
+    """Apply one client record. Returns it, and how it came into being, if it just did.
 
-    A record comes into being when it is inserted, and also when a tombstone is revived — a derived
-    or re-used id makes those the same event for whoever needs to react to it.
+    `"created"` is a record stored for the first time; `"revived"` is a tombstone brought back, by an
+    undo or a re-used id. They differ for whoever reacts: a revived meaning has been filled in once
+    already, or was left as it was on purpose.
 
     The whole batch is refused if anything here raises: a save is one article, and half an article is
     worse than none.
@@ -265,8 +266,10 @@ def merge_record(
             .where(table.c.id == identifier)
             .values(**{key: value for key, value in row.items() if key not in unchanged})
         )
-    arrived = (stored is None or bool(stored["deleted"])) and not row["deleted"]
-    return projected(collection, row), arrived
+    arrival = None
+    if not row["deleted"]:
+        arrival = "created" if stored is None else "revived" if stored["deleted"] else None
+    return projected(collection, row), arrival
 
 
 # What names a vocabulary, and is held to its language and to its being alive.
@@ -360,11 +363,11 @@ def merge_graph(
 ) -> dict[str, Any]:
     """Apply a change set in graph order, so a record's relations always resolve before it lands.
 
-    A word that arrives, or gains a sense, is enqueued for enrichment in the same transaction — and a
-    kept bed that arrives, for its music — unless
-    `enqueue` is None — which is what an enrichment's own writes pass, and a bundle import, which
-    asks for nothing. Editing a sense's text enqueues nothing: a picture
-    that no longer fits is the owner's call, through Redraw.
+    The senses this creates, and the word when it is new, are enqueued for enrichment in the same
+    transaction — and a kept bed that arrives, for its music — unless `enqueue` is None, which is what
+    an enrichment's own writes pass, and a bundle import, which asks for nothing. The job names exactly
+    those senses. Editing one enqueues nothing, and neither does undoing its removal: a meaning is
+    filled in once, when it is created, and after that it is the owner's to change.
 
     `place_photo` is what lets an attestation name a newly taken photo; without it such a write is
     refused. Whatever it moved is moved back if the transaction does not commit.
@@ -401,23 +404,24 @@ def _merged(
     queued: list[dict[str, Any]] = []
     with transaction(doing) as connection:
         written: dict[str, list[dict[str, Any]]] = {}
-        words: dict[str, None] = {}
+        # Which senses of which words are new, and whether the word itself is.
+        created: dict[str, dict[str, Any]] = {}
         kept: list[str] = []
         for collection in COLLECTIONS:
             rows = []
             for value in changes.get(collection.key) or []:
                 if not isinstance(value, Mapping):
                     continue
-                record, arrived = merge_record(
+                record, arrival = merge_record(
                     connection, collection, owner, device, value, place_photo, undo
                 )
                 rows.append(record)
-                if arrived and collection.key == "lexemes":
-                    words[record["id"]] = None
-                elif arrived and collection.key == "senses":
-                    words[record["lexemeId"]] = None
-                elif arrived and collection.key == "beds" and not record.get("deleted") \
-                        and not record.get("audioRef"):
+                if arrival == "created" and collection.key == "lexemes":
+                    created[record["id"]] = {"senses": [], "headword": True}
+                elif arrival == "created" and collection.key == "senses":
+                    created.setdefault(record["lexemeId"], {"senses": [], "headword": False})["senses"] \
+                        .append(record["id"])
+                elif arrival and collection.key == "beds" and not record.get("audioRef"):
                     kept.append(record["id"])
             written[collection.key] = rows
         if any(written.get(key) for key in anki_settings.READ_BY_CARDS) and \
@@ -429,9 +433,10 @@ def _merged(
         if enqueue is not None:
             queued = [
                 jobs.enqueue_enrich(
-                    connection, owner, lexeme_id, trigger=enqueue.trigger, parent=enqueue.parent
+                    connection, owner, lexeme_id, jobs.filling(**asked),
+                    trigger=enqueue.trigger, parent=enqueue.parent,
                 )
-                for lexeme_id in words
+                for lexeme_id, asked in created.items()
                 if _live_lexeme(connection, owner, lexeme_id)
             ] + [
                 # A bed the owner keeps is given its own minute of music, so its ▶ plays the music
@@ -444,7 +449,7 @@ def _merged(
         result = {
             **_envelope(connection, owner, sequence),
             "records": written,
-            # Which job will enrich each word this write created, so the caller can follow it.
+            # Which job will fill in what this write created of each word, so the caller can follow it.
             "enrich": {job["subject"]["id"]: job["id"] for job in queued if job["kind"] == "enrich"},
         }
     return result, queued + ([push] if push else [])

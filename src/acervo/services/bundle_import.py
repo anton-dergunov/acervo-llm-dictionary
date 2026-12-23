@@ -10,10 +10,9 @@ names, and merges everything in **one transaction**. If anything fails, the file
 removed and nothing is stored: an import lands whole or not at all.
 
 The server never parses YAML or a bundle's layout here; it reads the files at the paths it was given.
-**An import spends nothing**: the merge queues no job, every picture record a word brings is
-suppressed, a sense without a picture is marked as having none (`article_changes`), and a picture
-put back names the model that drew it and is not suppressed, so it can be redrawn by hand like any
-drawn picture.
+**An import spends nothing**: the merge queues no job, and a job names the meanings it fills in, so
+nothing is ever generated for an imported one unless the owner asks. A picture put back names the
+model that drew it, so it can be redrawn by hand like any drawn picture.
 
 The upload waits beside the media (`media/.imports/<owner>/<id>/bundle.zip`), so it never sits in
 memory; one owner has at most one waiting, a new upload replacing it, and the plan's request removes
@@ -221,7 +220,7 @@ def _write(settings: Settings, owner: str, device: str, plan: Mapping[str, Any],
         minted = word.get("minted") if isinstance(word.get("minted"), list) else []
         try:
             built, lexeme_id = articles.article_changes(
-                owner, device, draft, minted, imported=True, vocabulary=word.get("vocabularyId"), held_by=held_by,
+                owner, device, draft, minted, vocabulary=word.get("vocabularyId"), held_by=held_by,
             )
         except ApiError as refused:
             raise ApiError(refused.status, refused.code, f"{headword or 'A word'}: {refused.message}",
@@ -243,7 +242,7 @@ def _write(settings: Settings, owner: str, device: str, plan: Mapping[str, Any],
             bundle.place(reference, master)
             drawn_by = str(picture.get("drawnBy") or "").strip()[:240]
             # Put back as it was drawn: naming its model, and replaceable like any drawn picture.
-            row.update(imageRef=reference, imageModelId=drawn_by or None, failureReason=None, suppressed=False)
+            row.update(imageRef=reference, imageModelId=drawn_by or None, failureReason=None)
             pictures += 1
         for key, rows in built.items():
             changes[key] += rows

@@ -26,7 +26,7 @@ function settings(overrides: Partial<PronunciationSettings> = {}): Pronunciation
 function pictures(overrides: Partial<ImageSettings> = {}): ImageSettings {
   return {
     drawEnabled: true, stylesOff: [], boostVariety: true, storyContinuity: "all", chosen: false,
-    maxAttempts: 4, available: true,
+    available: true,
     styles: [
       { id: "cinematic-photoreal", label: "Cinematic photograph", mono: false, photographic: true },
       { id: "folk-naive", label: "Naïve folk painting", mono: false, photographic: false }

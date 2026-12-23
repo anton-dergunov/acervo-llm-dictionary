@@ -11,7 +11,7 @@ const STYLES = [
 
 const settings = (overrides: Partial<ImageSettings> = {}): ImageSettings => ({
   drawEnabled: true, stylesOff: [], boostVariety: true, storyContinuity: "artwork", chosen: false,
-  maxAttempts: 4, styles: STYLES, available: true, ...overrides
+  styles: STYLES, available: true, ...overrides
 });
 
 /** Never settles, so the assertion is about what the screen does *before* the server answers. */

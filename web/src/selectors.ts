@@ -519,9 +519,7 @@ export function articleFromDraft(graph: VocabularyGraph, draft: ArticleDraft, vo
     shortGloss: draft.shortGloss,
     primaryGloss: draft.primaryGloss,
     emotion: draft.emotion,
-    notes: draft.notes,
-    // An unsaved proposal has never been through a clip search: capture never consults the corpus.
-    clipsSearchedAt: null
+    notes: draft.notes
   };
 
   const promptsOf = (drafts: ArticleDraft["images"], senseId: string | null, path: string): ImagePrompt[] =>
@@ -531,10 +529,9 @@ export function articleFromDraft(graph: VocabularyGraph, draft: ArticleDraft, vo
       lexemeId,
       senseId,
       exampleId: image.exampleId,
-      // A draft is a proposal, so nothing has been attempted, refused or ruled on yet.
+      // A draft is a proposal, so nothing has been attempted or refused yet.
       attempts: 0,
       failureReason: null,
-      suppressed: false,
       prompt: image.prompt,
       styleId: image.styleId,
       seed: image.seed,

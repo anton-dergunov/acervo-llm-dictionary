@@ -15,7 +15,7 @@ use to order, and this module never learns that an order exists.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Mapping
+from typing import Collection, Mapping
 
 from acervo.article import live
 
@@ -86,8 +86,10 @@ def target_in(changes: Mapping[str, list[dict]], kind: str, identifier: str) -> 
     )
 
 
-def wanted(changes: Mapping[str, list[dict]], lexeme_id: str, choice: Mapping[str, bool]) -> list[Target]:
-    """What recording in advance means for one word: target-language text only, in reading order.
+def wanted(changes: Mapping[str, list[dict]], lexeme_id: str, choice: Mapping[str, bool],
+           among: Collection[str]) -> list[Target]:
+    """What recording in advance means for these senses of a word: target-language text only, in
+    reading order. The headword is the word's own, so whether it is wanted is `choice`'s to say.
 
     The headword always is target language. A definition is only when the vocabulary defines words
     in the language being learned, and an example only when it is written in it — a gloss-language
@@ -98,7 +100,8 @@ def wanted(changes: Mapping[str, list[dict]], lexeme_id: str, choice: Mapping[st
         return []
     language = lexeme.get("language", "")
     senses = sorted(
-        (one for one in live(changes.get("senses", [])) if one.get("lexemeId") == lexeme_id),
+        (one for one in live(changes.get("senses", []))
+         if one.get("lexemeId") == lexeme_id and one.get("id") in among),
         key=lambda one: (one.get("order", 0), one.get("id", "")),
     )
     found: list[Target | None] = []

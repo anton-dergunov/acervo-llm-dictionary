@@ -3,8 +3,8 @@
 A route queues a job and reads its record; it never runs one. That is `acervo.work`'s, which this
 package reaches only through `repository.jobs`.
 
-Only the kinds a person can ask for directly are accepted here. A save queues `enrich` on its own;
-this is for Try again, and for a bundle import that restores pictures before it asks for the rest.
+Only the kinds a person can ask for directly are accepted here. A save queues `enrich` on its own, for
+the meanings it creates; asked for here it is Try again, for the meanings the failed job was for.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from acervo.api.errors import data
 from acervo.api.payload import json_body
 from acervo.domain.ids import is_record_id
 from acervo.errors import ApiError
+from acervo.images.ids import image_prompt_id
 from acervo.repository import graph, jobs
 
 router = APIRouter()
@@ -46,8 +47,8 @@ ENQUEUEABLE: dict[str, str] = {
 FIXED_SUBJECTS: dict[str, str] = {"corpus.update": "corpus", "backup": "backup"}
 # What a request may carry into its job, per kind. Edit-and-draw is a redraw with its own wording.
 INPUTS: dict[str, tuple[str, ...]] = {
-    "image.redraw": ("prompt", "styleId"),
-    # The sense whose picture dialog asked, so a sense ruled out there is briefed again.
+    "image.redraw": ("prompt", "styleId", "senseId"),
+    # The sense whose picture dialog asked, which is briefed whatever it holds.
     "image.rebrief": ("senseId",),
     # Which passage, the form of the word in it, and the clip it takes the place of, if any.
     "clip.take": ("segmentId", "matchedForm", "replaces"),
@@ -61,7 +62,7 @@ TRIGGERS = ("manual",)
 NOT_FOUND = ApiError(404, "not_found", "There is no such job.")
 
 
-def _subject(owner: str, kind: str, body: dict[str, Any]) -> str:
+def _subject(owner: str, kind: str, body: dict[str, Any], carried: dict[str, str]) -> str:
     if kind in FIXED_SUBJECTS:
         return FIXED_SUBJECTS[kind]
     expected = ENQUEUEABLE[kind]
@@ -70,7 +71,10 @@ def _subject(owner: str, kind: str, body: dict[str, Any]) -> str:
     if subject.get("kind") != expected or not is_record_id(identifier):
         raise ApiError(400, "invalid_input", f"A {kind} job is about one {expected}.")
     if expected == "imagePrompt":
-        if graph.image_prompt(owner, identifier) is None:
+        # A picture's id is derived from its sense, so one that does not exist yet can be named too.
+        sense_id = carried.get("senseId", "")
+        first = image_prompt_id(sense_id) == identifier and graph.sense_record(owner, sense_id) is not None
+        if not first and graph.image_prompt(owner, identifier) is None:
             raise ApiError(404, "not_found", "That picture is not in your vocabulary.")
     elif expected in ("loop", "story", "bed"):
         collection = {"loop": "loops", "story": "stories", "bed": "beds"}[expected]
@@ -113,12 +117,12 @@ async def enqueue(request: Request) -> JSONResponse:
     trigger = str(body.get("trigger") or "manual")
     if trigger not in TRIGGERS:
         raise ApiError(400, "invalid_input", "A job is asked for by hand.")
-    subject = await run_in_threadpool(_subject, account, kind, body)
     given = body.get("input") if isinstance(body.get("input"), dict) else {}
     carried = {
         key: str(given[key]) for key in INPUTS.get(kind, ())
         if isinstance(given.get(key), str) and given[key].strip()
     }
+    subject = await run_in_threadpool(_subject, account, kind, body, carried)
     queued = await run_in_threadpool(
         lambda: jobs.enqueue(account, kind, trigger=trigger, subject_kind=ENQUEUEABLE[kind],
                              subject_id=subject, input=carried)

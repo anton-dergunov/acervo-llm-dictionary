@@ -49,6 +49,13 @@ record — so every writer is covered (`POST /articles`, `POST /graph`, a captur
 approved chat edit) and a client never asks for enrichment. A job's own writes create no lexemes or
 senses, so they queue no enrichment.
 
+**The server fills a meaning in once, when it is created; after that only the owner changes it.** The
+job's input names the meanings the save created, and whether the word itself is new, which is what lets
+its headword be recorded: `{"senses": [...], "headword": true}`. Steps read the whole word and write only
+for those. So nothing has to be marked "leave alone": a picture the owner removed and every meaning of an
+imported word are left as they are when the word gains another meaning. Only a record stored for the first
+time counts as created; undoing a removal brings the record back and queues nothing.
+
 **A push to Anki is queued the same way, and waits for the writes to stop.** Any write to what the
 cards are made from — a job's picture or recording as much as an edit — queues `anki.push` in the same
 transaction when the owner has it on, due a minute later (`jobs.enqueue_later`). A write while one
@@ -56,10 +63,8 @@ waits moves it on a minute, never past ten minutes from the first; a write while
 more behind it. Study states, which a read writes, queue nothing, or every read would queue a push. **Inbox words are enriched on arrival**, before anyone has reviewed
 them, so the owner opens a complete entry; the calls spent on a word later rejected are the accepted
 cost. Editing a sense's text does not re-enrich: a picture that no longer
-fits is the owner's call, through Redraw. **A bundle import queues nothing**: its saves say
-`imported`, so no `enrich` or `music`, and every sense that arrives without a picture is marked as
-having none, so no later `enrich` of the word draws it either ([`../features/export.md`](../features/export.md),
-"Import"). Only the Anki push follows an import, as it follows any write.
+fits is the owner's call, through Redraw. **A bundle import queues nothing**, neither `enrich` nor `music`
+([`../features/export.md`](../features/export.md), "Import"). Only the Anki push follows an import, as it follows any write.
 
 **Why a durable job table is safe here.** The usual objections to a work queue, and what answers
 each:
@@ -72,20 +77,24 @@ each:
 | It makes the process that must stay responsive the orchestrator. | The work is waiting on remote APIs, and no database session is held across a model call. The load is a thread waiting on sockets. |
 | A backgrounded tab freezes its timers. | True, and the argument *for* the server. |
 
-Three properties keep it honest. **Steps are idempotent by derivation**: a job says *which word*, and
-what that word still lacks — senses without a brief, `clipsSearchedAt IS NULL`, the recordings the
-settings want — is read from the graph when each step runs, so a job run twice writes nothing the
-second time. **Derived ids make writers converge**, so a person's action and a job on the same sense
+Three properties keep it honest. **Steps are idempotent by derivation**: a job says *which
+meanings*, and what those still lack — a brief, a clip, the recordings the settings want — is read from
+the graph when each step runs, so a job run twice writes nothing the second time. A tombstone counts as
+held: it is something the owner took away. **Derived ids make writers converge**, so a person's action and a job on the same sense
 cannot create two rows. And **"none" is a success**: a word with no picture or no clip is complete.
 
 **The record.** One `jobs` table, owner-scoped, never replicated, owned by `repository/jobs.py`: kind,
 subject, a small JSON input, state (`queued` → `running` → `done` | `failed` | `cancelled`), trigger,
 steps with their progress and error codes, and a parent for the words a capture created. It is exempt
 from the no-uniqueness rule like the other two, and carries one partial constraint: **at most one
-open `enrich` per lexeme**. An enqueue that meets a queued one does nothing; one that meets a running
-one sets `rerun`, and a fresh job is queued when it finishes. Finished jobs are kept 14 days; a
+open `enrich` per lexeme**. Meanings asked for while one is open are added to it if it has not started.
+If it has — running, or resting with steps already behind it — they are kept in `rerun`, the input of the
+job queued when it finishes. Cancelling a job cancels those too. Finished jobs are kept 14 days; a
 failure is kept until it is dismissed, or until a new job of its kind for the same subject is queued,
 which dismisses it in the same transaction: Try again pressed twice leaves one row, not three.
+A new `enrich` also takes on the meanings of the word's failed ones, since it dismisses them. Try again is
+exactly that with nothing added, so the client names only the word, and it is refused (`nothing_to_retry`)
+when no failed job is left.
 
 **`enrich` is clips, then pictures, then pronunciations.** Clips first because one call covers every
 sense, it is the fastest, and it is the step that changes the example set; pictures second because

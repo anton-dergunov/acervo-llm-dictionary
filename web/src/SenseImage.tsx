@@ -16,7 +16,7 @@ import type { ImagePrompt } from "./domain";
 import { SyncIcon } from "./icons";
 import { usePicture } from "./picture";
 
-export type ImageState = "ready" | "pending" | "failed" | "suppressed";
+export type ImageState = "ready" | "pending" | "failed";
 
 /** A picture with no rendering model is one the owner supplied — provenance modelled, not flagged. */
 export function yours(prompt: ImagePrompt): boolean {
@@ -25,8 +25,7 @@ export function yours(prompt: ImagePrompt): boolean {
 
 export function imageStateOf(prompt: ImagePrompt): ImageState {
   if (prompt.imageRef) return "ready";
-  if (prompt.suppressed) return "suppressed";
-  return prompt.attempts > 0 ? "failed" : "pending";
+  return prompt.failureReason ? "failed" : "pending";
 }
 
 export function SenseImage({ prompt, headword, busy, onOpen }: {
@@ -86,13 +85,12 @@ export function CardPicture({ prompt, headword, busy }: { prompt: ImagePrompt; h
 }
 
 function placeholderFor(state: ImageState, prompt: ImagePrompt): string {
-  if (state === "suppressed") return "No picture";
   if (state === "failed") return prompt.failureReason ?? "Could not be drawn";
   return prompt.prompt ? "Not drawn yet" : "No picture yet";
 }
 
 /**
- * A sense with no image prompt at all, while its brief is being written.
+ * A sense with no image prompt at all, while its first picture is being made.
  *
  * Shown only while that work is happening: a sense with no picture and nothing drawing shows no frame
  * at all, and asks for one from the icon in its heading.
@@ -100,7 +98,7 @@ function placeholderFor(state: ImageState, prompt: ImagePrompt): string {
 export function EmptySenseImage({ busy, onOpen }: { busy: boolean; onOpen(): void }) {
   return <figure className="sense-image">
     <button type="button" className="sense-image-frame is-pending" onClick={onOpen}>
-      <span className="sense-image-empty">{busy ? "Writing a brief…" : "Add a picture"}</span>
+      <span className="sense-image-empty">{busy ? "Drawing…" : "Add a picture"}</span>
     </button>
   </figure>;
 }

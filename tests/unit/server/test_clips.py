@@ -123,10 +123,14 @@ class Answered:
         return self.body
 
 
-def find(server, entry):
-    """One corpus search and one model call for one word, as the `clips` step makes them."""
+def find(server, entry, *senses):
+    """One corpus search and one model call for a word, as the `clips` step makes them: for these
+    senses, or for every one it has."""
+    asked = [one["id"] for one in senses] or [
+        row["id"] for row in server.pull().json()["data"]["changes"]["senses"]
+        if row["lexemeId"] == entry["id"] and not row["deleted"]]
     try:
-        return Answered(200, {"data": find_clips(server.settings, server.owner, DEVICE, entry["id"])})
+        return Answered(200, {"data": find_clips(server.settings, server.owner, DEVICE, entry["id"], asked)})
     except ApiError as refusal:
         return Answered(
             refusal.status, {"error": {"code": refusal.code, "message": refusal.message}}
@@ -135,11 +139,6 @@ def find(server, entry):
 
 def segments():
     return [row["segment_id"] for row in recorded()["results"]]
-
-
-def stored_lexeme(server, entry):
-    held = server.pull().json()["data"]["changes"]["lexemes"]
-    return next(row for row in held if row["id"] == entry["id"])
 
 
 def stored_clips(server):
@@ -235,15 +234,22 @@ def test_two_senses_may_each_get_their_own_clip(server, corpus):
 # ── refusing, which is the common case ──────────────────────────────────────
 
 
-def test_choosing_nothing_still_marks_the_word_searched(server, corpus):
-    """A thin corpus produces articles with no clips. The sweep must not re-learn that nightly."""
+def test_only_the_senses_asked_for_get_a_clip_though_the_model_sees_them_all(server, corpus):
+    entry, itch, chop = word(server)
+    chooses(server, (itch, segments()[0]), (chop, segments()[1]))
+    find(server, entry, chop)
+    assert [row["senseId"] for row in stored_clips(server)] == [chop["id"]]
+    assert itch["definition"] in server.model.calls[-1]["messages"][-1]["content"]
+
+
+def test_choosing_nothing_writes_nothing_and_is_an_answer(server, corpus):
+    """A thin corpus produces articles with no clips."""
     entry, itch, chop = word(server)
     chooses(server, (itch, None), (chop, None))
     answer = find(server, entry)
 
     assert answer.json()["data"]["examples"] == []
     assert stored_clips(server) == []
-    assert stored_lexeme(server, entry)["clipsSearchedAt"]
 
 
 def test_a_corpus_with_nothing_to_offer_costs_no_model_call(server, corpus):
@@ -253,7 +259,6 @@ def test_a_corpus_with_nothing_to_offer_costs_no_model_call(server, corpus):
 
     assert answer.status_code == 200
     assert server.model.calls == [], "no candidates is not a question worth asking a model"
-    assert stored_lexeme(server, entry)["clipsSearchedAt"]
 
 
 def test_an_id_the_request_never_offered_is_dropped_and_counted(server, corpus):
@@ -266,22 +271,19 @@ def test_an_id_the_request_never_offered_is_dropped_and_counted(server, corpus):
     assert [row["senseId"] for row in stored_clips(server)] == [chop["id"]]
 
 
-# ── when it is not marked ───────────────────────────────────────────────────
+# ── when nothing could be asked ─────────────────────────────────────────────
 
 
-def test_an_unreachable_corpus_leaves_the_word_looking_untouched(server, corpus):
-    """§2.8: the mark is written only on a successful consultation, so the sweep finds it later."""
+def test_an_unreachable_corpus_is_a_failure_and_not_an_answer_of_nothing(server, corpus):
     entry, _itch, _chop = word(server)
     corpus.status = httpx.ConnectError("no route to host")
     answer = find(server, entry)
 
     assert answer.status_code == 502
     assert answer.json()["error"]["code"] == "corpus_unreachable"
-    assert stored_lexeme(server, entry)["clipsSearchedAt"] is None
 
 
-def test_a_language_the_corpus_does_not_index_is_skipped_rather_than_marked(server, corpus):
-    """It may be indexed later, and no rescan ships — so marking it would bury the word forever."""
+def test_a_language_the_corpus_does_not_index_is_skipped(server, corpus):
     entry, _itch, _chop = word(server)
     corpus.status = {**STATUS, "indexed_languages": ["fr"]}
     answer = find(server, entry)
@@ -291,19 +293,16 @@ def test_a_language_the_corpus_does_not_index_is_skipped_rather_than_marked(serv
         "lexemeId": entry["id"], "searched": False, "skipped": "language_not_indexed",
         "examples": [], "dropped": 0, "usage": None,
     }
-    assert stored_lexeme(server, entry)["clipsSearchedAt"] is None
 
 
-def test_a_query_the_corpus_will_never_accept_is_marked_and_left_alone(server, corpus):
-    """A 400 is the corpus answering. That word's query will not get shorter, so coming back to it
-    would spend a search on the same refusal forever."""
+def test_a_query_the_corpus_will_never_accept_is_an_answer_of_nothing(server, corpus):
+    """A 400 is the corpus answering, and that word's query will not get shorter."""
     entry, _itch, _chop = word(server)
     corpus.search = (400, {"error": {"code": "invalid_request", "message": "up to five words"}})
     answer = find(server, entry)
 
     assert answer.status_code == 200
     assert answer.json()["data"]["skipped"] == "query_rejected"
-    assert stored_lexeme(server, entry)["clipsSearchedAt"]
 
 
 def test_a_provider_failure_writes_nothing_at_all(server, corpus):
@@ -320,17 +319,15 @@ def test_a_provider_failure_writes_nothing_at_all(server, corpus):
     assert answer.status_code == 503
     assert answer.json()["error"]["code"] == "llm_rate_limited"
     assert stored_clips(server) == []
-    assert stored_lexeme(server, entry)["clipsSearchedAt"] is None
 
 
-def test_an_unusable_reply_is_refused_without_marking(server, corpus):
+def test_an_unusable_reply_is_refused(server, corpus):
     entry, _itch, _chop = word(server)
     server.model.selection = {"nonsense": True}
     answer = find(server, entry)
 
     assert answer.status_code == 502
     assert answer.json()["error"]["code"] == "llm_unusable"
-    assert stored_lexeme(server, entry)["clipsSearchedAt"] is None
 
 
 def test_a_deployment_with_no_corpus_says_so(server):

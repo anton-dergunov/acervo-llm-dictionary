@@ -134,7 +134,6 @@ def _project_lexeme(row: Mapping[str, Any]) -> dict[str, Any]:
         "primaryGloss": text_or_none(row["primary_gloss"]),
         "emotion": text_or_none(row["emotion"]),
         "notes": to_list(row["notes"]),
-        "clipsSearchedAt": text_or_none(row["clips_searched_at"]),
     }
 
 
@@ -157,7 +156,6 @@ def _assign_lexeme(value: Mapping[str, Any]) -> dict[str, Any]:
         "primary_gloss": trimmed(value.get("primaryGloss")),
         "emotion": trimmed(value.get("emotion")),
         "notes": to_list(value.get("notes")),
-        "clips_searched_at": trimmed(value.get("clipsSearchedAt")),
     }
 
 
@@ -281,7 +279,6 @@ def _project_image_prompt(row: Mapping[str, Any]) -> dict[str, Any]:
         "exampleId": text_or_none(row["example"]),
         "attempts": to_int(row["attempts"]),
         "failureReason": text_or_none(row["failure_reason"]),
-        "suppressed": to_bool(row["suppressed"]),
     }
 
 
@@ -300,7 +297,6 @@ def _assign_image_prompt(value: Mapping[str, Any]) -> dict[str, Any]:
         "example": trimmed(value.get("exampleId")) or None,
         "attempts": to_int(value.get("attempts")),
         "failure_reason": trimmed(value.get("failureReason")),
-        "suppressed": to_bool(value.get("suppressed")),
     }
 
 

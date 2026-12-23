@@ -249,7 +249,6 @@ def test_a_document_with_no_ids_creates_a_whole_entry(seeded):
     assert created["headword"] == "sobremesa"
     # Topics are named case-insensitively, as a rail label is read.
     assert created["topicIds"] == [TOPIC]
-    assert created["clipsSearchedAt"] is None
 
 
 def test_a_generated_document_creates_the_ids_it_minted(seeded):
@@ -404,7 +403,7 @@ def test_a_pictures_server_state_is_carried_through_an_edit(seeded):
     prompt_id = image_prompt_id(SENSE)
     assert seeded.push({"imagePrompts": [image_prompt(
         LEXEME, id=prompt_id, senseId=SENSE, attempts=3, failureReason="declined",
-        suppressed=True, styleId="oil-painting",
+        styleId="oil-painting",
     )]}).status_code == 200
 
     article = draft_of(seeded)
@@ -413,7 +412,7 @@ def test_a_pictures_server_state_is_carried_through_an_edit(seeded):
 
     stored = one(seeded, "imagePrompts", prompt_id)
     assert stored["prompt"] == "a different scene"
-    assert (stored["attempts"], stored["failureReason"], stored["suppressed"]) == (3, "declined", True)
+    assert (stored["attempts"], stored["failureReason"]) == (3, "declined")
 
 
 def test_a_new_picture_row_takes_the_id_derived_from_its_sense(seeded):
@@ -426,14 +425,19 @@ def test_a_new_picture_row_takes_the_id_derived_from_its_sense(seeded):
     assert [row["id"] for row in held(seeded, "imagePrompts")] == [image_prompt_id(SENSE)]
 
 
-def test_the_clip_search_mark_survives_an_edit(seeded):
-    stored = one(seeded, "lexemes", LEXEME)
-    marked = "2026-09-01T10:00:00.000Z"
-    assert seeded.push({"lexemes": [{**stored, "clipsSearchedAt": marked}]}).status_code == 200
+def test_why_the_writer_refused_a_picture_survives_an_edit_that_does_not_show_it(seeded):
+    """The document leaves such a record out, since it holds neither a brief nor a picture."""
+    prompt_id = image_prompt_id(SENSE)
+    assert seeded.push({"imagePrompts": [image_prompt(
+        LEXEME, id=prompt_id, senseId=SENSE, prompt="", styleId="", promptVersion="",
+        failureReason="nothing to picture",
+    )]}).status_code == 200
     article = draft_of(seeded)
     article["headword"] = "desvanecerse"
+    article["senses"][0]["images"] = []
     saved(seeded, article)
-    assert one(seeded, "lexemes", LEXEME)["clipsSearchedAt"] == marked
+    stored = one(seeded, "imagePrompts", prompt_id)
+    assert (stored["deleted"], stored["failureReason"]) == (False, "nothing to picture")
 
 
 def test_a_recording_of_a_removed_example_goes_with_it_and_the_headwords_stays(seeded):

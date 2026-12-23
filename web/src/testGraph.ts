@@ -74,26 +74,26 @@ function recorded(): Omit<VocabularyGraph, "loopCues"> {
         topicIds: ["topicfood000001"], status: "active", shortGloss: "to itch; to chop",
         primaryGloss: "to sting", emotion: "wincing slightly, as if something just bit you",
         notes: ["The sense is carried by the object, not the verb."],
-        clipsSearchedAt: stamp("08-24"), ...sync("02-11", "08-24")
+        ...sync("02-11", "08-24")
       },
       {
         id: "lexemebalsa0001", vocabularyId: "vocabes00000001", language: "es", headword: "la balsa", lemma: "balsa", reading: null,
         ipa: null, pos: "noun", gender: "feminine", register: "neutral", dialect: null, emoji: "🛶",
         topicIds: ["topictravel0001"], status: "active", shortGloss: null,
         primaryGloss: "raft", emotion: null, notes: [],
-        clipsSearchedAt: null, ...sync("01-22")
+        ...sync("01-22")
       },
       {
         id: "lexemeespolv001", vocabularyId: "vocabes00000001", language: "es", headword: "espolvorear", lemma: "espolvorear",
         reading: null, ipa: null, pos: "verb", gender: null, register: "neutral", dialect: null,
         emoji: "🧀", topicIds: ["topicfood000001"], status: "inbox", shortGloss: "to sprinkle",
-        primaryGloss: null, emotion: null, notes: [], clipsSearchedAt: null, ...sync("08-27")
+        primaryGloss: null, emotion: null, notes: [], ...sync("08-27")
       },
       {
         id: "lexemeturmoil01", vocabularyId: "vocaben00000001", language: "en", headword: "turmoil", lemma: "turmoil", reading: null,
         ipa: "/ˈtɜːmɔɪl/", pos: "noun", gender: null, register: "formal", dialect: null, emoji: "🌪️",
         topicIds: [], status: "active", shortGloss: null, primaryGloss: "turmoil",
-        emotion: "unsettled and churning", notes: [], clipsSearchedAt: null,
+        emotion: "unsettled and churning", notes: [],
         ...sync("02-25")
       }
     ],
@@ -169,7 +169,7 @@ function recorded(): Omit<VocabularyGraph, "loopCues"> {
         prompt: "A hand hovering near an itchy nose, flat vector, no text.", styleId: "flat-vector",
         seed: 184521, modelId: "demo-prompt", promptVersion: "demo-v1",
         imageRef: "images/lexemepicar0001/imagepicar00010.webp", imageModelId: "demo-painter",
-        exampleId: "examplepicar010", attempts: 1, failureReason: null, suppressed: false,
+        exampleId: "examplepicar010", attempts: 1, failureReason: null,
         ...sync("02-11")
       }
     ],

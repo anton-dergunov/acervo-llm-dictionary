@@ -180,7 +180,7 @@ def test_a_dry_run_says_what_would_go_and_changes_nothing(server, other):
 
 def test_an_account_with_open_work_is_not_deleted(server, other):
     _graph(server, other.owner)
-    jobs.enqueue(other.owner, "enrich", trigger="save", subject_kind="lexeme", subject_id=new_record_id())
+    jobs.enqueue(other.owner, "story", trigger="save", subject_kind="story", subject_id=new_record_id())
 
     with pytest.raises(account_service.Refused, match="open job"):
         account_service.delete_account(server.settings, "second@account.example.com")

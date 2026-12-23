@@ -127,18 +127,6 @@ export interface Lexeme extends SyncFields, OwnedFields {
   primaryGloss: string | null;
   emotion: string | null;
   notes: string[];
-  /**
-   * When the spoken-usage corpus was last successfully consulted for this lexeme, or null.
-   *
-   * One field answers two questions. Null means never consulted, which is what the server's
-   * enrichment looks for and what an imported word looks like. Set with no `subtitle` examples means consulted and
-   * nothing was good enough — a normal answer for most words, not a gap to fill again. Set and
-   * older than the corpus's own `built_at` means the corpus has moved on since.
-   *
-   * Written only on a *successful* consultation, so a retrieval service that was down leaves the
-   * word looking untouched and Try again finds it.
-   */
-  clipsSearchedAt: string | null;
 }
 
 export interface Sense extends SyncFields, OwnedFields {
@@ -209,13 +197,9 @@ export interface Example extends SyncFields, OwnedFields {
  * One sense's picture, and everything about how it came to exist or failed to.
  *
  * The state a picture is in is derived from these fields rather than named by a status:
- * `imageRef` set is *ready*; empty with no attempts is *briefed, not yet drawn*; empty with a
- * `failureReason` is *failed*; and `suppressed` is the owner having ruled on it. A status column
- * would be a fifth thing to keep in step with the four facts that already say all of this.
- *
- * `suppressed` is deliberately not a tombstone. An image prompt's id is derived from its `senseId`,
- * so a tombstoned row is invisible to enrichment, which re-briefs the sense and mints the same id —
- * tombstoning does not prevent regeneration, it guarantees a collision.
+ * `imageRef` set is *ready*; empty with a `failureReason` is *failed*; empty with neither is a brief
+ * with no picture, never drawn or taken away. A status column would be one more thing to keep in step
+ * with the facts that already say all of this.
  */
 export interface ImagePrompt extends SyncFields, OwnedFields {
   id: string;
@@ -232,9 +216,10 @@ export interface ImagePrompt extends SyncFields, OwnedFields {
   imageRef: string | null;
   /** Absent on a picture the owner supplied — provenance modelled, never a flag. */
   imageModelId: string | null;
+  /** Zero until something settles the row: a drawing, a refusal, or the owner removing the picture.
+   *  The server's own job draws a brief only at zero. */
   attempts: number;
   failureReason: string | null;
-  suppressed: boolean;
 }
 
 /**
@@ -703,7 +688,6 @@ const CHECKS: { [K in EntityKind]: (record: VocabularyGraph[K][number], find: Fi
     optionalString(record.primaryGloss, "Primary gloss");
     optionalString(record.emotion, "Lexeme emotion");
     stringArray(record.notes, "Notes");
-    if (record.clipsSearchedAt !== null) validateInstant(record.clipsSearchedAt, "Clip search time");
   },
   senses(record: Sense, find: Find): void {
     const lexeme = find.lexemes(record.lexemeId);
@@ -796,7 +780,6 @@ const CHECKS: { [K in EntityKind]: (record: VocabularyGraph[K][number], find: Fi
   }
     invariant(Number.isSafeInteger(record.seed) && record.seed >= 0 && record.seed <= 2147483647, "Image prompt seed is invalid.");
     invariant(Number.isSafeInteger(record.attempts) && record.attempts >= 0, "Image prompt attempt count is invalid.");
-    invariant(typeof record.suppressed === "boolean", "Image prompt suppression is invalid.");
     optionalString(record.failureReason, "Image failure reason");
     optionalString(record.imageRef, "Rendered image reference");
     optionalString(record.imageModelId, "Rendering model id");

@@ -64,7 +64,7 @@ export function articleChanges(
     register: draft.register, dialect: draft.dialect, emoji: draft.emoji, topicIds,
     status: draft.status, shortGloss: draft.shortGloss, primaryGloss: draft.primaryGloss,
     emotion: draft.emotion, notes: draft.notes,
-    clipsSearchedAt: existingLexeme?.clipsSearchedAt ?? null, ...stamp(existingLexeme)
+    ...stamp(existingLexeme)
   } as Lexeme);
 
   const claim = <T extends Entity>(records: T[], id: string | null, owner: (record: T) => boolean): T | undefined => {
@@ -85,7 +85,7 @@ export function articleChanges(
     if (!image.id) existing = find(graph.imagePrompts, id);
     kept.prompt.add(id);
     change("imagePrompts", {
-      attempts: 0, failureReason: null, suppressed: false, ...existing, id, lexemeId, senseId,
+      attempts: 0, failureReason: null, ...existing, id, lexemeId, senseId,
       exampleId: image.exampleId, prompt: image.prompt, styleId: image.styleId, seed: image.seed,
       modelId: image.modelId, promptVersion: image.promptVersion, imageRef: image.imageRef,
       imageModelId: image.imageModelId, ...stamp(existing)

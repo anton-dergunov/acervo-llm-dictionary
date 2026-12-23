@@ -1360,7 +1360,7 @@ describe("Acervo application", () => {
     await openList();
     vi.spyOn(backendSession, "imageSettings").mockResolvedValue({
       drawEnabled: true, stylesOff: [], boostVariety: true, storyContinuity: "artwork",
-      chosen: false, maxAttempts: 4, available: true,
+      chosen: false, available: true,
       styles: [{ id: "flat-vector", label: "Flat vector", mono: false, photographic: false }]
     });
     vi.spyOn(backendSession, "imagePrompt").mockRejectedValue(new Error("offline"));
@@ -1378,7 +1378,10 @@ describe("Acervo application", () => {
 
     await waitFor(() => expect(enqueue).toHaveBeenCalledWith({
       kind: "image.redraw", subject: { kind: "imagePrompt", id: "imagepicar00010" },
-      input: { prompt: "A hand hovering near an itchy nose, flat vector, no text.", styleId: "flat-vector" }
+      input: {
+        prompt: "A hand hovering near an itchy nose, flat vector, no text.", styleId: "flat-vector",
+        senseId: "sensepicaritch0"
+      }
     }));
     // Leaving the dialog loses nothing: the picture says it is being redrawn for as long as the job is open.
     expect(await screen.findByText(/Redrawing…|Drawing…/)).toBeInTheDocument();
@@ -1388,6 +1391,28 @@ describe("Acervo application", () => {
     // a redraw, which is the point: the new picture has a new reference and is fetched like any one.
     act(() => jobStream.apply({ ...redraw, state: "done", finishedAt: "2026-09-17T10:01:00.000Z" }));
     await waitFor(() => expect(screen.queryByText(/Redrawing…|Drawing…/)).toBeNull());
+    act(() => jobStream.stop());
+  });
+
+  it("marks only the meanings a word's job is for as being filled in", async () => {
+    signedIn();
+    await openList();
+    const working: Job = {
+      id: "job000000000010", ownerId: TEST_OWNER, parentId: null, kind: "enrich",
+      subject: { kind: "lexeme", id: "lexemepicar0001" }, input: { senses: ["sensepicarchop0"], headword: false },
+      state: "running", trigger: "save", rerun: false, cancelRequested: false, dismissed: false, error: null,
+      message: null, notBefore: null, createdAt: "2026-09-17T10:00:00.000Z",
+      startedAt: "2026-09-17T10:00:01.000Z", finishedAt: null,
+      steps: [{ name: "clips", state: "running" }, { name: "pictures", state: "pending" }]
+    };
+    act(() => jobStream.apply(working));
+    fireEvent.click(screen.getByRole("button", { name: /picar/ }));
+    await screen.findByRole("heading", { name: "picar" });
+    const meaning = (id: string) => document.querySelector<HTMLElement>(`[data-record="${id}"]`)!;
+    expect(within(meaning("sensepicarchop0")).getByText("Drawing…")).toBeInTheDocument();
+    expect(within(meaning("sensepicaritch0")).queryByText(/Drawing…|Redrawing…/)).toBeNull();
+    // It has no clip, and the job is not looking for one.
+    expect(within(meaning("sensepicaritch0")).queryByRole("status", { name: "Looking for a recorded example" })).toBeNull();
     act(() => jobStream.stop());
   });
 

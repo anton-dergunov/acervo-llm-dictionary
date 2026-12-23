@@ -62,7 +62,7 @@ TEXT_RULES: dict[str, dict[str, tuple[bool, int]]] = {
         "vocabulary": (True, 15), "language": (True, 35), "headword": (True, 240), "lemma": (True, 240),
         "reading": (False, 240), "ipa": (False, 240), "dialect": (False, 35),
         "emoji": (False, 32), "short_gloss": (False, 500), "primary_gloss": (False, 240),
-        "emotion": (False, 300), "clips_searched_at": (False, 24),
+        "emotion": (False, 300),
     },
     "senses": {
         "definition": (True, 2000), "definition_lang": (True, 35), "domain": (False, 120),
@@ -368,9 +368,6 @@ def validate(name: str, row: Mapping[str, Any], lookup: Lookup) -> None:
         for topic_id in row.get("topics") or []:
             _same_owner(row, _related(lookup, "topics", topic_id, "Topic"), "Lexeme topic")
         string_array(row.get("notes"), "Notes")
-        searched = _text(row, "clips_searched_at")
-        if searched and not is_instant(searched):
-            refuse("Clip search timestamp must be an ISO-8601 UTC instant with milliseconds.")
         return
 
     if name == "senses":

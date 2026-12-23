@@ -19,7 +19,7 @@ function graph(): VocabularyGraph {
   const lexeme: Lexeme = {
     id: "lexeme000000001", vocabularyId: spanish.id, language: "es", headword: "la balsa", lemma: "balsa", reading: null, ipa: "/ˈbalsa/",
     pos: "noun", gender: "feminine", register: "neutral", dialect: null, emoji: "🛶",
-    topicIds: [topic.id], status: "active", shortGloss: null, notes: [], primaryGloss: null, emotion: null, clipsSearchedAt: null, ...sync
+    topicIds: [topic.id], status: "active", shortGloss: null, notes: [], primaryGloss: null, emotion: null, ...sync
   };
   const sense: Sense = {
     id: "sense0000000001", lexemeId: lexeme.id, definition: "Una embarcación sencilla.", definitionLang: "es",

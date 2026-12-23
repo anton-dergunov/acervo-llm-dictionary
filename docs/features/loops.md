@@ -858,8 +858,6 @@ rendered on a tap if it can be helped:
   refused rather than kept as other music under the old name. Saved music's ▶ plays that file, kept
   on the device and heard offline, and plays the source loop, voice and all, until it has arrived —
 or for good, for a bed kept under an engine the server no longer runs, whose music it will not make.
-  Beds kept before this are given their music by `admin jobs enqueue enrich --missing` (`./deploy.sh
-  --worker backfill`), the same job; nothing is converted.
 - **Each style has a sample** (the cache in §2.5), 24 seconds at a fixed seed. A `music.samples` job
   makes every missing one, one family at a time so a loop waits behind at most one sample. A runner
   tick queues it a minute after the server starts — a deploy is what changes the engine — and hourly

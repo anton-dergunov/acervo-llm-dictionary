@@ -11,9 +11,6 @@ usage() {
   echo "       run-worker.sh [--root PATH] build-dictionary <compiler arguments...>" >&2
   echo "         e.g. build-dictionary --id cc-cedict" >&2
   echo "              build-dictionary --all --language es,en,zh" >&2
-  echo "       run-worker.sh [--root PATH] backfill <arguments...>" >&2
-  echo "         e.g. backfill --owner-email learner@account.example.com --limit 50" >&2
-  echo "              backfill --owner-email learner@account.example.com --vocabulary Spanish --dry-run" >&2
   exit 2
 }
 
@@ -23,14 +20,14 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --root) [ "$#" -ge 2 ] || usage; acervo_root=$2; shift 2 ;;
     --input-archive) [ "$#" -ge 2 ] || usage; input_archive=$2; shift 2 ;;
-    anki-bootstrap-vocabulary|anki-push-vocabulary|anki-pull-state|anki-export-state|anki-adopt-server|anki-bootstrap-upload|anki-push|build-dictionary|backfill) operation=$1; shift; break ;;
+    anki-bootstrap-vocabulary|anki-push-vocabulary|anki-pull-state|anki-export-state|anki-adopt-server|anki-bootstrap-upload|anki-push|build-dictionary) operation=$1; shift; break ;;
     *) usage ;;
   esac
 done
 [ "${operation:-}" ] || usage
 # The compiler's own flags are passed straight through, so building one dictionary and building
 # every Spanish one are the same command with different arguments rather than two wrappers.
-if [ "$operation" = build-dictionary ] || [ "$operation" = backfill ]; then
+if [ "$operation" = build-dictionary ]; then
   [ "$#" -ge 1 ] || usage
 else
   [ "$#" -eq 0 ] || usage
@@ -110,13 +107,5 @@ case "$operation" in
     # runs rather than something a checkbox triggers.
     # shellcheck disable=SC2086
     compose $common_args --profile tools run --rm --build acervo-worker dictionary build "$@"
-    ;;
-  backfill)
-    # The corner case the event-driven design leaves: words that existed before it, or an import
-    # that asked for nothing. It queues the same `enrich` job a save queues, so it is not a second
-    # pipeline — and it runs in the *server*, which is what holds the database and the runner.
-    # shellcheck disable=SC2086
-    compose $common_args exec -T server \
-      python -m acervo.admin jobs enqueue enrich --missing "$@"
     ;;
 esac

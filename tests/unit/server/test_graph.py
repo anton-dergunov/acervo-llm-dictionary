@@ -353,24 +353,6 @@ def test_a_clip_must_end_after_it_starts(server, spanish):
     assert written["videoEnd"] == 0
 
 
-def test_a_clip_search_is_marked_with_an_instant_and_nothing_else(server, spanish):
-    """`clipsSearchedAt` answers both "never consulted" and "consulted before the corpus grew", so it
-    is a date rather than a flag — and a lexeme starts without one, which is what the sweep finds."""
-    changes, word, *_ = article()
-    written = server.push(changes).json()["data"]["records"]["lexemes"][0]
-    assert written["clipsSearchedAt"] is None
-
-    refused = server.push({"lexemes": [
-        {**word, "revision": written["revision"], "clipsSearchedAt": "yesterday"}
-    ]})
-    assert refused.status_code == 400
-
-    marked = server.push({"lexemes": [
-        {**word, "revision": written["revision"], "clipsSearchedAt": "2026-09-11T00:22:14.069Z"}
-    ]}).json()["data"]["records"]["lexemes"][0]
-    assert marked["clipsSearchedAt"] == "2026-09-11T00:22:14.069Z"
-
-
 def test_a_clip_title_left_behind_by_another_writer_is_still_not_shown():
     """The second half of the same invariant, and the half a route test cannot reach: the validator
     makes this row unwritable through the graph, so only the projection can refuse it."""

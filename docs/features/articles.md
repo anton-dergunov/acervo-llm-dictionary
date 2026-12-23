@@ -130,9 +130,9 @@ documents arrive there on exactly the same footing as typed ones.
   is updated, one without is created, and one the document no longer mentions is tombstoned, a removed
   sense taking its examples and pictures with it. Ids are never recycled through an edit, which is what
   keeps the Anki join, derived ids and `createdAt` intact.
-- **State is not in the document.** A picture's `attempts`, `failureReason` and `suppressed` are facts
+- **State is not in the document.** A picture's `attempts` and `failureReason` are facts
   about what the server did, like `revision`, not things a document can assert; a save carries them
-  through untouched, so editing YAML cannot un-suppress a picture or reset its attempts. Study state is
+  through untouched, so editing YAML cannot clear a refusal or reset the attempts. Study state is
   written as **comments** — visible where you would look for it, impossible to save back.
 - **Topics are written as names**, because a rail label is what someone editing can actually see.
 

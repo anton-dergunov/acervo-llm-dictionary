@@ -14,7 +14,7 @@ import pytest
 
 from acervo.errors import ApiError
 from acervo.images.ids import image_prompt_id
-from acervo.services.images import MAX_ATTEMPTS, brief_lexeme, render_prompt
+from acervo.services.images import brief_lexeme, render_prompt
 
 from conftest import PNG_OTHER
 from graph_records import attestation, example, lexeme, sense, vocabulary
@@ -276,8 +276,8 @@ def test_the_composed_prompt_is_rebuilt_rather_than_stored(server):
 
 
 def test_a_provider_refusal_is_recorded_rather_than_raised(server):
-    """A provider that looks at the prompt and declines is a finished outcome for that wording. It
-    is not suppressed, because a different brief may well pass — which is what editing is for."""
+    """A provider that looks at the prompt and declines is a finished outcome for that wording. A
+    different brief may well pass — which is what editing is for."""
     entry, itch, chop, sentence = word(server)
     written = rows(brief(server, entry, (itch, sentence["id"]), (chop, None)))
     server.painter.data = None  # no image data: `call.image` reads this as a refusal
@@ -288,7 +288,6 @@ def test_a_provider_refusal_is_recorded_rather_than_raised(server):
     assert row["imageRef"] is None
     assert row["attempts"] == 1
     assert row["failureReason"]
-    assert row["suppressed"] is False
 
 
 def test_a_rate_limit_does_not_spend_one_of_the_senses_retries(server):
@@ -315,13 +314,26 @@ def test_a_writer_refusal_becomes_a_row_so_nothing_asks_again(server):
         {"senseId": itch["id"], "refused": True, "refusalReason": "nothing to picture here"},
         {"senseId": chop["id"], "styleId": "oil-painting", "brief": "An onion, quartered"},
     ]}
-    written = rows(called(brief_lexeme, server.settings, server.owner, DEVICE, entry["id"]))
+    written = rows(called(brief_lexeme, server.settings, server.owner, DEVICE, entry["id"],
+                          senses=[itch["id"], chop["id"]]))
 
     refused = written[itch["id"]]
     assert refused["prompt"] == ""
-    assert refused["suppressed"] is True
     assert refused["failureReason"] == "nothing to picture here"
-    assert written[chop["id"]]["suppressed"] is False
+    assert written[chop["id"]]["failureReason"] is None
+
+
+def test_a_refused_rewrite_takes_nothing_away_and_only_the_sense_that_asked_says_so(server):
+    entry, itch, chop, sentence = word(server)
+    written = rows(brief(server, entry, (itch, sentence["id"]), (chop, None)))
+    drawn = {one["id"]: render(server, written[one["id"]]["id"]).json()["data"] for one in (itch, chop)}
+    server.model.brief = {"senses": [
+        {"senseId": one["id"], "refused": True, "refusalReason": "nothing to picture here"} for one in (itch, chop)]}
+    again = rows(called(brief_lexeme, server.settings, server.owner, DEVICE, entry["id"], asked=itch["id"]))
+    assert set(again) == {itch["id"]}
+    row = again[itch["id"]]
+    assert row["failureReason"] == "nothing to picture here"
+    assert (row["prompt"], row["imageRef"]) == (drawn[itch["id"]]["prompt"], drawn[itch["id"]]["imageRef"])
 
 
 def test_a_tombstoned_row_is_revived_rather_than_blocking_the_sense_forever(server):
@@ -346,50 +358,61 @@ def test_a_tombstoned_row_is_revived_rather_than_blocking_the_sense_forever(serv
             if row["id"] == buried["id"]][0]["deleted"] is False
 
 
-def test_a_suppressed_sense_is_not_re_briefed(server):
+def test_a_job_briefs_only_the_senses_it_names_though_the_writer_sees_them_all(server):
     entry, itch, chop, sentence = word(server)
-    written = rows(brief(server, entry, (itch, sentence["id"]), (chop, None)))
-    assert server.delete(f"/images/prompts/{written[itch['id']]['id']}").status_code == 200
-
-    again = rows(brief(server, entry, (itch, sentence["id"]), (chop, None), style="ukiyo-e"))
-    assert itch["id"] not in again, "the owner has ruled on this sense"
-    assert chop["id"] in again
+    server.model.brief = a_brief_for((itch, sentence["id"]), (chop, None))
+    written = rows(called(brief_lexeme, server.settings, server.owner, DEVICE, entry["id"], senses=[chop["id"]]))
+    assert set(written) == {chop["id"]}
+    assert itch["definition"] in str(server.model.calls[-1]["messages"])
 
 
-def test_asking_from_a_ruled_out_sense_briefs_it_again_and_lifts_the_ruling(server):
-    """Write a new brief, pressed in that sense's own picture dialog, takes the ruling back the way
-    Draw does. Before, the job skipped the sense and finished "done" having changed nothing there."""
+def test_a_new_brief_leaves_the_owners_own_picture_alone_unless_asked_from_it(server):
+    """Its brief would describe a picture it never drew, and move it under another sentence."""
+    from conftest import PNG
+
     entry, itch, chop, sentence = word(server)
-    written = rows(brief(server, entry, (itch, sentence["id"]), (chop, None)))
-    for row in written.values():
-        assert server.delete(f"/images/prompts/{row['id']}").status_code == 200
-
-    server.model.brief = a_brief_for((itch, sentence["id"]), (chop, None), style="ukiyo-e")
-    again = rows(called(brief_lexeme, server.settings, server.owner, DEVICE, entry["id"],
-                        revive=chop["id"]))
-    assert set(again) == {chop["id"]}, "only the sense that asked; the other ruling stands"
-    assert again[chop["id"]]["suppressed"] is False
-    assert again[chop["id"]]["styleId"] == "ukiyo-e"
+    assert server.send(f"/images/senses/{itch['id']}/picture", PNG).status_code == 200
+    server.model.brief = a_brief_for((itch, sentence["id"]), (chop, None))
+    def ask(sense):
+        return rows(called(brief_lexeme, server.settings, server.owner, DEVICE, entry["id"], asked=sense["id"]))
+    assert set(ask(chop)) == {chop["id"]}
+    from_itch = ask(itch)
+    assert from_itch[itch["id"]]["prompt"] and from_itch[itch["id"]]["imageRef"], "the picture stays until one is drawn"
 
 
-def test_deleting_a_picture_removes_the_file_and_rules_the_sense_out(server):
-    """Deliberately not a tombstone: the id is derived from the sense, so a tombstoned row would be
-    invisible to the sweep, re-briefed, and re-minted at the same id."""
+def test_removing_a_picture_removes_the_file_and_keeps_the_brief(server):
     entry, itch, chop, sentence = word(server)
     written = rows(brief(server, entry, (itch, sentence["id"]), (chop, None)))
     prompt_id = written[itch["id"]]["id"]
     reference = render(server, prompt_id).json()["data"]["imageRef"]
     assert (server.media / reference).is_file()
 
-    answer = server.delete(f"/images/prompts/{prompt_id}")
-    assert answer.status_code == 200
-    assert answer.json()["data"]["imageRef"] is None
-    assert answer.json()["data"]["suppressed"] is True
+    assert server.delete(f"/images/prompts/{prompt_id}").status_code == 200
     assert not (server.media / reference).exists()
+    held = next(row for row in server.pull().json()["data"]["changes"]["imagePrompts"] if row["id"] == prompt_id)
+    assert (held["deleted"], held["imageRef"], held["imageModelId"]) == (False, None, None)
+    assert held["prompt"] == written[itch["id"]]["prompt"]
 
-    held = [row for row in server.pull().json()["data"]["changes"]["imagePrompts"]
-            if row["id"] == prompt_id]
-    assert held and held[0]["deleted"] is False, "the row stays, saying the owner ruled on it"
+
+def test_removing_a_declined_picture_takes_the_reason_with_it(server):
+    entry, itch, chop, sentence = word(server)
+    prompt_id = rows(brief(server, entry, (itch, sentence["id"]), (chop, None)))[itch["id"]]["id"]
+    server.painter.data = None
+    assert render(server, prompt_id).json()["data"]["failureReason"]
+    row = server.delete(f"/images/prompts/{prompt_id}").json()["data"]
+    assert row["failureReason"] is None and row["prompt"]
+
+
+def test_removing_the_owners_own_picture_with_no_brief_behind_it_leaves_no_record(server):
+    from conftest import PNG
+
+    entry, itch, chop, sentence = word(server)
+    row = server.send(f"/images/senses/{chop['id']}/picture", PNG).json()["data"]
+    assert server.delete(f"/images/prompts/{row['id']}").status_code == 200
+    held = next(one for one in server.pull().json()["data"]["changes"]["imagePrompts"] if one["id"] == row["id"])
+    assert held["deleted"] is True
+    # And it can be given another, at the same id.
+    assert server.send(f"/images/senses/{chop['id']}/picture", PNG).json()["data"]["id"] == row["id"]
 
 
 # ── the owner's own picture ─────────────────────────────────────────────────
@@ -409,7 +432,6 @@ def test_an_attached_picture_carries_no_rendering_model(server):
     row = answer.json()["data"]
 
     assert row["imageRef"] and row["imageModelId"] is None
-    assert row["suppressed"] is True, "choosing a picture stops anything drawing over it"
     assert not server.painter.calls, "attaching is not a model call"
     # Re-encoded to the same master, so one article is not a mix of formats and sizes.
     assert (server.media / row["imageRef"]).read_bytes()[:4] == b"RIFF"
@@ -460,7 +482,6 @@ def test_a_picture_can_be_attached_to_a_sense_that_has_never_been_briefed(server
     assert row["senseId"] == chop["id"] and row["lexemeId"] == entry["id"]
     assert row["prompt"] == "" and row["styleId"] == ""
     assert row["imageRef"] and row["imageModelId"] is None
-    assert row["suppressed"] is True
     assert not server.model.calls, "no text call was spent"
     assert (server.media / row["imageRef"]).read_bytes()[:4] == b"RIFF"
 
@@ -505,7 +526,6 @@ def test_a_picture_the_owner_chose_is_told_apart_by_having_no_model(server):
     brief(server, entry, (itch, sentence["id"]), (chop, None))
     row = server.send(f"/images/senses/{itch['id']}/picture", PNG).json()["data"]
     assert row["imageModelId"] is None
-    assert row["suppressed"] is True, "choosing a picture stops anything drawing over it"
 
 
 def test_another_accounts_sense_cannot_be_given_a_picture(server, other):
@@ -565,7 +585,6 @@ def test_no_record_means_following_the_deployment_default(server):
     assert view["drawEnabled"] is True
     assert view["boostVariety"] is True
     assert view["storyContinuity"] == "all"
-    assert view["maxAttempts"] == MAX_ATTEMPTS
     assert {style["id"] for style in view["styles"]} >= {"oil-painting", "film-noir"}
     assert view["available"] is True
 

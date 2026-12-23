@@ -30,8 +30,8 @@ from acervo.services.images import (
     apply_settings,
     attach_picture,
     prompt_view,
+    remove_picture,
     settings_view,
-    suppress_prompt,
 )
 
 router = APIRouter()
@@ -67,7 +67,7 @@ async def picture(sense_id: str, request: Request) -> JSONResponse:
     as bytes has no brief and may be the first thing that sense ever gets. The prompt id is derived
     from the sense, so the row is found or minted at the id it was always going to have.
 
-    The picture is the owner's own: no rendering model, and left alone by anything that draws.
+    The picture is the owner's own: no rendering model.
     """
     owner = owner_id(request)
     device = graph.require_device(request.headers.get("x-acervo-device"))
@@ -87,11 +87,11 @@ def read_prompt(prompt_id: str, request: Request) -> JSONResponse:
 
 @router.delete("/images/prompts/{prompt_id}")
 async def remove(prompt_id: str, request: Request) -> JSONResponse:
-    """Remove the picture and rule the sense out. Not a tombstone — see `services/images.py`."""
+    """Remove the picture and keep its brief — see `services/images.py`."""
     owner = owner_id(request)
     device = graph.require_device(request.headers.get("x-acervo-device"))
     return data(
         await run_in_threadpool(
-            suppress_prompt, request.app.state.settings, owner, device, prompt_id
+            remove_picture, request.app.state.settings, owner, device, prompt_id
         )
     )

@@ -1,5 +1,5 @@
 /**
- * Changing one sense's picture: read the brief, edit it, draw it, replace it, or rule it out.
+ * Changing one sense's picture: read the brief, edit it, draw it, replace it, or remove it.
  *
  * This is the flow for the hard cases. Ordinary words come out well and get their pictures without
  * anyone being asked — the whole point of the server enriching a word behind the article. What is here is
@@ -50,7 +50,7 @@ export function ImageDialog({
   onDraw(overrides: { prompt: string; styleId: string }): void;
   /** Put this file where the drawn picture would go. Also not awaited — see `onDraw`. */
   onAttach(file: File): void;
-  /** Remove the picture and rule the sense out. */
+  /** Remove the picture, keeping its brief. */
   onRemove(): void;
 }) {
   const [brief, setBrief] = useState(prompt?.prompt ?? "");
@@ -77,7 +77,6 @@ export function ImageDialog({
   const working = briefing;
 
   const draw = () => {
-    if (!prompt) return;
     onDraw({ prompt: brief, styleId });
     onClose();
   };
@@ -139,12 +138,9 @@ export function ImageDialog({
         </details>}
 
         {prompt?.failureReason && <p className="config-help warn">{prompt.failureReason}</p>}
-        {prompt?.suppressed && !prompt.imageRef && <p className="config-help">
-          This sense is set to have no picture. Drawing one, or writing a new brief, turns that off.
-        </p>}
 
         <div className="image-actions">
-          <button className="primary" onClick={draw} disabled={working || !prompt || !brief.trim() || !styleId}>
+          <button className="primary" onClick={draw} disabled={working || !brief.trim() || !styleId}>
             Draw
           </button>
           <button onClick={onRebrief} disabled={working}>

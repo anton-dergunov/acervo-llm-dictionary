@@ -145,7 +145,7 @@ picture can carry. Together they reach 95% of the words and two thirds of the 14
   also catches lettering, since a shared picture is shown under twenty languages
   ([`../../experiments/starter-pictures/`](../../experiments/starter-pictures/README.md)).
 - **A sense with no concept has no picture.** Drawing those ~4,800 senses would cost about $160, and
-  many are abstract or grammatical. The import marks each "No picture", so it is drawn only by hand.
+  many are abstract or grammatical. An import draws nothing, so each is drawn only by hand.
 - **One picture of a meaning per word.** Two senses of a word matched to one concept show it once, on
   the first.
 

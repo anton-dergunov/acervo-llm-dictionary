@@ -160,21 +160,26 @@ fact: Vertex takes an aspect ratio and its own size name, so the row carries
 
 ### What an undrawn record means
 
-On its own, `imageRef: null` would mean three things — "written, not yet drawn", "drawing was
-refused" and "the owner does not want one here" — and work defined as *"which senses lack a picture"*
-would retry a permanently blocked sense forever. Three columns separate them, and every other state
-derives from them rather than being named:
+On its own, `imageRef: null` would mean several things — "written, not yet drawn", "drawing was
+refused" and "the owner took the picture away". Two columns separate them, and the state derives from
+them rather than being named:
 
 | Field | Type | Notes |
 |---|---|---|
-| `attempts` | int | Render calls spent. Past a threshold nothing draws the row on its own again. |
-| `failureReason` | string? | The last refusal, in the provider's words. Null on success. |
-| `suppressed` | bool | The owner has ruled on this sense. Nothing ever regenerates it. |
+| `attempts` | int | Zero until something settles the row: a drawing, a refusal, or the owner removing the picture. A word's own job draws a brief only at zero. |
+| `failureReason` | string? | The last refusal, in the provider's or the writer's words. Null on success. |
 
-*ready* = `imageRef` set · *pending* = empty with no attempts · *failed* = empty with a reason ·
-*terminal* = failed at or past `MAX_ATTEMPTS`, which lives in `services/images.py` and not in the
-record. That split is what keeps `attempts` a count: the row says what happened, the threshold says
-what to do about it, and only the first of those is data.
+*ready* = `imageRef` set · *failed* = empty with a reason · otherwise a brief with no picture, waiting
+for its job or taken away.
+
+> ### DECISION
+> **The server fills a meaning in once, when it is created. After that only the owner changes it.**
+>
+> The job of a word names the meanings the save created
+> ([`../architecture/jobs.md`](../architecture/jobs.md)), so no other meaning has to be marked "leave
+> this one alone": a picture the owner removed, one they supplied, and the meanings of an imported word
+> are safe because no job names them. Work defined as *"which senses lack a picture"* would instead
+> come back for each of them whenever the word gained a meaning.
 
 > ### DECISION
 > **An image prompt's id is derived from its `senseId`, in *every* writer.**
@@ -182,32 +187,25 @@ what to do about it, and only the first of those is data.
 > `image_prompt_id(senseId)` — base-36 of a namespaced SHA-256 — exists in
 > `src/acervo/images/ids.py` and in `web/src/ids.ts`, and the two are pinned against the same
 > vectors from both sides. It is what makes a job and a person's action converge on one row with no
-> coordination, what makes `suppressed` possible instead of a tombstone, and what limits a sense to
-> one picture without a database constraint.
+> coordination, and what limits a sense to one picture without a database constraint.
 >
 > "Every writer" includes the interface. A writer that mints a random id instead gives an imported
 > sense two rows — an empty frame carrying the brief and a picture carrying none — and nothing fails;
 > it just looks like a duplicate.
 
-> ### DECISION
-> **`suppressed` is not a tombstone, and could not be.**
->
-> An image prompt's id is *derived* from its `senseId`. A tombstoned row is invisible to enrichment,
-> which re-briefs the sense and mints **the same id** — so tombstoning does not prevent
-> regeneration, it guarantees a collision at a higher revision. The row has to stay, visible, saying
-> the owner ruled on this sense.
->
-> The same derivation is what makes two writers safe with no coordination whatsoever: whichever
-> arrives second finds the work done or is refused as stale.
+**Removing a picture keeps its brief**, so the same picture can be drawn again by hand, and counts as an
+attempt, so a job still running for that meaning does not draw it straight back. A picture that never
+had a brief leaves nothing worth keeping, so its row is deleted; the tombstone still holds the derived
+id, and a job counts it as the owner's answer.
 
-A provider that looks at the prompt and declines is terminal for that wording: `attempts`
-increments, `failureReason` records what it said, and it is deliberately **not** suppressed —
-a different brief may well pass, which is what the edit-and-draw flow is for. A writer refusal *is*
-suppressed, because that is a judgement about the sense rather than about a wording, and it becomes
-a row with no brief so that nothing briefs the sense again. A rate limit is neither: nothing is recorded
-against the sense, because an allowance running out says nothing about it and must not spend one of
-its retries. A refused *credential* stops the run, since falling through would hide a mistake and
-spend somebody else's allowance on it.
+A provider that looks at the prompt and declines has answered for that wording: `attempts` increments
+and `failureReason` records what it said, and the article offers Try again and Change…. A writer's
+refusal is a judgement about the sense rather than about a wording: it becomes a row with a reason and
+no brief, and the article offers only Change…, where the owner can type a brief or use a picture of
+their own. A refusal never erases a brief or a picture the sense already has. A rate limit is neither:
+nothing is recorded against the sense, because an allowance running out says nothing about it. A
+refused *credential* stops the run, since falling through would hide a mistake and spend somebody
+else's allowance on it.
 
 ---
 
@@ -302,7 +300,7 @@ permanently silent, so a style added to `config/image-styles.yaml` must be on by
 
 | Control | Shape | Default |
 |---|---|---|
-| **Draw pictures** | one switch, and it governs everything that draws *by itself* — the `enrich` job of a word that was just saved, and a backfill. Never an imported sense: an import queues nothing, and a sense it brings in without a picture is marked "No picture" ([`export.md`](export.md), "Import"). It deliberately does not gate the per-sense buttons: switching it off is how you get a word with no pictures and then add the one you want by hand. Checked by the two drivers rather than by the routes, for that reason. | on |
+| **Draw pictures** | one switch, and it governs everything that draws *by itself* — the `enrich` job for the meanings a save created. Never an imported sense: an import queues nothing ([`export.md`](export.md), "Import"). It deliberately does not gate the per-sense buttons: switching it off is how you get a word with no pictures and then add the one you want by hand. Checked by the two drivers rather than by the routes, for that reason. | on |
 | **The styles** | one switch per style, on or off. A style switched off is never offered. At least one must stay on — with none there is nothing to draw with, and "draw nothing" is the switch above rather than an empty list. | all on |
 | **Boost variety** | one switch. On, each style is presented with a few of its example subjects, sampled per word, which pushes the writer toward styles it would otherwise pass over. Off, styles are offered on their own descriptions alone. | **on** |
 
@@ -365,9 +363,9 @@ vocabulary is a broken feature, not a cautious one.
 > **A refusal is a successful outcome, and it is not retried.**
 >
 > §09 already says `none` is a success. The writer returns `refused: true` with a one-line reason,
-> no `imagePrompt` row is created, and nothing comes back for it. A provider-side block at drawing
-> time is different: the row exists, `attempts` increments, `failureReason` records the provider's
-> words, and drawing on its own gives up after a threshold.
+> which is kept on a row with no brief, and nothing comes back for it. A provider-side block at drawing
+> time is different: the brief is there, `attempts` increments, `failureReason` records the provider's
+> words, and only the owner draws it again (§04).
 
 ---
 
@@ -443,9 +441,9 @@ one export that is not offline-capable, which the panel says plainly.
 > `transfer.ts` still holds no transport: it *names* the pictures and takes a callback, and
 > `importRun.ts` supplies it, the same for the Settings panel and the laptop's installer.
 >
-> **Nothing is drawn for what the bundle did not carry.** The import's save marks every sense that
-> arrives without a picture as having none, and a restore clears the mark on the ones it puts back,
-> so no picture is ever drawn because a word was imported.
+> **Nothing is drawn for what the bundle did not carry.** An import queues no job, and a job a later
+> edit queues names only the meanings that edit created, so no picture is ever drawn because a word
+> was imported.
 
 What travels with the bytes is `imageModelId`, and the distinction is the point. `imageRef` is a
 path on the server, embedding a lexeme id that will not exist after import, so it is stripped —
@@ -455,9 +453,10 @@ is the name of the model that drew this picture, a fact about the past exactly a
 
 That is also what tells a **restore** from a picture the owner chose, on one route. Naming the model
 means the row keeps its provenance and stays replaceable; naming none means the owner picked this
-file, so `imageModelId` is empty — the way an example the learner wrote carries no `modelId` — and
-the row is `suppressed`, because choosing a picture is choosing it. Without that distinction every
-restored picture would read as hand-chosen, and nothing would ever redraw two thousand of them.
+file, so `imageModelId` is empty — the way an example the learner wrote carries no `modelId`. A new
+brief for the word leaves a picture the owner chose alone, unless it was asked for from that very
+meaning. Without the distinction every restored picture would read as hand-chosen, and no new brief
+would ever reach two thousand of them.
 
 The import **pulls** after restoring — in batches, and once at the end — and that is not an
 optimisation. A word reaches the replica by itself, because `saveArticle` merges what the server
@@ -475,24 +474,26 @@ same reason it keeps its own text — an import must never cost you what you did
 
 **Drawing is a step of the server's `enrich` job** — clips, then pictures, then recordings — queued
 by the save that created the word or added a sense ([`../architecture/jobs.md`](../architecture/jobs.md)).
-The step writes one brief for the word, then draws one picture per sense, each reading the owner's
-switch when it starts. What a sense still lacks is asked of the graph every time the step runs —
-"which senses have no picture, no suppression, and attempts to spare" — so a job run twice draws
-nothing. The picture lane keeps to the provider's known allowance, one a minute, rather than
+The job names the meanings that save created. The step reads the whole word, since a brief has to tell
+its meanings apart, and writes briefs only for the named ones, then draws one picture for each, each
+reading the owner's switch when it starts. What a named meaning still lacks is asked of the graph every
+time the step runs — no picture record at all means a brief to write; a brief with no picture and no
+attempts means one to draw — so a job run twice draws nothing. The picture lane keeps to the provider's known allowance, one a minute, rather than
 discovering it by 429.
 
 **The actions a person asks for are jobs too**, so leaving the word does not lose them, and they are
 named rather than guessed because they cost different things: **draw again** (`image.redraw`, one
 image call with a fresh seed), **write a new brief** (`image.rebrief`, one text call that rewrites
 every sense of the word), and **edit and draw** (`image.redraw` carrying the edited prompt, no text
-call at all). The dialog reads the composed prompt from `GET /images/prompts/{id}`.
+call at all). A meaning with no picture record yet is drawn from a typed brief the same way, the
+request naming the meaning. The dialog reads the composed prompt from `GET /images/prompts/{id}`.
 
 | Route | |
 |---|---|
 | `POST /jobs` with `image.redraw` or `image.rebrief` | Queue a redraw, an edit-and-draw, or a new brief |
 | `GET /images/prompts/{id}` | The brief, the style and the composed prompt, for the dialog |
 | `PUT /images/senses/{id}/picture` | The owner's own file as a raw body, or a picture restored from a bundle |
-| `DELETE /images/prompts/{id}` | Removes the picture and sets `suppressed` |
+| `DELETE /images/prompts/{id}` | Removes the picture, keeping its brief |
 | `GET`/`PUT /images/settings` | The two settings, plus the style table |
 
 > ### DECISION
@@ -554,8 +555,8 @@ came out of it and are built in:
   silently lost every sense of that word; the brief writer waits out an exhausted chain, and retries
   are on exactly the three transient codes.
 - **A terminal outcome must be recorded as terminal.** A writer refusal and a provider block are both
-  finished; unrecorded, they were re-planned on every run. That is what `attempts`, `failureReason` and
-  `suppressed` are for.
+  finished; unrecorded, they were re-planned on every run. That is what `attempts` and
+  `failureReason` are for.
 
 ---
 
@@ -571,7 +572,7 @@ Settled:
 | The two settings | `image_settings`, an owner-scoped table never replicated — `model_selection`'s shape and its three-state doctrine, where no row means "follow the deployment default". |
 | Style storage | The switched-**off** ids, never the on ones, so a style added later arrives on. |
 | Aspect | 1:1. Square suits the article and an Anki card, and it is the model's native output. |
-| `attempts` / `failureReason` / `suppressed` | Columns, with the threshold in code. Derived states, no status enum. |
+| `attempts` / `failureReason` | Columns. Derived states, no status enum, and no mark for "leave alone". |
 | Where a picture is shown | Under the sentence it was drawn from, which is what `exampleId` records; under the sense when it names none. |
 | Backups of the masters | An opt-in `media/` directory in the export, plus whatever backs up the media volume. |
 | Budget | Uncapped. |

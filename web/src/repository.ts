@@ -21,9 +21,10 @@ import type { ArticleDraft } from "./yaml";
  * the loop music the owner keeps. 18: an attestation's `photoRef` and `photoRegion`. 21: a study
  * state's `senseId`. 26: a kept bed's own music (`audioRef`, `audioMime`, `durationSeconds`). 27: a
  * loop's and a story's `starred` and `archived`, and `plays`. 28: a word's, a loop's and a story's
- * `vocabularyId`, since several vocabularies may share a language.
+ * `vocabularyId`, since several vocabularies may share a language. 29: a picture lost `suppressed`
+ * and a word `clipsSearchedAt`.
  */
-export const LOCAL_SCHEMA_VERSION = 28;
+export const LOCAL_SCHEMA_VERSION = 29;
 
 export const EMPTY_GRAPH = (): VocabularyGraph => ({
   vocabularies: [], topics: [], lexemes: [], senses: [], attestations: [], examples: [], imagePrompts: [],

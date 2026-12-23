@@ -14,7 +14,6 @@ from bundle_plans import brief, media_files, sense_draft, waiting, webp, word
 from graph_records import lexeme, sense, stamp, vocabulary, vocabulary_id
 
 from acervo.domain import SCHEMA_VERSION
-from acervo.images.ids import image_prompt_id
 from acervo.repository import graph, jobs
 from acervo.services import bundle_import
 
@@ -57,13 +56,10 @@ def test_a_bundle_lands_whole_in_one_write_and_queues_nothing(server):
 
     pictures = {row["senseId"]: row for row in held(server, "imagePrompts")}
     drawn = pictures[itch["id"]]
-    assert drawn["imageModelId"] == "vertex/imagen-4" and drawn["suppressed"] is False, \
-        "a picture put back is an ordinary drawn one, and can be redrawn"
+    assert drawn["imageModelId"] == "vertex/imagen-4", "a picture put back is an ordinary drawn one, and can be redrawn"
     assert drawn["prompt"] == "A hand scratching a back.", "its brief came with it"
     assert (server.media / drawn["imageRef"]).read_bytes() == picture, "a master is kept byte for byte"
-    bare = pictures[chop["id"]]
-    assert (bare["id"], bare["suppressed"], bare["prompt"], bare["imageRef"]) == \
-        (image_prompt_id(chop["id"]), True, "", None), "a sense with no picture is marked as having none"
+    assert chop["id"] not in pictures, "a sense with no picture has no record of one"
     assert not server.painter.calls
 
     revisions = sorted(row["revision"] for key in ("lexemes", "senses", "imagePrompts") for row in held(server, key))

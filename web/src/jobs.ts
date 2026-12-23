@@ -58,24 +58,28 @@ export function isEnriching(status: JobsStatus, lexemeId: string): boolean {
 
 const UNFINISHED_STEP = new Set(["pending", "running", "waiting"]);
 
+/** Whether an enrichment is for this meaning. It names the ones the save created, and touches no other. */
+export function fillsIn(job: Job | undefined, senseId: string): boolean {
+  return job?.kind === "enrich" && Array.isArray(job.input.senses) && job.input.senses.includes(senseId);
+}
+
 /**
- * Where a word's clip search stands, from its enrichment job and the replica's own mark.
+ * Where the clip search for one meaning stands, from its word's enrichment job.
  *
- * A search that found something stays "searching" until the pull brings the clip — the job's news
- * arrives before its records do, and saying "nothing" in between would be a line that jumps.
+ * A clip that was found stays "searching" until the pull brings it — the job's news arrives before
+ * its records do, and saying "nothing" in between would be a line that jumps. `seen` is whether this
+ * device ever held the example, so a clip removed since is not waited for again.
  */
 export function clipSearchOf(
-  job: Job | undefined, clipsSearchedAt: string | null
+  job: Job | undefined, senseId: string, seen: (exampleId: string) => boolean
 ): "searching" | "none" | "failed" | null {
-  if (!job || job.kind !== "enrich") return null;
+  if (!job || !fillsIn(job, senseId)) return null;
   const step = job.steps.find((entry) => entry.name === "clips");
-  if (!step) return isOpen(job) && clipsSearchedAt === null ? "searching" : null;
-  if (UNFINISHED_STEP.has(step.state)) return clipsSearchedAt === null ? "searching" : null;
+  if (!step || UNFINISHED_STEP.has(step.state)) return isOpen(job) ? "searching" : null;
   if (step.state === "failed") return "failed";
-  if (step.state === "done") {
-    return Number(step.detail?.found ?? 0) > 0 && clipsSearchedAt === null ? "searching" : "none";
-  }
-  return null;
+  if (step.state !== "done") return null;
+  const found = (step.detail?.clips as Record<string, string> | undefined)?.[senseId];
+  return found !== undefined && !seen(found) ? "searching" : "none";
 }
 
 /**

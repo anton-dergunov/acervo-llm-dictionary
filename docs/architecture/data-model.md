@@ -111,7 +111,7 @@ written with tone marks, one spaced syllable per character, but digits are read 
 Universal Dependencies' word classes as far as a learner meets them, an auxiliary being a `verb`, a
 proper noun a `noun`, an interjection or polite formula an `expression`, and `prep` covering
 postpositions), `gender`, `register`, `dialect`, `emoji`, `topicIds`, `status`, `notes`,
-`clipsSearchedAt`, and three gloss-shaped fields that are not interchangeable:
+and three gloss-shaped fields that are not interchangeable:
 
 - **`shortGloss`** — the list line, which may carry several distinct meanings (`house, home`). Null
   unless curated: by default it is derived from the first sense.
@@ -129,10 +129,6 @@ still held: it counts as a duplicate, stays in its topics, shown faded under a f
 foot of each list, and keeps its history, media and study state. It is not enriched, not on the map,
 not drawn into a random loop or story — one chosen by hand still goes — and its Anki cards are
 suspended until it is brought back, which makes it `active` again.
-
-**`clipsSearchedAt`** answers two questions with one field: null means the corpus was never consulted;
-set with no clip means it was, and nothing was good enough. It is written only on a successful
-consultation ([`../features/spoken-clips.md`](../features/spoken-clips.md) §2.8).
 
 ### Sense
 
@@ -189,11 +185,9 @@ sign has no sentence ([`../features/photo-capture.md`](../features/photo-capture
 ### Image prompt, pronunciation, study state
 
 - **`imagePrompt`** — one sense's picture: the scene brief, `styleId`, `seed`, the example it was built
-  from, the model that wrote the brief and the one that drew it, `attempts`, `failureReason` and
-  `suppressed`. **Its state is derived, never named**: `imageRef` set is ready, empty with no attempts
-  is waiting, empty with a `failureReason` has failed. `suppressed` is a field rather than a tombstone
-  because the id is derived from the sense — a tombstoned row would be re-briefed at the same id
-  ([`../features/sense-images.md`](../features/sense-images.md)).
+  from, the model that wrote the brief and the one that drew it, `attempts` and `failureReason`. **Its
+  state is derived, never named**: `imageRef` set is ready, empty with a `failureReason` has failed,
+  empty with neither is a brief with no picture ([`../features/sense-images.md`](../features/sense-images.md)).
 - **`pronunciation`** — one spoken field's recording: what it reads (`targetKind`, `targetId`), the
   words actually spoken, the language, the emotion the voice was actually given, the file, and the
   provider, model and **voice**. Stale means the record no longer says those words

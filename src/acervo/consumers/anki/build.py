@@ -158,7 +158,7 @@ class _Graph:
         self.attestations = {record["id"]: record for record in live(changes.get("attestations", []))}
         self.pictures: dict[str, dict] = {}
         for record in live(changes.get("imagePrompts", [])):
-            if record.get("senseId") and record.get("imageRef") and not record.get("suppressed"):
+            if record.get("senseId") and record.get("imageRef"):
                 held = self.pictures.get(record["senseId"])
                 if held is None or (record.get("editedAt") or "") > (held.get("editedAt") or ""):
                     self.pictures[record["senseId"]] = record
