@@ -73,8 +73,8 @@ any variant): ru 2.2%, de 0.4%, fr 0.2%, it 0.2%, pt 0%, es 0%, en 0.4%, el 1.3%
 flagged items that were read, 10 were real errors and 54 were not (ja 13, tr 11, ko 6, hi 6 of them).
 Most real errors are *below* the
 threshold: 56 of the 66 wrong drafts read (two of them controls) were not flagged. So the check is a
-weak filter for these languages. This covers the question of
-[`dictionary-checks-languages.md`](../../docs/plans/quality/dictionary-checks-languages.md) for ru, de, fr, it, pt, ja.
+weak filter for these languages. This covers ru, de, fr, it, pt and ja, which
+[`dictionary-checks/`](../dictionary-checks/README.md) did not measure.
 
 **5. Compose's lookup has gaps**, found on the way; the fixes belong to compose, not the starters:
 

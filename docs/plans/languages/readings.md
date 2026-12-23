@@ -36,13 +36,9 @@ already shown.
 
 ### Cantonese: Jyutping, six tones
 
-- **Hidden:** six tones. In Chao numbers they are 55, 25, 33, 21, 23 and 22.
-- **Notation:** Jyutping. It writes tones as digits by convention, not as marks (Yale romanization uses
-  marks, but learners rarely meet it). So the digits stay, drawn small and raised.
-- **Visual:** the same columns as Mandarin. Contours do more of the work here: three of the six tones
-  are level, and six colours are too many to remember.
-- **Source:** the CC-Canto converter already compiles Jyutping. Cantonese has a `yue` tag, and
-  `isMandarin` already keeps it out of the Pinyin renderer.
+Planned step by step in [`cantonese.md`](cantonese.md). If tone contours are ever drawn, they do more of the
+work than in Mandarin: in Chao numbers the six tones are 55, 25, 33, 21, 23 and 22, three of them level, and
+six colours are too many to remember.
 
 ### Korean: the standard pronunciation
 

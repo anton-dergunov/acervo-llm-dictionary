@@ -160,8 +160,8 @@ reply the same way. Each rule has one of five dispositions:
   0–5% of words (Turkish 16 of 425), nearly all for notation, and catches few of the real errors, which are
   usually a single vowel or a stress and so far under the threshold. Narrow detail (`ɯ̟`, `e̞`, `k̚`) and
   `a` against `ɑ` are notation and are evened out; nothing else is, since a dictionary's convention differs by
-  language. Cantonese is what remains unmeasured
-  ([`../plans/quality/dictionary-checks-languages.md`](../plans/quality/dictionary-checks-languages.md)).
+  language. Cantonese has no reading and nothing to compare yet
+  ([`../plans/languages/cantonese.md`](../plans/languages/cantonese.md)).
 - **The same dictionaries are shown to the model, as evidence.** The user message ends with one line per
   entry found (part of speech, the first definition cut to 60 characters, every transcription), under
   "Transcriptions a dictionary lists for this spelling", and the prompt's `ipa` rule says they come from a
@@ -177,7 +177,9 @@ reply the same way. Each rule has one of five dispositions:
   and 1 of 37 words, against 20, 18, 32 and 23 when the block says the entries are fact. It still copies a wrong value where only wrong ones are listed
   (10 to 16 of 18 words, in id, tr, hi, ko and ar above all), so the transcription of such a word is
   Wiktionary's mistake kept. **The transcription check is therefore no longer independent of the model**:
-  both have read the same entries. It still catches what the model ignores; do not tighten it on the
+  both have read the same entries. On the experiment's saved answers it flagged 31 of 194 wrong transcriptions
+  before the block and 2 of 94 after it, with 6 false alarms in 926 right ones: it is kept as a cheap guard
+  against a model that ignores the block, not as what finds errors. Do not tighten it on the
   strength of agreement, and do not change the block's wording or order without measuring again.
 - **"Check what models write"**, in Settings ▸ Providers beside the Text order, turns compose's checks
   off for one owner (`model_selection.check_answers`, on by default). Models improve fast, and a check

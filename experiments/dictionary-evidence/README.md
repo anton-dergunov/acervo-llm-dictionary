@@ -5,8 +5,7 @@ candidates reach the model instead, does it *choose* between them, or does it co
 mistakes included? Built on the labels of [`starter-wiktionary/`](../starter-wiktionary/README.md).
 
 **Status:** measured 29 Nov 2026. **Decided by the owner: arm 3**, and built: compose's prompt carries `arms/3`'s paragraph and its request ends with
-this experiment's block (`services/capture/evidence.py`, [`capture.md`](../../docs/features/capture.md), "Compose's checks"). What is left is in
-[`dictionary-evidence.md`](../../docs/plans/quality/dictionary-evidence.md). This directory is the record: its `evidence.py` is the measuring copy, and `parts()` appends the
+this experiment's block (`services/capture/evidence.py`, [`capture.md`](../../docs/features/capture.md), "Compose's checks"). Nothing is left to build. This directory is the record: its `evidence.py` is the measuring copy, and `parts()` appends the
 block itself, so it is not run against the shipped `compose_parts`, which does that too.
 
 **Known limitation.** The truth of the traps is one model's labels and no speaker of these languages has read them. The owner read the one English
@@ -81,6 +80,20 @@ dictionaries. **Once the candidates are in the prompt, the dictionary check stop
 **Arm 5** picks the labelled wrong value in 22 of the 37 natural traps and is right in none (it is blind to why Wiktionary is wrong), right in 56 of the 95 gain, and silent in ja, ko, ru and vi (Wiktionary
 gives them no broad form, or a variety mismatch). On strict counts over the items where it answers, it is ahead of arm 3 in it-IT (19 against 15 or 16 of 20, 3.1 and 3.5 FL) and pt-BR (19 against 16 or 18), and by a word or two in ar and tr; with blind-accepted answers counted arm 3 closes it to 17 or 18. Its own answers were not read blind, so its count is the lower bound. It is ahead in 4 of 19 languages on the Flash-Lites and 2 on 3.8 Flash, behind in 7 to 9. Arm 5b, what the app could actually do, answers less and is right less: 14 of 37 natural traps copied, 31 of 95 gain.
 
+## What the check still catches (`check.py`, 23 Dec 2026)
+
+The shipped transcription check, run over the saved answers of the traps, gain and neutral sets, all four models together:
+
+| | wrong answers | flagged | right answers | flagged |
+| --- | --- | --- | --- | --- |
+| arm 1, no dictionary shown | 194 | 31 | 737 | 17 |
+| arm 3, what compose does now | 94 | 2 | 926 | 6 |
+
+Showing the dictionary halves the wrong answers, and the check then finds almost none of the rest, because the model has
+read the same entries. It costs a second call for about 1 right answer in 150, so it stays as a guard against a model that ignores the
+block; a stricter threshold would not help much, since 66 of the 94 agree with the dictionary exactly: it lists the wrong value. This replaces re-running `experiments/dictionary-checks/`. The sets are chosen, not a
+random sample, so these are counts and not rates, and other models than these four Gemini ones were not tried.
+
 ## Reading the labels
 
 The trap and gain truths are one model's labels (97% agreement with itself): leads, and the traps have none in es or ru. The 477 answers in the blind read were judged by two readers of the same model: same verdict on 449, kappa 0.89. Adopting
@@ -129,4 +142,5 @@ STARTER_GEMINI_KEYS=… .venv/bin/python experiments/dictionary-evidence/run.py 
 .venv/bin/python experiments/dictionary-evidence/run.py --model gemini-3.8-flash --cap-usd 15
 .venv/bin/python experiments/dictionary-evidence/arm5.py; .venv/bin/python experiments/dictionary-evidence/read.py
 .venv/bin/python experiments/dictionary-evidence/score.py                       # results/report.md
+.venv/bin/python experiments/dictionary-evidence/check.py                       # what the shipped check still catches
 ```
