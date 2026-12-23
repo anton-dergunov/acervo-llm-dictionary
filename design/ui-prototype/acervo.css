@@ -2919,6 +2919,38 @@ body.tablet .viewport { width: 834px; height: 1000px; }
 }
 .clip-remove:hover { color: var(--warn); }
 
+/* Finding a clip: the corpus searched in the owner's words, and what it has. A passage is read before
+   it is watched, so the sentence leads and who said it follows, small. */
+.clip-another { margin-right: 18px; font-size: 13px; }
+/* The player arrives above the list, and the browser would hold the list still and push it out of sight. */
+.clip-dialog .settings-body { overflow-anchor: none; }
+.clip-search { scroll-margin-top: 20px; }
+.clip-search form { display: flex; gap: 8px; }
+.clip-search input {
+  flex: 1 1 auto; min-width: 0; padding: 9px 12px; border: 1px solid var(--rule); border-radius: 7px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 16px;
+}
+.clip-search input:focus { border-color: var(--core); outline: none; }
+.clip-search form button {
+  flex: none; padding: 9px 14px; border: 1px solid var(--rule); border-radius: 7px;
+  background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 600; cursor: pointer;
+}
+.clip-search form button:hover:not(:disabled) { border-color: var(--core); color: var(--core); }
+.clip-search form button:disabled { opacity: .45; cursor: not-allowed; }
+.clip-search .hint { margin: 14px 0 0; }
+.clip-results { list-style: none; margin: 12px 0 0; padding: 0; }
+.clip-results li + li { border-top: 1px solid var(--rule-soft); }
+.clip-result {
+  display: block; width: 100%; padding: 11px 10px; border: 0; border-radius: 7px; background: none;
+  color: var(--ink); text-align: left; cursor: pointer;
+}
+.clip-result:hover { background: var(--surface-2); }
+.clip-result.on { background: var(--core-soft); }
+.clip-result .t { display: block; font-family: var(--serif); font-size: 16.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.clip-result .t b { color: var(--corpus); font-weight: 600; }
+.clip-result .src { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--ink-3); }
+.clip-result .in-use { margin-left: 8px; color: var(--core); font-weight: 600; }
+
 /* Settings ▸ Clips. The corpus is a separate service, so this pane mostly *reports* rather than
    switching: what it holds, and which channels it harvests — a list Acervo does not own. */
 

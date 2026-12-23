@@ -29,6 +29,8 @@ ENQUEUEABLE: dict[str, str] = {
     "enrich": "lexeme",
     "image.redraw": "imagePrompt",
     "image.rebrief": "lexeme",
+    # A clip the owner found by searching, for one meaning.
+    "clip.take": "sense",
     # Update now. The corpus is the deployment's, so the job is about it rather than a record.
     "corpus.update": "corpus",
     # Try again on a loop that was never rendered, or was rendered badly. Its row already exists —
@@ -47,6 +49,8 @@ INPUTS: dict[str, tuple[str, ...]] = {
     "image.redraw": ("prompt", "styleId"),
     # The sense whose picture dialog asked, so a sense ruled out there is briefed again.
     "image.rebrief": ("senseId",),
+    # Which passage, the form of the word in it, and the clip it takes the place of, if any.
+    "clip.take": ("segmentId", "matchedForm", "replaces"),
     # Try again on a loop keeps the music that was asked for, which the interface re-sends from the
     # job it is retrying. Without it here the field would be dropped and the retry would differ from
     # the original in a way nobody asked for. `seed` is a change of music's (`POST /loops/{id}/music`).

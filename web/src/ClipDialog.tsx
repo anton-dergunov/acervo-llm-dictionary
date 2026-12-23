@@ -1,5 +1,10 @@
 /**
- * Playing a clip: Acervo owns the dialog, the packaged player owns playback.
+ * A meaning's clip: watch it, find another, or take it off — and find one where there is none.
+ *
+ * A meaning has a clip or it does not, and both open here. The owner searches the corpus in their own
+ * words, plays a passage, and takes it or closes the dialog, which changes nothing.
+ *
+ * Acervo owns the dialog, the packaged player owns playback.
  *
  * That split is the retrieval package's own contract — it renders a bounded excerpt with its own
  * transport, progressive source text, a direct-source fallback, keyboard control and a
@@ -17,9 +22,9 @@
  * bundle that most sessions never open.
  */
 
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  clipFor, directLink, matchIn, translationFor,
+  clipFor, directLink, matchIn, searchClips, SpeechRetrievalApiError, translationFor,
   type ClipView, type StoredClip, type TranslationJob
 } from "./clips";
 import { formatClock } from "./format";
@@ -41,9 +46,13 @@ const SpeechClipPlayer = lazy(async () =>
   ({ default: (await import("@spoken-usage-retrieval/react/player")).SpeechClipPlayer })
 );
 
-export function ClipDialog({ stored, headword, glossLang, onClose, onRemove }: {
-  stored: StoredClip;
+export function ClipDialog({ stored, headword, query, language, glossLang, onClose, onRemove, onTake }: {
+  /** The clip the meaning has. Null where it has none, and then the dialog opens on the search. */
+  stored: StoredClip | null;
   headword: string;
+  /** What the search starts with: the word's dictionary form, which is what the corpus is keyed on. */
+  query: string;
+  language: string;
   /** What the player's target text is asked for in. The vocabulary's first gloss language. */
   glossLang: string | null;
   onClose(): void;
@@ -52,6 +61,149 @@ export function ClipDialog({ stored, headword, glossLang, onClose, onRemove }: {
    * is wrong having watched it, and a remove link under every clip was noise on every read.
    */
   onRemove?(): void;
+  /** Use this passage as the meaning's clip. Absent where there is nothing stored to give one to. */
+  onTake?(passage: StoredClip): void;
+}) {
+  const [searching, setSearching] = useState(stored === null);
+  /** A passage from the search, being tried. It is not the meaning's until it is taken. */
+  const [tried, setTried] = useState<StoredClip | null>(null);
+  const body = useRef<HTMLDivElement | null>(null);
+  const shown = tried ?? stored;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  /* The player is above the list, which may be scrolled a long way down it. */
+  useEffect(() => { if (tried && body.current) body.current.scrollTop = 0; }, [tried]);
+
+  const source = stored?.videoChannel || stored?.videoTitle || "Clip";
+
+  return <div className="modal-backdrop" role="presentation"
+    onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="settings clip-dialog" role="dialog" aria-modal="true"
+      aria-labelledby="clip-dialog-title">
+      <header>
+        <h2 id="clip-dialog-title">{stored ? `“${headword}” in ${source}` : `Find a clip for “${headword}”`}</h2>
+        <button className="close" onClick={onClose} aria-label="Close">×</button>
+      </header>
+
+      <div className="settings-body" ref={body}>
+        {shown && <Playing key={shown.clipRef ?? shown.videoRef} stored={shown} headword={headword}
+          glossLang={glossLang} trying={tried !== null} />}
+
+        {tried && onTake && <div className="image-actions clip-try">
+          <button type="button" className="primary" onClick={() => { onTake(tried); onClose(); }}>Use this clip</button>
+          {stored && <button type="button" onClick={() => setTried(null)}>Back to the current clip</button>}
+        </div>}
+
+        {!searching && (onTake || onRemove) && <p className="clip-dialog-actions">
+          {onTake && <button type="button" className="link-btn clip-another" onClick={() => setSearching(true)}>
+            Find another clip</button>}
+          {onRemove && <button type="button" className="link-btn clip-remove" onClick={onRemove}>Remove this clip</button>}
+        </p>}
+
+        {searching && <ClipSearch start={query} language={language} current={stored?.clipRef ?? null}
+          tried={tried?.clipRef ?? null}
+          onTry={(passage) => setTried(passage.clipRef === stored?.clipRef ? null : passage)} />}
+
+        {searching && onRemove && <p className="clip-dialog-actions">
+          <button type="button" className="link-btn clip-remove" onClick={onRemove}>Remove this clip</button>
+        </p>}
+      </div>
+    </section>
+  </div>;
+}
+
+/**
+ * The corpus, searched in the owner's own words.
+ *
+ * It searches once on opening, since the word itself is nearly always the right first question, and
+ * then whenever the owner asks. The field takes no focus: on a tablet that would raise the keyboard
+ * over the list it has just filled.
+ */
+function ClipSearch({ start, language, current, tried, onTry }: {
+  start: string;
+  language: string;
+  /** The passage the meaning has now, marked in the list rather than hidden from it. */
+  current: string | null;
+  tried: string | null;
+  onTry(passage: StoredClip): void;
+}) {
+  const [text, setText] = useState(start);
+  const [asked, setAsked] = useState({ query: start });
+  const [found, setFound] = useState<StoredClip[] | null>(null);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const section = useRef<HTMLElement | null>(null);
+
+  /* Under a clip that is playing the list starts below the fold, so its arrival is brought into view:
+     the owner asked for it. Not before it arrives, when there is nothing yet to scroll to. */
+  useEffect(() => { if (found) section.current?.scrollIntoView?.({ block: "start" }); }, [found]);
+
+  useEffect(() => {
+    const cancel = new AbortController();
+    setFound(null);
+    setTrouble(null);
+    searchClips(language, asked.query, cancel.signal)
+      .then((passages) => { if (!cancel.signal.aborted) setFound(passages); })
+      .catch((error: unknown) => { if (!cancel.signal.aborted) setTrouble(searchTrouble(error)); });
+    return () => cancel.abort();
+  }, [language, asked]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (text.trim()) setAsked({ query: text.trim() });
+  };
+
+  return <section ref={section} className="clip-search" aria-label="Find a clip">
+    <form onSubmit={submit}>
+      <input type="search" aria-label="Search recorded speech" lang={language} value={text}
+        enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+        onChange={(event) => setText(event.target.value)} />
+      <button type="submit" disabled={!text.trim()}>Search</button>
+    </form>
+    {trouble !== null
+      ? <p className="hint" role="alert">{trouble}</p>
+      : found === null
+        ? <p className="hint" role="status">Searching recorded speech…</p>
+        : found.length === 0
+          ? <p className="hint" role="status">Nobody says “{asked.query}” in the recordings. Try another form of the word.</p>
+          : <ul className="clip-results">
+              {found.map((passage) => <li key={passage.clipRef}>
+                <button type="button" className={`clip-result${passage.clipRef === tried ? " on" : ""}`}
+                  aria-pressed={passage.clipRef === tried} onClick={() => onTry(passage)}>
+                  <span className="t" lang={language}><Matched passage={passage} /></span>
+                  <span className="src">
+                    {[passage.videoChannel, passage.videoTitle].filter(Boolean).join(" · ")}
+                    {passage.clipRef === current && <span className="in-use">In use</span>}
+                  </span>
+                </button>
+              </li>)}
+            </ul>}
+  </section>;
+}
+
+function Matched({ passage }: { passage: StoredClip }) {
+  const form = passage.matchedForm;
+  const at = form ? passage.text.indexOf(form) : -1;
+  if (!form || at < 0) return <>{passage.text}</>;
+  return <>{passage.text.slice(0, at)}<b>{form}</b>{passage.text.slice(at + form.length)}</>;
+}
+
+/** The corpus refuses a query it will never serve with a sentence of its own, which is the useful one. */
+function searchTrouble(error: unknown): string {
+  if (error instanceof SpeechRetrievalApiError && error.status < 500) return error.message;
+  return "The spoken-usage corpus could not be reached. Try again in a moment.";
+}
+
+/** One passage in the player: the clip the meaning has, or one from the search being tried. */
+function Playing({ stored, headword, glossLang, trying }: {
+  stored: StoredClip;
+  headword: string;
+  glossLang: string | null;
+  trying: boolean;
 }) {
   const [view, setView] = useState<ClipView | null>(null);
   const [translation, setTranslation] = useState<TranslationJob | null>(null);
@@ -130,24 +282,7 @@ export function ClipDialog({ stored, headword, glossLang, onClose, onRemove }: {
     });
   }, [view?.clip?.segment_id, glossLang]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const source = stored.videoChannel || stored.videoTitle || "Clip";
-
-  return <div className="modal-backdrop" role="presentation"
-    onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="settings clip-dialog" role="dialog" aria-modal="true"
-      aria-labelledby="clip-dialog-title">
-      <header>
-        <h2 id="clip-dialog-title">“{headword}” in {source}</h2>
-        <button className="close" onClick={onClose} aria-label="Close">×</button>
-      </header>
-
-      <div className="settings-body">
+  return <>
         {view === null && <p className="hint">Fetching the clip…</p>}
 
         {view?.clip && <Suspense fallback={<p className="hint">Loading the player…</p>}>
@@ -181,7 +316,10 @@ export function ClipDialog({ stored, headword, glossLang, onClose, onRemove }: {
         {/* The player draws its own line once it has a job to draw one from. Until then — and when
             the corpus never answers — this is the only thing that says so. A translation that
             simply appears one day, with nothing in its place meanwhile, reads as broken. */}
-        {view?.clip && <TranslationLine
+        {view?.clip && trying && <p className="hint clip-translation">
+          It is translated when you use it.
+        </p>}
+        {view?.clip && !trying && <TranslationLine
           text={stored_text}
           asking={asking || retrying}
           job={translation}
@@ -189,16 +327,7 @@ export function ClipDialog({ stored, headword, glossLang, onClose, onRemove }: {
         />}
 
         {view && !view.clip && <Stored stored={stored} unreachable={view.unreachable} />}
-
-        {onRemove && <p className="clip-dialog-actions">
-          {/* An ordinary tombstone, deliberately not a picture's `suppressed` field — and safe only
-              because the clip search is one-shot at save. The id is derived from the sense and the
-              segment, so a later re-search that chose the same segment would bring it back. */}
-          <button type="button" className="link-btn clip-remove" onClick={onRemove}>Remove this clip</button>
-        </p>}
-      </div>
-    </section>
-  </div>;
+  </>;
 }
 
 /**

@@ -565,6 +565,10 @@ export class LocalAcervoRepository implements AcervoRepository {
       // is — the pictures have to go with the rows, and only the server can unlink them.
       this.graph.storyParts.filter((record) => record.storyId === id && !record.deleted).forEach((record) => tombstone("storyParts", record));
       this.graph.storyWords.filter((record) => record.storyId === id && !record.deleted).forEach((record) => tombstone("storyWords", record));
+    } else if (kind === "examples") {
+      this.graph.pronunciations
+        .filter((record) => !record.deleted && record.targetKind === "example" && record.targetId === id)
+        .forEach((record) => tombstone("pronunciations", record));
     } else if (kind === "senses") {
       this.graph.examples.filter((record) => record.senseId === id && !record.deleted).forEach((record) => tombstone("examples", record));
       this.graph.imagePrompts.filter((record) => record.senseId === id && !record.deleted).forEach((record) => tombstone("imagePrompts", record));

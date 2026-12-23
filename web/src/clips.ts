@@ -125,6 +125,33 @@ export async function clipFor(stored: StoredClip, signal?: AbortSignal): Promise
   }
 }
 
+/** The most passages one search shows: the corpus answers with no more than this. */
+const SEARCH_LIMIT = 50;
+
+/**
+ * The passages the corpus has for some words, for the owner to choose from.
+ *
+ * Shaped as a stored clip, because that is what each becomes if it is taken — so the list, the player
+ * and the article all read one shape. There is no translation: none exists until one is chosen. The
+ * corpus answers per *occurrence*, so a passage saying the word twice is kept once.
+ */
+export async function searchClips(language: string, query: string, signal?: AbortSignal): Promise<StoredClip[]> {
+  const answer = await corpus().search({ language, query, matchMode: "auto", order: "ranked", limit: SEARCH_LIMIT, signal });
+  const seen = new Set<string>();
+  return answer.results.filter((row) => !seen.has(row.segment_id) && seen.add(row.segment_id)).map((row) => ({
+    videoRef: row.video.url,
+    videoTitle: row.video.title,
+    videoChannel: row.video.channel,
+    videoStart: Math.max(0, Math.floor(row.clip_start)),
+    videoEnd: Math.ceil(row.clip_end),
+    clipRef: row.segment_id,
+    text: row.sentence,
+    translation: null,
+    translationLang: null,
+    matchedForm: row.sentence.includes(row.match.text) ? row.match.text : null
+  }));
+}
+
 /**
  * Ask the corpus to align the article's own translation of this clip, and poll until it settles.
  *

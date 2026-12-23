@@ -224,7 +224,8 @@ The rule is that the interface **shows** work and never **does** it.
 - **A clip has a reserved slot** while the search is pending, drawn as a quiet skeleton row. Found,
   the clip takes its place; nothing found, it settles into *No recorded example* for as long as the
   word stays open, so nothing jumps, and is absent next time, because for most words no clip is the
-  expected answer; failed, *Couldn't search recorded speech · Try again*.
+  expected answer; failed, *Couldn't search recorded speech · Try again*. A clip the owner takes from a
+  search (`clip.take`) uses the same slot, or a line under the clip it replaces, until the new one lands.
 - **A picture keeps its reserved frame**; a failed draw shows its reason, Try again and
   use-my-own-picture; a redraw shows over the old picture and survives leaving the word.
 - **Pronunciations get no slot.** They are a phase of the progress line, and press-to-record still

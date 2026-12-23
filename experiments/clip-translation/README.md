@@ -344,6 +344,22 @@ The reference ratios here — en 1.05, ru 1.02, ja 0.48, zh 0.36 — are each fr
 which is enough to show that a single absolute floor cannot serve every script and nowhere near
 enough to set one per script.
 
+## A passage the owner chose · 23 Dec 2026
+
+A clip the owner finds by searching was never shown to the selector, so `prompts/acervo_clip_translate.md` translates it alone. The same
+ten passages and clause scoring, through the shipped `acervo.clips.translate`, two repeats of 13 (passage, target) rows per pair:
+
+| Pair | unusable | every clause | mean coverage |
+|---|---|---|---|
+| Gemini 3.5 Flash Lite | 0 of 26 | 25 | 0.997 |
+| Gemini 3.1 Flash Lite | 0 of 26 | 24 | 0.992 |
+| Llama 3.3 70B (Cloudflare) | 1 of 26 | 21 | 0.955 |
+
+The first wording had 3.5 Flash Lite hand one Spanish passage back untranslated when asked for Russian, 2 times of 2. Having the reply
+state its `translationLang` before the translation, and saying what writing in it means, ended that: 0 of 4 when asked again, and 0 of 2 in
+this run. One passage is quoted in the prompt itself, so its English row is not independent evidence. Every reply is in
+[`chosen-results.json`](chosen-results.json).
+
 ## Reproducing
 
 ```bash
@@ -354,6 +370,7 @@ PYTHONPATH=experiments/clip-translation .venv/bin/python experiments/clip-transl
 PYTHONPATH=experiments/clip-translation .venv/bin/python experiments/clip-translation/run.py --mode select --repeats 2 --run <runId>
 PYTHONPATH=experiments/clip-translation .venv/bin/python experiments/clip-translation/score.py experiments/clip-translation/runs/<runId>
 PYTHONPATH=experiments/clip-translation .venv/bin/python experiments/clip-translation/report.py experiments/clip-translation/runs/<runId>
+PYTHONPATH=experiments/clip-translation .venv/bin/python experiments/clip-translation/chosen.py --pair gemini-api --pair cloudflare
 ```
 
 `build_passages.py` rewrites `passages.json` from the authored source and is where the clause

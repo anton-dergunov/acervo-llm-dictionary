@@ -78,6 +78,25 @@ export function clipSearchOf(
   return null;
 }
 
+/**
+ * Whether a clip the owner chose is on its way to a meaning, or why it could not be added.
+ *
+ * The job's news arrives before its records do, so a finished one stays busy until the clip it names
+ * is here. `App` lets the job go then, so a clip taken and later removed does not look on its way.
+ */
+export function clipTakingOf(
+  job: Job | undefined, holds: (exampleId: string) => boolean
+): { busy: boolean; failure: string | null } {
+  if (!job) return { busy: false, failure: null };
+  if (isOpen(job)) return { busy: true, failure: null };
+  const step = job.steps[0];
+  if (job.state === "failed") {
+    return { busy: false, failure: step?.message ?? job.message ?? "That clip could not be added." };
+  }
+  const taken = step?.detail?.exampleId;
+  return { busy: job.state === "done" && typeof taken === "string" && !holds(taken), failure: null };
+}
+
 /** Whether a word's pictures are still ahead of its enrichment. */
 export function drawingPictures(job: Job | undefined): boolean {
   if (!isOpen(job) || job.kind !== "enrich") return false;

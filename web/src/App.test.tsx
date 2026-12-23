@@ -1391,6 +1391,41 @@ describe("Acervo application", () => {
     act(() => jobStream.stop());
   });
 
+  it("gives a meaning the clip the owner found, as a server job", async () => {
+    signedIn();
+    await openList();
+    vi.spyOn(backendSession, "speechHeaders").mockReturnValue({});
+    vi.spyOn(backendSession, "speechBaseUrl").mockReturnValue("https://acervo.example.com/speech");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("/speech/search")
+      ? Response.json({ results: [{
+          segment_id: "seg_found", sentence: "Me pica la espalda.", clip_start: 3.2, clip_end: 6.1,
+          match: { text: "pica" },
+          video: { url: "https://www.youtube.com/watch?v=x", title: "Un programa", channel: "LUZU TV" }
+        }] })
+      : Response.json({ error: { code: "not_found", message: "gone" } }, { status: 404 })));
+    const taking: Job = {
+      id: "job000000000008", ownerId: TEST_OWNER, parentId: null, kind: "clip.take",
+      subject: { kind: "sense", id: "sensepicaritch0" }, input: {}, state: "queued",
+      trigger: "manual", steps: [], rerun: false, cancelRequested: false, dismissed: false,
+      error: null, message: null, notBefore: null, createdAt: "2026-09-17T10:00:00.000Z",
+      startedAt: null, finishedAt: null
+    };
+    const enqueue = vi.spyOn(backendSession, "enqueueJob").mockResolvedValue(taking);
+    fireEvent.click(screen.getByRole("button", { name: /picar/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Find a clip" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Me pica la espalda/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Use this clip" }));
+    expect(enqueue).toHaveBeenCalledWith({
+      kind: "clip.take", subject: { kind: "sense", id: "sensepicaritch0" },
+      input: { segmentId: "seg_found", matchedForm: "pica" }
+    });
+    expect(await screen.findByRole("status", { name: "Adding the clip" })).toBeInTheDocument();
+    act(() => jobStream.apply({ ...taking, state: "failed", steps: [
+      { name: "clip.take", state: "failed", message: "That passage is gone." }] }));
+    expect(await screen.findByText("That passage is gone.")).toBeInTheDocument();
+    act(() => jobStream.stop());
+  });
+
   it("leaves one line and a Try again when the server could not finish a word", async () => {
     signedIn();
     await openList();

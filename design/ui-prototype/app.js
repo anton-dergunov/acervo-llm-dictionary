@@ -783,6 +783,7 @@ function senseSection(s, i, x) {
     <div class="sense-head">
       <p class="sense-def${state.review && mark.includes("mark-change") ? " field-change" : ""}">${spoken(esc(s.definition), say(s.definition))}</p>
       ${s.images.length ? "" : `<button class="ask-anchor picture-anchor" data-add-picture aria-label="Add a picture" title="Add a picture">${ICON.picture}</button>`}
+      ${s.examples.some(isClip) ? "" : `<button class="ask-anchor clip-anchor" data-find-clip aria-label="Find a clip" title="Find a clip">${ICON.film}</button>`}
       ${x.status === "aside" ? "" : `<button class="ask-anchor map-anchor" data-map-show="${esc(x.headword)}" data-map-order="${i}"
         aria-label="Show on the map" title="Show on the map">${ICON.map}</button>`}
       <button class="ask-anchor" aria-label="Ask about this meaning">${ICON.ask}</button>
@@ -4084,7 +4085,8 @@ document.addEventListener("click", (ev) => {
     toast(`♪ ${say.dataset.say}`);
     return;
   }
-  if (hit("[data-clip]")) { toast("Opens the clip dialog — removing a clip moves there"); return; }
+  if (hit("[data-clip]")) { toast("Opens the clip dialog — find another clip there, or remove this one"); return; }
+  if (hit("[data-find-clip]")) { toast("Opens the clip dialog on its search"); return; }
 
   if (hit("#addBtn")) {
     if (state.loops) { openLoopDialog(); return; }

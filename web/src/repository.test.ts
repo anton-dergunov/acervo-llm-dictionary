@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { MemoryDatabase } from "./localDatabase";
+import { pronunciationId } from "./ids";
 import { LOCAL_SCHEMA_VERSION, LocalAcervoRepository } from "./repository";
+import { TEST_OWNER, testGraph } from "./testGraph";
 import { fakeRemote } from "./testRemote";
 import { articleFor } from "./selectors";
 import { parseArticle, yamlFor, yamlTemplate } from "./yaml";
@@ -107,6 +109,20 @@ describe("the Acervo repository", () => {
     })).rejects.toThrow("require a reading");
     expect(repository.snapshot().senses).toHaveLength(0);
     expect(repository.snapshot().lexemes).toHaveLength(0);
+  });
+
+  it("takes an example's recording with it", async () => {
+    const database = new MemoryDatabase();
+    const graph = testGraph();
+    const recording = { ...graph.pronunciations[0], id: pronunciationId("example", "examplepicar010"),
+      targetKind: "example" as const, targetId: "examplepicar010", text: graph.examples[0].text };
+    const repository = new LocalAcervoRepository(database);
+    await repository.load(TEST_OWNER);
+    repository.attachRemote(fakeRemote());
+    await repository.writeGraph({ ...graph, pronunciations: [...graph.pronunciations, recording] });
+    await repository.delete("examples", "examplepicar010");
+    const gone = repository.snapshot().pronunciations.filter((one) => one.deleted).map((one) => one.id);
+    expect(gone).toEqual([recording.id]);
   });
 
   it("tombstones a lexeme and its dependent graph in one write", async () => {

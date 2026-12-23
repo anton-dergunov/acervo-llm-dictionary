@@ -110,6 +110,22 @@ def test_each_refusal_gets_its_own_reason(status, reason):
     assert raised.value.reason == reason
 
 
+def test_one_passage_is_read_by_its_id_and_has_no_matched_form():
+    row = {key: value for key, value in recorded()["results"][0].items() if key not in ("sentence", "match", "rank")}
+    handler = answering({**row, "source_text": "Y ella ya le va a empezar a picar porque es raro, chicos."})
+    passage = Corpus("http://corpus/api/v1", http=serving(handler)).clip(row["segment_id"])
+    assert handler.seen.url.path == f"/api/v1/clips/{row['segment_id']}"
+    assert (passage.segment_id, passage.channel) == (row["segment_id"], "LUZU TV")
+    assert passage.sentence.startswith("Y ella ya le va") and passage.matched_surface == ""
+
+
+def test_a_passage_the_corpus_no_longer_holds_is_missing():
+    handler = answering({"error": {"code": "not_found", "message": "no such clip"}}, 404)
+    with pytest.raises(CorpusError) as raised:
+        Corpus("http://corpus/api/v1", http=serving(handler)).clip("seg_gone")
+    assert raised.value.reason == "missing"
+
+
 def test_a_dropped_connection_is_unreachable():
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("no route to host")

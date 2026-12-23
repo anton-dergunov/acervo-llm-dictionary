@@ -141,7 +141,8 @@ def article_for(passage: Passage, target_lang: str, *, with_decoy: bool) -> Arti
         }],
         "topics": [],
         "lexemes": [{
-            "id": lexeme_id, "language": passage.source_lang, "headword": passage.raw["headword"],
+            "id": lexeme_id, "vocabularyId": vocabulary_id,
+            "language": passage.source_lang, "headword": passage.raw["headword"],
             "lemma": passage.raw["lemma"], "pos": passage.raw["pos"], "status": "inbox",
             "topicIds": [], "notes": [], "shortGloss": passage.raw["shortGloss"], **SYNC,
         }],
@@ -149,7 +150,7 @@ def article_for(passage: Passage, target_lang: str, *, with_decoy: bool) -> Arti
         "examples": _examples_for(passage, senses, target_lang),
         "attestations": [], "imagePrompts": [], "studyStates": [],
     }
-    articles = build_articles(changes, passage.source_lang)
+    articles = build_articles(changes, vocabulary_id)
     assert len(articles) == 1
     return articles[0]
 

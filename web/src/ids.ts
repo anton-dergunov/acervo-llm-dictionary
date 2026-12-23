@@ -26,9 +26,8 @@ export const nowInstant = () => new Date().toISOString();
    finds the work done or is refused as stale — and it is why a picture's `suppressed` is a field
    rather than a tombstone, since a tombstoned row would be re-created at the same id.
 
-   A removed clip is an ordinary tombstone instead, and that is safe only because the clip search is
-   one-shot at save: nothing re-searches, so nothing can write at the tombstone's id and resurrect
-   it. A rescan must add a suppression field before it ships, exactly as the image pipeline had to.
+   A removed clip is an ordinary tombstone instead: the automatic search runs once, before a word has
+   any clip, so after that only the owner puts one at an id.
 
    This function used to exist only in Python (`acervo.images.ids.image_prompt_id`), and
    `saveArticle` minted a random id instead. Importing a bundle then produced *two* rows for one

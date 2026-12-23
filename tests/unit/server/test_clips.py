@@ -44,16 +44,30 @@ class CorpusStub:
     def __init__(self) -> None:
         self.status: object = STATUS
         self.search: object = recorded()
+        # One passage by its id, as `GET /clips/{id}` answers. By default, the recorded one asked for.
+        self.clip: object = None
         self.calls: list[httpx.URL] = []
 
     def __call__(self, url, *, params=None, timeout=None, **kwargs):
         request = httpx.Request("GET", url, params=params)
         self.calls.append(request.url)
-        answer = self.status if request.url.path.endswith("/status") else self.search
+        path = request.url.path
+        if "/clips/" in path:
+            answer = self.clip or self._passage(path.rsplit("/", 1)[1])
+        else:
+            answer = self.status if path.endswith("/status") else self.search
         if isinstance(answer, BaseException):
             raise answer
         status, payload = answer if isinstance(answer, tuple) else (200, answer)
         return httpx.Response(status, json=payload, request=request)
+
+    @staticmethod
+    def _passage(segment_id: str) -> object:
+        for row in recorded()["results"]:
+            if row["segment_id"] == segment_id:
+                return {**{key: value for key, value in row.items() if key not in ("sentence", "match")},
+                        "source_text": row["sentence"]}
+        return 404, {"error": {"code": "not_found", "message": "no such clip"}}
 
 
 @pytest.fixture
@@ -187,6 +201,28 @@ def test_searching_twice_finds_the_row_rather_than_adding_one(server, corpus):
     find(server, entry)
     assert find(server, entry).status_code == 200
     assert len(stored_clips(server)) == 1
+
+
+def test_a_late_search_adds_nothing_beside_a_clip_the_meaning_already_has(server, corpus):
+    entry, itch, chop = word(server)
+    first, second, third = segments()
+    chooses(server, (itch, first), (chop, None))
+    find(server, entry)
+    chooses(server, (itch, second), (chop, third))
+    assert find(server, entry).status_code == 200
+    assert {(row["senseId"], row["clipRef"]) for row in stored_clips(server)} == \
+        {(itch["id"], first), (chop["id"], third)}
+
+
+def test_a_search_never_puts_back_a_clip_the_owner_removed(server, corpus):
+    entry, itch, chop = word(server)
+    first = segments()[0]
+    chooses(server, (itch, first), (chop, None))
+    find(server, entry)
+    [clip] = stored_clips(server)
+    assert server.push({"examples": [{**clip, "deleted": True}]}).status_code == 200
+    assert find(server, entry).json()["data"]["examples"] == []
+    assert stored_clips(server) == []
 
 
 def test_two_senses_may_each_get_their_own_clip(server, corpus):

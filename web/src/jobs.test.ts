@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AcervoApiError, backendSession, type Job } from "./api";
 import {
-  FrameReader, JobStream, clipSearchOf, drawingPictures, enrichmentOf, isEnriching, isRecording, jobFor
+  FrameReader, JobStream, clipSearchOf, clipTakingOf, drawingPictures, enrichmentOf, isEnriching, isRecording, jobFor
 } from "./jobs";
 import { syncEngine } from "./sync";
 
@@ -227,5 +227,24 @@ describe("whether a story still has its recording to do", () => {
 
   it("is no for a job that has no such step", () => {
     expect(isRecording(job({ state: "running", steps: [{ name: "clips", state: "pending" }] }))).toBe(false);
+  });
+});
+
+describe("a clip on its way to a meaning", () => {
+  const taken = (state: Job["state"], step: Partial<Job["steps"][number]> = {}) => job({
+    kind: "clip.take", state, steps: [{ name: "clip.take", state: state === "failed" ? "failed" : "done", ...step }]
+  });
+
+  it("stays on its way until the clip itself is here", () => {
+    const done = taken("done", { detail: { exampleId: "exampleclip0001" } });
+    expect(clipTakingOf(undefined, () => false)).toEqual({ busy: false, failure: null });
+    expect(clipTakingOf(taken("running"), () => false).busy).toBe(true);
+    expect(clipTakingOf(done, () => false).busy).toBe(true);
+    expect(clipTakingOf(done, (id) => id === "exampleclip0001").busy).toBe(false);
+  });
+
+  it("says why it could not be added, in the server's words", () => {
+    expect(clipTakingOf(taken("failed", { message: "That passage is gone." }), () => false))
+      .toEqual({ busy: false, failure: "That passage is gone." });
   });
 });

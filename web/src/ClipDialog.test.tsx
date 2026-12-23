@@ -7,20 +7,22 @@
  * is not presented as a failure.
  */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Example } from "./domain";
 import { testGraph } from "./testGraph";
 
 const clipFor = vi.fn();
 const translationFor = vi.fn(async (..._args: unknown[]) => null as unknown);
+const searchClips = vi.fn();
 
 vi.mock("./clips", async () => {
   const actual = await vi.importActual<typeof import("./clips")>("./clips");
   return {
     ...actual,
     clipFor: (...args: unknown[]) => clipFor(...args),
-    translationFor: (...args: unknown[]) => translationFor(...args)
+    translationFor: (...args: unknown[]) => translationFor(...args),
+    searchClips: (...args: unknown[]) => searchClips(...args)
   };
 });
 
@@ -47,7 +49,7 @@ vi.mock("@spoken-usage-retrieval/react/player", () => ({
 vi.mock("@spoken-usage-retrieval/react/styles.css", () => ({}));
 
 const { ClipDialog } = await import("./ClipDialog");
-const { storedClipOf } = await import("./clips");
+const { storedClipOf, SpeechRetrievalApiError } = await import("./clips");
 
 const clipExample = (): Example =>
   testGraph().examples.find((example) => example.origin === "subtitle")!;
@@ -58,7 +60,7 @@ describe("opening a clip", () => {
   it("asks the corpus for the current clip by the segment the record names", async () => {
     const stored = storedClipOf(clipExample())!;
     clipFor.mockResolvedValue({ clip: null, stored, unreachable: false });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
 
     await waitFor(() => expect(clipFor).toHaveBeenCalled());
     expect(clipFor.mock.calls[0][0].clipRef).toBe("seg_7c3d18e5b04a92f6de27");
@@ -71,7 +73,7 @@ describe("opening a clip", () => {
       clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es" },
       stored, unreachable: false
     });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
     await waitFor(() => expect(screen.getByTestId("player").textContent)
       .toContain("seg_7c3d18e5b04a92f6de27"));
   });
@@ -79,7 +81,7 @@ describe("opening a clip", () => {
   it("still offers the sentence and a direct link with the corpus unreachable", async () => {
     const stored = storedClipOf(clipExample())!;
     clipFor.mockResolvedValue({ clip: null, stored, unreachable: true });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
 
     await waitFor(() => expect(screen.getByText(/could not be reached/)).toBeTruthy());
     expect(screen.getByText("Pica la cebolla bien fina.")).toBeTruthy();
@@ -90,7 +92,7 @@ describe("opening a clip", () => {
   it("says a segment is gone rather than calling it a failure", async () => {
     const stored = storedClipOf(clipExample())!;
     clipFor.mockResolvedValue({ clip: null, stored, unreachable: false });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
     await waitFor(() => expect(screen.getByText(/no longer in the corpus/)).toBeTruthy());
   });
 
@@ -103,7 +105,7 @@ describe("opening a clip", () => {
       clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es" },
       stored, unreachable: false
     });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
 
     // On screen before the corpus has answered anything, and it is the article's wording.
     await waitFor(() => expect(screen.getByTestId("target").textContent).toBe(stored.translation));
@@ -122,7 +124,7 @@ describe("opening a clip", () => {
       clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es" },
       stored, unreachable: false
     });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
 
     await waitFor(() => expect(screen.getByTestId("player")).toBeTruthy());
     const marked = screen.getByTestId("match").textContent!;
@@ -144,7 +146,7 @@ describe("opening a clip", () => {
                 provenance: "llm", alignment_status: "complete", alignment_groups: [],
                 alignment_graph: null }
     });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
 
     await waitFor(() => expect(screen.getByTestId("target").textContent)
       .toBe("Chop the onion very fine."));
@@ -165,7 +167,7 @@ describe("opening a clip", () => {
       job_id: "job-1", status: "failed", result: null,
       error: { code: "invalid_output", message: "…", retryable: true }
     });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
 
     await waitFor(() => expect(screen.getByTestId("status").textContent).toBe("failed"));
     // The first ask does not force a re-run: a cached *success* is the whole point of the cache.
@@ -181,7 +183,7 @@ describe("opening a clip", () => {
     const onClose = vi.fn();
     const stored = storedClipOf(clipExample())!;
     clipFor.mockResolvedValue({ clip: null, stored, unreachable: false });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={onClose} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={onClose} />);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalled();
   });
@@ -217,7 +219,7 @@ describe("where the word linking has got to", () => {
   it("says the corpus could not be reached, and offers a way to try again", async () => {
     const stored = playing();
     translationFor.mockResolvedValue(null);
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
 
     expect(await screen.findByText(/words are not linked/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
@@ -232,7 +234,7 @@ describe("where the word linking has got to", () => {
     // and the reader, mid-sentence, saw the text move rather than a message go away.
     const stored = playing();
     translationFor.mockReturnValue(new Promise(() => { /* never settles */ }));
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
 
     expect((await screen.findByTestId("target")).textContent).toBe(stored.translation);
     expect(document.querySelector(".clip-translation")).toBeNull();
@@ -259,7 +261,7 @@ describe("where the word linking has got to", () => {
     });
     watcher.observe(document.body, { childList: true, subtree: true });
 
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
     expect((await screen.findByTestId("target")).textContent).toBe(stored.translation);
     watcher.disconnect();
 
@@ -275,7 +277,7 @@ describe("where the word linking has got to", () => {
         alignment_graph: { source_tokens: [], target_tokens: [], edges: [] }
       }
     });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
 
     await waitFor(() => expect(screen.queryByText(/not linked/)).not.toBeInTheDocument());
     expect(screen.queryByText("Linking the words…")).not.toBeInTheDocument();
@@ -288,12 +290,115 @@ describe("where the word linking has got to", () => {
     clipFor.mockResolvedValue({
       clip: { segment_id: "seg_untranslated", source_language: "es" }, stored, unreachable: false
     });
-    render(<ClipDialog stored={stored} glossLang="en" headword="picar" onClose={() => undefined} />);
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" onClose={() => undefined} />);
 
     expect(await screen.findByText(/saved without a translation/)).toBeInTheDocument();
     // Nothing to align, so the corpus is never asked about *this* clip. Named rather than counted:
     // a lazy player mounted by an earlier test can commit after `clearAllMocks` and its effect then
     // lands in this test's tally, where a bare count would be measuring the wrong component.
     expect(translationFor.mock.calls.map((call) => call[0])).not.toContain("seg_untranslated");
+  });
+});
+
+describe("finding a clip", () => {
+  const passage = (clipRef: string, text: string) => ({
+    videoRef: `https://www.youtube.com/watch?v=${clipRef}`, videoTitle: "Un programa", videoChannel: "LUZU TV",
+    videoStart: 10, videoEnd: 14, clipRef, text, translation: null, translationLang: null, matchedForm: "picar"
+  });
+  const found = [passage("seg_one", "Va a empezar a picar."), passage("seg_two", "Quiero picar algo.")];
+  const open = (stored: ReturnType<typeof storedClipOf>) => {
+    const [onClose, onTake, onRemove] = [vi.fn(), vi.fn(), vi.fn()];
+    searchClips.mockResolvedValue(found);
+    clipFor.mockImplementation(async (clip: { clipRef: string }) => ({
+      clip: { segment_id: clip.clipRef, source_language: "es" }, stored: clip, unreachable: false
+    }));
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es"
+      onClose={onClose} onTake={onTake} onRemove={stored ? onRemove : undefined} />);
+    return { onClose, onTake, onRemove };
+  };
+
+  it("opens on the search where the meaning has no clip, and plays nothing until one is tried", async () => {
+    open(null);
+    expect(screen.getByRole("heading", { name: "Find a clip for “picar”" })).toBeInTheDocument();
+    expect(await screen.findAllByRole("listitem")).toHaveLength(2);
+    expect(searchClips.mock.calls[0].slice(0, 2)).toEqual(["es", "picar"]);
+    expect(clipFor).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Use this clip" })).toBeNull();
+  });
+
+  it("tries a passage first, and takes it only when told to", async () => {
+    const { onTake, onClose } = open(null);
+    fireEvent.click(await screen.findByRole("button", { name: /Quiero picar algo/ }));
+    await waitFor(() => expect(screen.getByTestId("player").textContent).toContain("seg_two"));
+    expect(screen.getByText("It is translated when you use it.")).toBeInTheDocument();
+    expect(onTake).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Use this clip" }));
+    expect(onTake).toHaveBeenCalledWith(found[1]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("closes without changing anything", async () => {
+    const { onTake, onClose } = open(null);
+    fireEvent.click(await screen.findByRole("button", { name: /Quiero picar algo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalled();
+    expect(onTake).not.toHaveBeenCalled();
+  });
+
+  it("searches only when asked where there is a clip already, and marks the one in use", async () => {
+    const stored = storedClipOf(clipExample())!;
+    open(stored);
+    searchClips.mockResolvedValue([passage(stored.clipRef!, stored.text), ...found]);
+    expect(searchClips).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Find another clip" }));
+    const rows = await screen.findAllByRole("listitem");
+    expect(within(rows[0]).getByText("In use")).toBeInTheDocument();
+    expect(screen.getAllByText("In use")).toHaveLength(1);
+    // Trying one leaves a way back, and the clip can still be removed.
+    fireEvent.click(within(rows[1]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: "Back to the current clip" }));
+    expect(screen.queryByRole("button", { name: "Use this clip" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove this clip" })).toBeInTheDocument();
+  });
+
+  it("brings the player back into view for a passage, and the list when it arrives", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      open(storedClipOf(clipExample())!);
+      expect(scrolled).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Find another clip" }));
+      const row = await screen.findByRole("button", { name: /Quiero picar algo/ });
+      expect(scrolled.mock.contexts[0]).toBe(screen.getByRole("region", { name: "Find a clip" }));
+      const body = document.querySelector(".settings-body")!;
+      body.scrollTop = 900;
+      fireEvent.click(row);
+      expect(body.scrollTop).toBe(0);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it("searches again for another form or a phrase", async () => {
+    open(null);
+    await screen.findAllByRole("listitem");
+    searchClips.mockResolvedValue([]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: " me pica " } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText(/Nobody says “me pica”/)).toBeInTheDocument();
+    expect(searchClips.mock.lastCall!.slice(0, 2)).toEqual(["es", "me pica"]);
+  });
+
+  it("says the corpus's own reason for refusing a search, and otherwise that it cannot be reached", async () => {
+    open(null);
+    await screen.findAllByRole("listitem");
+    const refuse = (status: number, message: string) => searchClips.mockRejectedValue(new SpeechRetrievalApiError(
+      new Response(null, { status }), { error: { code: "invalid_request", message, details: null } } as never));
+    refuse(400, "A query may hold at most five words.");
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText("A query may hold at most five words.")).toBeInTheDocument();
+    refuse(502, "x");
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText(/could not be reached/)).toBeInTheDocument();
   });
 });

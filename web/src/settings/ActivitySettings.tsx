@@ -27,6 +27,7 @@ const KIND_LABELS: Record<string, string> = {
   enrich: "Filling in",
   capture: "Capturing",
   "image.redraw": "Redrawing a picture",
+  "clip.take": "Adding a clip",
   "image.rebrief": "Rewriting picture briefs",
   nightly: "Nightly run",
   "corpus.update": "Updating recorded speech",
@@ -48,7 +49,7 @@ export function describeJob(job: Job, snapshot: ReplicaSnapshot | null): string 
 }
 
 /* The kinds a person can ask for again from here. A capture is resubmitted by its transport. */
-const RETRYABLE = new Set(["enrich", "image.redraw", "image.rebrief", "loop", "music", "story"]);
+const RETRYABLE = new Set(["enrich", "image.redraw", "image.rebrief", "clip.take", "loop", "music", "story"]);
 
 function when(instant: string | null | undefined): string {
   if (!instant) return "";

@@ -376,7 +376,7 @@ function ExampleBlock({ example, notesLang, onListen, onPlayClip, marks = null, 
   </div>;
 }
 
-function SenseSection({ entry, index, headword, notesLang, pictures, clips, folded, onToggle, onListen, onPlayClip,
+function SenseSection({ entry, index, headword, notesLang, pictures, clips, folded, onToggle, onListen, onPlayClip, onFindClip,
                        marks = null, ask = null, onMap = null }: {
   entry: ArticleSense; index: number; headword: string; notesLang: string;
   pictures: PictureSlot | null;
@@ -386,10 +386,13 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
   folded: boolean; onToggle(): void;
   onListen: Listen;
   onPlayClip(example: Example): void;
+  /* Search for a clip, for a meaning that has none. */
+  onFindClip(senseId: string): void;
   marks?: MarkSlot | null;
   ask?: AskSlot | null;
 }) {
   const { sense, examples, images } = entry;
+  const taking = clips?.taking(sense.id) ?? null;
   const record = images[0] ?? null;
   const busy = pictures?.busy(sense.id) ?? false;
   const drawn = Boolean(record && imageStateOf(record) === "ready");
@@ -427,6 +430,10 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
         title={record && imageStateOf(record) === "failed" ? "The picture could not be drawn" : "Add a picture"}
         onClick={() => pictures.open(sense.id, record)}
       ><PictureIcon /></button>}
+      {clips && !hasClip(examples) && !taking?.busy && clips.search !== "searching" && mark !== "removed" && <button
+        type="button" className="ask-anchor clip-anchor" aria-label="Find a clip" title="Find a clip"
+        onClick={() => onFindClip(sense.id)}
+      ><FilmIcon /></button>}
       {onMap && mark !== "removed" && <button
         type="button" className="ask-anchor map-anchor" aria-label="Show on the map" title="Show on the map"
         onClick={() => onMap(sense.id)}
@@ -459,8 +466,15 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
     {/* A slot at the end of the examples while the search is pending, drawn where the clip will be
         so nothing jumps when it lands. Nothing found settles into one muted line for as long as the
         word stays open, and is absent the next time: for most words no clip is the expected answer. */}
-    {clips?.search === "searching" && !hasClip(examples) && mark !== "removed" && <ClipPlaceholder />}
-    {clips?.search === "none" && !hasClip(examples) && mark !== "removed"
+    {taking?.busy && (hasClip(examples)
+      ? <p className="clip-none" role="status">Changing the clip…</p>
+      : <ClipPlaceholder label="Adding the clip" />)}
+    {clips && taking?.failure && mark !== "removed" && <p className="clip-none failed">
+      <span>{taking.failure}</span> <span className="sep">·</span>{" "}
+      <button type="button" className="strip-action" onClick={() => clips.retake(sense.id)}>Try again</button>
+    </p>}
+    {!taking?.busy && clips?.search === "searching" && !hasClip(examples) && mark !== "removed" && <ClipPlaceholder />}
+    {!taking?.busy && !taking?.failure && clips?.search === "none" && !hasClip(examples) && mark !== "removed"
       && <p className="clip-none">No recorded example</p>}
     {clips?.search === "failed" && index === 0 && <p className="clip-none failed">
       Couldn't search recorded speech <span className="sep">·</span>{" "}
@@ -472,8 +486,8 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
 const hasClip = (examples: Example[]) => examples.some((example) => !example.deleted && example.videoRef);
 
 /** A clip row still to come: the play glyph in outline and a few muted bars where the sentence goes. */
-function ClipPlaceholder() {
-  return <div className="clip-slot" role="status" aria-label="Looking for a recorded example">
+function ClipPlaceholder({ label = "Looking for a recorded example" }: { label?: string }) {
+  return <div className="clip-slot" role="status" aria-label={label}>
     <span className="clip-slot-play" aria-hidden="true" />
     <span className="clip-slot-bars" aria-hidden="true"><span /><span /><span /></span>
   </div>;
@@ -794,6 +808,15 @@ export interface ClipSlot {
   /** Ask the server to try the word again. */
   retry(): void;
   remove(exampleId: string): void;
+  /**
+   * Give a meaning the passage the owner found, in place of the clip named, if it had one. A server
+   * job, since the passage has to be translated: the old clip stays until the new one lands.
+   */
+  take(senseId: string, passage: StoredClip, replaces: string | null): void;
+  /** Whether a clip is on its way to this meaning, or why the last one could not be added. */
+  taking(senseId: string): { busy: boolean; failure: string | null };
+  /** Ask again for the clip that could not be added. */
+  retake(senseId: string): void;
 }
 
 /**
@@ -899,6 +922,8 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
      That also gives the Add view's preview a working clip button for nothing. */
   const [playing, setPlaying] = useState<Example | null>(null);
   const playingClip = playing ? storedClipOf(playing) : null;
+  /* The meaning a clip is being looked for, when it has none to open. */
+  const [finding, setFinding] = useState<string | null>(null);
   /* Every section folds on its own, remembered per word for as long as the article is open. */
   const [folds, setFolds] = useState<Record<string, boolean>>({});
   /* The photo opened full-frame, which lives here for the clip dialog's reason: it is only shown. */
@@ -962,15 +987,24 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
     listen={<Say head label={`Listen to ${lexeme.headword}`} target={headwordTarget(lexeme)} onListen={listen} />}
     onClose={() => setWriting(false)}
   />;
-  const dialog = playing && playingClip && <ClipDialog
+  const closeClip = useCallback(() => { setPlaying(null); setFinding(null); }, []);
+  /* Only a stored meaning can be given a clip, and only a stored clip taken off: a proposal's ids
+     are placeholders. */
+  const clipSense = playing ? playing.senseId : finding;
+  const dialog = (playingClip || finding) && <ClipDialog
     stored={playingClip}
     headword={lexeme.headword}
+    query={lexeme.lemma || lexeme.headword}
+    language={lexeme.language}
     glossLang={article.glossLangs[0] ?? null}
-    onClose={() => setPlaying(null)}
-    /* Removing a clip belongs to the clip, where you have just watched it — not under every one on
-       the page. Only a stored subtitle example can be removed; a proposal's has no real id. */
-    onRemove={clips && playing.origin === "subtitle"
-      ? () => { clips.remove(playing.id); setPlaying(null); }
+    onClose={closeClip}
+    /* Changing a clip belongs to the clip, where you have just watched it — not under every one on
+       the page. */
+    onRemove={clips && playing?.origin === "subtitle"
+      ? () => { clips.remove(playing.id); closeClip(); }
+      : undefined}
+    onTake={clips && clipSense && (!playing || playing.origin === "subtitle")
+      ? (passage) => clips.take(clipSense, passage, playing?.id ?? null)
       : undefined}
   />;
 
@@ -1054,6 +1088,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
         onMap={stored ? onMap : null}
         onListen={listen}
         onPlayClip={setPlaying}
+        onFindClip={setFinding}
       />)}
 
     {/* Notes, then where you met it, then the two things you open on purpose. */}

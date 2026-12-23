@@ -207,7 +207,8 @@ describe("cards", () => {
 
 describe("a clip still to come", () => {
   const clips = (search: "searching" | "none" | "failed" | null, retry = vi.fn()) =>
-    ({ search, retry, remove: vi.fn() });
+    ({ search, retry, remove: vi.fn(), take: vi.fn(), retake: vi.fn(),
+      taking: (_: string) => ({ busy: false, failure: null as string | null }) });
 
   it("holds a place at the end of a sense with no clip, and none where one is already", () => {
     render(<LexemeArticle article={picar()} onNotify={() => undefined} clips={clips("searching")} />);
@@ -233,6 +234,34 @@ describe("a clip still to come", () => {
     render(<LexemeArticle article={picar()} onNotify={() => undefined} clips={clips(null)} />);
     expect(screen.queryByText("No recorded example")).toBeNull();
     expect(screen.queryByRole("status", { name: "Looking for a recorded example" })).toBeNull();
+  });
+});
+
+describe("a clip the owner looks for", () => {
+  const slot = (taking: { busy: boolean; failure: string | null } = { busy: false, failure: null }) => ({
+    search: null, retry: vi.fn(), remove: vi.fn(), take: vi.fn(), retake: vi.fn(),
+    taking: (senseId: string) => senseId === "sensepicaritch0" ? taking : { busy: false, failure: null }
+  });
+
+  it("is asked for from the heading of a meaning that has none", () => {
+    render(<LexemeArticle article={picar()} onNotify={() => undefined} clips={slot()} />);
+    // One meaning has a clip, which opens its own dialog; the other offers the search.
+    fireEvent.click(screen.getByRole("button", { name: "Find a clip" }));
+    expect(screen.getByRole("dialog", { name: "Find a clip for “picar”" })).toBeInTheDocument();
+  });
+
+  it("holds its place while it is on its way", () => {
+    render(<LexemeArticle article={picar()} onNotify={() => undefined} clips={slot({ busy: true, failure: null })} />);
+    expect(screen.getByRole("status", { name: "Adding the clip" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Find a clip" })).toBeNull();
+  });
+
+  it("says why it could not be added, with Try again", () => {
+    const clips = slot({ busy: false, failure: "That passage is gone." });
+    render(<LexemeArticle article={picar()} onNotify={() => undefined} clips={clips} />);
+    expect(screen.getByText("That passage is gone.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(clips.retake).toHaveBeenCalledWith("sensepicaritch0");
   });
 });
 

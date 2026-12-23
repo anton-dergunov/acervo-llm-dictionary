@@ -38,6 +38,7 @@ from acervo.models.providers import Providers
 from acervo.models.errors import SHAPE_TRIES, ProviderUnavailable
 
 from .corpus import Candidate
+from .translate import checked_translation
 
 # What the selector must return is stated in `prompts/acervo_clip_select.md`, with a worked example
 # naming every field, including the `segmentId: null` that is how a sense declines. No JSON Schema
@@ -132,12 +133,6 @@ def build_request(article: ArticleView, candidates: Sequence[Candidate],
     }
 
 
-def candidate_text(by_segment: dict[str, Candidate], segment_id: str) -> str:
-    """The sentence a translation is meant to be of, for measuring it against."""
-    candidate = by_segment.get(segment_id)
-    return candidate.sentence if candidate else ""
-
-
 def parse_reply(payload: Any, article: ArticleView,
                 offered: Sequence[Candidate]) -> tuple[list[Selection], int]:
     """The selections, and how many the reply named that the request never offered.
@@ -178,53 +173,11 @@ def parse_reply(payload: Any, article: ArticleView,
             continue
         taken.add(sense_id)
         candidate = by_segment[segment_id]
-        translation = str(entry.get("translation") or "").strip() or None
-        # **What a translation of this passage cannot be.** Both checks are failures seen from a real
-        # model rather than hazards imagined: one run of a sentence into the next field —
-        # "…something to eat., segmentId: seg_4270b0…" — and one failure to stop, rambling past the
-        # end of the sentence into filler. Either one stored reaches the article as prose with
-        # rubbish in it, and because the clip search is one-shot at save nothing would ever replace
-        # it.
-        #
-        # Raised rather than dropped, unlike a hallucinated id: a model that runs fields together or
-        # cannot end a string does it to every entry it writes, which is a fact about the model and
-        # exactly what the pair behind it is for. The length bound is generous on purpose — a
-        # faithful translation runs to roughly the length of its source, so three times it is not a
-        # long translation, it is a model that did not stop.
-        if translation and (segment_id in translation or "segmentId" in translation):
-            raise ValueError(
-                f"The clip selector wrote the segment id into the translation for sense {sense_id}."
-            )
-        if translation and len(translation) > max(240, 3 * len(candidate_text(by_segment, segment_id))):
-            raise ValueError(
-                f"The clip selector did not stop writing the translation for sense {sense_id}."
-            )
-        # **A copy of the passage is not a translation of it**, and this one was not imagined
-        # either: asked for English, a model returned the Spanish passage back, verbatim, for every
-        # sense it picked. It passes every other check here — it is complete, it stops, it carries
-        # no segment id — and it reaches the article as a translation line identical to the sentence
-        # above it, which is the one reader who cannot tell. The player then aligns the passage
-        # against itself.
-        #
-        # Exact rather than approximate, so it needs no threshold and no per-language table, and it
-        # is the whole of what can be checked without ground truth: that a translation is *missing
-        # part* of its passage is not checked yet
-        # (`docs/plans/quality/5-clip-prompt.md`); that it is *not a translation at all* is
-        # decidable here and now. Guarded on the two languages actually differing, because asking
-        # for a translation into the passage's own language is a different mistake made somewhere
-        # else, and on a length that a proper noun standing alone cannot reach.
-        source = candidate_text(by_segment, segment_id).strip()
-        target = (article.gloss_langs or [""])[0]
-        if (translation and translation == source and len(source) >= 25
-                and target and target != article.language):
-            raise ValueError(
-                f"The clip selector copied the passage instead of translating it for sense {sense_id}."
-            )
-        matched = str(entry.get("matchedTranslationForm") or "").strip() or None
-        # The invariant is verbatim, untrimmed and un-normalised. A form that does not hold loses
-        # the form rather than being stored as a lie — the rule the capture path already follows.
-        if matched and not (translation and matched in translation):
-            matched = None
+        translation, matched = checked_translation(
+            entry.get("translation"), entry.get("matchedTranslationForm"), candidate,
+            source_lang=article.language, target_lang=(article.gloss_langs or [""])[0],
+            where=f"for sense {sense_id}",
+        )
         out.append(Selection(sense_id, candidate, translation, matched))
 
     return out, dropped

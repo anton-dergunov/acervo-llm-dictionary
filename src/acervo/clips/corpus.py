@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Any, Iterable
+from urllib.parse import quote
 
 import httpx
 
@@ -47,11 +48,13 @@ class CorpusError(Exception):
     - `rejected` — a **400**: a query this corpus will never accept, whatever happens next. Over
       five tokens, or a language it does not know. Not a failure, and the caller marks the word
       searched rather than leaving it for a sweep that would ask the same question forever.
+    - `missing` — a passage asked for by its id that the corpus no longer holds.
     - `refused` — anything else terminal.
     """
 
-    def __init__(self, reason: str, detail: str = "") -> None:
+    def __init__(self, reason: str, detail: str = "", status: int | None = None) -> None:
         super().__init__(detail or reason)
+        self.status = status
         self.reason = reason
         self.detail = detail
 
@@ -210,7 +213,7 @@ class Corpus:
         if response.status_code >= 500:
             raise CorpusError("unavailable", f"The corpus answered with status {response.status_code}.")
         if response.status_code >= 400:
-            raise CorpusError("refused", _message(response))
+            raise CorpusError("refused", _message(response), response.status_code)
         try:
             return response.json()
         except ValueError:
@@ -267,6 +270,24 @@ class Corpus:
         found = (_candidate(row) for row in rows)
         return _unique(row for row in found if row is not None)
 
+    def clip(self, segment_id: str) -> Candidate:
+        """One passage by its id, for a clip the owner chose from a search of their own.
+
+        It carries no matched form: only a search knows what was searched for, so the caller supplies
+        the form and checks it against the sentence.
+        """
+        try:
+            payload = self._get(f"/clips/{quote(segment_id, safe='')}")
+        except CorpusError as error:
+            if error.status == 404:
+                raise CorpusError("missing", error.detail, error.status) from None
+            raise
+        # The same passage a search answers with, except that its text is under another name here.
+        found = _candidate({**payload, "sentence": payload.get("source_text")}
+                           if isinstance(payload, dict) else None)
+        if found is None:
+            raise CorpusError("refused", "The corpus did not answer with a passage.")
+        return found
 
     # ── the operator's routes ─────────────────────────────────────────────────
 

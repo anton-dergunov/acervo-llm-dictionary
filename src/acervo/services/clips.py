@@ -16,13 +16,15 @@ a phone's writes take, with the same validation and the same revision allocation
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from acervo import activity, trace
-from acervo.article import ArticleView, article_for, set_aside
+from acervo.article import ArticleView, article_for, live, set_aside
 from acervo.clips.corpus import Candidate, Corpus, CorpusError
 from acervo.clips.ids import clip_example_id
 from acervo.clips.select import ClipSelector, Selection
+from acervo.clips.translate import ClipTranslator
 from acervo.domain.ids import now_instant
 from acervo.errors import ApiError
 from acervo.models import ChainExhausted, ProviderError, chain
@@ -45,6 +47,7 @@ CLIP_ORIGIN = "subtitle"
 CORPUS_REFUSALS: dict[str, tuple[int, str, str]] = {
     "unreachable": (502, "corpus_unreachable", "The spoken-usage corpus could not be reached, so nothing was added."),
     "unavailable": (503, "corpus_unavailable", "The spoken-usage corpus is temporarily unavailable, so nothing was added."),
+    "missing": (404, "clip_gone", "That passage is no longer in the spoken-usage corpus, so nothing was added."),
     "refused": (502, "corpus_failed", "The spoken-usage corpus refused the request, so nothing was added."),
 }
 
@@ -128,6 +131,24 @@ def apply_settings(owner: str, body: dict[str, Any]) -> dict[str, Any]:
 # ── the one call ────────────────────────────────────────────────────────────
 
 
+def _article(owner: str, lexeme_id: str) -> tuple[ArticleView, dict[str, list[dict]]]:
+    """The word, and the records it was built from, tombstones included."""
+    records = graph.article_records(owner, lexeme_id)
+    article = article_for(records, lexeme_id)
+    if article is None:
+        if set_aside(records, lexeme_id):
+            raise ApiError(409, "set_aside", "That word is set aside; bring it back first.")
+        # One message for "no such word" and "somebody else's word": telling them apart would answer
+        # whether an id exists in another account.
+        raise ApiError(404, "not_found", "That word is not in your vocabulary.")
+    return article, records
+
+
+def _clips_of(records: dict[str, list[dict]], sense_id: str) -> list[dict]:
+    return [row for row in live(records.get("examples", []))
+            if row["senseId"] == sense_id and row["origin"] == CLIP_ORIGIN]
+
+
 def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str) -> dict[str, Any]:
     """One corpus search and one model call for one word, and the rows they produce.
 
@@ -139,14 +160,7 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str) -> d
     """
     chosen = clip_settings.settings(owner)
     resolved = _candidates(settings, owner)
-    records = graph.article_records(owner, lexeme_id)
-    article = article_for(records, lexeme_id)
-    if article is None:
-        if set_aside(records, lexeme_id):
-            raise ApiError(409, "set_aside", "That word is set aside; bring it back first.")
-        # One message for "no such word" and "somebody else's word": telling them apart would answer
-        # whether an id exists in another account.
-        raise ApiError(404, "not_found", "That word is not in your vocabulary.")
+    article, records = _article(owner, lexeme_id)
     if not article.senses:
         raise ApiError(400, "no_senses", "A word with no senses has nothing to illustrate.")
 
@@ -196,7 +210,94 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str) -> d
             502, "llm_unusable", "The language model did not return a usable clip selection."
         ) from unusable
 
+    # Read again: a model call is long enough for the owner to have taken a clip of their own, and a
+    # meaning that holds one is never given a second beside it. Nor is a passage it held before put
+    # back: a deleted row at that id is a clip the owner took off, and only they bring it back.
+    article, records = _article(owner, lexeme_id)
+    held = {row["id"] for row in records.get("examples", [])}
+    selections = [
+        one for one in selections
+        if not _clips_of(records, one.sense_id)
+        and clip_example_id(one.sense_id, one.candidate.segment_id) not in held
+    ]
     return _write(owner, device, article, records, selections, dropped, usage, gloss_lang)
+
+
+# ── the clip the owner chose ────────────────────────────────────────────────
+
+
+def take_clip(settings: Settings, owner: str, device: str, sense_id: str, segment_id: str,
+              matched_form: str = "", replaces: str = "") -> dict[str, Any]:
+    """Put a passage the owner found under a meaning, in place of the clip it had, if it had one.
+
+    The passage is read from the corpus by its id, so what is stored is the corpus's sentence and
+    never the browser's copy of it. `matched_form` is the one thing the corpus cannot say of a
+    passage fetched by id, so it comes from the owner's search, and is kept only where it occurs in
+    the sentence.
+
+    `replaces` names the clip the owner was looking at. A meaning holds one clip, so when that one
+    has already gone — replaced a moment ago from another press — whichever clip is there now goes.
+
+    Old and new change places in one transaction, after the translation: whatever fails, the clip
+    that was there is still there.
+    """
+    if not segment_id:
+        raise ApiError(400, "invalid_input", "Name the passage to use.")
+    sense = graph.sense_record(owner, sense_id)
+    if sense is None:
+        raise ApiError(404, "not_found", "That sense is not in your vocabulary.")
+    article, records = _article(owner, sense["lexemeId"])
+    view = next(one for one in article.senses if one.id == sense_id)
+    try:
+        passage = _corpus(settings).clip(segment_id)
+    except CorpusError as error:
+        raise _corpus_refusal(error) from None
+    passage = replace(
+        passage, matched_surface=matched_form if matched_form in passage.sentence else ""
+    )
+
+    example_id = clip_example_id(sense_id, segment_id)
+    held = {row["id"]: row for row in records.get("examples", [])}
+    gloss_lang = (article.gloss_langs or ["en"])[0]
+    before = held.get(example_id)
+    if before and before["text"] == passage.sentence and before["translation"] \
+            and before["translationLang"] == gloss_lang:
+        # Put back, or taken twice: it was translated the first time.
+        selection = Selection(sense_id, passage, before["translation"], before["matchedTranslationForm"])
+        usage: dict[str, Any] | None = {"model": before["modelId"]}
+    else:
+        translator = ClipTranslator(
+            load_providers(settings), _candidates(settings, owner),
+            with_rules(prompt_text(settings.prompts_path, "acervo_clip_translate"), owner),
+        )
+        try:
+            translation, matched, usage = translator.translate(article, view, passage, gloss_lang)
+        except (ChainExhausted, ProviderError) as error:
+            raise refusal(error) from None
+        selection = Selection(sense_id, passage, translation, matched)
+        # Read again, for the revisions: the call is long enough for the word to have changed.
+        article, records = _article(owner, article.id)
+        held = {row["id"]: row for row in records.get("examples", [])}
+
+    at = now_instant()
+    stamp = {"deleted": True, "editedAt": at, "editedBy": device}
+    present = _clips_of(records, sense_id)
+    named = [row for row in present if row["id"] == replaces]
+    gone = [row for row in named or present if row["id"] != example_id]
+    gone_ids = {row["id"] for row in gone}
+    row = _clip_row(selection, held, article, at, device, usage, gloss_lang)
+    graph.merge_graph(owner, device, {
+        "examples": [row, *({**one, **stamp} for one in gone)],
+        # A recording of a sentence that is no longer there goes with it.
+        "pronunciations": [
+            {**one, **stamp} for one in live(records.get("pronunciations", []))
+            if one["targetKind"] == "example" and one["targetId"] in gone_ids
+        ],
+    }, enqueue=None)
+    return {"exampleId": example_id, "replaced": sorted(gone_ids)}
+
+
+# ── writing ─────────────────────────────────────────────────────────────────
 
 
 def _write(owner: str, device: str, article: ArticleView, records: dict[str, list[dict]],

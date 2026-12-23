@@ -43,7 +43,7 @@ corpus**, with fresh candidates, to see what the release changed.
 - **Fixed whatever the tests say** ([`../../features/spoken-clips.md`](../../features/spoken-clips.md) §2): the passage is stored word for word, one clip
   per meaning at most, and one call per word covering all its meanings.
 - **Searches the corpus refuses** (more than five words) are marked as done and never tried again.
-- **Trap: words already searched are not searched again.** Better clips reach the existing words only through a new search, and that would bring back
-  any clip removed by hand ([`../clip-swap.md`](../clip-swap.md) fixes that). None has been removed so far.
+- **Trap: words already searched are not searched again.** Better clips reach the existing words only through a new search. A search
+  never puts back a clip removed by hand, and never touches a meaning that has one, so replacing poor clips needs a step of its own.
 - **English has no clips** because the corpus indexes only Spanish on this server. Its 574 words are not marked as searched, so they can be once
   English is indexed. Then add 20 English words to the test.

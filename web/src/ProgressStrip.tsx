@@ -50,6 +50,8 @@ function phase(step: JobStep, job?: Job): string | null {
       return `Recording audio${waiting}`;
     case "draw":
       return `Drawing${waiting}`;
+    case "clip.take":
+      return `Adding the clip${waiting}`;
     case "corpus.update":
       return `Updating recorded speech${waiting}`;
     case "backup":
@@ -133,6 +135,8 @@ function failureOf(step: JobStep): string {
       return step.message ? `Some pictures could not be drawn — ${step.message}` : "Some pictures could not be drawn";
     case "story.audio":
       return step.message ? `Some parts could not be recorded — ${step.message}` : "Some parts could not be recorded";
+    case "clip.take":
+      return step.message ? `The clip could not be added — ${step.message}` : "The clip could not be added";
     case "corpus.update":
       return "The recorded-speech corpus could not be updated";
     case "backup":

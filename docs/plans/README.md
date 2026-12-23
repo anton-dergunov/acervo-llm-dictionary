@@ -7,11 +7,11 @@ what it said.
 **Core**
 
 - [`capture-transports.md`](capture-transports.md) — getting a word in from every device.
+- [`remove-suppressed.md`](remove-suppressed.md) — fill a meaning in once, when it is created, and drop the "no picture" flag.
 
 **Study material**
 
 - [`anki.md`](anki.md) — review the cards, show how hard a word is, make Anki optional.
-- [`clip-swap.md`](clip-swap.md) — swap a wrong clip for another one.
 
 **Words and languages**
 

@@ -54,6 +54,8 @@ class ModelStub:
     # The clip selector, which also puts its template in the user turn — so these two are told apart
     # by the opening line of the template itself, the way the two capture calls already are.
     selection: dict[str, Any] = field(default_factory=dict)
+    # One passage translated, for a clip the owner chose themselves.
+    passage: dict[str, Any] = field(default_factory=dict)
     # The two chat prompts, told apart from each other and from capture by their opening lines, the
     # way the two capture calls already are. Two answers rather than one because a reference subject
     # returns a `capture` where an article subject returns a `proposal`, and a test that could only
@@ -92,9 +94,12 @@ class ModelStub:
                 asked = next(
                     (m["content"] for m in kwargs["messages"] if m["role"] == "user"), ""
                 )
-                body = _dumped(
-                    self.selection if "You choose recorded speech" in asked else self.brief
-                )
+                if "You translate one passage" in asked:
+                    body = _dumped(self.passage)
+                else:
+                    body = _dumped(
+                        self.selection if "You choose recorded speech" in asked else self.brief
+                    )
             elif "You decide what a learner" in system:
                 body = _dumped(self.resolution)
             elif "You answer a learner's message" in system:

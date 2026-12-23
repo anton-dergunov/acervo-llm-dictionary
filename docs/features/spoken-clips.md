@@ -2,8 +2,7 @@
 
 **Built.** How the tuning went is [`clip-selection-rounds.md`](../research/clip-selection-rounds.md) and
 [`experiments/clip-translation/`](../../experiments/clip-translation/README.md); what might come next
-is [`../plans/quality/5-clip-prompt.md`](../plans/quality/5-clip-prompt.md) and
-[`../plans/clip-swap.md`](../plans/clip-swap.md).
+is [`../plans/quality/5-clip-prompt.md`](../plans/quality/5-clip-prompt.md).
 
 A word's article can show what a word means, how it is used, and a picture of it. This is how it
 also shows a native speaker saying it. The corpus is
@@ -12,8 +11,8 @@ project; this document is how the two meet.
 
 When a word is saved, Acervo asks the corpus what real speakers said, hands the messy answer to a
 model, and stores at most one authentic clip per sense — or none, which is a good answer. The clip
-renders as an example under the sense it illustrates, plays in place, and can be removed with one
-button. Both repositories keep their own release cadence: Acervo names one version of the retrieval
+renders as an example under the sense it illustrates and plays in place. A sense has a clip or it does
+not, and either way the owner can search the corpus, take another passage, or leave it (§2.12). Both repositories keep their own release cadence: Acervo names one version of the retrieval
 service and upgrades it when it wants to.
 
 ---
@@ -163,11 +162,10 @@ example per segment without a uniqueness constraint, which the replicated collec
 A sense may still accumulate clips from *different* segments, which is correct: the pair is the
 identity, not the sense alone.
 
-Removal stays an ordinary tombstone — deliberately not `imagePrompt`'s `suppressed` field — and it
-is safe only because §2.5 makes the search one-shot. A derived id means a later re-search that
-re-selected the same segment would write at the tombstone's id and resurrect it. Nothing in this
-work re-searches, so nothing can; a rescan must add a suppression field before it ships, exactly as
-the image pipeline had to.
+Removal is an ordinary tombstone, and needs no field beside it. The search the server makes by itself
+runs once per word, so nothing looks for a replacement; and because the id names both the sense and the
+passage, the deleted row itself says "not this passage here". `find_clips` reads it and never puts such
+a passage back. Only the owner does, by taking it again, which revives the row at its stored revision.
 
 ### 5 · The search happens after the save, never during the capture
 
@@ -327,13 +325,32 @@ is pending shows a quiet skeleton row; one whose search found nothing settles in
 example* while the word stays open, so nothing jumps, and shows **nothing at all** the next time it
 is opened ([`../architecture/jobs.md`](../architecture/jobs.md), "What the interface shows").
 
-### 12 · What is deliberately not built
+### 12 · The owner searches too
 
-- **No manual corpus search surface.** The owner does not browse the corpus and pick clips by hand.
-  If that turns out to be wanted, it is a separate feature with a separate design.
+The model's choice is a first offer. **A sense has a clip or it does not, and both states open the same
+dialog**: from the clip where there is one, and from the film icon in the sense's heading where there is
+none, beside the one that asks for a picture.
+
+- **The search is the owner's own words**, starting from the lemma, and may be any form or phrase the
+  corpus accepts. It goes through the proxy's `GET /search` and shows up to 50 passages; each is played
+  before it is taken. It opens already searched where there is no clip, and on *Find another clip* where
+  there is one. Closing the dialog changes nothing.
+- **Taking a passage is a job**, `clip.take` about the sense, because the passage has to be translated
+  (§2.13) and the owner has gone back to reading. The passage is read from the corpus by its id, so the
+  stored sentence is never the browser's copy. The form of the word in it comes from the search, which
+  alone knows it, and is kept only where it occurs in the sentence.
+- **Old and new change places in one transaction, after the translation.** Whatever fails, the clip that
+  was there is still there, and the reason shows under the sense with Try again.
+- **Putting back a passage the sense held before costs nothing**: its translation is on the deleted row.
+- **An automatic search never adds a clip beside one that is there**, however late it runs.
+
+The model is not asked to choose again: searching replaces it, and a second automatic writer would have
+to remember what the owner had turned down.
+
+What is deliberately not built:
+
 - **No rescan.** Neither adding a channel nor a completed index update touches words already held.
-  §2.8 leaves the predicate available; the button is not built, and §2.4a says what it
-  would have to add first.
+  §2.8 leaves the predicate available; the button is not built.
 - **No cross-service health dashboard.** Settings ▸ Clips shows whether the service answers and what
   its corpus contains, which is what a person actually needs. A dashboard is not that.
 - **No audio, no ranking model.** Additive on the other side.
@@ -351,7 +368,10 @@ two surfaces is what makes the question easy.
 > **DECISION: the clip-selection call of §7 also returns the translation of the clip it chose**, in
 > `glossLangs[0]`, with `matchedTranslationForm`, exactly as capture does for a generated example.
 
-No second call, no second provider configuration. It goes into the graph, so it replicates to the
+No second call, no second provider configuration. A passage the owner chose (§2.12) was never shown to
+that call, so it costs one small one of its own, `prompts/acervo_clip_translate.md`, measured in
+[`experiments/clip-translation/`](../../experiments/clip-translation/README.md); both answers pass the
+same check (`clips/translate.py`). It goes into the graph, so it replicates to the
 phone and reads offline like every other example — which a per-clip fetch from the retrieval service
 could never do, since `GET /clips/{segment_id}` never populates `target_text` and translation there
 is always a job.

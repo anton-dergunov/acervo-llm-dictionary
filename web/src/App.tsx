@@ -64,7 +64,7 @@ import { setSearchScope, useSearchScope, type SearchScope } from "./searchScope"
 import type { StoredSession } from "./session";
 import { syncEngine } from "./sync";
 import {
-  clipSearchOf, drawingPictures, enrichmentOf, isEnriching, isOpen, jobFor, jobStream
+  clipSearchOf, clipTakingOf, drawingPictures, enrichmentOf, isEnriching, isOpen, jobFor, jobStream
 } from "./jobs";
 import ProgressStrip from "./ProgressStrip";
 import { ImageDialog } from "./ImageDialog";
@@ -689,13 +689,36 @@ export default function App() {
       .catch((error) => notify(error instanceof Error ? error.message : "That could not be asked for."));
   }, [notify]);
 
+  const holdsExample = useCallback((id: string) =>
+    snapshot?.examples.some((example) => example.id === id && !example.deleted) ?? false, [snapshot]);
+
+  /** Taking a clip is a job too: the passage is translated first, and the owner has gone on reading. */
+  const askForClip = useCallback((senseId: string, input: Record<string, string>) => {
+    void backendSession.enqueueJob({ kind: "clip.take", subject: { kind: "sense", id: senseId }, input })
+      .then((job) => jobStream.apply(job))
+      .catch((error) => notify(error instanceof Error ? error.message : "That clip could not be added."));
+  }, [notify]);
+
   /* A finished job's outcome is shown for as long as its word stays open, and not the next time. */
   const shownWord = useRef<string | null>(null);
   useEffect(() => {
     const left = shownWord.current;
     shownWord.current = openId;
-    if (left && left !== openId) jobStream.forget("enrich", left);
+    if (left && left !== openId) {
+      jobStream.forget("enrich", left);
+      repository.snapshot().senses.filter((sense) => sense.lexemeId === left)
+        .forEach((sense) => jobStream.forget("clip.take", sense.id));
+    }
   }, [openId]);
+
+  /* A clip that has arrived is the article's from here on: its job is let go, so removing the clip
+     later does not make it look as if it were still on its way. */
+  useEffect(() => {
+    jobsStatus.bySubject.forEach((job) => {
+      if (job.kind !== "clip.take" || job.state !== "done" || !job.subject) return;
+      if (!clipTakingOf(job, holdsExample).busy) jobStream.forget("clip.take", job.subject.id);
+    });
+  }, [jobsStatus, holdsExample]);
 
   const pictures = useMemo<PictureSlot | null>(() => {
     if (!article || mode !== "read") return null;
@@ -726,9 +749,19 @@ export default function App() {
         void repository.delete("examples", exampleId)
           .then(() => setSnapshot(repository.snapshot()))
           .catch((error) => notify(error instanceof Error ? error.message : "That clip could not be removed."));
+      },
+      take: (senseId, passage, replaces) => askForClip(senseId, {
+        segmentId: passage.clipRef ?? "",
+        ...(passage.matchedForm ? { matchedForm: passage.matchedForm } : {}),
+        ...(replaces ? { replaces } : {})
+      }),
+      taking: (senseId) => clipTakingOf(jobFor(jobsStatus, "clip.take", senseId), holdsExample),
+      retake: (senseId) => {
+        const failed = jobFor(jobsStatus, "clip.take", senseId);
+        if (failed) askForClip(senseId, failed.input as Record<string, string>);
       }
     };
-  }, [article, mode, enrichJob, notify, retryEnrichment]);
+  }, [article, mode, enrichJob, jobsStatus, notify, retryEnrichment, askForClip, holdsExample]);
 
   /* ── searching the dictionaries ───────────────────────────────────────
      Three speeds, and the difference between them is what each one costs. A dictionary stored on
