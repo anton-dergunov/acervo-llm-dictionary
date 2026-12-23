@@ -8,6 +8,34 @@ In stories and loops, moving to a stronger model halved the mistakes, while four
 Articles are what Acervo is for, and nobody has made that comparison for them. We also have no way to tell whether a
 prompt change helped, so session 3 cannot start without this test.
 
+## Left to do
+
+The test is built and three of the four runs are written and judged (23 Dec 2026):
+[`experiments/article-benchmark/README.md`](../../../experiments/article-benchmark/README.md). It has 200 words, not 100. What is missing
+is the rest of Flash-Lite: 9 words of `flash-lite-a` and all of `flash-lite-b`, because the free key's daily allowance ran out.
+
+1. Write them, on the free key after its reset at 08:00 GMT (each command resumes, about 25 minutes in all):
+
+   ```bash
+   P=.venv/bin/python; B=experiments/article-benchmark/bench.py
+   $P $B write --name flash-lite-a --model gemini-3.5-flash-lite
+   $P $B write --name flash-lite-b --model gemini-3.5-flash-lite
+   ```
+
+2. Judge all four runs in one new judgment, about 15 minutes, and report:
+
+   ```bash
+   $P $B judge --name models --run flash-lite-a --run flash-lite-b --run flash --run pro --workers 6
+   $P $B report --name models --against flash-lite-a --against flash-lite-b
+   ```
+
+3. Put the final numbers in the README, with how far the two Flash-Lite runs differ, and how often `models` and `interim` agree on
+   the same article (the judge's own consistency).
+4. Add the row to `experiments/README.md`. Update [`3-compose-prompt.md`](3-compose-prompt.md) (tune on 3.8 Flash and on Flash-Lite; the
+   command; a change under about a third cannot be seen; look first at Flash-Lite defining Spanish words in Spanish),
+   [`6-dictionary-reference.md`](6-dictionary-reference.md) (the command's name), [`README.md`](README.md), [`../README.md`](../README.md) and
+   `docs/features/starter-vocabularies.md`. Then delete this file.
+
 ## Steps
 
 1. **Pick 100 words** from the starters: 5 for each of the 20 vocabularies, at random with a fixed seed. Track the list.
