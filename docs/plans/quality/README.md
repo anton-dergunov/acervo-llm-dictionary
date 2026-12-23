@@ -12,7 +12,7 @@ Numbers from the owner's server are from 23 Dec 2026.
 | Part | What we know | What is missing | Session |
 | --- | --- | --- | --- |
 | **Facts in an article**: script, gender, pronunciation, readings | Checked by rules and dictionaries on every word, Japanese readings and Vietnamese tones included ([`capture.md`](../../features/capture.md), "Compose's checks") | Nothing | |
-| **Which model writes articles** | For stories and loops, a stronger model makes half the mistakes. For articles nobody has measured it | A test we can repeat, and the comparison | [2](2-article-test.md) |
+| **Which model writes articles** | On 200 words, 3.8 Flash makes about a fifth of Flash-Lite's serious mistakes, and 3.1 Pro no fewer than Flash ([`article-benchmark/`](../../../experiments/article-benchmark/README.md)) | The comparison again with the new prompt, then the recommendation | [3](3-compose-prompt.md) |
 | **Meanings, notes and examples** | In the starters, 19% of first drafts had a serious mistake here, most often a false note. The starters were corrected; the prompt that made the mistakes was not | A round of prompt changes | [3](3-compose-prompt.md) |
 | **The owner's own words** | 1,531 Spanish and English words, written before any of today's checks | Nobody has looked for mistakes in them | [4](4-own-words.md) |
 | **Clips** | 413 clips, on 340 of 957 Spanish words | How many are good, and whether better search and a better prompt would find more | [5](5-clip-prompt.md) |
@@ -21,7 +21,7 @@ Numbers from the owner's server are from 23 Dec 2026.
 
 ## Order
 
-1. **Sessions 2, 3, 6** in that order. Session 2 builds the test that 3 and 6 use.
+1. **Session 3, then 6.** Both use the article test ([`experiments/article-benchmark/`](../../../experiments/article-benchmark/README.md)).
 2. **Sessions 4 and 5** at any time.
 
 When a session is done, its result goes into the feature's own document and its file here is deleted.

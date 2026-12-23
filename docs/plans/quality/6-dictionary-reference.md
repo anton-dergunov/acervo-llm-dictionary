@@ -17,7 +17,9 @@ entry helps, hurts, or helps only for some words.
    - without the dictionary entry, as when you type the word;
    - with it, set to **Close to the source**;
    - with it, set to **Fill in the gaps** (what the button does by default).
-3. **Count the mistakes** with session 2's command, and count the meanings in each article. More meanings is a warning, not a success:
+3. **Count the mistakes** with the article test ([`experiments/article-benchmark/`](../../../experiments/article-benchmark/README.md)):
+   `bench.py judge` works as it is. `write` sends only the first of the three requests and needs an option for the other two
+   (`request_for`), and `report` refuses runs that were sent different messages, which here is the point (`same_requests`). Also count the meanings in each article. More meanings is a warning, not a success:
    the known risk is a clear article turning into a long list.
 4. **You read** ten of the words side by side, without knowing which is which.
 

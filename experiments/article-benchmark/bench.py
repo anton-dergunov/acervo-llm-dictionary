@@ -79,8 +79,9 @@ SEED = 20261223
 PER_VOCABULARY = 10
 # USD per 1M tokens online (in, out; thinking is billed as output), as in writer-faults/judge.py, and the
 # most one article is taken to cost while its call is in flight.
-PRICES = {"gemini-3.8-flash": (0.75, 3.75), "gemini-3.1-pro-preview": (2.00, 12.00)}
-RESERVE = {"gemini-3.8-flash": 0.05, "gemini-3.1-pro-preview": 0.20}
+PRICES = {"gemini-3.5-flash-lite": (0.30, 2.50), "gemini-3.8-flash": (0.75, 3.75),
+          "gemini-3.1-pro-preview": (2.00, 12.00)}
+RESERVE = {"gemini-3.5-flash-lite": 0.02, "gemini-3.8-flash": 0.05, "gemini-3.1-pro-preview": 0.20}
 MAX_USD = 15.0
 
 JUDGE = "claude-sonnet-5-6"
@@ -652,7 +653,7 @@ def cmd_report(args: argparse.Namespace) -> int:
                                      "delta": {m: [round(x, 4) for x in d] for m, d in delta.items()}}
         if len(against) > 1:
             noise = {m: difference([chosen[against[0]]], chosen[against[1]], m) for m in ("serious", "all")}
-            lines += ["", f"By chance alone, {against[1]} − {against[0]}: serious {noise['serious'][0]:+.3f} "
+            lines += ["", f"The two runs compared with, {against[1]} − {against[0]} (chance, if nothing else differs): serious {noise['serious'][0]:+.3f} "
                       f"[{noise['serious'][1]:+.3f}, {noise['serious'][2]:+.3f}], with milder {noise['all'][0]:+.3f} "
                       f"[{noise['all'][1]:+.3f}, {noise['all'][2]:+.3f}]."]
             out.setdefault("noise", {})[key] = {m: [round(x, 4) for x in d] for m, d in noise.items()}

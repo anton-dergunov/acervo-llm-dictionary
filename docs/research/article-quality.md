@@ -37,7 +37,8 @@ Asking "which article is better?" about fields that have a right answer measures
 - **If you must compare pairs,** offer "different, neither better", include unlabelled pairs from the same source, and shuffle the sides. People favour a side too.
 - **A judge is noisy.** About a third of its findings come and go between runs. Compare only within one judging run, on the same words.
 - **Check a judge against known mistakes before using it.** Recall ranged from 0.39 to 0.68 across models and rubrics
-  ([`experiments/writer-faults/`](../../experiments/writer-faults/README.md)).
+  ([`experiments/writer-faults/`](../../experiments/writer-faults/README.md)). On articles, Claude Sonnet 5.6 named 29 of 30
+  ([`experiments/article-benchmark/`](../../experiments/article-benchmark/README.md)).
 - **Use a judge from another family than the writer.** Then read its disagreements: half of the second judge's were its own mistakes
   ([`experiments/second-judge/`](../../experiments/second-judge/README.md)).
 

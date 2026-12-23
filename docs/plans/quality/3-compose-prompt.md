@@ -5,12 +5,17 @@
 **Why.** A judge read all the starter articles and found the same few mistakes again and again. We corrected the
 starters, but the prompt that produced the mistakes is unchanged, so every new word can still get them.
 
-**Why after session 2.** A prompt change cannot be judged without the test. A prompt is also tuned for one model, so we first need
-to know which. Session 2 compares the models on the old prompt, so this session ends by comparing them again on the new one.
+**Which model.** On the old prompt, 3.8 Flash makes 0.08 serious mistakes per article, 3.1 Pro the same, and 3.5 Flash-Lite 0.38
+([`experiments/article-benchmark/`](../../../experiments/article-benchmark/README.md)). Flash is the best choice and costs a quarter of
+Pro. But it makes too few serious mistakes to show whether a prompt helped: 200 words would confirm even a halving only a third of the
+time, against 95% on Flash-Lite. So **measure each change on Flash-Lite, and check on Flash that nothing gets worse.**
 
 ## Steps
 
-Try three changes, one at a time:
+First, look at why the free key's Flash-Lite defines Spanish words in Spanish (12 of 20; Google Cloud's Flash-Lite 0 of 20, from the same
+requests). One thing to try is the dictionary lines in the message, some of which carry Spanish definitions.
+
+Then try three changes, one at a time:
 
 1. **Notes.** List what a note may say: the preposition or case a word takes, an irregular form, whether it can be
    counted, the word it is confused with, a false friend, a warning about register. Add: never repeat the meaning or the
@@ -20,11 +25,11 @@ Try three changes, one at a time:
 
 For each change:
 
-- Write about 60 words that had the mistake and 30 that had none, with the old prompt and the new, on Flash-Lite and on
-  the best model from session 2.
+- Write about 60 words that had the mistake and 30 that had none, with the old prompt and the new, on Flash-Lite and on 3.8 Flash.
+  `bench.py run --words FILE --prompt FILE --against RUN` writes, judges and compares them. Keep every Flash-Lite run on one service.
 - Keep the change only if the mistake becomes rarer by more than chance, and nothing else gets worse.
 
-Then run session 2's full comparison with the final prompt.
+Then compare the three models again on the test's own 200 words with the final prompt.
 
 **Done when** each change is kept or rejected with its number, and [`../../providers.md`](../../providers.md) ("Orders") and
 [`../../features/capture.md`](../../features/capture.md) say which model to put first for articles. Stop after two rounds that change

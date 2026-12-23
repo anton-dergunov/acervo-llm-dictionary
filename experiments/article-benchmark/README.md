@@ -3,10 +3,9 @@
 **Question.** How many serious mistakes does a given model, with a given prompt, make in the articles of
 200 fixed words? First use: which model should write articles?
 
-**Answer so far (23 Dec 2026, provisional).** On today's prompt, **3.8 Flash makes about a sixth of 3.5 Flash-Lite's
-serious mistakes**: 0.07 per article against 0.38. 3.1 Pro makes 0.09, no different from Flash, and costs four times as much.
-A second Flash-Lite run, which shows how far the result moves by chance, is still to be written
-([`docs/plans/quality/2-article-test.md`](../../docs/plans/quality/2-article-test.md), "Left to do").
+**Answer (23 Dec 2026).** On today's prompt, **3.8 Flash makes about a fifth of 3.5 Flash-Lite's serious mistakes**: 0.08 per
+article against 0.38, the mean of two Flash-Lite runs. 3.1 Pro also makes 0.08 and costs four times as much as Flash. What to
+recommend to users waits for the new prompt ([`docs/plans/quality/3-compose-prompt.md`](../../docs/plans/quality/3-compose-prompt.md)).
 
 ## Method
 
@@ -37,40 +36,57 @@ each known mistake was named (`judged/calibration-read.json`).
 Sonnet judges. An earlier Sonnet had confirmed these mistakes, so its share may be a little flattering. It calls about a
 quarter of the known mistakes milder than the first judge did, so its counts do not compare with the starters' 19%.
 
-## Results: three models on today's prompt (`judged/interim/`)
+## Results: three models on today's prompt (`judged/models/`)
 
-| | 3.5 Flash-Lite | 3.8 Flash | 3.1 Pro |
+| | Flash-Lite, free key | Flash-Lite, Google Cloud | 3.8 Flash | 3.1 Pro |
+| --- | ---: | ---: | ---: | ---: |
+| articles judged | 190 | 198 | 200 | 200 |
+| serious mistakes per article | 0.447 | 0.308 | **0.075** | 0.080 |
+| articles with one | 33.7% | 27.8% | 6.5% | 7.5% |
+| difference from the two Flash-Lite runs | | | −0.30 [−0.37, −0.22] | −0.29 [−0.37, −0.21] |
+| severity 2 and 3 per article | 1.64 | 1.45 | 0.55 | 0.59 |
+| passed / doubted / refused by compose's check | 171 / 16 / 4 | 190 / 4 / 6 | 196 / 4 / 0 | 197 / 3 / 0 |
+| serious per article, passed answers only | 0.333 | 0.300 | 0.077 | 0.081 |
+| seconds an article, median | 2 | 1 | 10 | 20 |
+| price an article | free | $0.002 | $0.008 | $0.033 |
+
+- **Flash and Pro cannot be told apart**: Pro − Flash is +0.01 [−0.04, +0.06] serious mistakes per article.
+- **Compose's check does not close the gap.** Among the answers it lets through, Flash-Lite still makes about four times as many.
+- **By kind**, the two Flash-Lite runs against Flash: false notes 27 and 28 against 9, missing meanings 14 and 13 against 4,
+  unnatural examples 8 and 7 against 0, wrong meanings 6 and 4 against 0, filler notes (mild) 88 and 109 against 22. What is
+  left on Flash and Pro is mostly false notes and missing meanings.
+- **The two Flash-Lite runs differ by more than chance**, −0.14 [−0.26, −0.03], and one kind of mistake explains it. The free key's
+  Flash-Lite defined 12 of 20 Spanish words in Spanish, where the vocabulary asks for English; Google Cloud's defined none so, from
+  identical requests. Compose's check doubts such an answer and asks the next model. Without this kind the two runs agree
+  (−0.03 [−0.12, +0.07]) and Flash is still 0.24 [0.17, 0.32] better. Why the two services differ is not known. In November
+  the prompt had brought this mistake to 2% ([`definition-language/`](../definition-language/README.md)).
+- **The judge agrees with itself.** `judged/interim/` is an earlier judgment of three of the runs. On 97% of its 590 articles both
+  judgments say the same about whether there is a serious mistake; 82 of the 91 articles it flagged were flagged again.
+
+**Read by the session**, in `interim`: all 13 serious findings on Flash, all 17 on Pro and the first 45 on Flash-Lite. Most hold in
+the languages it can check (*arrivederLa*, сёстры, *grand frère*, *ten stół*). The doubtful ones are mostly true remarks called too
+serious, and Pro has the largest share of them (*der Finger*, *le pull*).
+
+## What a prompt change can show
+
+Simulated from these mistakes, the share of times 200 words confirm a drop:
+
+| | serious mistakes halved | down by a third | with milder ones: down by a third |
 | --- | ---: | ---: | ---: |
-| articles judged | 190 | 200 | 200 |
-| serious mistakes per article | 0.384 | **0.065** | 0.085 |
-| articles with one | 32.1% | 6.5% | 8.5% |
-| difference from Flash-Lite | | −0.32 [−0.41, −0.23] | −0.30 [−0.40, −0.20] |
-| severity 2 and 3 per article | 1.56 | 0.53 | 0.59 |
-| passed / doubted / refused by compose's check | 171 / 16 / 4 | 196 / 4 / 0 | 197 / 3 / 0 |
-| serious per article, passed answers only | 0.298 | 0.066 | 0.086 |
-| seconds an article, median | 2 | 10 | 20 |
-| price an article | free key | $0.008 | $0.033 |
+| on Flash-Lite | 95% | 63% | 99% |
+| on Flash | 33% | 16% | 75% |
 
-- **Flash and Pro cannot be told apart**: Pro − Flash is +0.02 [−0.03, +0.07] serious mistakes per article.
-- **Compose's check does not close the gap.** Among the answers it lets through, Flash-Lite still makes over four times as many.
-- **By kind**, Flash-Lite against Flash: false notes 25 and 9, missing meanings 13 and 4, wrong meanings 5 and 0, unnatural
-  examples 7 and 0, filler notes (mild) 86 and 21. What is left on Flash and Pro is mostly false notes.
-- **Flash-Lite defines Spanish words in Spanish again**: 12 of 20, where the vocabulary asks for English; Flash and Pro never.
-  Compose's check doubts such an answer and asks the next model. The November fix had brought this to 2%
-  ([`definition-language/`](../definition-language/README.md)). The cause is not known. Two things differ from that
-  measurement: the message now lists dictionary lines, some with Spanish definitions, and this test sends no meaning hint.
-  Without this kind of mistake the difference between Flash and Flash-Lite is still −0.25 [−0.33, −0.17].
-
-**Read by the session.** All 13 serious findings on Flash, all 17 on Pro and the first 45 on Flash-Lite. Most hold in the
-languages it can check (*arrivederLa*, сёстры, *grand frère*, *ten stół*). The doubtful ones are true remarks called too
-serious, and Pro has the largest share of them (*der Finger*, *le pull*), so the two strong models are, if anything, judged harshly.
+**Flash makes too few serious mistakes for a prompt to be tuned on it with this list.** Measure a change on Flash-Lite, or on words
+chosen because they had the mistake, and use Flash to see that nothing gets worse.
 
 ## Limits
 
-- One judge, and one run each of Flash and Pro.
-- Ten words a language are an anecdote. Flash-Lite is worst in 15 of 20 languages, and nothing finer can be read from them.
+- One judge, one prompt, and one run each of Flash and Pro.
+- The Flash-Lite runs came from two services, so their difference is not a clean measure of chance.
+- The free key's run is 9 words short, because its daily allowance ended.
+- Ten words a language are an anecdote. Both Flash-Lite runs are worse than both stronger models in 13 of 20 languages, and nothing
+  finer can be read from them.
 - The words are everyday ones. Slang, idioms and rare words are not tested.
-- Flash-Lite's run is 9 words short, because the free key's daily allowance ended.
 
 ## Using it
 
@@ -87,6 +103,7 @@ $P $B report --name models --against flash-lite-a --against flash-lite-b
 - Every command resumes. Paid calls stop before `--max-usd` (default $15) over all runs in `spend.jsonl`.
 - **Compare only within one judgment**, and only runs sent the same messages: `report` refuses runs whose messages differ,
   which happens when a dictionary is installed in between.
-- The free key serves 500 calls a day at about 8 a minute, so one Flash-Lite run takes about 25 minutes.
+- The free key serves 500 calls a day at about 8 a minute, so one Flash-Lite run takes about 25 minutes. With `--provider vertex` it
+  takes about a minute and costs $0.50. Compare Flash-Lite runs only from the same service.
 
-Tests: `.venv/bin/python -m pytest experiments/article-benchmark`. Spent: $8.11 on Google Cloud; the judge ran on the subscription.
+Tests: `.venv/bin/python -m pytest experiments/article-benchmark`. Spent: $8.57 on Google Cloud; the judge ran on the subscription.

@@ -132,7 +132,8 @@ marked in its compose file**, as an entry of `handFixed` (`field`, `from`, `to`,
 **All three layers are kept** in `data/starter/`: the raw model output, the corrections with the draft
 each replaced and the faults behind it, and the owner's own corrections. Hand fixes go into the
 builder's files, never into the bundle text, so the layers stay separate. Together they are the
-labelled dataset for the article test ([`../plans/quality/2-article-test.md`](../plans/quality/2-article-test.md)),
+labelled dataset the article test's judge is checked against
+([`experiments/article-benchmark/`](../../experiments/article-benchmark/README.md)),
 with the same concepts across twenty vocabularies.
 
 ## Pictures
