@@ -158,6 +158,19 @@ def test_cc_canto_prefers_the_jyutping_reading(tmp_path):
     assert entries[0].reading == "jat1 sai3 jan4"
 
 
+def test_a_word_may_have_a_jyutping_reading_and_no_gloss(tmp_path):
+    """The readings file that goes with CC-Canto says how CC-CEDICT's words are said and nothing else.
+    A second line that differs only in its Mandarin says nothing new, and a CC-CEDICT line without a
+    gloss has nothing to show. Cantonese is filed under its traditional form."""
+    path = tmp_path / "readings.txt"
+    path.write_text("學生 学生 [xue2 sheng5] {hok6 saang1}\n"
+                    "學生 学生 [xue2 sheng1] {hok6 saang1}\n"
+                    "空白 空白 [kong4 bai2]\n", encoding="utf-8")
+    entries, _ = convert(path, row(format="cc-cedict", sourceLang="yue"))
+    assert [(entry.headword, entry.aliases, entry.reading, entry.senses) for entry in entries] == [
+        ("學生", ["学生"], "hok6 saang1", [])]
+
+
 # --------------------------------------------------------------------------------------- TEI / P5
 
 def test_freedict_tei_reads_headwords_and_translations(tmp_path):

@@ -241,13 +241,15 @@ class Demoted(Unusable):
     asks the next pair, and if every pair is passed over and at least one was only demoted, the first
     of those in chain order is what `llm_json` returns, rather than a capture refused over a doubt.
     `checked` is what the check would have returned had it passed; `by` names the check, for the
-    `kept=` field of the outcome line.
+    `kept=` field of the outcome line. `incomplete` is an answer missing something it should have, which
+    is kept only when no pair gave one that was merely doubted.
     """
 
-    def __init__(self, sentence: str, checked: Any, by: str) -> None:
+    def __init__(self, sentence: str, checked: Any, by: str, incomplete: bool = False) -> None:
         super().__init__(sentence)
         self.checked = checked
         self.by = by
+        self.incomplete = incomplete
 
 
 def llm_json(settings: Settings, owner: str | None, system: str, user: str,
@@ -286,12 +288,12 @@ def llm_json(settings: Settings, owner: str | None, system: str, user: str,
     `ValueError` — `Unusable` to carry a refusal for the owner — to pass the pair over, and returns
     what `llm_json` returns in place of the parsed reply: a check may hand back a corrected answer
     and a note of what it corrected. A check that raises `Demoted` passes the pair over too, but its
-    answer is kept: when every pair is passed over, the first demoted one in chain order is returned
-    and the outcome line says `kept=`.
+    answer is kept: when every pair is passed over, the first demoted one in chain order is returned,
+    a complete one before an incomplete one, and the outcome line says `kept=`.
     """
-    # (pair, the result as checked, the sentence, the check's name) for every demoted answer. Raced
-    # pairs call `ask` from worker threads, hence the lock.
-    demoted: list[tuple[tuple[str, str], TextResult, str, str]] = []
+    # (pair, the result as checked, the doubt) for every demoted answer. Raced pairs call `ask` from
+    # worker threads, hence the lock.
+    demoted: list[tuple[tuple[str, str], TextResult, Demoted]] = []
     holding = threading.Lock()
 
     def ask(candidate: chain.Candidate) -> TextResult:
@@ -318,8 +320,7 @@ def llm_json(settings: Settings, owner: str | None, system: str, user: str,
             checked = check(result.parsed)
         except Demoted as doubted:
             with holding:
-                demoted.append((candidate.named, replace(result, parsed=doubted.checked), str(doubted),
-                                doubted.by))
+                demoted.append((candidate.named, replace(result, parsed=doubted.checked), doubted))
             raise ProviderUnavailable(
                 "unusable", str(doubted), provider_id=candidate.row.id, model=candidate.model,
             ) from doubted
@@ -356,18 +357,19 @@ def llm_json(settings: Settings, owner: str | None, system: str, user: str,
 
 
 def _kept(caller: str, exhausted: ChainExhausted,
-          demoted: list[tuple[tuple[str, str], TextResult, str, str]]) -> tuple[Any, Answer]:
-    """The first demoted answer in chain order, stamped as the answer, with its outcome line.
+          demoted: list[tuple[tuple[str, str], TextResult, Demoted]]) -> tuple[Any, Answer]:
+    """The first demoted answer in chain order, complete ones first, stamped as the answer, with its
+    outcome line.
 
     Chain order rather than the order the answers arrived in, so a raced walk keeps what a sequential
     one would have. Every other pair stays in `passed_over`, so the entry's provenance still says a
     fall-through happened.
     """
     order = {pair: index for index, pair in enumerate(exhausted.attempts)}
-    pair, result, sentence, by = min(demoted, key=lambda item: order.get(item[0], len(order)))
+    pair, result, doubt = min(demoted, key=lambda item: (item[2].incomplete, order.get(item[0], len(order))))
     others = tuple(item for item in exhausted.passed_over if (item[0], item[1]) != pair)
     result = chain.stamped(result, exhausted.attempts, others)
-    journal.outcome(caller, kept=by, pair=f"{pair[0]}:{pair[1]}", detail=sentence)
+    journal.outcome(caller, kept=doubt.by, pair=f"{pair[0]}:{pair[1]}", detail=str(doubt))
     assert result.parsed is not None
     return result.parsed, result.answer
 

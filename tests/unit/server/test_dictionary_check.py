@@ -15,6 +15,7 @@ from acervo.services.capture.dictionary_check import (
     attested,
     gender_verdict,
     ipa_verdict,
+    jyutping_verdict,
     keys_for,
     per,
     reading_verdict,
@@ -45,6 +46,20 @@ from acervo.services.dictionaries.lookup import Found
 ])
 def test_a_reading_is_sorted_by_how_it_differs(model, entries, kind):
     assert reading_verdict(model, entries).kind == kind
+
+
+@pytest.mark.parametrize("model, entries, kind, nearest", [
+    ("hok6 saang1", ["hok6 saang1"], "match", "hok6 saang1"),
+    ("haang4", ["hong4", "haang4"], "match", "haang4"),          # any reading of the character passes
+    ("din6 waa6", ["din6 waa2"], "tone-mismatch", "din6 waa2"),
+    ("hok6 sang1", ["hok6 saang1"], "mismatch", "hok6 saang1"),
+    ("hok6", ["hok6 saang1"], "mismatch", "hok6 saang1"),
+    ("xué shēng", ["hok6 saang1"], "unparsed", None),
+    ("hok6 saang1", ["xue2 sheng5"], "no-entry", None),
+])
+def test_a_jyutping_reading_is_sorted_by_how_it_differs(model, entries, kind, nearest):
+    verdict = jyutping_verdict(model, entries)
+    assert (verdict.kind, verdict.nearest) == (kind, nearest)
 
 
 def test_a_reading_with_no_pinyin_entry_is_not_judged():
@@ -144,6 +159,16 @@ def test_an_html_dictionary_is_not_read(tmp_path):
                    dictionary_id="wikdict-es-en", tier="html",
                    metadata={"id": "wikdict-es-en", "name": "w", "sourceLang": "es"})
     assert lookup.articles_for(tmp_path, "es", ["asco"]) == []
+
+
+def test_a_dictionary_replaced_while_it_was_being_read_never_fails_the_capture(tmp_path, caplog):
+    """A build writes the data and the index one after the other, so a lookup can meet the two apart."""
+    _install(tmp_path, "kaikki-es-en", "es", {"asco": {"headword": "asco", "ipa": "/ˈasko/"}})
+    data = tmp_path / "kaikki-es-en.dict"
+    data.write_bytes(b"\xff" * data.stat().st_size)
+    caplog.set_level("INFO")
+    assert lookup.articles_for(tmp_path, "es", ["asco"]) == []
+    assert any("dictionary_unreadable" in record.getMessage() for record in caplog.records)
 
 
 def test_an_unreadable_dictionary_is_skipped_and_said(tmp_path, caplog):

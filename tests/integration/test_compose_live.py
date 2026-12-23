@@ -5,9 +5,10 @@ compose request (`services/capture/compose.build_user_message`):
 
     RUN_LIVE_COMPOSE_TESTS=true .venv/bin/python -m pytest tests/integration/test_compose_live.py -v
 
-Three setups, one word each, sent exactly as compose sends them (`compose_parts`) to every text model
+Four setups, one word each, sent exactly as compose sends them (`compose_parts`) to every text model
 in this machine's `providers.local.json`: a word defined in the learner's language, a word defined in
-its own language, and a word defined in a third language in another script. Each reply must pass
+its own language, a word defined in a third language in another script, and a Cantonese word, whose
+reading must be Jyutping. Each reply must pass
 compose's own check. The measured failure was a model writing the definitions in the word's
 language whatever it was told (`experiments/definition-language/`). A model can still slip on one
 word in fifty, so a single failure is worth re-running before it is believed; its sentence says what
@@ -21,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from acervo.jyutping import jyutping_syllables
 from acervo.models import call
 from acervo.models.errors import ProviderUnavailable
 from acervo.models.local import LocalProvidersMissing, load_local
@@ -45,6 +47,8 @@ SETUPS = {
                            {"language": "es", "headword": "la silla", "lemma": "silla", "pos": "noun"}),
     "third-language": ({"language": "de", "definitionLang": "ru", "glossLangs": ["ru"], "notesLang": "ru"},
                        {"language": "de", "headword": "der Stuhl", "lemma": "Stuhl", "pos": "noun"}),
+    "cantonese": ({"language": "yue", "definitionLang": "en", "glossLangs": ["en"], "notesLang": "en"},
+                  {"language": "yue", "headword": "電話", "lemma": "電話", "pos": "noun"}),
 }
 
 
@@ -80,4 +84,6 @@ def test_a_word_is_defined_in_the_language_the_vocabulary_asks_for(identifier, m
     doubts = [definition_doubt(s.get("definition"), vocabulary, resolution, [resolution["headword"]])
               for s in senses if isinstance(s, dict)]
     assert not any(doubts), [d[0] for d in doubts if d] + [s.get("definition") for s in senses]
-    check(result.parsed)  # the rest of compose's check: glosses and notes in their languages too
+    vetted = check(result.parsed)  # the rest of compose's check: glosses and notes in their languages too
+    if setup == "cantonese":
+        assert jyutping_syllables(vetted.answer.get("reading") or ""), result.parsed.get("reading")

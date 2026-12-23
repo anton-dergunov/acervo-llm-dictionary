@@ -4,9 +4,9 @@ to their files and credits.
 1. Each Pinyin initial and final row states the IPA `acervo/mandarin_ipa.py` writes for its example
    syllable, so the guide never explains a letter differently from the transcription beside it, and
    every final the server can cut a syllable into has a row.
-2. Every character of every Mandarin syllable's IPA (the whole inventory, with and without erhua) is
-   a symbol, alias, diacritic or tone letter in the table, so the panel never meets one it cannot
-   explain.
+2. Every character of every Mandarin syllable's IPA (the whole inventory, with and without erhua) and
+   of every Cantonese one is a symbol, alias, diacritic or tone letter in the table, so the panel
+   never meets one it cannot explain.
 3. Every `sound` is a file in web/src/ipa/sounds/, every file there is played by some row, and every
    file carries the credit its licence asks for; and every character the table can draw is in the
    IPA face the app ships (docs/features/ipa-guide.md §4).
@@ -18,6 +18,8 @@ import json
 import re
 from pathlib import Path
 
+from acervo.cantonese_ipa import cantonese_ipa
+from acervo.jyutping import FINALS, INITIALS as JYUTPING_INITIALS
 from acervo.mandarin_ipa import INITIALS, _initial_and_final, mandarin_ipa
 from acervo.pinyin import INVENTORY, pinyin_syllables
 
@@ -67,6 +69,19 @@ def test_every_character_mandarin_ipa_writes_is_in_the_table():
                 continue
             missing = set(mandarin_ipa(reading) or "") - known
             assert not missing, (reading, missing)
+
+
+def test_every_character_cantonese_ipa_writes_is_in_the_table():
+    known: set[str] = set(TONE_LETTERS) | set(" /")
+    for section in ("consonants", "affricates", "vowels", "diacritics", "suprasegmentals"):
+        for entry in TABLE[section]:
+            for written in [entry["symbol"], *entry.get("aliases", [])]:
+                known.update(written)
+    for initial in ("", *JYUTPING_INITIALS):
+        for final in FINALS:
+            for tone in range(1, 7):
+                missing = set(cantonese_ipa(f"{initial}{final}{tone}") or "") - known
+                assert not missing, (initial, final, missing)
 
 
 def sounds(value) -> list[str]:

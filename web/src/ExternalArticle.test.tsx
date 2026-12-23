@@ -61,4 +61,17 @@ describe("a section with several articles", () => {
       { headword: "行", reading: "xing2", senses: [{ definition: "to walk" }] }
     ]).headwords).toEqual(["行háng", "行xíng"]);
   });
+
+  it("says the reading of a source that gives no meaning, and draws no empty list", () => {
+    const { headwords } = shown("學生", [{ headword: "學生", language: "yue", reading: "hok6 saang1", senses: [] }]);
+    expect(headwords).toEqual(["學生hok6 saang1"]);
+    expect(document.querySelector(".ext-senses")).toBeNull();
+  });
+
+  it("keeps a Cantonese reading's tone numbers, which are not Pinyin's", () => {
+    expect(shown("行", [
+      { headword: "行", language: "yue", reading: "hang4", senses: [] },
+      { headword: "行", language: "yue", reading: "hong4", senses: [{ definition: "row" }] }
+    ]).headwords).toEqual(["行hang4", "行hong4"]);
+  });
 });

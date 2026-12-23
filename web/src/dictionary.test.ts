@@ -39,7 +39,7 @@ describe("reading a compiled dictionary", () => {
 
   it("reports what the compiler wrote", () => {
     expect(dictionary.tier).toBe("fields");
-    expect(dictionary.entryCount).toBe(46);
+    expect(dictionary.entryCount).toBe(47);
   });
 
   it("finds every headword it holds", async () => {
@@ -63,6 +63,12 @@ describe("reading a compiled dictionary", () => {
     // CC-CEDICT writes one line per reading, so this character is both háng and xíng.
     const entry = await dictionary.lookup("行");
     expect(entry!.articles!.map((article) => article.reading)).toEqual(["hang2", "xing2"]);
+  });
+
+  it("gives a word that has only a reading an empty list of senses", async () => {
+    const article = (await dictionary.lookup("學生"))!.articles![0];
+    expect(article.reading).toBe("hok6 saang1");
+    expect(article.senses).toEqual([]);
   });
 
   it("keeps a part of speech Acervo's enum has no room for, as the source's own word", async () => {

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DictionaryArticle } from "./dictionary";
 import { lookup } from "./dictionaries";
 import { Transcription } from "./ipa/Transcription";
+import { ReadingText } from "./Reading";
 import { CaretIcon } from "./icons";
 import {
   externalEntryOf, genderOf, posOf, referenceTextOf, type ExternalEntry, type ExternalSection
@@ -99,9 +100,11 @@ function FieldsArticle({ article, entry, single, named }: {
   named: boolean;
 }) {
   return <div className="ext-entry">
-    {named && <p className="ext-headword">{article.headword}{article.reading && <span className="rdg">{article.reading}</span>}</p>}
+    {named && <p className="ext-headword">{article.headword}{article.reading && <span className="rdg">
+      <ReadingText reading={article.reading} language={article.language ?? entry.language ?? ""} />
+    </span>}</p>}
     <GrammarLine article={article} entry={entry} single={single} />
-    <ol className="ext-senses">
+    {article.senses.length > 0 && <ol className="ext-senses">
       {article.senses.map((sense, index) => <li key={index}>
         <p className="sense-def">{sense.definition}</p>
         {sense.domain && <span className="ext-tag">{sense.domain}</span>}
@@ -110,7 +113,7 @@ function FieldsArticle({ article, entry, single, named }: {
           {example.translation && <p className="tr">{example.translation}</p>}
         </div>)}
       </li>)}
-    </ol>
+    </ol>}
   </div>;
 }
 
@@ -138,7 +141,9 @@ function Section({ section, entry, scrollMargin }: {
         ? <div className="ext-body" dangerouslySetInnerHTML={{ __html: section.html }} />
         : section.articles.map((article, index) =>
             <FieldsArticle key={index} article={article} entry={entry}
-                           single={section.articles.length === 1} named={named} />)}
+                           single={section.articles.length === 1}
+                           // With no meanings, how the word is said is all the section has to say.
+                           named={named || article.senses.length === 0} />)}
       {/* Shown wherever the content is, not once at the foot: CC BY-SA asks this of whoever
           displays the text, and each section is a different source under a different licence. */}
       <p className="ext-credit">
@@ -231,7 +236,9 @@ export default function ExternalArticle({ entry, onAdd, busy = false }: {
         <div className="emoji-plate ext">{online ? <GlobeIcon /> : <BookIcon />}</div>
         <div className="head-text">
           <h1 className="headword">{entry.word}</h1>
-          {entry.reading && <div className="reading">{entry.reading}</div>}
+          {entry.reading && <div className="reading">
+            <ReadingText reading={entry.reading} language={entry.language ?? ""} />
+          </div>}
           {entry.ipa && <div className="pron-row">
             <Transcription ipa={entry.ipa} reading={entry.reading} language={entry.language} />
           </div>}

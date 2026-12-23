@@ -86,6 +86,27 @@ opens the sheet for practising the word's characters stroke by stroke
 ([`writing.md`](writing.md)). It sits beside the heading, never inside it, for the reason the columns
 are generated content: the heading's text is the word.
 
+**A Cantonese reading is Jyutping**, the romanisation Cantonese dictionaries and courses use, which writes
+a syllable's tone as a digit from 1 to 6 after it (`學生` `hok6 saang1`).
+
+- **It is one line, with each tone number small and raised** (`jyutping.ts`, `Reading.tsx`). Jyutping has
+  no marked form, so nothing is converted, and the line's text is still `hok6 saang1`: what is copied is
+  what is stored. The digits have no line height of their own, so no text moves; under the word page's
+  headword, whose characters fill their line, the reading stands 6px lower to clear them. A reading that is
+  not Jyutping is shown as written.
+- **Only Jyutping is kept.** `acervo/jyutping.py` cuts a reading into an initial, a final and a tone, and
+  one that will not cut is dropped: Mandarin's Pinyin, with marks or digits, Yale, a syllable with no tone.
+  The next model is then asked, and when none writes Jyutping the word is saved without a reading
+  ([`capture.md`](capture.md), "Compose's checks").
+- **A changed tone is written as it is said** (`電話` `din6 waa2`, never the character's own `waa6`), which is
+  how dictionaries print it and what a learner has to say.
+- **Its `ipa` is derived from the reading**, as Mandarin's is, by the table in `acervo/cantonese_ipa.py`.
+  The values are the ones Wiktionary gives Cantonese syllables, in the Mandarin table's notation: 794 of
+  the 795 compared are the same, and the last is `ŋ̩`, which Wiktionary marks above the letter. Vowel length
+  is written because it separates words (三 `/saːm˥/`, 心 `/sɐm˥/`), and final stops are unreleased (`k̚`). The
+  tones are 1 `˥`, 2 `˧˥`, 3 `˧`, 4 `˨˩`, 5 `˩˧`, 6 `˨`. With no reading there is no `ipa`, and
+  `admin log --failed` names the word.
+
 Any other language's reading is shown as written. Compose writes a reading only for Chinese and
 Japanese: a Japanese one is the whole word in hiragana, for a word with kanji. Every other language gets
 none until its reading is designed, and compose's check drops one a model writes anyway

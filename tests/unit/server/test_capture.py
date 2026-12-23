@@ -372,6 +372,52 @@ def test_a_mandarin_reading_that_is_not_pinyin_leaves_the_ipa_empty_and_says_so(
     assert 'reading="dou fu"' in line.getMessage() and "has no IPA" in line.getMessage()
 
 
+def cantonese(seeded, reading, ipa=None):
+    seeded.push({"vocabularies": [vocabulary(language="yue", definitionLang="en", order=1)]})
+    seeded.model.resolution = {**RESOLUTION, "language": "yue", "headword": "學生", "lemma": "學生",
+                               "sentences": []}
+    seeded.model.article = {
+        **ARTICLE, "headword": "學生", "lemma": "學生", "reading": reading, "ipa": ipa, "gender": None,
+        "senses": [{"definition": "A person who studies.", "glosses": [{"lang": "en", "terms": ["student"]}],
+                    "examples": [{"text": "佢係學生。", "translation": "He is a student."}]}],
+    }
+    answer = seeded.capture(text="學生")
+    assert answer.status_code == 200, answer.text
+    return answer.json()["data"]["draft"]
+
+
+def test_a_cantonese_ipa_is_derived_from_the_reading_not_taken_from_the_model(seeded):
+    draft = cantonese(seeded, "hok6 saang1", "/hɔk sɑŋ/")
+    assert (draft["reading"], draft["ipa"]) == ("hok6 saang1", "/hɔːk̚˨ saːŋ˥/")
+
+
+def test_a_cantonese_reading_that_is_not_jyutping_leaves_no_reading_and_no_ipa_and_says_so(seeded, caplog):
+    with caplog.at_level(logging.INFO, logger=journal.LOGGER):
+        draft = cantonese(seeded, "xué shēng", "/ɕy̯e˧˥ ʂəŋ/")
+    assert draft["reading"] is None and draft["ipa"] is None, "never the Mandarin reading, never the model's IPA"
+    [line] = [record.getMessage() for record in caplog.records
+              if record.name == journal.LOGGER and "ipa=unparsed" in record.getMessage()]
+    assert "headword=學生" in line and "has no IPA" in line
+
+
+def test_a_doubted_cantonese_reading_is_kept_before_an_answer_with_none(two_pairs_and_a_dictionary, monkeypatch):
+    """Met on 屋企: the first model wrote no reading and the second one the dictionary doubts."""
+    from acervo.services.capture import compose
+    from acervo.services.dictionaries.lookup import Found
+
+    server = two_pairs_and_a_dictionary
+    monkeypatch.setattr(compose, "articles_for", lambda *_: [
+        Found("cc-canto-readings", "學生", [{"reading": "hok6 saang1"}])])
+    without = {**ARTICLE, "headword": "學生", "lemma": "學生", "reading": None, "ipa": None, "gender": None,
+               "senses": [{"definition": "A person who studies.",
+                           "glosses": [{"lang": "en", "terms": ["student"]}], "examples": []}]}
+    server.model.articles = {WIRE_CLOUDFLARE: without, WIRE_SECOND: {**without, "reading": "hok6 saang3"}}
+    server.push({"vocabularies": [vocabulary(language="yue", definitionLang="en", order=1)]})
+    server.model.resolution = {**RESOLUTION, "language": "yue", "headword": "學生", "lemma": "學生", "sentences": []}
+    draft = server.capture(text="學生").json()["data"]["draft"]
+    assert (draft["reading"], draft["ipa"]) == ("hok6 saang3", "/hɔːk̚˨ saːŋ˧/")
+
+
 # ── the stream ──────────────────────────────────────────────────────────────
 
 

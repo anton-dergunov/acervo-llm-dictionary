@@ -16,9 +16,10 @@ asked. Each rule has one of five dispositions (`docs/features/capture.md`, "Comp
   between the senses, a word-level `emotion` out of shape;
 - **demote softly** where a judge that can be wrong doubts the answer: a definition a language
   identifier reads as another of the vocabulary's languages written in the same script
-  (`definition_doubt`, measured in `experiments/definition-language/`), or an installed dictionary
-  disagreeing with a Mandarin reading, a transcription or a noun's gender (`dictionary_check.py`,
-  measured in `experiments/dictionary-checks/`). This raises `Demoted`: the next pair is asked, and
+  (`definition_doubt`, measured in `experiments/definition-language/`), an installed dictionary
+  disagreeing with a Chinese reading, a transcription or a noun's gender (`dictionary_check.py`,
+  measured in `experiments/dictionary-checks/` and `experiments/cantonese-readings/`), or a Cantonese
+  word left without a Jyutping reading. This raises `Demoted`: the next pair is asked, and
   if none does better the first demoted answer is kept rather than the capture refused.
 
 All of it but the refusal is the owner's to switch off ("Check what models write"): with checks off,
@@ -42,10 +43,11 @@ import regex
 
 from acervo.domain.validation import GENDER_VALUES, POS_VALUES
 from acervo.grammatical_gender import gender_for
+from acervo.jyutping import is_cantonese, spaced_jyutping
 from acervo.pinyin import is_mandarin
 from acervo.services.capture.coerce import language_or_none, pick_choice, pick_optional_choice, trimmed
 from acervo.services.capture.dictionary_check import (
-    attested, gender_verdict, ipa_verdict, reading_verdict, transcription_to_judge, variants,
+    attested, gender_verdict, ipa_verdict, jyutping_verdict, reading_verdict, transcription_to_judge, variants,
 )
 from acervo.services.capture.draft import refusal_of, usable_senses
 from acervo.services.dictionaries.lookup import Found
@@ -81,6 +83,7 @@ DEFINITION_CONFIDENCE = 0.7
 # Which classes demote, chosen by the owner on the measured false-alarm rates on stored words
 # (`docs/features/capture.md`, "Compose's checks"). Everything else passes.
 DEMOTING_READINGS = {"neutral-only", "tone-mismatch", "mismatch"}
+DEMOTING_JYUTPING = {"tone-mismatch", "mismatch"}
 DEMOTING_TRANSCRIPTIONS = {"mismatch"}
 DEMOTING_GENDERS = {"mismatch"}
 
@@ -243,10 +246,17 @@ _KANA = regex.compile(r"[\p{sc=Hiragana}\p{sc=Katakana}ー]+")
 _HAN = regex.compile(r"\p{sc=Han}")
 
 
+# A Jyutping syllable with a second digit after its tone (`gwo22`, `bin63`). Measured on 3.5 Flash-Lite,
+# which writes one in some words' last syllable: the first digit was the right tone every time
+# (`experiments/cantonese-readings/`).
+_SECOND_TONE = regex.compile(r"([A-Za-z][1-6])[1-6](?![0-9])")
+
+
 def reading_for(language: str | None, headword: str, reading: str | None) -> str | None:
     """The `reading` a word of `language` keeps (`docs/features/articles.md`, "Readings").
 
-    Chinese keeps its own (Pinyin, checked elsewhere). Japanese keeps the whole word in hiragana, and
+    Mandarin keeps its own (Pinyin, checked elsewhere). Cantonese keeps Jyutping, spaced and with
+    one tone to a syllable, when every syllable is one Jyutping has. Japanese keeps the whole word in hiragana, and
     only when the headword has a kanji for it to read; a reading in romaji says nothing a learner can
     line up with the kanji. Every other language has no reading yet
     (`docs/plans/languages/readings.md`): what models wrote there was half a dozen romanisations,
@@ -255,6 +265,8 @@ def reading_for(language: str | None, headword: str, reading: str | None) -> str
     value = trimmed(reading)
     if not value:
         return None
+    if is_cantonese(language or ""):
+        return spaced_jyutping(_SECOND_TONE.sub(r"\1", value))
     base = (language or "").split("-", 1)[0].lower()
     if base == "zh":
         return value
@@ -426,11 +438,18 @@ def _holding(found: list[Found], value: str | None, which: int) -> str:
     return found[0].dictionary_id if found else "the dictionary"
 
 
+def _ipa_is_derived(language: str) -> bool:
+    """Whether the draft writes `ipa` from the reading, so what the model wrote there is not used."""
+    return is_mandarin(language) or is_cantonese(language)
+
+
 def disagreement(answer: dict[str, Any], resolution: dict[str, Any], found: list[Found]) -> str | None:
     """The sentence for the first installed dictionary that disagrees with the answer, or `None`.
 
-    A reading is compared only for Mandarin, the language whose readings are Pinyin; its `ipa` is
-    derived from the reading (`draft.py`), so it is not compared. A transcription is compared only
+    A reading is compared for Mandarin, as Pinyin, and for a Cantonese word of two characters or more, as
+    Jyutping: a character alone has several readings and the dictionary mostly lists one, so there six of
+    the seven false alarms were (`experiments/cantonese-readings/`). A Chinese `ipa` is derived from the
+    reading (`draft.py`), so it is not compared. A transcription is compared only
     against an entry of the same form (`transcription_to_judge`).
     """
     if not found:
@@ -446,9 +465,14 @@ def disagreement(answer: dict[str, Any], resolution: dict[str, Any], found: list
         if verdict.kind in DEMOTING_READINGS:
             return (f"{_holding(found, verdict.nearest, 0)} reads {headword} as {verdict.nearest}; "
                     f"the model wrote {reading}")
+    elif is_cantonese(language) and reading and len(_HAN.findall(headword)) > 1:
+        verdict = jyutping_verdict(reading, readings)
+        if verdict.kind in DEMOTING_JYUTPING:
+            return (f"{_holding(found, verdict.nearest, 0)} reads {headword} as {verdict.nearest}; "
+                    f"the model wrote {reading}")
 
     ipa = trimmed(answer.get("ipa"))
-    if not is_mandarin(language) and ipa:
+    if ipa and not _ipa_is_derived(language):
         judged = transcription_to_judge(headword, ipa, found)
         if judged is not None:
             part, ipas = judged
@@ -567,12 +591,13 @@ def vet(vocabulary: dict[str, Any], resolution: dict[str, Any], found: list[Foun
         # ── coerce: reading, transcription and gender as the language has them ─
         headword = trimmed(answer.get("headword")) or settled
         lemma = trimmed(answer.get("lemma")) or trimmed(resolution.get("lemma")) or headword
-        if trimmed(answer.get("reading")):
+        written_reading = trimmed(answer.get("reading"))
+        if written_reading:
             reading = reading_for(language, headword, answer.get("reading"))
             if reading != trimmed(answer.get("reading")):
                 answer["reading"] = reading
                 (fixed if reading else dropped).append("reading")
-        if trimmed(answer.get("ipa")) and not is_mandarin(language):
+        if trimmed(answer.get("ipa")) and not _ipa_is_derived(language):
             ipa = ipa_without_article(headword, lemma, answer.get("ipa"),
                                       pick_choice(answer.get("pos"), POS_VALUES, resolution.get("pos")))
             if ipa != trimmed(answer.get("ipa")):
@@ -614,6 +639,11 @@ def vet(vocabulary: dict[str, Any], resolution: dict[str, Any], found: list[Foun
         # ── demote softly: the language identifier or a dictionary doubts it ─
         if misdefined:
             raise Demoted(misdefined, Vetted(answer, fixed, dropped), by="language")
+        if is_cantonese(language) and _HAN.search(headword) and not answer.get("reading"):
+            # Another model may write one; if none does, a word without its reading is still a word.
+            raise Demoted(f"the reading of {headword} is not Jyutping; the model wrote "
+                          f"{written_reading or 'none'}", Vetted(answer, fixed, dropped),
+                          by="reading", incomplete=True)
         doubted = disagreement(answer, resolution, entries)
         if doubted:
             raise Demoted(doubted, Vetted(answer, fixed, dropped), by="dictionary")

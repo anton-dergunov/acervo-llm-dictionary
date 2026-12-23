@@ -72,6 +72,10 @@ def sample_entries() -> list[SourceEntry]:
             headword="行", language="zh-Hans", definitionLang="en", reading=reading,
             senses=[Sense(definition=gloss)],
         ).payload(), aliases=("行",)))
+    # How a word is said and nothing else: the empty list of senses is left out of the payload.
+    entries.append(SourceEntry("学生", Entry(
+        headword="学生", language="yue", definitionLang="en", reading="hok6 saang1",
+    ).payload(), aliases=("學生",)))
     # Filed bare, as Wiktionary does, and looked up fully vowelled.
     entries.append(SourceEntry("حقيبة", Entry(
         headword="حقيبة", language="ar", definitionLang="en", posLabel="noun",

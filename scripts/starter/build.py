@@ -585,7 +585,9 @@ def compose_job(caller: Caller, vocabulary: dict[str, Any], word: dict[str, Any]
             vetted = check(asked.parsed)
         except Demoted as doubt:
             reply["verdict"] = {"outcome": "demoted", "why": str(doubt), "by": doubt.by}
-            kept = kept or (asked, doubt)
+            # As the app keeps one: the first doubted, a complete answer before an incomplete one.
+            if kept is None or (kept[1].incomplete and not doubt.incomplete):
+                kept = (asked, doubt)
             continue
         except Unusable as refusal:
             reply["verdict"] = {"outcome": "unusable", "why": str(refusal)}

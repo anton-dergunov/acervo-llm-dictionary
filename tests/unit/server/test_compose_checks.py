@@ -471,6 +471,63 @@ def test_a_reading_in_a_language_that_has_none_yet_is_dropped():
     assert vetted.answer["reading"] is None and vetted.dropped == ["reading"]
 
 
+CANTONESE = {"language": "yue", "headword": "學生", "lemma": "學生", "pos": "noun"}
+FOR_CANTONESE = {"language": "yue", "definitionLang": "en", "glossLangs": ["en"], "notesLang": "en"}
+
+
+def cantonese(reading, headword="學生"):
+    return article(headword=headword, reading=reading, ipa=None, notes=[],
+                   sense={"definition": "A person who studies.", "examples": [{"text": "佢係學生。"}]})
+
+
+@pytest.mark.parametrize("reading, kept, field", [
+    ("hok6 saang1", "hok6 saang1", None),
+    ("Hok6saang1", "hok6 saang1", "fixed"),
+    ("hok6 saang12", "hok6 saang1", "fixed"),   # measured: a second digit after the right tone
+])
+def test_a_cantonese_reading_is_jyutping(reading, kept, field):
+    vetted = checked(cantonese(reading), FOR_CANTONESE, CANTONESE)
+    assert vetted.answer["reading"] == kept
+    assert (vetted.fixed, vetted.dropped) == {None: ([], []), "fixed": (["reading"], [])}[field]
+
+
+@pytest.mark.parametrize("reading", [
+    None,
+    "xué shēng",            # the Mandarin reading, measured on 媽媽
+    "xue2 sheng5",          # and with digits, which Jyutping also ends in
+    "hohk sāang",           # Yale
+    "hok saang",            # no tones
+    "hok6 saang7", "hok6 saang112",
+])
+def test_a_cantonese_word_without_jyutping_asks_the_next_model_and_is_kept_without_a_reading(reading):
+    with pytest.raises(Demoted) as doubted:
+        checked(cantonese(reading), FOR_CANTONESE, CANTONESE)
+    assert str(doubted.value) == f"the reading of 學生 is not Jyutping; the model wrote {reading or 'none'}"
+    kept = doubted.value.checked
+    assert kept.answer["reading"] is None and kept.dropped == (["reading"] if reading else [])
+
+
+def test_a_cantonese_word_with_no_character_in_it_needs_no_reading():
+    resolution = {**CANTONESE, "headword": "OK", "lemma": "OK"}
+    assert checked(cantonese(None, headword="OK"), FOR_CANTONESE, resolution).answer["reading"] is None
+
+
+def test_a_cantonese_reading_the_dictionary_reads_otherwise_is_demoted_naming_it():
+    resolution = {**CANTONESE, "headword": "問題", "lemma": "問題"}
+    held = found("cc-canto-readings", "問題", reading="man6 tai4")
+    with pytest.raises(Demoted) as doubted:
+        vet(FOR_CANTONESE, resolution, held)(cantonese("man6 tai6", headword="問題"))
+    assert str(doubted.value) == "cc-canto-readings reads 問題 as man6 tai4; the model wrote man6 tai6"
+    assert vet(FOR_CANTONESE, resolution, held)(cantonese("man6 tai4", headword="問題")).answer["reading"]
+
+
+def test_a_single_cantonese_character_is_not_compared():
+    """Measured: the dictionary lists one of a character's readings (靚 `zing6`), so a right one was doubted."""
+    resolution = {**CANTONESE, "headword": "靚", "lemma": "靚"}
+    held = found("cc-canto-readings", "靚", reading="zing6")
+    assert vet(FOR_CANTONESE, resolution, held)(cantonese("leng3", headword="靚")).answer["reading"] == "leng3"
+
+
 def test_a_chinese_reading_is_left_to_the_dictionary():
     assert checked(chinese(), resolution=CHINESE).answer["reading"] == "gōu zi"
 

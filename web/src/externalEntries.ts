@@ -16,6 +16,7 @@ import type { OnlineArticle } from "./api";
 import { unvowelled, type DictionaryArticle, type DictionaryEntry, type DictionaryTier } from "./dictionary";
 import type { LookupResult } from "./dictionaries";
 import { normaliseDictionaryHtml } from "./externalHtml";
+import { isCantonese } from "./jyutping";
 import { accentedPinyin, accentedPinyinInText } from "./pinyin";
 
 /** Where an answer came from. The interface says this out loud so nothing looks offline that isn't. */
@@ -162,10 +163,12 @@ function clamp(line: string): string {
 /** The one-line form of an entry, for the search row. Empty when the payload says nothing useful. */
 export function glossOf(entry: DictionaryEntry): string {
   if (entry.tier === "fields") {
+    // An article may have a reading and no senses (CC-Canto readings), and the reading is then what it says.
     const definitions = (entry.articles ?? [])
       .flatMap((article) => article.senses.map((sense) => sense.definition.trim()))
       .filter(Boolean);
-    return clamp(definitions.slice(0, 3).join("; "));
+    const readings = [...new Set((entry.articles ?? []).map((article) => article.reading ?? "").filter(Boolean))];
+    return clamp((definitions.length ? definitions.slice(0, 3) : readings).join("; "));
   }
   // An html payload has no field to read, so the visible text is the honest answer — but its
   // structure is the only thing separating one meaning from the next, and `textContent` throws that
@@ -289,8 +292,10 @@ export function cleanArticle(article: DictionaryArticle): DictionaryArticle {
     headword,
     // JMdict stores the reading even when it is the headword — `ゼーマンこうか` under itself — and
     // printing a word twice under itself says nothing. CC-CEDICT stores `Fang1 shan1 Xian4`,
-    // which is the storage format rather than the word (`pinyin.ts`).
-    reading: reading && reading !== headword ? accentedPinyin(reading) : undefined,
+    // which is the storage format rather than the word (`pinyin.ts`). Jyutping ends in digits too, and
+    // keeps them: read as Pinyin, `saang1` would become `sāang`.
+    reading: !reading || reading === headword ? undefined
+      : isCantonese(article.language ?? "") ? reading : accentedPinyin(reading),
     senses: cleanSenses(article.senses ?? [])
   };
 }

@@ -50,7 +50,7 @@ def entries(found: Iterable[Found]) -> list[dict]:
 def block(found: Iterable[Found], language: str) -> str:
     """The block for the request, or `""` when there is nothing to show.
 
-    Nothing for Chinese. Mandarin's `ipa` is `null`, derived from the reading; a Chinese entry mixes Mandarin,
+    Nothing for Chinese. Its `ipa` is `null`, derived from the reading; a Chinese entry mixes Mandarin,
     Cantonese, Hokkien and Wu transcriptions with no variety tag; the measurement left Chinese out.
     """
     if _chinese(language):

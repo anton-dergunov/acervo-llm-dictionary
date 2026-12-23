@@ -94,9 +94,12 @@ const toneOf = (syllable) => {
   const at = TONE_MARKS.findIndex((marks) => [...syllable.toLowerCase()].some((c) => marks.includes(c)));
   return at < 0 ? 5 : at + 1;
 };
-const isMandarin = (x) => /^zh/i.test(x.language || "");
+const isMandarin = (x) => /^zh(?!-yue)/i.test(x.language || "");
+/* Cantonese is one line of Jyutping, its tone numbers raised. */
+const isCantonese = (x) => /^(yue|zh-yue)/i.test(x.language || "");
 const readingHtml = (x) => isMandarin(x)
   ? x.reading.split(" ").map((s) => `<span class="tone-${toneOf(s)}">${esc(s)}</span>`).join(" ")
+  : isCantonese(x) ? esc(x.reading).replace(/([a-z])([1-6])\b/gi, '$1<sup class="tone-digit">$2</sup>')
   : esc(x.reading);
 /* The Write sheet's door, beside the word's listen button: Mandarin words only (`writing.js`). */
 const writeButton = (x) => /^(zh(?!-yue)|cmn)/.test(x.language) && /\p{Script=Han}/u.test(x.headword)

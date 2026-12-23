@@ -1,9 +1,9 @@
 # Readings · showing what the spelling hides
 
-**Status:** not started; each language is built when it is learned. Mandarin is done: tones are drawn
-as tone marks, colours and contours over the characters
+**Status:** each language is built when it is learned. Mandarin is done: tones are drawn as tone marks,
+colours and contours over the characters. Cantonese has its reading
 ([`../../features/articles.md`](../../features/articles.md), "Readings"). This plan is the same idea for the
-other languages people learn, written down while the Mandarin work is fresh.
+other languages people learn.
 
 A learner needs to see what a language's ordinary spelling leaves out: the tones, the pitch accent,
 the stress, or the vowels. The `reading` field already exists for this, and `Reading.tsx` already
@@ -34,11 +34,16 @@ already shown.
   accent data is a candidate; check its licence first.
 - Japanese shares the word-segmentation work in [`cjk.md`](cjk.md).
 
-### Cantonese: Jyutping, six tones
+### Cantonese: the tones as pitch
 
-Planned step by step in [`cantonese.md`](cantonese.md). If tone contours are ever drawn, they do more of the
-work than in Mandarin: in Chao numbers the six tones are 55, 25, 33, 21, 23 and 22, three of them level, and
-six colours are too many to remember.
+The reading is built: Jyutping with its tone numbers raised, checked against a dictionary, and the IPA
+derived from it ([`../../features/articles.md`](../../features/articles.md), "Readings"). What is left:
+
+- **Tone contours** over the characters, as Mandarin has. They would do more of the work than in Mandarin:
+  the six tones are 55, 35, 33, 21, 13 and 22, three of them level, and six colours are too many to remember.
+- **Search without tone numbers**: `hok saang` does not find 學生 today, and `hok6 saang1` does.
+- **The dictionary's reading shown to the model** before it writes one, as Wiktionary's transcriptions are in
+  other languages. Measure first how often it copies the dictionary's own mistakes (阿姨, 姐姐).
 
 ### Korean: the standard pronunciation
 

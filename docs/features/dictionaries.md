@@ -31,8 +31,8 @@ what is still to do is [`../plans/dictionaries.md`](../plans/dictionaries.md).
 
 ## The catalogue
 
-`dictionaries/catalogue.json` is tracked and ships the **list, never the data**: 68 rows across over twenty
-languages — 56 offline, 2 online, 10 link-outs — each with id, name, kind, tier, format, languages,
+`dictionaries/catalogue.json` is tracked and ships the **list, never the data**: 69 rows across over twenty
+languages — 57 offline, 2 online, 10 link-outs — each with id, name, kind, tier, format, languages,
 source URL, licence, attribution, approximate size and a note, enough to render the Settings pane with
 nothing fetched. It is a starting list, **not an allow-list**: a server can compile a dictionary nobody
 wrote a row for, and an installed artifact carries its own name, licence and languages, so the pane and
@@ -44,7 +44,7 @@ family*, never one per dictionary:
 | Converter | Carries |
 |---|---|
 | `wiktextract` | ~20 Wiktionary editions and hundreds of languages — the load-bearing one |
-| `cc-cedict` | CC-CEDICT and CC-Canto |
+| `cc-cedict` | CC-CEDICT and CC-Canto, whose Cantonese readings of the words it shares with Mandarin are a second file and a row of their own |
 | `jmdict` | jmdict-simplified |
 | `freedict-tei` | FreeDict's ~150 dictionaries, resolved through its own database so a version bump does not rot the row |
 | `moedict` | 重編國語辭典, the monolingual Chinese answer |
@@ -101,8 +101,12 @@ lookup keys — with a lookup at ~0.2 ms and one decoded frame, ~65 KiB, of memo
   lookup reads **12.6 KiB**; ten dictionaries open at once cost about 5 MiB.
 - **Byte-wise UTF-8 ordering**, not locale collation: JavaScript compares UTF-16 code units, which
   disagrees with UTF-8 byte order above the BMP.
-- **Aliases are free.** Every key carries an explicit entry index, so a traditional spelling of a
-  simplified headword, or a case-folded spelling of an accented one, costs one key.
+- **An entry may have a reading and no meaning.** `cc-canto-readings` says how 104,000 words are said in
+  Cantonese and nothing else. Its search row and its section show the reading. A reader gets an empty
+  list of senses, which the payload leaves out.
+- **Aliases are free.** Every key carries an explicit entry index, so the other spelling of a Chinese
+  headword (filed in simplified characters for Mandarin and traditional for Cantonese, by the script
+  CLDR gives the language), or a case-folded spelling of an accented one, costs one key.
 - **A headword can hold several articles.** CC-CEDICT writes one line per reading, so 行 arrives as
   *háng*, *héng* and *xíng*; the payload is always a JSON array, and the metadata reports how many
   entries were folded together — keeping only the first loses 3% of that dictionary silently.

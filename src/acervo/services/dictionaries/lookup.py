@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import threading
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -88,7 +89,7 @@ def articles_for(directory: Path, language: str, words: list[str]) -> list[Found
             try:
                 payload = artifact.payload(word)
                 articles = json.loads(payload) if payload else None
-            except (ValueError, IndexError) as error:
+            except (ValueError, IndexError, zlib.error) as error:
                 activity.note("dictionary_unreadable", failed=True, dictionary=metadata["id"], word=word,
                               reason=f"{type(error).__name__}: {error}")
                 break

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from acervo.cantonese_ipa import cantonese_ipa
 from acervo.domain.ids import new_record_id, now_instant
 from acervo.domain.validation import (
     GENDER_VALUES,
@@ -19,6 +20,7 @@ from acervo.domain.validation import (
     SOURCE_KIND_VALUES,
 )
 from acervo.errors import ApiError
+from acervo.jyutping import is_cantonese
 from acervo.mandarin_ipa import mandarin_ipa
 from acervo.models import journal
 from acervo.pinyin import is_mandarin
@@ -239,6 +241,14 @@ def draft_from(
         if ipa is None:
             journal.outcome("compose", failed=True, ipa="unparsed", model=model_id, reading=reading,
                             reason="the reading is not Pinyin syllables, so the word has no IPA")
+    elif is_cantonese(resolution["language"]):
+        # The same, from Jyutping. Compose's check asks another model for a reading that is not Jyutping, and
+        # drops it when none has one.
+        ipa = cantonese_ipa(reading or "")
+        if ipa is None:
+            journal.outcome("compose", failed=True, ipa="unparsed", model=model_id, reading=reading,
+                            headword=resolution["headword"],
+                            reason="the reading is not Jyutping syllables, so the word has no IPA")
 
     return {
         "id": None,

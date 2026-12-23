@@ -4,12 +4,14 @@
  * A Mandarin reading is drawn from its syllables, never from the stored string, so numbered and
  * tone-marked Pinyin look the same (`docs/features/articles.md`, "Readings"). Each syllable carries a
  * `tone-1`…`tone-5` class, which is its colour; on the word page each character also stands over its
- * own syllable, with the pitch contour of its tone above it. Any other reading is shown as written.
+ * own syllable, with the pitch contour of its tone above it. A Cantonese reading is one line of Jyutping
+ * with its tone numbers raised. Any other reading is shown as written.
  */
 
 import { Fragment } from "react";
 import type { Lexeme } from "./domain";
 import { isMandarin } from "./languages";
+import { isCantonese, jyutpingSyllables } from "./jyutping";
 import { alignHanzi, pinyinSyllables, type HanziColumn } from "./pinyin";
 
 type Readable = Pick<Lexeme, "language" | "headword" | "reading">;
@@ -42,8 +44,15 @@ export function HanziColumns({ columns }: { columns: readonly HanziColumn[] }) {
   })}</>;
 }
 
-/** A reading on one line: Mandarin syllables tone-marked and coloured by tone, anything else as written. */
+/**
+ * A reading on one line: Mandarin syllables tone-marked and coloured by tone, Cantonese ones with the
+ * tone number raised, anything else as written. The text stays the reading, `hok6 saang1`.
+ */
 export function ReadingText({ reading, language }: { reading: string; language: string }) {
+  const jyutping = isCantonese(language) ? jyutpingSyllables(reading) : null;
+  if (jyutping) return <>{jyutping.map(({ letters, tone }, index) => <Fragment key={index}>
+    {index > 0 && " "}{letters}<sup className="tone-digit">{tone}</sup>
+  </Fragment>)}</>;
   const syllables = isMandarin(language) ? pinyinSyllables(reading) : null;
   if (!syllables) return <>{reading}</>;
   return <>{syllables.map((syllable, index) => <Fragment key={index}>

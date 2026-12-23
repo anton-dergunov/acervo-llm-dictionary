@@ -96,7 +96,7 @@ reply the same way. Each rule has one of five dispositions:
 | An example mostly in a script the word's language is not written in | demote |
 | The headword differs from the one resolve settled | coerce to resolve's |
 | A Russian stress mark typed as a Latin accented vowel (`писáть`) | coerce to the Cyrillic vowel and U+0301 |
-| `reading` outside Chinese and Japanese; a Japanese one not in kana, or for a word with no kanji | drop the field; katakana and spaces are coerced to plain hiragana |
+| `reading` outside Chinese and Japanese; a Japanese one not in kana, or for a word with no kanji; a Cantonese one not in Jyutping | drop the field; katakana and spaces are coerced to plain hiragana, Jyutping to lower case with one space between syllables and one tone digit on each |
 | `ipa` that transcribes the article as well as the word (`der Stern /deːɐ̯ ʃtɛʁn/`) | coerce to the word's, in the form the headword shows |
 | `gender` on a part of speech that has none (only a noun, phrase or idiom has one), or one the language does not have, by CLDR's grammatical features (`acervo/grammatical_gender.py`) | drop the field; a Dutch, Danish or Swedish masculine or feminine is coerced to `common` |
 | `primaryGloss` is one term: no `;`, `,` or `/` | coerce to the first term |
@@ -105,7 +105,9 @@ reply the same way. Each rule has one of five dispositions:
 | The word's `emotion` is 3–12 words, has no emoji, and does not repeat one of its examples' emotions | drop the field |
 | A definition a language identifier reads as another of the vocabulary's languages in the same script (the word's, the first gloss language, the notes'), with confidence 0.7 or more | demote softly |
 | A Mandarin `reading` against an installed dictionary's, Pinyin on both sides | demote softly on `neutral-only`, `tone-mismatch`, `mismatch`; pass `match` and `sandhi-only` |
-| `ipa` against a dictionary entry of the same form, any of its variants (not Mandarin, whose IPA is derived from the reading) | demote softly when the phone error rate is over 0.2 |
+| A Cantonese `reading` against an installed dictionary's, for a word of two characters or more, Jyutping on both sides | demote softly on `tone-mismatch`, `mismatch`; pass `match` |
+| A Cantonese word written with characters and left with no Jyutping reading | demote softly, as incomplete: an answer that has a reading is kept before it |
+| `ipa` against a dictionary entry of the same form, any of its variants (not Chinese, whose IPA is derived from the reading) | demote softly when the phone error rate is over 0.2 |
 | A noun's `gender` against the dictionary's genders | demote softly on a mismatch; no gender from the model passes |
 
 - **The refusals are the draft's own.** The three conditions live once, in `draft.refusal_of`, and are
@@ -160,14 +162,21 @@ reply the same way. Each rule has one of five dispositions:
   0–5% of words (Turkish 16 of 425), nearly all for notation, and catches few of the real errors, which are
   usually a single vowel or a stress and so far under the threshold. Narrow detail (`ɯ̟`, `e̞`, `k̚`) and
   `a` against `ɑ` are notation and are evened out; nothing else is, since a dictionary's convention differs by
-  language. Cantonese has no reading and nothing to compare yet
-  ([`../plans/languages/cantonese.md`](../plans/languages/cantonese.md)).
+  language. A Chinese transcription is derived from the reading, so
+  what is compared there is the reading.
+- **Cantonese is judged only where the dictionary can judge** (`experiments/cantonese-readings/`, 104 common
+  words, Wiktionary saying who is right). A character by itself has several readings and CC-Canto mostly lists
+  one (靚 is said `leng3` and listed as `zing6`): 6 false alarms in 21 and nothing caught, so it is not
+  compared. In 83 longer words there was 1 false alarm and 3 real mistakes. The dictionary has mistakes of
+  its own in common words (阿姨, 姐姐), and the check cannot see one the model shares. 3.5 Flash-Lite sometimes
+  writes a second digit after the tone (`gwo22`); the first was right 10 times of 10, so it is kept and the
+  reading counted as fixed.
 - **The same dictionaries are shown to the model, as evidence.** The user message ends with one line per
   entry found (part of speech, the first definition cut to 60 characters, every transcription), under
   "Transcriptions a dictionary lists for this spelling", and the prompt's `ipa` rule says they come from a
   community dictionary and may be a mistake, a fragment, another word or form, another variety or narrower
   than a learner needs, so the model decides from what it knows and uses a listed one only where it fits
-  (`services/capture/evidence.py`; no entry, no block; none for Chinese, whose Mandarin `ipa` is derived and whose entries mix varieties; none with "Check what models write" off). Compose
+  (`services/capture/evidence.py`; no entry, no block; none for Chinese, whose `ipa` is derived and whose entries mix varieties; none with "Check what models write" off). Compose
   wrote `ipa` from memory, and a dictionary is an independent source but not a better one everywhere: of the
   starter disagreements read blind Wiktionary alone was right 64 times and the draft 22, half of those 22
   Wiktionary's own mistakes and the rest the wrong homograph, form or variety, which is choosing a record
@@ -186,7 +195,7 @@ reply the same way. Each rule has one of five dispositions:
   that helps today may only cost a call tomorrow, or misfire for one language or one broken dictionary.
   Off, only the refusals stay, because no draft can be built without them; the script checks, the
   coercions and drops, and the dictionary checks are skipped, and no dictionary is read: the request then
-  shows the model no transcriptions either (the previous item). Deriving a Mandarin `ipa` from the reading
+  shows the model no transcriptions either (the previous item). Deriving a Chinese `ipa` from the reading
   is not a check and stays.
 - **The checks judge a model's answer, not a record.** That is why they are not in
   `domain/validation.py` or `web/src/domain.ts`, and why a hand-typed article is never refused by them.

@@ -166,7 +166,7 @@ anticipates what these sources need.
 | **ECDICT** | **en→zh** | 760 k base / 3.4 M in `ECDICT-ultimate`; CSV 76 MB compressed; SQLite / MDX / StarDict / Mobi | **MIT** | Superb metadata: BNC and contemporary frequency ranks, Collins stars, Oxford 3000 flag, exam tags, inflection tables. Wrong direction for the Chinese vocabulary, excellent for the English one. |
 | **kaikki `ruwiktionary`** | zh→ru | 11,001 Mandarin senses | CC BY-SA 4.0 | The legal zh→ru baseline. Thin. |
 | **BKRS / 大БКРС** | **zh→ru** | The reference Chinese–Russian resource; dump at `bkrs.info/p47` | **Licence unclear** — built on the copyrighted printed БКРС (Oshanin) | Best zh→ru content in existence, weakest provenance here. Keep it out of the default catalogue (§9). |
-| **CC-Canto** | yue→en | 20 k Cantonese + 110 k CC-CEDICT with human-checked Cantonese readings | CC BY-SA 3.0 | Only if Cantonese ever matters. |
+| **CC-Canto** | yue→en | 20 k Cantonese + 110 k CC-CEDICT with human-checked Cantonese readings | CC BY-SA 3.0 | For Cantonese. The readings are a second file, with no glosses. |
 | **Unihan**, Make Me a Hanzi, HSK lists, Jun Da / SUBTLEX-CH | characters, frequency | — | Various open | The §07 Chinese subsystem, deliberately deferred. |
 | **Pleco** | zh→en | Best-in-class commercial | Proprietary, no API | A reference point, not an integration. |
 

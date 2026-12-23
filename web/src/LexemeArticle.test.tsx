@@ -363,6 +363,26 @@ describe("looking a word up", () => {
   });
 });
 
+describe("a Cantonese word's reading", () => {
+  const cantonese = (reading: string) => {
+    const article = picar();
+    return { ...article, lexeme: { ...article.lexeme, language: "yue", headword: "學生", reading } };
+  };
+
+  it("is Jyutping on one line with its tone numbers raised, and still copies as Jyutping", () => {
+    const { container } = render(<LexemeArticle article={cantonese("hok6 saang1")} onNotify={() => undefined} />);
+    const line = container.querySelector(".masthead .reading")!;
+    expect(line.textContent).toBe("hok6 saang1");
+    expect([...line.querySelectorAll("sup")].map((one) => one.textContent)).toEqual(["6", "1"]);
+    expect(container.querySelector(".hz")).toBeNull();
+  });
+
+  it("is shown as written when it is not Jyutping", () => {
+    const { container } = render(<LexemeArticle article={cantonese("hohk sāang")} onNotify={() => undefined} />);
+    expect(container.querySelector(".masthead .reading")!.innerHTML).toBe("hohk sāang");
+  });
+});
+
 describe("a Mandarin word's reading", () => {
   const chinese = (headword: string, reading: string) => {
     const article = picar();

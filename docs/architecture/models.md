@@ -162,7 +162,7 @@ connection, and an answer the caller declares unusable — and on nothing else.*
   may carry the refusal the owner reads if the last pair fails it. A `Demoted` is a doubt, not a
   refusal: it passes the pair over the same way but carries what the check would have returned, and
   when every pair is passed over and one was only demoted, `llm_json` returns the first such answer in
-  chain order and writes `outcome kept=… pair=… detail=…`, so a judgement that can be wrong about a
+  chain order, one marked `incomplete` only after the rest, and writes `outcome kept=… pair=… detail=…`, so a judgement that can be wrong about a
   right answer never refuses on its own. Compose's checks are the first user
   ([`../features/capture.md`](../features/capture.md), "Compose's checks").
 - **`cooldown.py` remembers a refusal** so an exhausted allowance is not re-probed on every word — as an

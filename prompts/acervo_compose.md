@@ -49,18 +49,23 @@ English. Yours may be set up differently: write each field in the language your 
 
 Field rules:
 
-- `reading` — only for Chinese and Japanese. Chinese: pinyin, REQUIRED. Japanese: the whole word in
-  hiragana, no spaces and no romaji (`同僚` → `どうりょう`), and `null` when the word has no kanji.
-  `null` for every other language, including Korean, Thai, Hindi, Arabic and Russian: do not write
-  a romanisation. Pinyin is written with tone marks, never
-  digits: one syllable for each character, separated by spaces (`图书馆` → `tú shū guǎn`); a
-  neutral-tone syllable has no mark (`妈妈` → `mā ma`); the `儿` of erhua is an `r` on the syllable
-  before it (`好玩儿` → `hǎo wánr`). Write each syllable's own dictionary tone, not the tone it
-  changes to in speech (`一` is `yī`, `不` is `bù`).
+- `reading` — only for Chinese and Japanese; `null` for every other language, including Korean, Thai,
+  Hindi, Arabic and Russian: do not write a romanisation.
+  Mandarin: pinyin, REQUIRED. It is written with tone marks, never digits: one syllable for each
+  character, separated by spaces (`图书馆` → `tú shū guǎn`); a neutral-tone syllable has no mark
+  (`妈妈` → `mā ma`); the `儿` of erhua is an `r` on the syllable before it (`好玩儿` → `hǎo wánr`).
+  Write each syllable's own dictionary tone, not the tone it changes to in speech (`一` is `yī`, `不`
+  is `bù`).
+  Cantonese (`yue`): Jyutping, REQUIRED, for every word, colloquial ones too. One syllable for each
+  character, separated by spaces, as a Cantonese speaker says the word: `學生` → `hok6 saang1`, `圖書館` →
+  `tou4 syu1 gun2`, `電話` → `din6 waa2`. A syllable is lower-case letters and one digit from 1 to 6.
+  Never tone marks, never Yale, never the Mandarin reading.
+  Japanese: the whole word in hiragana, no spaces and no romaji (`同僚` → `どうりょう`), and `null`
+  when the word has no kanji.
 - `ipa` — the broad transcription of the `headword` exactly as it is shown, without the article
   (`el disfraz` → `/disˈfɾaθ/`, `der Stern` → `/ʃtɛʁn/`). A plural headword is transcribed as the
-  plural (`los pantalones` → `/pantaˈlones/`, not its lemma's `/pantaˈlon/`). `null` if you are not confident. `null` for Mandarin Chinese: its
-  transcription is derived from the reading.
+  plural (`los pantalones` → `/pantaˈlones/`, not its lemma's `/pantaˈlon/`). `null` if you are not
+  confident. `null` for Chinese, Mandarin and Cantonese alike: its transcription is derived from the reading.
   When the request lists transcriptions, they come from a community dictionary and are evidence, not the
   answer. Any of them may be a mistake, a fragment of a transcription, another word or another form
   spelled the same, another variety than this learner's, or narrower than a learner needs, and an entry

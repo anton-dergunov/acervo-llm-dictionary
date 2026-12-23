@@ -42,8 +42,15 @@ export interface DictionaryArticle {
   register?: string;
   /** A noun's genders, in Acervo's values; several when homographs differ (French `livre`). */
   genders?: string[];
+  /** Empty when the source says only how the word is said (CC-Canto readings). */
   senses: { definition: string; definitionLang?: string; domain?: string;
             examples?: { text: string; textLang?: string; translation?: string; translationLang?: string }[] }[];
+}
+
+/** A payload's articles. The compiler leaves an empty list out, so a word with no senses has no `senses`. */
+function articlesOf(payload: string): DictionaryArticle[] {
+  return (JSON.parse(payload) as (Omit<DictionaryArticle, "senses"> & Partial<Pick<DictionaryArticle, "senses">>)[])
+    .map((article) => ({ ...article, senses: article.senses ?? [] }));
 }
 
 export interface DictionaryEntry {
@@ -265,7 +272,7 @@ export class Dictionary {
     const text = decoder.decode(payload);
     return this.header.tier === "html"
       ? { dictionaryId: this.id, word: trimmed, tier: "html", html: text }
-      : { dictionaryId: this.id, word: trimmed, tier: "fields", articles: JSON.parse(text) as DictionaryArticle[] };
+      : { dictionaryId: this.id, word: trimmed, tier: "fields", articles: articlesOf(text) };
   }
 
   /**

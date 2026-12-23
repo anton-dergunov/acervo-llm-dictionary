@@ -62,6 +62,13 @@ describe("mergeHits", () => {
 });
 
 describe("glossOf", () => {
+  it("says the reading of a word whose dictionary gives no meaning", () => {
+    expect(glossOf({
+      dictionaryId: "cc-canto-readings", word: "學生", tier: "fields",
+      articles: [{ headword: "學生", language: "yue", reading: "hok6 saang1", senses: [] }]
+    })).toBe("hok6 saang1");
+  });
+
   it("joins the first few definitions of a mapped entry", () => {
     expect(glossOf({
       dictionaryId: "a", word: "picar", tier: "fields",

@@ -18,6 +18,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any, Iterable
 
+from acervo.jyutping import jyutping_syllables
 from acervo.pinyin import Syllable, pinyin_syllables, unmark
 
 # ── readings ─────────────────────────────────────────────────────────────────────────────────────
@@ -77,6 +78,31 @@ def reading_verdict(model: str | None, attested: Iterable[str]) -> Verdict:
     ranked = sorted(((READING_CLASSES.index(_reading_class(said, syllables)), reading)
                      for reading, syllables in readings), key=lambda item: item[0])
     return Verdict(READING_CLASSES[ranked[0][0]], ranked[0][1])
+
+
+#: Best first. Jyutping writes a changed tone as the tone it changed to (電話 `din6 waa2`), so there is no
+#: neutral tone and no sandhi to set apart: a reading differs in a tone, or in a syllable.
+JYUTPING_CLASSES = ("match", "tone-mismatch", "mismatch")
+
+
+def _jyutping_class(model: list, attested: list) -> str:
+    if [(a.initial, a.final) for a in model] != [(b.initial, b.final) for b in attested]:
+        return "mismatch"
+    return "match" if model == attested else "tone-mismatch"
+
+
+def jyutping_verdict(model: str | None, attested: Iterable[str]) -> Verdict:
+    """`no-entry` when no dictionary reading is Jyutping, `unparsed` when the model's is not."""
+    readings = [(reading, jyutping_syllables(reading)) for reading in attested if reading]
+    readings = [(reading, syllables) for reading, syllables in readings if syllables]
+    if not readings:
+        return Verdict("no-entry")
+    said = jyutping_syllables(model or "")
+    if not said:
+        return Verdict("unparsed")
+    ranked = sorted(((JYUTPING_CLASSES.index(_jyutping_class(said, syllables)), reading)
+                     for reading, syllables in readings), key=lambda item: item[0])
+    return Verdict(JYUTPING_CLASSES[ranked[0][0]], ranked[0][1])
 
 
 # ── transcriptions ───────────────────────────────────────────────────────────────────────────────

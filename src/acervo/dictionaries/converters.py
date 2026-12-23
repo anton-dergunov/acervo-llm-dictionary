@@ -286,18 +286,32 @@ def _wiktextract_entry(records: list[dict], row: CatalogueEntry, report: BuildRe
 
 #: CC-CEDICT is `traditional simplified [pinyin] /gloss/gloss/`. CC-Canto adds `{jyutping}` in
 #: front of the glosses, which is the reading that actually matters for Cantonese — so it is
-#: optional here and preferred when present, rather than being a second converter.
+#: optional here and preferred when present, rather than being a second converter. Its companion file,
+#: the Cantonese readings of CC-CEDICT's own words, ends at `{jyutping}`: a word, its reading and no
+#: gloss. Only a line with a Jyutping reading may do that.
 CEDICT_LINE = re.compile(
-    r"^(\S+)\s+(\S+)\s+\[([^\]]*)\]\s+(?:\{([^}]*)\}\s+)?/(.*)/\s*$")
+    r"^(\S+)\s+(\S+)\s+\[([^\]]*)\]\s+(?:\{([^}]*)\}\s*(?=/|$))?(?:/(.*)/)?\s*$")
+
+
+def _written_in_traditional(language: str) -> bool:
+    """By the script CLDR says the language is likeliest written in: `yue` is `Hant`, `zh` is `Hans`."""
+    import langcodes
+
+    return langcodes.Language.get(language).maximize().script == "Hant"
 
 
 def convert_cc_cedict(path: Path, row: CatalogueEntry, report: BuildReport) -> Iterator[Entry]:
     """Traditional, simplified, `[pinyin]`, `/gloss/gloss/` — one line, fixed grammar.
 
-    The traditional form becomes an alias rather than a second entry, so looking up either spelling
-    reaches the same article. CC-CEDICT carries no part of speech at all, so the entry carries none
+    The entry is filed under the characters its language is written in, simplified for `zh-Hans` and
+    traditional for Cantonese, and the other form becomes an alias rather than a second entry, so looking
+    up either spelling reaches the same article. CC-CEDICT carries no part of speech at all, so the entry carries none
     either: the spike's first run invented `noun` here and §11.3 removed it.
     """
+    by_traditional = _written_in_traditional(row.sourceLang)
+    # A line with no gloss says only how the word is said, and the file has one per *Mandarin* reading:
+    # 行 is there for háng and for xíng, `hang4` both times.
+    said: set[tuple[str, str]] = set()
     with open_source_text(path, row) as handle:
         for line in handle:
             if line.startswith("#"):
@@ -306,15 +320,20 @@ def convert_cc_cedict(path: Path, row: CatalogueEntry, report: BuildReport) -> I
             if not match:
                 continue
             traditional, simplified, pinyin, jyutping, body = match.groups()
-            glosses = [part for part in body.split("/") if part]
-            if not glosses:
+            glosses = [part for part in (body or "").split("/") if part]
+            if not glosses and not jyutping:
                 report.skipped += 1
                 continue
+            headword, other = (traditional, simplified) if by_traditional else (simplified, traditional)
+            if not glosses:
+                if (headword, jyutping) in said:
+                    continue
+                said.add((headword, jyutping))
             yield Entry(
-                headword=simplified, lemma=simplified, language=row.sourceLang,
+                headword=headword, lemma=headword, language=row.sourceLang,
                 reading=jyutping or pinyin, definitionLang=row.targetLang,
                 senses=[Sense(definition=text) for text in glosses],
-                aliases=[traditional] if traditional != simplified else [],
+                aliases=[other] if other != headword else [],
             )
 
 
