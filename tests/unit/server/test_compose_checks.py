@@ -402,7 +402,8 @@ def test_a_word_mixing_scripts_otherwise_is_garbled(note, word):
 def test_japanese_mixes_its_own_scripts_in_one_word(text):
     resolution = {"language": "ja", "headword": "時々", "lemma": "時々"}
     vocabulary = {"language": "ja", "definitionLang": "en", "glossLangs": ["en"], "notesLang": "en"}
-    checked(article(headword="時々", notes=[], sense={"examples": [{"text": text}]}), vocabulary, resolution)
+    checked(article(headword="時々", reading="ときどき", notes=[], sense={"examples": [{"text": text}]}),
+            vocabulary, resolution)
 
 
 def test_an_example_in_another_script_than_the_words_passes_the_model_over():
@@ -446,13 +447,28 @@ def japanese(reading, headword="同僚"):
     ("どうりょう", "どうりょう", None),
     ("どう りょう", "どうりょう", "fixed"),        # spaced
     ("ドウリョウ", "どうりょう", "fixed"),         # katakana
-    ("dō ryō", None, "dropped"),                  # measured: 58% of starter readings were romaji
 ])
 def test_a_japanese_reading_is_the_word_in_hiragana(reading, kept, field):
     vetted = checked(japanese(reading), FOR_JAPANESE, JAPANESE)
     assert vetted.answer["reading"] == kept
-    assert (vetted.fixed, vetted.dropped) == {None: ([], []), "fixed": (["reading"], []),
-                                              "dropped": ([], ["reading"])}[field]
+    assert (vetted.fixed, vetted.dropped) == {None: ([], []), "fixed": (["reading"], [])}[field]
+
+
+@pytest.mark.parametrize("reading", [
+    None,                   # measured: 187 of 405 kanji words in the starter's first drafts
+    "dō ryō",               # measured: 58% of starter readings were romaji
+])
+def test_a_japanese_word_without_hiragana_asks_the_next_model_and_is_kept_without_a_reading(reading):
+    with pytest.raises(Demoted) as doubted:
+        checked(japanese(reading), FOR_JAPANESE, JAPANESE)
+    assert str(doubted.value) == f"the reading of 同僚 is not hiragana; the model wrote {reading or 'none'}"
+    assert doubted.value.by == "reading" and doubted.value.incomplete
+    kept = doubted.value.checked
+    assert kept.answer["reading"] is None and kept.dropped == (["reading"] if reading else [])
+
+
+def test_with_checks_off_a_japanese_word_without_a_reading_passes():
+    assert vet(FOR_JAPANESE, JAPANESE, checking=False)(japanese(None)).answer["reading"] is None
 
 
 def test_a_japanese_word_with_no_kanji_has_no_reading():
@@ -526,6 +542,68 @@ def test_a_single_cantonese_character_is_not_compared():
     resolution = {**CANTONESE, "headword": "靚", "lemma": "靚"}
     held = found("cc-canto-readings", "靚", reading="zing6")
     assert vet(FOR_CANTONESE, resolution, held)(cantonese("leng3", headword="靚")).answer["reading"] == "leng3"
+
+
+VIETNAMESE = {"language": "vi", "headword": "bố mẹ", "lemma": "bố mẹ", "pos": "noun"}
+FOR_VIETNAMESE = {"language": "vi", "definitionLang": "en", "glossLangs": ["en"], "notesLang": "en"}
+
+
+def vietnamese(ipa, headword="bố mẹ"):
+    return article(headword=headword, ipa=ipa, notes=[],
+                   sense={"definition": "Father and mother.", "examples": [{"text": "Bố mẹ tôi ở Hà Nội."}]})
+
+
+@pytest.mark.parametrize("ipa", ["/ɓo˧˥ mɛ˧˨ʔ/", "/ɓo˨˦ mɛ˨˩ˀ/"])
+def test_a_vietnamese_transcription_with_the_spelled_tones_passes(ipa):
+    assert checked(vietnamese(ipa), FOR_VIETNAMESE, VIETNAMESE).answer["ipa"] == ipa
+
+
+def test_a_vietnamese_tone_other_than_the_spelled_one_is_doubted():
+    """Measured: first drafts wrote ˧˥ on every syllable, whatever its tone (58 of 511)."""
+    with pytest.raises(Demoted) as doubted:
+        checked(vietnamese("/bo˧˥ mɛ˧˥/"), FOR_VIETNAMESE, VIETNAMESE)
+    assert str(doubted.value) == ("the transcription /bo˧˥ mɛ˧˥/ gives bố mẹ the tones sắc, sắc; "
+                                  "its spelling has sắc, nặng")
+    assert doubted.value.by == "tone" and not doubted.value.incomplete
+
+
+@pytest.mark.parametrize("ipa", [
+    "/ɓo mɛ/",              # no tone written
+    "/ɓó mɛ̣/",              # measured: tones as accents over the vowel, 46 first drafts
+    "/ɓo˧˥ mɛ/",            # one syllable without
+])
+def test_a_vietnamese_transcription_without_its_tones_is_incomplete(ipa):
+    with pytest.raises(Demoted) as doubted:
+        checked(vietnamese(ipa), FOR_VIETNAMESE, VIETNAMESE)
+    assert str(doubted.value) == (f"the transcription {ipa} does not write every tone of bố mẹ in tone letters; "
+                                  "its spelling has sắc, nặng")
+    assert doubted.value.by == "tone" and doubted.value.incomplete
+
+
+def test_a_vietnamese_word_with_no_transcription_is_incomplete():
+    with pytest.raises(Demoted) as doubted:
+        checked(vietnamese(None), FOR_VIETNAMESE, VIETNAMESE)
+    assert str(doubted.value) == "bố mẹ has no transcription, and a Vietnamese one carries its tones"
+    assert doubted.value.incomplete
+
+
+def test_a_vietnamese_transcription_that_does_not_line_up_with_the_spelling_passes():
+    """A loanword spelled as one syllable and said as two (`taxi` /tak̚˧˦ si˧˧/) cannot be compared."""
+    resolution = {**VIETNAMESE, "headword": "taxi", "lemma": "taxi"}
+    assert checked(vietnamese("/tak̚˧˦ si˧˧/", headword="taxi"), FOR_VIETNAMESE, resolution).answer["ipa"]
+
+
+def test_with_checks_off_a_vietnamese_tone_is_not_compared():
+    assert vet(FOR_VIETNAMESE, VIETNAMESE, checking=False)(vietnamese("/bo˧˥ mɛ˧˥/")).answer["ipa"]
+
+
+def test_a_thai_transcription_is_not_held_to_tones():
+    """Thai spelling does not state a tone by itself, and a mid tone may be right unmarked (เจอ /t͡ɕɤː/)."""
+    resolution = {"language": "th", "headword": "เจอ", "lemma": "เจอ", "pos": "verb"}
+    vocabulary = {"language": "th", "definitionLang": "en", "glossLangs": ["en"], "notesLang": "en"}
+    answer = article(headword="เจอ", ipa="/t͡ɕɤː/", notes=[],
+                     sense={"definition": "To meet.", "examples": [{"text": "เจอกันพรุ่งนี้"}]})
+    assert checked(answer, vocabulary, resolution).answer["ipa"] == "/t͡ɕɤː/"
 
 
 def test_a_chinese_reading_is_left_to_the_dictionary():

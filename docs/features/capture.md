@@ -107,6 +107,8 @@ reply the same way. Each rule has one of five dispositions:
 | A Mandarin `reading` against an installed dictionary's, Pinyin on both sides | demote softly on `neutral-only`, `tone-mismatch`, `mismatch`; pass `match` and `sandhi-only` |
 | A Cantonese `reading` against an installed dictionary's, for a word of two characters or more, Jyutping on both sides | demote softly on `tone-mismatch`, `mismatch`; pass `match` |
 | A Cantonese word written with characters and left with no Jyutping reading | demote softly, as incomplete: an answer that has a reading is kept before it |
+| A Japanese word with kanji and no hiragana reading (romaji counts as none, since the reading rule drops it) | demote softly, as incomplete |
+| A Vietnamese `ipa`'s tones against the headword's spelling, syllable by syllable (`acervo/vietnamese_tones.py`) | demote softly on a tone that differs; as incomplete on a syllable with no tone it can read, or no `ipa`; pass when the syllables do not line up (`taxi`, `/tak̚˧˦ si˧˧/`) |
 | `ipa` against a dictionary entry of the same form, any of its variants (not Chinese, whose IPA is derived from the reading) | demote softly when the phone error rate is over 0.2 |
 | A noun's `gender` against the dictionary's genders | demote softly on a mismatch; no gender from the model passes |
 
@@ -171,6 +173,21 @@ reply the same way. Each rule has one of five dispositions:
   its own in common words (阿姨, 姐姐), and the check cannot see one the model shares. 3.5 Flash-Lite sometimes
   writes a second digit after the tone (`gwo22`); the first was right 10 times of 10, so it is kept and the
   reading counted as fixed.
+- **Readings and tones that are missing or wrong** (`experiments/readings-and-tones/`, the Japanese and
+  Vietnamese starters). 187 of the Japanese starter's 405 kanji words had no reading in their first drafts, all
+  from 3.1 Flash-Lite. A missing reading is never right, so the check has no false alarm to measure. Vietnamese
+  spelling states each syllable's tone exactly, so it is the reference for the transcription. In the first drafts,
+  58 of 511 transcriptions had a tone other than the spelled one (mostly ˧˥ on every syllable), 153 had a syllable
+  with no tone the check can read (46 wrote accents over the vowel) and 106 had no transcription. Of the 505 corrected
+  ones it can line up, it doubts none, and the one it calls incomplete is real (`vườn`, `/vɨə̀n/`). The reader knows
+  the notations the starters use. A glottal mark opening a syllable (`ʔan`, `ˀbiəŋ`) is a consonant. A creaky
+  vowel (`mḛt`) marks nặng. A low fall on a stop-closed syllable is nặng, since only sắc and nặng occur there
+  (`họp`, `/hɔp˨˩/`). An earlier reader doubted 4 right corrected words for want of those rules. A tone that differs
+  is a doubt and a missing one is incomplete, so when every model fails, an answer with tones is kept before one
+  without. **Thai is not checked**: its spelling does not state the tone by itself, and in one notation a mid-tone
+  syllable is right with no mark (เจอ, งาน, ครู), so there is nothing exact to compare with. The prompt asks both
+  languages for Chao tone letters on every syllable, the mid tone included, because models mixed them with
+  accents over the vowel.
 - **The same dictionaries are shown to the model, as evidence.** The user message ends with one line per
   entry found (part of speech, the first definition cut to 60 characters, every transcription), under
   "Transcriptions a dictionary lists for this spelling", and the prompt's `ipa` rule says they come from a

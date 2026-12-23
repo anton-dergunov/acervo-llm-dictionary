@@ -26,7 +26,6 @@ what it said.
 **Quality** — whether what the models write is right. [`quality/README.md`](quality/README.md) says where each part
 stands; each file below is one session.
 
-- [`quality/1-readings-and-tones.md`](quality/1-readings-and-tones.md) — two missing checks: Japanese readings and Vietnamese tones.
 - [`quality/2-article-test.md`](quality/2-article-test.md) — a repeatable test of articles, and which model writes the best ones.
 - [`quality/3-compose-prompt.md`](quality/3-compose-prompt.md) — fewer false notes and wrong meanings.
 - [`quality/4-own-words.md`](quality/4-own-words.md) — whether the articles already in the owner's vocabulary are correct.

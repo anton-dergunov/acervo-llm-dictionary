@@ -18,9 +18,11 @@ asked. Each rule has one of five dispositions (`docs/features/capture.md`, "Comp
   identifier reads as another of the vocabulary's languages written in the same script
   (`definition_doubt`, measured in `experiments/definition-language/`), an installed dictionary
   disagreeing with a Chinese reading, a transcription or a noun's gender (`dictionary_check.py`,
-  measured in `experiments/dictionary-checks/` and `experiments/cantonese-readings/`), or a Cantonese
-  word left without a Jyutping reading. This raises `Demoted`: the next pair is asked, and
-  if none does better the first demoted answer is kept rather than the capture refused.
+  measured in `experiments/dictionary-checks/` and `experiments/cantonese-readings/`), a Vietnamese
+  transcription whose tones differ from the spelling (`tone_doubt`); or, as incomplete, a Cantonese
+  or Japanese word left without its reading and a Vietnamese one without its tones. This raises
+  `Demoted`: the next pair is asked, and if none does better the first demoted answer is kept rather
+  than the capture refused, a complete one before an incomplete one.
 
 All of it but the refusal is the owner's to switch off ("Check what models write"): with checks off,
 only what no draft could be built from is refused.
@@ -52,6 +54,7 @@ from acervo.services.capture.dictionary_check import (
 from acervo.services.capture.draft import refusal_of, usable_senses
 from acervo.services.dictionaries.lookup import Found
 from acervo.services.models import Demoted, Unusable
+from acervo.vietnamese_tones import verdict as tone_verdict
 
 # A script check is only worth its verdict over enough letters to have a majority: "3D", "TV" or a
 # lone CJK character say nothing about what language a field is in.
@@ -276,6 +279,40 @@ def reading_for(language: str | None, headword: str, reading: str | None) -> str
     if not _KANA.fullmatch(joined):
         return None
     return "".join(chr(ord(char) - 0x60) if "ァ" <= char <= "ヶ" else char for char in joined)
+
+
+def _reading_missing(language: str, headword: str, reading: str | None) -> str | None:
+    """What a word written with characters should have had a reading in, when it has none: Jyutping
+    for Cantonese, hiragana for Japanese (measured in `experiments/readings-and-tones/`: 187 of 405
+    first drafts of the Japanese starter's kanji words had none). Read after `reading_for`, so romaji
+    counts as none."""
+    if reading or not _HAN.search(headword):
+        return None
+    if is_cantonese(language):
+        return "Jyutping"
+    return "hiragana" if (language or "").split("-", 1)[0].lower() == "ja" else None
+
+
+def tone_doubt(headword: str, ipa: str | None) -> tuple[str, bool] | None:
+    """Why a Vietnamese transcription's tones do not stand against its spelling, and whether that is
+    something missing rather than wrong; `None` when they agree or cannot be lined up.
+
+    The spelling is the reference (`vietnamese_tones`). A tone that differs is a doubt, since the
+    reader may misread an unusual notation (none of the 505 corrected starter transcriptions it could
+    line up); a syllable with no tone it can read, or no transcription at all, is incomplete, so an
+    answer that has tones is kept before one that has none (`experiments/readings-and-tones/`).
+    """
+    found = tone_verdict(headword, ipa)
+    spelled = ", ".join(found.want)
+    if found.kind == "differ":
+        written = ", ".join(tone or "none" for tone in found.got)
+        return f"the transcription {ipa} gives {headword} the tones {written}; its spelling has {spelled}", False
+    if found.kind == "missing":
+        return (f"the transcription {ipa} does not write every tone of {headword} in tone letters; its "
+                f"spelling has {spelled}"), True
+    if found.kind == "none":
+        return f"{headword} has no transcription, and a Vietnamese one carries its tones", True
+    return None
 
 
 def ipa_without_article(headword: str, lemma: str, ipa: str | None, pos: str | None = None) -> str | None:
@@ -639,11 +676,16 @@ def vet(vocabulary: dict[str, Any], resolution: dict[str, Any], found: list[Foun
         # ── demote softly: the language identifier or a dictionary doubts it ─
         if misdefined:
             raise Demoted(misdefined, Vetted(answer, fixed, dropped), by="language")
-        if is_cantonese(language) and _HAN.search(headword) and not answer.get("reading"):
+        unread = _reading_missing(language, headword, answer.get("reading"))
+        if unread:
             # Another model may write one; if none does, a word without its reading is still a word.
-            raise Demoted(f"the reading of {headword} is not Jyutping; the model wrote "
+            raise Demoted(f"the reading of {headword} is not {unread}; the model wrote "
                           f"{written_reading or 'none'}", Vetted(answer, fixed, dropped),
                           by="reading", incomplete=True)
+        if _base(language) == "vi":
+            off = tone_doubt(headword, trimmed(answer.get("ipa")))
+            if off:
+                raise Demoted(off[0], Vetted(answer, fixed, dropped), by="tone", incomplete=off[1])
         doubted = disagreement(answer, resolution, entries)
         if doubted:
             raise Demoted(doubted, Vetted(answer, fixed, dropped), by="dictionary")

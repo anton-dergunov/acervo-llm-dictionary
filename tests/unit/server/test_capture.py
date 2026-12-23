@@ -418,6 +418,22 @@ def test_a_doubted_cantonese_reading_is_kept_before_an_answer_with_none(two_pair
     assert (draft["reading"], draft["ipa"]) == ("hok6 saang3", "/hɔːk̚˨ saːŋ˧/")
 
 
+def test_a_vietnamese_tone_that_differs_is_kept_before_a_transcription_with_none(two_pairs_and_a_dictionary, caplog):
+    server = two_pairs_and_a_dictionary
+    toneless = {**ARTICLE, "headword": "bố mẹ", "lemma": "bố mẹ", "ipa": "/ɓo mɛ/", "gender": None,
+                "senses": [{"definition": "Father and mother.",
+                            "glosses": [{"lang": "en", "terms": ["parents"]}], "examples": []}]}
+    server.model.articles = {WIRE_CLOUDFLARE: toneless, WIRE_SECOND: {**toneless, "ipa": "/ɓo˧˥ mɛ˧˥/"}}
+    server.push({"vocabularies": [vocabulary(language="vi", definitionLang="en", order=1)]})
+    server.model.resolution = {**RESOLUTION, "language": "vi", "headword": "bố mẹ", "lemma": "bố mẹ", "sentences": []}
+    with caplog.at_level(logging.INFO, logger=journal.LOGGER):
+        draft = server.capture(text="bố mẹ").json()["data"]["draft"]
+    assert draft["ipa"] == "/ɓo˧˥ mɛ˧˥/"
+    kept = [record.getMessage() for record in caplog.records if "compose outcome kept=" in record.getMessage()]
+    assert kept == [f'compose outcome kept=tone pair=gemini-api:{GEMINI_SECOND} detail="the transcription '
+                    f'/ɓo˧˥ mɛ˧˥/ gives bố mẹ the tones sắc, sắc; its spelling has sắc, nặng"']
+
+
 # ── the stream ──────────────────────────────────────────────────────────────
 
 

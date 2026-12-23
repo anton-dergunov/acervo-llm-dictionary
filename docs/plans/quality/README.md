@@ -11,7 +11,7 @@ Numbers from the owner's server are from 23 Dec 2026.
 
 | Part | What we know | What is missing | Session |
 | --- | --- | --- | --- |
-| **Facts in an article**: script, gender, pronunciation, readings | Checked by rules and dictionaries on every word | A Japanese word may have no reading; Vietnamese tones are not checked | [1](1-readings-and-tones.md) |
+| **Facts in an article**: script, gender, pronunciation, readings | Checked by rules and dictionaries on every word, Japanese readings and Vietnamese tones included ([`capture.md`](../../features/capture.md), "Compose's checks") | Nothing | |
 | **Which model writes articles** | For stories and loops, a stronger model makes half the mistakes. For articles nobody has measured it | A test we can repeat, and the comparison | [2](2-article-test.md) |
 | **Meanings, notes and examples** | In the starters, 19% of first drafts had a serious mistake here, most often a false note. The starters were corrected; the prompt that made the mistakes was not | A round of prompt changes | [3](3-compose-prompt.md) |
 | **The owner's own words** | 1,531 Spanish and English words, written before any of today's checks | Nobody has looked for mistakes in them | [4](4-own-words.md) |
@@ -21,9 +21,8 @@ Numbers from the owner's server are from 23 Dec 2026.
 
 ## Order
 
-1. **Session 1** first: a small code change that depends on nothing.
-2. **Sessions 2, 3, 6** in that order. Session 2 builds the test that 3 and 6 use.
-3. **Sessions 4 and 5** at any time.
+1. **Sessions 2, 3, 6** in that order. Session 2 builds the test that 3 and 6 use.
+2. **Sessions 4 and 5** at any time.
 
 When a session is done, its result goes into the feature's own document and its file here is deleted.
 

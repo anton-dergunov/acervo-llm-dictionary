@@ -5,11 +5,13 @@ compose request (`services/capture/compose.build_user_message`):
 
     RUN_LIVE_COMPOSE_TESTS=true .venv/bin/python -m pytest tests/integration/test_compose_live.py -v
 
-Four setups, one word each, sent exactly as compose sends them (`compose_parts`) to every text model
+Six setups, one word each, sent exactly as compose sends them (`compose_parts`) to every text model
 in this machine's `providers.local.json`: a word defined in the learner's language, a word defined in
-its own language, a word defined in a third language in another script, and a Cantonese word, whose
-reading must be Jyutping. Each reply must pass
-compose's own check. The measured failure was a model writing the definitions in the word's
+its own language, a word defined in a third language in another script, a Cantonese word, whose
+reading must be Jyutping, a Japanese one, whose reading must be hiragana, and a Vietnamese one, whose
+transcription must write every tone in tone letters. Each reply must pass compose's own check; a
+Vietnamese tone other than the spelled one is the model not knowing the word, which the chain answers by
+asking the next model, so it does not fail here. The measured failure was a model writing the definitions in the word's
 language whatever it was told (`experiments/definition-language/`). A model can still slip on one
 word in fifty, so a single failure is worth re-running before it is believed; its sentence says what
 was written.
@@ -28,6 +30,7 @@ from acervo.models.errors import ProviderUnavailable
 from acervo.models.local import LocalProvidersMissing, load_local
 from acervo.services.capture.compose import compose_parts
 from acervo.services.capture.vet import definition_doubt
+from acervo.services.models import Demoted
 
 pytestmark = pytest.mark.integration
 
@@ -49,6 +52,10 @@ SETUPS = {
                        {"language": "de", "headword": "der Stuhl", "lemma": "Stuhl", "pos": "noun"}),
     "cantonese": ({"language": "yue", "definitionLang": "en", "glossLangs": ["en"], "notesLang": "en"},
                   {"language": "yue", "headword": "電話", "lemma": "電話", "pos": "noun"}),
+    "japanese": ({"language": "ja", "definitionLang": "en", "glossLangs": ["en"], "notesLang": "en"},
+                 {"language": "ja", "headword": "電話", "lemma": "電話", "pos": "noun"}),
+    "vietnamese": ({"language": "vi", "definitionLang": "en", "glossLangs": ["en"], "notesLang": "en"},
+                   {"language": "vi", "headword": "điện thoại", "lemma": "điện thoại", "pos": "noun"}),
 }
 
 
@@ -84,6 +91,13 @@ def test_a_word_is_defined_in_the_language_the_vocabulary_asks_for(identifier, m
     doubts = [definition_doubt(s.get("definition"), vocabulary, resolution, [resolution["headword"]])
               for s in senses if isinstance(s, dict)]
     assert not any(doubts), [d[0] for d in doubts if d] + [s.get("definition") for s in senses]
-    vetted = check(result.parsed)  # the rest of compose's check: glosses and notes in their languages too
+    try:
+        vetted = check(result.parsed)  # the rest of compose's check: glosses and notes in their languages too
+    except Demoted as doubted:
+        # A Vietnamese tone other than the spelled one is the model not knowing the word, which the chain
+        # answers by asking the next model; what the prompt controls is that every tone is written at all.
+        if not (setup == "vietnamese" and doubted.by == "tone" and not doubted.incomplete):
+            raise
+        return
     if setup == "cantonese":
         assert jyutping_syllables(vetted.answer.get("reading") or ""), result.parsed.get("reading")

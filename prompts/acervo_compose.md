@@ -64,7 +64,9 @@ Field rules:
   when the word has no kanji.
 - `ipa` — the broad transcription of the `headword` exactly as it is shown, without the article
   (`el disfraz` → `/disˈfɾaθ/`, `der Stern` → `/ʃtɛʁn/`). A plural headword is transcribed as the
-  plural (`los pantalones` → `/pantaˈlones/`, not its lemma's `/pantaˈlon/`). `null` if you are not
+  plural (`los pantalones` → `/pantaˈlones/`, not its lemma's `/pantaˈlon/`). Vietnamese and Thai: end
+  every syllable with its tone in Chao tone letters, the mid tone included, and never mark a tone with an
+  accent over a vowel (`cà phê` → `/kaː˨˩ fe˧˧/`, `ตอนนี้` → `/tɔːn˧.niː˦˥/`). `null` if you are not
   confident. `null` for Chinese, Mandarin and Cantonese alike: its transcription is derived from the reading.
   When the request lists transcriptions, they come from a community dictionary and are evidence, not the
   answer. Any of them may be a mistake, a fragment of a transcription, another word or another form

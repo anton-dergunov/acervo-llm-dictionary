@@ -108,7 +108,8 @@ a syllable's tone as a digit from 1 to 6 after it (`學生` `hok6 saang1`).
   `admin log --failed` names the word.
 
 Any other language's reading is shown as written. Compose writes a reading only for Chinese and
-Japanese: a Japanese one is the whole word in hiragana, for a word with kanji. Every other language gets
+Japanese: a Japanese one is the whole word in hiragana, for a word with kanji, and a model that leaves it out
+is passed over for the next. Every other language gets
 none until its reading is designed, and compose's check drops one a model writes anyway
 ([`capture.md`](capture.md), "Compose's checks"). What other scripts would gain from the same
 treatment is [`../plans/languages/readings.md`](../plans/languages/readings.md).
