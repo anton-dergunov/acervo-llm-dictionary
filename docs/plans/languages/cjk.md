@@ -33,7 +33,8 @@ Three things about Chinese break the assumptions the model makes for Spanish:
    a word made of a character made of components. Modelling it needs a lexeme→lexeme composition
    relation.
 2. **Tone is not decoration.** mā / má / mǎ / mà are four different words, so a reading must be
-   checked, not trusted (see the pinyin defect in [`article-quality.md`](../quality/article-quality.md)).
+   checked, not trusted; compose checks it against a dictionary
+   ([`../../features/capture.md`](../../features/capture.md), "Compose's checks").
 3. **Traditional and Simplified are a variant axis**, not a dialect.
 
 **Why components are worth it.** 妈 (mā, mother) = 女 (woman) + 马 (mǎ, horse): the horse is there for
@@ -51,8 +52,8 @@ measure words, a corpus for Chinese in the retrieval service, photo capture's ta
 What a Chinese word needs before anything is built on top of it — part of making every feature work in
 every language ([`language-support.md`](language-support.md)), but specific enough to list here.
 Tones shown as tones, and Pinyin search with or without them, are built
-([`../../features/articles.md`](../../features/articles.md), "Readings"); a reading is still rendered,
-not checked (the pinyin defect in [`article-quality.md`](../quality/article-quality.md)). How other
+([`../../features/articles.md`](../../features/articles.md), "Readings"), and a new word's reading is
+checked against a dictionary ([`../../features/capture.md`](../../features/capture.md), "Compose's checks"). How other
 scripts would show what their spelling hides is [`readings.md`](readings.md).
 
 ### Learning the characters

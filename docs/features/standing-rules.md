@@ -82,5 +82,4 @@ branch in every prompt that reads it. The level is the one exception, and it is 
 differs by language, every writer needs it, and a picker gives it a weight free text cannot. Free text costs no schema per preference, reads the way the
 owner thinks about it, and applies to every call at once. It is also the first answer to taste questions
 that would otherwise become per-feature knobs: how tidy a clip's speech should be is a sentence here
-before it is a setting there ([`../plans/quality/clip-selection.md`](../plans/quality/clip-selection.md)
-Part 2).
+before it is a setting there.

@@ -18,8 +18,8 @@ and the experiments behind them are in [`../experiments/`](../experiments/README
   a parser can make. ([`architecture/models.md`](architecture/models.md))
 - **An unusable answer falls through to the next model.** A model that cannot hold a shape has revealed
   a fact about itself, so the caller raises `unusable` inside the chain and the next pair is asked —
-  quality-triggered routing with no second call and no vote. Compose does not yet do this for its own
-  field checks. ([`architecture/models.md`](architecture/models.md), [`plans/quality/article-quality.md`](plans/quality/article-quality.md))
+  quality-triggered routing with no second call and no vote. Compose routes on its own field checks the
+  same way. ([`architecture/models.md`](architecture/models.md), [`features/capture.md`](features/capture.md))
 - **Hedging for latency.** A caller with a person waiting races the next pair when the first is silent
   past a delay set from measured healthy answers; the first usable answer wins.
 - **The model is named by the record.** Every generated record carries the model that *answered*, which
@@ -34,7 +34,7 @@ and the experiments behind them are in [`../experiments/`](../experiments/README
 - **Grounding on a dictionary entry** demotes the model from knowledge source to selector and formatter,
   and recovers the senses a model drops when asked cold. Whether it makes better articles is unmeasured,
   and the owner's impression is that it does not — so it is an experiment waiting to run.
-  ([`plans/quality/grounding-spike.md`](plans/quality/grounding-spike.md))
+  ([`plans/quality/6-dictionary-reference.md`](plans/quality/6-dictionary-reference.md))
 - **Adding fields to a prompt without thinning the rest** was measured before trusting it: ten substance
   metrics each moved less than their own run-to-run variance across 315 calls.
   ([`features/loops.md`](features/loops.md) §2.8)
@@ -62,8 +62,9 @@ and the experiments behind them are in [`../experiments/`](../experiments/README
 - **The model chooses and never rewrites**, so the passage-boundary research on the corpus side keeps
   measuring something. ([`features/spoken-clips.md`](features/spoken-clips.md))
 - **Translating the whole passage**, demanded in the prompt, took severe truncation from 8 to 0
-  (McNemar p = 0.004). Whether code should also refuse an incomplete translation waits on data across
-  enough scripts to set a threshold honestly. ([`plans/quality/translation-completeness-check.md`](plans/quality/translation-completeness-check.md))
+  (McNemar p = 0.004). Of 413 stored translations one was cut short, and it alone ends in an ellipsis its
+  passage lacks: an exact rule for code to refuse, where a length threshold would need one per script.
+  ([`plans/quality/5-clip-prompt.md`](plans/quality/5-clip-prompt.md))
 
 ## Voices
 
@@ -115,11 +116,11 @@ and the experiments behind them are in [`../experiments/`](../experiments/README
 
 - **Pairwise "which is better" cannot resolve small differences** — human or model. Same-arm controls
   could not reliably return "no preference", agreement with a judge was at chance, and the verdict had to
-  rest on metrics. A judge must be re-established on each task. ([`plans/quality/story-quality.md`](plans/quality/story-quality.md))
+  rest on metrics. A judge must be re-established on each task. ([`research/article-quality.md`](research/article-quality.md))
 - **Blind comparison where the question is perceptual** — audio encodings, picture references — with
   the arm hidden and position randomised, because reading position alone produced a 14-to-4 lean.
 - **Ground truth before quality claims.** A comparison of two prompt arms is blind to a defect both
-  share: both wrote the same wrong IPA. The ground-truth harness is the first thing the article-quality
-  programme builds. ([`plans/quality/article-quality.md`](plans/quality/article-quality.md))
+  share: both wrote the same wrong IPA. So fields with a right answer are compared with a
+  dictionary or a rule, never with another model's answer. ([`research/article-quality.md`](research/article-quality.md))
 - **Measure at the largest input the caller produces.** The alignment schema worked at sixty tokens and
   failed at a hundred and five.

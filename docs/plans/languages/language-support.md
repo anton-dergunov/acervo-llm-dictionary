@@ -33,5 +33,5 @@ Shown in the article, per language, where they help: a verb's conjugation, a nou
 dictionary's `forms` are one source ([`../dictionaries.md`](../dictionaries.md) §2); a model is the
 other, and a generated table is exactly the kind of output a learner cannot check. So a model-written
 form ships only behind a check — against a dictionary where one exists, or a rule where the
-morphology is regular — and the quality work in [`../quality/`](../quality/article-quality.md) is where
-that check is designed.
+morphology is regular — and that check is
+designed with the forms, beside compose's own ([`../../features/capture.md`](../../features/capture.md), "Compose's checks").

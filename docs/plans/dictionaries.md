@@ -21,7 +21,8 @@ genuinely comprehensive, not merely free and downloadable.
 - **The outcome** is a short list per language, and catalogue rows for the ones that win. A row that
   loses to a better source for the same pair is removed rather than kept as a second choice.
 
-The grounding spike ([`quality/grounding-spike.md`](quality/grounding-spike.md)) waits for this.
+Better sources may change whether an entry helps the model write an article
+([`quality/6-dictionary-reference.md`](quality/6-dictionary-reference.md)), so that test is worth repeating afterwards.
 
 ## 2 · Decide what we strip
 

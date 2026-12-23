@@ -11,8 +11,8 @@ Two separate needs push toward published dictionaries:
    independently valuable to check a generated article against a human-compiled one. **This is the
    need that justifies the feature.**
 2. **Grounding** — conditioning composition on a real entry.
-   [grounding-spike.md](../plans/quality/grounding-spike.md) owns that experiment and it is
-   **postponed** — too much else is unbuilt, and §1 below argues the expected benefit is narrower
+   [6-dictionary-reference.md](../plans/quality/6-dictionary-reference.md) owns that experiment, which is
+   **not yet run**; §1 below argues the expected benefit is narrower
    than §09 assumes. Grounding is a later, optional consumer of whatever this document produces, not
    its motivation.
 
@@ -485,8 +485,8 @@ the decision in §7 is a hypothesis, not a commitment.
   when no word of yours matches; a read-only fold at the foot of `LexemeArticle.tsx` that looks the
   headword up only when opened; and "Add to my words" on a dictionary entry. §12 records what was
   built and the three findings that changed the plan.
-- **Stage 4 · grounding.** Postponed indefinitely, gated on
-  [grounding-spike.md](../plans/quality/grounding-spike.md), and re-scoped by §1: the question is
+- **Stage 4 · grounding.** Built as "Add to my words", and not yet evaluated
+  ([6-dictionary-reference.md](../plans/quality/6-dictionary-reference.md)); re-scoped by §1: the question is
   whether the *shown* senses improve, not whether coverage increases.
 
 ### The interface may flex to fit the data

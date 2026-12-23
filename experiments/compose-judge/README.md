@@ -12,7 +12,7 @@
 **Why a judge.** `experiments/compose-audit/` took everything a rule can decide and made it compose's
 checks; what is left needs reading, over 10,177 articles in twenty languages. Argon is half price in
 batch until 30 Nov 2026. It is a Gemini model, the same family as the composer
-(`docs/plans/quality/article-quality.md` §5, self-preference): what it lists is read as leads to
+(`docs/research/article-quality.md`, "About judges"): what it lists is read as leads to
 check, not as a verdict on compose.
 
 ## The instrument (rubric v2)
@@ -116,7 +116,7 @@ faults (`note.filler` in 51% of articles, nearly all severity 2), so rank kinds 
 count, not by weight. The report compares the two composers only within vocabularies where both
 composed, because which model composed a word depends on the vocabulary. What it asks for (checks,
 prompt lines, how to measure them) is the plan
-[`docs/plans/quality/compose-prompt-round.md`](../../docs/plans/quality/compose-prompt-round.md).
+[`docs/plans/quality/3-compose-prompt.md`](../../docs/plans/quality/3-compose-prompt.md).
 
 **Applied the same day** (`runs/full/applied.json`): 9,478 corrections replace their starter drafts,
 and 17 keep the original. Of those, 15 were refused by compose's check: real mixed-script slips such

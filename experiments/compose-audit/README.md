@@ -5,7 +5,7 @@
 wrong that a rule can find with no model? Which of it should compose stop, and what is left for a
 judge?
 
-**Why.** `docs/plans/quality/article-quality.md` §0–§1: no criteria and no measured accuracy. The
+**Why.** There were no written criteria for an article and no measured accuracy (`docs/research/article-quality.md`). The
 corpus is the first large multilingual sample of what compose writes. An Argon judge is planned next
 (`docs/features/starter-vocabularies.md`), and it should spend itself on what a rule cannot see.
 

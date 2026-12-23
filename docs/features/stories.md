@@ -5,8 +5,8 @@ aside) or the ones marked by hand — and returns four to six parts, each a para
 read aloud in one voice. It is read as a deck. The package is `src/acervo/stories/`, which stands
 alone on `acervo.models` like `images/`; `services/stories.py` is the binding layer; the job is
 `work/story.py`. Whether the pipeline holds its shape was settled in
-[`experiments/story-quality/`](../../experiments/story-quality/README.md); whether the stories are
-*good* is the open question in [`../plans/quality/story-quality.md`](../plans/quality/story-quality.md).
+[`experiments/story-quality/`](../../experiments/story-quality/README.md); how *good* the
+stories are, and what decides it, is under "What to expect from the writer" below.
 
 ---
 

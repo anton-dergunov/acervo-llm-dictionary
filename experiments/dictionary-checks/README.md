@@ -1,8 +1,7 @@
 # Dictionary checks: how often does an installed dictionary disagree with a right answer?
 
-Compose writes a word's `reading`, `ipa` and `gender` from memory, and the register in
-[`article-quality.md`](../../docs/plans/quality/article-quality.md) holds two cases where that went
-wrong: `el asco` as `/ˈaska/` (6 of 6 calls on the head model) and `麻烦` as `máfán`. Installed
+Compose writes a word's `reading`, `ipa` and `gender` from memory, and two cases are known where that went
+wrong ([`article-quality.md`](../../docs/research/article-quality.md)): `el asco` as `/ˈaska/` (6 of 6 calls on the head model) and `麻烦` as `máfán`. Installed
 dictionaries attest all three fields, and compose now demotes a model whose answer disagrees
 ([`capture.md`](../../docs/features/capture.md), "Compose's checks"). But a dictionary can disagree with a right answer
 too: 东西 is both `dōngxi` and `dōngxī`, and Wiktionary lists one transcription per variety without

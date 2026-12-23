@@ -3,7 +3,7 @@
 **Question.** The starters' first judge (Gemini Argon, [`../compose-judge/`](../compose-judge/README.md))
 raised 3,613 severity-3 claims and corrected the articles itself. It is the same model family as the
 composer, and whoever corrects should not also judge the corrections
-([`docs/plans/quality/article-quality.md`](../../docs/plans/quality/article-quality.md) §5). How many
+([`docs/research/article-quality.md`](../../docs/research/article-quality.md)). How many
 of its serious claims, or the corrections made for them, are wrong?
 
 **Answer (3 Dec 2026).** Very few. A judge from another family (Claude Sonnet 5.5) agreed with

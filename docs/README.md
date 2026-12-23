@@ -120,7 +120,8 @@ Even **10,000 fully structured words** with no media are only tens of megabytes.
 [`research/image-generation-research.md`](research/image-generation-research.md) ·
 [`research/image-benchmark.md`](research/image-benchmark.md) ·
 [`research/image-benchmark-finalist-results.md`](research/image-benchmark-finalist-results.md) ·
-[`research/clip-selection-rounds.md`](research/clip-selection-rounds.md). Experiments with their
+[`research/clip-selection-rounds.md`](research/clip-selection-rounds.md) ·
+[`research/article-quality.md`](research/article-quality.md). Experiments with their
 apparatus and results are in [`../experiments/`](../experiments/README.md).
 
 **Plans** — what is still to do, including experiments not yet run: [`plans/`](plans/README.md).
