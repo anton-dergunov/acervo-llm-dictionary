@@ -114,9 +114,8 @@ Six replies came back `MALFORMED_RESPONSE`, with no text; their articles are ask
 reading faults every vocabulary falls between 14% and 24%. The judge lists far more than serious
 faults (`note.filler` in 51% of articles, nearly all severity 2), so rank kinds by their severity-3
 count, not by weight. The report compares the two composers only within vocabularies where both
-composed, because which model composed a word depends on the vocabulary. What it asks for (checks,
-prompt lines, how to measure them) is the plan
-[`docs/plans/quality/3-compose-prompt.md`](../../docs/plans/quality/3-compose-prompt.md).
+composed, because which model composed a word depends on the vocabulary. The prompt lines it suggested were measured in
+[`article-benchmark/`](../article-benchmark/README.md) ("Prompt changes"); none is kept.
 
 **Applied the same day** (`runs/full/applied.json`): 9,478 corrections replace their starter drafts,
 and 17 keep the original. Of those, 15 were refused by compose's check: real mixed-script slips such

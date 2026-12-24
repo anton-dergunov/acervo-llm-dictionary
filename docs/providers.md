@@ -331,7 +331,9 @@ against its free allowance where one is set.
 **Put your strongest text model first when you can.** The free Flash-Lite models run all of Acervo
 well. For the writing a learner reads at length (stories, and the lines of a loop), a stronger model
 makes about half the faults, at a few cents a story
-([`features/stories.md`](features/stories.md), "What to expect from the writer").
+([`features/stories.md`](features/stories.md), "What to expect from the writer"). For articles, 3.8 Flash
+makes about a fifth of Flash-Lite's serious mistakes at under a cent a word, and 3.1 Pro no fewer than
+Flash: put Flash first and Flash-Lite after it ([`features/capture.md`](features/capture.md), "Which model to put first").
 
 ---
 

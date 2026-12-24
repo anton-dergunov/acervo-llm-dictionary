@@ -71,6 +71,14 @@ sent ([`../architecture/models.md`](../architecture/models.md)). Resolve and com
 owner's `text` chain; a tapped word's resolve — on a photo, or in something being read — runs alone on
 the faster `quick` chain.
 
+**Which model to put first.** For articles, 3.8 Flash. On 200 everyday words in 20 languages it makes about a fifth of
+3.5 Flash-Lite's serious mistakes (0.08 an article against 0.38: a false note, a missing everyday meaning, an unnatural example),
+at about $0.008 an article. 3.1 Pro, at four times the price, makes no fewer. Compose's checks catch what a rule can see, but
+not these: among the answers they let through, Flash-Lite still makes four times as many. The prompt does not close the gap.
+Three rules aimed at Flash-Lite's commonest mistakes changed nothing that held up on the test words
+([`experiments/article-benchmark/`](../../experiments/article-benchmark/README.md), "Prompt changes"). So keep Flash-Lite's
+free allowance behind Flash, not in front of it.
+
 **Provenance is carried by the records, not a flag.** The learner's sentence is kept verbatim as an
 `attestation`, and the example drawn from it says so and names it; an example the model invented
 carries the model that wrote it. Both are created by one save, which is why a document that names no

@@ -20,12 +20,11 @@ what it said.
 - [`languages/cjk.md`](languages/cjk.md) — Chinese, Japanese and Korean: words without spaces (Rare, taps), the characters, the tones, and photos.
 - [`languages/character-pictures.md`](languages/character-pictures.md) — a picture over a pictographic character, after an experiment on whether a model can draw one.
 - [`languages/readings.md`](languages/readings.md) — showing what spelling hides in other languages: tones, pitch accent, stress, vowels.
-- [`languages/accents.md`](languages/accents.md) — clips following a vocabulary's variety, and recording again when it changes.
+- [`languages/accents.md`](languages/accents.md) — a voice for each variety of a language, and recording again when it changes.
 
 **Quality** — whether what the models write is right. [`quality/README.md`](quality/README.md) says where each part
 stands; each file below is one session.
 
-- [`quality/3-compose-prompt.md`](quality/3-compose-prompt.md) — fewer false notes and wrong meanings.
 - [`quality/5-clip-prompt.md`](quality/5-clip-prompt.md) — finding and choosing better clips.
 - [`quality/6-dictionary-reference.md`](quality/6-dictionary-reference.md) — whether copying from a dictionary makes a better article.
 

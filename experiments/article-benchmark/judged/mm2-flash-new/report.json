@@ -1,0 +1,146 @@
+{
+ "judge": {
+  "judge": "claude-sonnet-5-6",
+  "effort": "default",
+  "rubric": "6002af6c1ac56180",
+  "started": "2026-12-24T11:43:51Z"
+ },
+ "against": [
+  "missing-meanings-flash-old"
+ ],
+ "runs": {
+  "missing-meanings-flash-old": {
+   "model": "gemini-3.8-flash",
+   "provider": "vertex",
+   "prompt": "62038ce0df9afd6e",
+   "words": "c103e3075bfa463f",
+   "started": "2026-12-24T11:24:51Z",
+   "articles": 90,
+   "outcomes": {
+    "passed": 88,
+    "demoted": 2
+   },
+   "judged": 90,
+   "raw": {
+    "n": 90,
+    "serious": 24,
+    "all": 91,
+    "rule": 1,
+    "articlesWithSerious": 19,
+    "delta": {}
+   },
+   "passed": {
+    "n": 88,
+    "serious": 24,
+    "all": 88,
+    "rule": 1,
+    "articlesWithSerious": 19,
+    "delta": {}
+   }
+  },
+  "mm2-flash-new": {
+   "model": "gemini-3.8-flash",
+   "provider": "vertex",
+   "prompt": "23e00eecaec7d151",
+   "words": "c103e3075bfa463f",
+   "started": "2026-12-24T11:38:58Z",
+   "articles": 90,
+   "outcomes": {
+    "passed": 89,
+    "demoted": 1
+   },
+   "judged": 90,
+   "raw": {
+    "n": 90,
+    "serious": 24,
+    "all": 98,
+    "rule": 1,
+    "articlesWithSerious": 20,
+    "delta": {
+     "serious": [
+      0.0,
+      -0.1222,
+      0.1222
+     ],
+     "all": [
+      0.0778,
+      -0.1111,
+      0.2667
+     ]
+    }
+   },
+   "passed": {
+    "n": 89,
+    "serious": 22,
+    "all": 94,
+    "rule": 1,
+    "articlesWithSerious": 19,
+    "delta": {
+     "serious": [
+      -0.0227,
+      -0.1364,
+      0.0909
+     ],
+     "all": [
+      0.0682,
+      -0.1136,
+      0.2727
+     ]
+    }
+   }
+  }
+ },
+ "kinds": {
+  "missing-meanings-flash-old": {
+   "serious": {
+    "sense.missing": 11,
+    "note.false": 9,
+    "gloss.wrong": 1,
+    "field.ipa": 1,
+    "example.wrong-sense": 1,
+    "note.missing": 1,
+    "definition.unclear": 1
+   },
+   "milder": {
+    "note.missing": 15,
+    "example.translation": 2,
+    "gloss.wrong": 6,
+    "sense.missing": 17,
+    "note.filler": 12,
+    "note.false": 7,
+    "sense.marginal": 1,
+    "definition.unclear": 2,
+    "new:example-missing": 1,
+    "new:senses-merged": 1,
+    "sense.oversplit": 1,
+    "new:example-absent": 1,
+    "example.unnatural": 1
+   }
+  },
+  "mm2-flash-new": {
+   "serious": {
+    "definition.form": 1,
+    "sense.missing": 15,
+    "note.false": 8,
+    "field.ipa": 1
+   },
+   "milder": {
+    "sense.oversplit": 2,
+    "note.filler": 14,
+    "note.missing": 20,
+    "sense.missing": 17,
+    "definition.unclear": 3,
+    "example.unnatural": 3,
+    "gloss.wrong": 2,
+    "note.false": 5,
+    "example.translation": 3,
+    "new:note-incomplete": 1,
+    "field.ipa": 2,
+    "shortgloss.mismatch": 1,
+    "new:gloss-missing": 1,
+    "example.wrong-sense": 1,
+    "new:example-missing": 1
+   }
+  }
+ }
+}
