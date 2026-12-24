@@ -101,15 +101,17 @@ class PronunciationSettings(Mapping):
 
     def for_guide(self) -> "PronunciationSettings":
         """These settings as a loop's guide lines read them: the guide voice wherever one is chosen,
-        and the usual voice everywhere else."""
+        and the usual voice everywhere else. A guide voice chosen for `en` is the guide's in `en-GB`
+        too, so a usual voice chosen for that narrower locale steps aside for it."""
         merged = {provider: {model: dict(languages) for model, languages in models.items()}
                   for provider, models in self.voices.items()}
         for provider, models in self.guide_voices.items():
             for model, languages in models.items():
-                merged.setdefault(provider, {}).setdefault(model, {}).update(languages)
+                usual = merged.setdefault(provider, {}).setdefault(model, {})
+                merged[provider][model] = _overlaid(usual, languages)
         first = {order: dict(languages) for order, languages in self.first.items()}
         for order, languages in self.guide_first.items():
-            first.setdefault(order, {}).update(languages)
+            first[order] = _overlaid(first.get(order, {}), languages)
         return PronunciationSettings(pregenerate=self.pregenerate, delivery=self.delivery,
                                      voices=merged, guide_voices=self.guide_voices,
                                      first=first, guide_first=self.guide_first,
@@ -125,7 +127,7 @@ class PronunciationSettings(Mapping):
         return self.delivery.get(use, DELIVERY_DEFAULT.get(use, "plain"))
 
     def voice(self, provider: str, model: str, language: str) -> str | None:
-        """The voice chosen for this pair in this language, widening `es-AR` to `es`, or None."""
+        """The voice chosen for this pair in this locale, widening `es-AR` to `es`, or None."""
         return _widened(self.voices.get(provider, {}).get(model, {}), language)
 
     def first_for(self, order: str, language: str) -> tuple[str, str] | None:
@@ -179,6 +181,12 @@ def _voices(value: Any) -> dict[str, dict[str, dict[str, str]]]:
             if kept:
                 found.setdefault(str(provider), {})[str(model)] = kept
     return found
+
+
+def _overlaid(usual: Mapping[str, Any], chosen: Mapping[str, Any]) -> dict[str, Any]:
+    """`usual` with `chosen` over it, without the entries of `usual` narrower than a chosen one."""
+    return {**{language: value for language, value in usual.items()
+               if not any(language.startswith(f"{one}-") for one in chosen)}, **chosen}
 
 
 def _widened(chosen: Mapping[str, Any], language: str) -> Any:

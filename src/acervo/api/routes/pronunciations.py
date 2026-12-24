@@ -24,7 +24,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from acervo.api.auth import owner_id, take_owner
+from acervo.api.auth import owner_id, take_caller
 from acervo.api.errors import data
 from acervo.api.payload import json_body
 from acervo.repository import graph
@@ -59,7 +59,8 @@ async def say(request: Request) -> Response:
     owner = owner_id(request)
     body = await json_body(request)
     audio, mime, spoken = await run_in_threadpool(
-        utterance, request.app.state.settings, owner, str(body.get("text") or ""), str(body.get("language") or "")
+        utterance, request.app.state.settings, owner, str(body.get("text") or ""),
+        str(body.get("language") or ""), str(body.get("vocabularyId") or "") or None,
     )
     return Response(
         content=audio, media_type=mime,
@@ -89,9 +90,9 @@ async def say_take(request: Request) -> Response:
     Declared **before** `/{collection}/{target_id}`, or `take` is read as a collection name and this
     route is never reached.
     """
-    owner = take_owner(request)["id"]
+    account, loop = take_caller(request)
     body = await json_body(request)
-    audio, mime, spoken = await run_in_threadpool(take, request.app.state.settings, owner, body)
+    audio, mime, spoken = await run_in_threadpool(take, request.app.state.settings, account["id"], body, loop)
     return Response(
         content=audio, media_type=mime,
         headers={"X-Acervo-Provider": spoken["provider"], "X-Acervo-Model": spoken["model"],

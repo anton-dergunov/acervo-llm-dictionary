@@ -1,6 +1,6 @@
 /**
  * Settings ▸ Pronunciation: what is recorded in advance, which order reads each thing, which voice
- * reads each of your languages clearly and which with feeling, and whether clips are kept on this
+ * reads each variety of your languages clearly and which with feeling, and whether clips are kept on this
  * device.
  *
  * Two kinds of setting on one page, and they are kept apart on it. The first three are owner-scoped
@@ -16,7 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AcervoApiError, backendSession, type PronunciationOrder, type PronunciationPregenerate, type PronunciationSettings, type PronunciationUse } from "../api";
 import { setPronunciationCacheEnabled, usePronunciationCache } from "../editorPreferences";
-import { languageOf, regionName, regionOf } from "../languages";
+import { flagOf, localeName, mainRegion, regionName, regionOf } from "../languages";
 import { forgetPronunciations, keptPronunciationBytes } from "../pronunciation";
 import { SETTINGS, useServerSetting } from "./cache";
 import { Action, Group, Notice, Placeholder, Select, Toggle, useSubPage } from "./kit";
@@ -137,17 +137,16 @@ export default function PronunciationPanel({ onNotify }: { onNotify(message: str
     </Group>
 
     {settings.languages.map((language) => {
-      const presentation = languageOf(language);
-      const region = regionOf(settings.accents?.[language]);
-      const title = `${presentation.flag} ${presentation.name}${region ? ` · ${regionName(region)}` : ""}`;
+      const region = regionOf(language);
+      const flag = flagOf(region ?? mainRegion(language));
       const unmet = region && !speaksTheAccent(settings, "native", "plain", language);
       return <Group
-        key={language} title={title}
+        key={language} title={`${flag} ${localeName(language)}`}
         foot={unmet ? `No clear voice has an accent from ${regionName(region)} yet; the nearest reads.` : undefined}
       >
         {(["plain", "expressive"] as const).map((order) => <VoiceRow
           key={order} settings={settings} role="native" order={order} language={language} onNotify={onNotify}
-          onOpen={() => open({ id: `voice:${order}:${language}`, title: `${presentation.name} · ${ORDER_NAMES[order]}` })}
+          onOpen={() => open({ id: `voice:${order}:${language}`, title: `${flag} ${ORDER_NAMES[order]}` })}
         />)}
       </Group>;
     })}

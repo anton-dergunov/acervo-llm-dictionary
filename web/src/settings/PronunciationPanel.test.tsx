@@ -5,7 +5,7 @@
  * Keeping clips is this device's, so it never does — and switching it off forgets what was kept.
  */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backendSession, type PronunciationSettings } from "../api";
 import { pronunciationCacheEnabled, setPronunciationCacheEnabled } from "../editorPreferences";
@@ -26,21 +26,20 @@ const PUCK = voice("Puck", null, "any", { gender: "male", note: "upbeat" });
 
 const WAVENET = {
   provider: "google-tts", providerLabel: "Google Cloud Text-to-Speech", model: "wavenet",
-  available: true, style: "none" as const, voices: { es: [US, SPAIN] }
+  available: true, style: "none" as const, voices: { "es-AR": [US, SPAIN] }
 };
-const STANDARD = { ...WAVENET, model: "standard", voices: { es: [voice("es-ES-Standard-F", "es-ES", "main")] } };
-const GEMINI = { ...WAVENET, model: "gemini-3.1-flash-tts-preview", style: "instruction" as const, voices: { es: [KORE, PUCK] } };
+const STANDARD = { ...WAVENET, model: "standard", voices: { "es-AR": [voice("es-ES-Standard-F", "es-ES", "main")] } };
+const GEMINI = { ...WAVENET, model: "gemini-3.1-flash-tts-preview", style: "instruction" as const, voices: { "es-AR": [KORE, PUCK] } };
 
 function settings(overrides: Partial<PronunciationSettings> = {}): PronunciationSettings {
   return {
     pregenerate: { headword: false, definitions: false, examples: false, stories: true },
     delivery: { words: "plain", examples: "expressive", loops: "expressive", stories: "expressive" },
-    voices: {}, guideVoices: {}, first: {}, guideFirst: {}, chosen: false, languages: ["es"], guideLanguages: ["en"],
-    accents: { es: "es-AR", en: "en" },
+    voices: {}, guideVoices: {}, first: {}, guideFirst: {}, chosen: false, languages: ["es-AR"], guideLanguages: ["en"],
     orders: { plain: [WAVENET, STANDARD], expressive: [GEMINI] },
     readers: {
-      plain: { es: [reader("google-tts", "wavenet", US), reader("google-tts", "standard", STANDARD.voices.es[0])] },
-      expressive: { es: [reader("google-tts", GEMINI.model, KORE)] }
+      plain: { "es-AR": [reader("google-tts", "wavenet", US), reader("google-tts", "standard", STANDARD.voices["es-AR"][0])] },
+      expressive: { "es-AR": [reader("google-tts", GEMINI.model, KORE)] }
     },
     guideReaders: { plain: {}, expressive: {} },
     ...overrides
@@ -98,7 +97,7 @@ describe("Settings ▸ Pronunciation", () => {
 
   it("shows each language once, with its accent and the voice that reads it clearly and with feeling", async () => {
     await panel();
-    const spanish = screen.getByRole("region", { name: "🇪🇸 Spanish · Argentina" });
+    const spanish = screen.getByRole("region", { name: "🇦🇷 Spanish · Argentina" });
     expect(spanish).toHaveTextContent("Clear voice");
     expect(spanish).toHaveTextContent("Wavenet-A · United States");
     expect(spanish).toHaveTextContent("1 backup");
@@ -127,7 +126,7 @@ describe("Settings ▸ Pronunciation", () => {
     // Something of the owner's own: the newest Spanish example in the replica, and its emotion.
     fireEvent.click(screen.getByRole("button", { name: "Hear Kore" }));
     await waitFor(() => expect(heard).toHaveBeenCalledWith(expect.objectContaining({
-      order: "expressive", language: "es", provider: "google-tts", model: GEMINI.model, voice: "Kore",
+      order: "expressive", language: "es-AR", provider: "google-tts", model: GEMINI.model, voice: "Kore",
       text: expect.any(String)
     })));
   });
@@ -135,15 +134,15 @@ describe("Settings ▸ Pronunciation", () => {
   it("lists a language's voices by accent, nearest first, and makes the one chosen read first", async () => {
     const saved = await panel();
     fireEvent.click(screen.getByRole("button", { name: /Clear voice/ }));
-    expect(await screen.findByRole("heading", { name: "Spanish · Clear voice" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "🇦🇷 Clear voice" })).toBeInTheDocument();
     const titles = screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"));
     expect(titles.slice(0, 2)).toEqual(["United States", "Spain"]);
     expect(screen.getByRole("radio", { name: /Wavenet-A · female/ })).toHaveAttribute("aria-checked", "true");
 
     fireEvent.click(screen.getByRole("radio", { name: /Wavenet-F · female/ }));
     await waitFor(() => expect(saved).toHaveBeenCalledWith({
-      voices: { "google-tts": { wavenet: { es: "es-ES-Wavenet-F" } } },
-      first: { plain: { es: ["google-tts", "wavenet"] } }
+      voices: { "google-tts": { wavenet: { "es-AR": "es-ES-Wavenet-F" } } },
+      first: { plain: { "es-AR": ["google-tts", "wavenet"] } }
     }));
   });
 
@@ -154,7 +153,7 @@ describe("Settings ▸ Pronunciation", () => {
     expect(backups).toHaveTextContent("Google Cloud Text-to-Speech · standard");
     fireEvent.change(screen.getByRole("combobox", { name: /standard/ }), { target: { value: "es-ES-Standard-F" } });
     await waitFor(() => expect(saved).toHaveBeenCalledWith({
-      voices: { "google-tts": { standard: { es: "es-ES-Standard-F" } } }, first: {}
+      voices: { "google-tts": { standard: { "es-AR": "es-ES-Standard-F" } } }, first: {}
     }));
   });
 
@@ -165,6 +164,34 @@ describe("Settings ▸ Pronunciation", () => {
     expect(any).toHaveTextContent("Kore · female · firm");
     expect(any).toHaveTextContent("Puck · male · upbeat");
     expect(screen.getByText("Told to speak as in Argentina.")).toBeInTheDocument();
+  });
+
+  it("gives two varieties of one language a voice each", async () => {
+    const both = (list: typeof WAVENET.voices["es-AR"]) => ({ "es-AR": list, "es-ES": list });
+    const wavenet = { ...WAVENET, voices: both([US, SPAIN]) };
+    const saved = await panel(settings({
+      languages: ["es-AR", "es-ES"], orders: { plain: [wavenet], expressive: [] },
+      voices: { "google-tts": { wavenet: { "es-AR": "es-US-Wavenet-A" } } },
+      readers: { plain: { "es-AR": [reader("google-tts", "wavenet", US)], "es-ES": [reader("google-tts", "wavenet", US)] }, expressive: {} }
+    }));
+    expect(screen.getByRole("region", { name: "🇦🇷 Spanish · Argentina" })).toBeInTheDocument();
+    const spain = screen.getByRole("region", { name: "🇪🇸 Spanish · Spain" });
+    fireEvent.click(within(spain).getByRole("button", { name: /^Clear voice/ }));
+    expect(await screen.findByRole("heading", { name: "🇪🇸 Clear voice" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /Wavenet-F · female/ }));
+    await waitFor(() => expect(saved).toHaveBeenCalledWith({
+      voices: { "google-tts": { wavenet: { "es-AR": "es-US-Wavenet-A", "es-ES": "es-ES-Wavenet-F" } } },
+      first: { plain: { "es-ES": ["google-tts", "wavenet"] } }
+    }));
+  });
+
+  it("lets go of a choice made for the language when that is the one a variety reads by", async () => {
+    const saved = await panel(settings({
+      voices: { "google-tts": { wavenet: { es: "es-US-Wavenet-A" } } }, first: { plain: { es: ["google-tts", "wavenet"] } }
+    }));
+    fireEvent.click(screen.getByRole("button", { name: /Clear voice/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use the default voice" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledWith({ voices: { "google-tts": { wavenet: {} } }, first: { plain: {} } }));
   });
 
   it("keeps clips as a device preference, which the server is never told about", async () => {
@@ -196,19 +223,19 @@ describe("a voice's name", () => {
 describe("the voice document a change sends", () => {
   it("lets go of a first voice its order no longer holds", () => {
     expect(offeredFirst({
-      plain: { es: ["google-tts", "wavenet"], ru: ["gone", "model"] },
-      expressive: { es: ["google-tts", "wavenet"] }
-    }, settings())).toEqual({ plain: { es: ["google-tts", "wavenet"] } });
+      plain: { "es-AR": ["google-tts", "wavenet"], ru: ["gone", "model"] },
+      expressive: { "es-AR": ["google-tts", "wavenet"] }
+    }, settings())).toEqual({ plain: { "es-AR": ["google-tts", "wavenet"] } });
   });
 
   it("lets go of a voice chosen for a model no order offers any more, and keeps the rest", () => {
     const stored = {
-      "google-tts": { wavenet: { es: "es-ES-Wavenet-E" }, "gemini-3.1-flash-tts-preview": { es: "Kore" } },
+      "google-tts": { wavenet: { "es-AR": "es-ES-Wavenet-E" }, "gemini-3.1-flash-tts-preview": { es: "Kore" } },
       // Retired from speech: the whole document would otherwise be refused on every later change.
       "gemini-free": { "gemini/gemini-3.1-flash-tts-preview": { es: "Kore" } }
     };
     expect(offeredVoices(stored, settings())).toEqual({
-      "google-tts": { wavenet: { es: "es-ES-Wavenet-E" }, "gemini-3.1-flash-tts-preview": { es: "Kore" } }
+      "google-tts": { wavenet: { "es-AR": "es-ES-Wavenet-E" }, "gemini-3.1-flash-tts-preview": { es: "Kore" } }
     });
   });
 });

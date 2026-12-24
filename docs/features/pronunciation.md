@@ -97,9 +97,9 @@ writers follow it too ([`standing-rules.md`](standing-rules.md), "The reader"), 
 search ([`spoken-clips.md`](spoken-clips.md) §2.7).
 The voices are its first reader: everything spoken in that vocabulary is asked for in its locale,
 `es-AR`, and a vocabulary with no accent is asked for in the bare language exactly as before. A word,
-an example or a story is heard in its own vocabulary's variety; text with no vocabulary of its own in
-that language (a definition written in another of the owner's languages, a loop's take) takes the
-variety of the first of that language's vocabularies that has one.
+an example, a story, a loop or a selection is heard in its own vocabulary's variety; text with no
+vocabulary of its own in that language (a definition written in another of the owner's languages, a
+loop's guide line) takes the variety of the first of that language's vocabularies that has one.
 **Which accents a language is offered is CLDR's answer, not a list in the code**
 (`locales.accents`): every region where CLDR says the language is official, de facto official or
 official in part of the country, with at least 200,000 speakers, most speakers first — Mexico,
@@ -126,17 +126,18 @@ ranked the same way by filling in the same fields. A voice made for a locale is 
 its accent is the one it was made for. The accent alone is not an emotion, so a clip records an
 emotion only when the emotion was what was sent.
 
-**Which voice reads each language is the owner's choice, per order** — one clear voice and one
-expressive voice per language, in Settings ▸ Pronunciation; per language, not per variety, so the page
-shows each language in the accent of the first of its vocabularies that has one
-([`../plans/languages/accents.md`](../plans/languages/accents.md), item 1). Choosing a voice sets two things:
-the voice that pair says the language in (`pronunciation_settings.voices`, per pair and language),
-and that the pair **reads first** for that language (`first_voices`, `{order: {language: [provider,
+**Which voice reads each variety is the owner's choice, per order** — one clear voice and one
+expressive voice for "Spanish · Argentina" and another two for "Spanish · Spain", in Settings ▸
+Pronunciation. A choice is kept under the locale heard (`es-AR`), never under a vocabulary, so two
+vocabularies of one variety share it; one kept under the bare language, which is what a vocabulary with
+no variety chooses, reads every variety with no choice of its own. Choosing a voice sets two things:
+the voice that pair says the locale in (`pronunciation_settings.voices`, per pair and locale),
+and that the pair **reads first** for it (`first_voices`, `{order: {locale: [provider,
 model]}}`). The rest of the order are its backups, in Providers order; a backup that offers the same
 voice name says it too (Kore on one Gemini model, then the next), and otherwise says its best voice
 for the accent unless the owner chose one for it. `pronunciations.readers` applies the choice for
 every use — words, examples, selections, loops, stories — and `settings_view` returns the resulting
-walk per order and language (`readers`) so the page draws it rather than restating the rule. Each
+walk per order and locale (`readers`) so the page draws it rather than restating the rule. Each
 choice is held to the provider, and a voice a model does not offer is dropped rather than sent;
 removing a provider or one of its voices removes the choices that named it. The
 voice is recorded on every clip. One limit follows from the storage: a pair in both orders says a
@@ -144,21 +145,24 @@ language in one voice, so choosing a Gemini voice as both the clear and the expr
 later choice for both.
 
 A loop's guide lines are chosen the same way (`guide_voices`, `guide_first_voices`), in the order that
-reads loops. **Changing the accent or the voice records nothing again**: a clip is stale only when its
-words change, and "Record again" replaces one at a time.
+reads loops; a guide voice chosen for a language outranks a usual voice chosen for a variety of it.
+
+**Changing the variety or the voice records nothing again.** What is saved stays as it was made, the
+clips like the articles beside them, which are not rewritten either: a clip is stale only when its words
+change, and "Record again" replaces the one that sounds wrong when it is heard.
 
 ## Hearing a voice before choosing it
 
-`POST /pronunciations/preview` reads a sample in exactly the voice pressed and the vocabulary's
-accent. The pair is pinned, so nothing falls through to a backup and what is heard is what was
+`POST /pronunciations/preview` reads a sample in exactly the voice pressed and the locale the page is
+showing. The pair is pinned, so nothing falls through to a backup and what is heard is what was
 pressed. Nothing is stored; the call log has a `pronounce-preview` line, and a refusal keeps the
 provider's sentence there like any other.
 
 **The page chooses the sample, from the replica** (`voiceSample` in `selectors.ts`): the newest
-example written in the language, with its emotion for the expressive order, or failing that the
-newest word. A loop's guide says the translations, so its voice reads the newest example translated
-*into* its language — which exists even when no vocabulary is kept in that language — and falls back
-the same way. With nothing in the language at all the page says to add a word and asks nothing. The
+example in a vocabulary of that variety, with its emotion for the expressive order, or failing that the
+newest word; while that vocabulary is empty, the same from the language's others. A loop's guide says
+the translations, so its voice reads the newest example translated *into* its language — which exists
+even when no vocabulary is kept in that language — and falls back the same way. With nothing in the language at all the page says to add a word and asks nothing. The
 page keeps a played sample for the session **under the words it says** as well as the voice, so a new
 example is heard the next time rather than an old one replayed, with nothing to invalidate.
 

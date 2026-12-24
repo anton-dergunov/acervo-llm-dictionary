@@ -87,9 +87,9 @@ def mint_render(secret: str, user: Mapping[str, Any], render: str, rid: str = ""
             "sub": user["id"],
             # Both routes a render calls home to, and nothing else: its takes, and its lines.
             "aud": [TAKE_AUDIENCE, WRITE_AUDIENCE],
-            # Which render it was minted for. Not checked — the take route does not know what
-            # renders exist — but it is what makes a token in a log traceable to the work that asked
-            # for it.
+            # The loop it was minted for. Both routes read the loop's vocabulary from it — a take for
+            # the variety it is heard in, a line for who it is written for — and neither refuses one
+            # that is gone. It also makes a token in a log traceable to the work that asked for it.
             "render": render,
             # The id the work that asked is logged under (`acervo/trace.py`). The routes a render
             # calls home to take it up, so each take is filed with the job rather than as a request

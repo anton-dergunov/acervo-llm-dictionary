@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { LanguageEntry } from "../api";
 import { Action, Group, Link, Notice, Reorder, Row, Select, TextArea, TextField, Value, useSubPage, type SubPage } from "./kit";
 import { CEFR_LEVELS, LEARNER_NOTE_LIMIT, type CefrLevel, type Topic, type Vocabulary, type VocabularyInput } from "../domain";
-import { automaticFlag, flagFor, flagOf, languageName, mainRegion, newGlossLanguage, regionName, varietyOptions } from "../languages";
+import { automaticFlag, flagFor, flagOf, languageName, mainRegion, newGlossLanguage, regionName, varietyOptions, withoutRegion } from "../languages";
 import { CloseIcon } from "../icons";
 import { SETTINGS, useServerSetting } from "./cache";
 import { LanguageSearch } from "./LanguageSearch";
@@ -120,7 +120,8 @@ function VocabularyForm({ draft, kept, busy, page, onChange, onSave, onCancel, o
   const catalogue = useServerSetting(SETTINGS.languages).value;
   const voices = useServerSetting(SETTINGS.pronunciations).value;
   const declared = Object.values(voices?.orders ?? {}).flat()
-    .flatMap((model) => model.voices[draft.language] ?? [])
+    .flatMap((model) => Object.entries(model.voices))
+    .flatMap(([locale, offered]) => withoutRegion(locale) === withoutRegion(draft.language) ? offered : [])
     .flatMap((voice) => voice.locale ? [voice.locale] : []);
   const listed = catalogue?.languages.find((entry) => entry.tag === draft.language);
   const choices = listed?.varieties ?? [];

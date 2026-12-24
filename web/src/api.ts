@@ -278,12 +278,12 @@ export interface PronunciationSettings {
   first: FirstVoices;
   guideFirst: FirstVoices;
   chosen: boolean;
+  /** The locales the vocabularies are heard in: `es-AR` and `es-ES` for two varieties of Spanish, `es`
+   *  for one with none chosen. Voices are listed, chosen and read per one of these. */
   languages: string[];
-  /** What a loop's guide speaks: each vocabulary's first gloss language. Each model's `voices`
-   *  lists these too, so a guide voice can be chosen. */
+  /** What a loop's guide speaks, as locales too: each vocabulary's first gloss language. Each model's
+   *  `voices` lists these as well, so a guide voice can be chosen. */
   guideLanguages: string[];
-  /** The locale each language is heard in — `es-AR` once Spanish is set to Argentina, else `es`. */
-  accents: Record<string, string>;
   orders: { plain: PronunciationModel[]; expressive: PronunciationModel[] };
   /** Who reads each language, first voice then backups, by the rule the recording follows. */
   readers: Record<PronunciationOrder, Record<string, VoiceReader[]>>;
@@ -1686,11 +1686,12 @@ export const backendSession = {
     );
   },
 
-  /** Read a selection aloud. Nothing is stored anywhere, the server included. */
-  async utterance(text: string, language: string): Promise<Utterance> {
+  /** Read a selection aloud, in the variety of the vocabulary it was selected in. Nothing is stored
+   *  anywhere, the server included. */
+  async utterance(text: string, language: string, vocabularyId: string | null = null): Promise<Utterance> {
     const response = await client.bytes(
       "/pronunciations/utterance",
-      { method: "POST", body: JSON.stringify({ text, language }) },
+      { method: "POST", body: JSON.stringify({ text, language, vocabularyId }) },
       PRONOUNCE_TIMEOUT
     );
     return { audio: await response.blob(), voice: response.headers.get("X-Acervo-Voice") || null };

@@ -5,7 +5,7 @@ import type { Pronunciation } from "./domain";
 import { setPronunciationCacheEnabled } from "./editorPreferences";
 import { MemoryMediaStore } from "./mediaStore";
 import {
-  clipBytes, currentClip, fill, forgetPronunciations, play, playPreview, replaceStoreForTests, stopPreview, usePreviewProgress
+  clipBytes, currentClip, fill, forgetPronunciations, play, playPreview, playRuns, replaceStoreForTests, stopPreview, usePreviewProgress
 } from "./pronunciation";
 import { repository } from "./repository";
 import { syncEngine } from "./sync";
@@ -94,8 +94,10 @@ describe("playing a pronunciation", () => {
   it("reads an unsaved proposal aloud and stores nothing", async () => {
     const utterance = vi.spyOn(backendSession, "utterance").mockResolvedValue({ audio: MP3(), voice: "es-ES-Wavenet-F" });
     const pronounce = vi.spyOn(backendSession, "pronounce");
-    expect(await play({ ...HEADWORD, id: null })).toEqual({ voice: "es-ES-Wavenet-F", stored: false });
-    expect(utterance).toHaveBeenCalledWith("picar", "es");
+    expect(await play({ ...HEADWORD, id: null, vocabularyId: "vocabes00000001" })).toEqual({ voice: "es-ES-Wavenet-F", stored: false });
+    expect(utterance).toHaveBeenCalledWith("picar", "es", "vocabes00000001");
+    await playRuns([{ text: "me pica", lang: "es", target: null }], "vocabes00000002");
+    expect(utterance).toHaveBeenLastCalledWith("me pica", "es", "vocabes00000002");
     expect(pronounce).not.toHaveBeenCalled();
   });
 

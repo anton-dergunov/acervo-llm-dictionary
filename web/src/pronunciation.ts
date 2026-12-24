@@ -31,6 +31,8 @@ export interface SayTarget {
   id: string | null;
   text: string;
   lang: string;
+  /** The vocabulary it is read for, where `id` is null and the server has no record to find it by. */
+  vocabularyId?: string | null;
 }
 
 /** One stretch of a selection in one language, and the record it is the whole text of, if any. */
@@ -247,7 +249,7 @@ export async function play(target: SayTarget, options: { again?: boolean } = {})
   update({ busy: key });
   try {
     if (!target.id) {
-      const spoken = await backendSession.utterance(target.text, target.lang).catch((error) => { throw failure(error); });
+      const spoken = await backendSession.utterance(target.text, target.lang, target.vocabularyId ?? null).catch((error) => { throw failure(error); });
       update({ busy: null });
       await sound(spoken.audio, key);
       return { voice: spoken.voice, stored: false };
@@ -271,8 +273,9 @@ export async function play(target: SayTarget, options: { again?: boolean } = {})
   }
 }
 
-/** Say a selection, one run after another. Nothing is stored unless a run is a whole stored record. */
-export async function playRuns(runs: SpokenRun[]): Promise<void> {
+/** Say a selection made in a vocabulary's article or story, one run after another. Nothing is stored
+    unless a run is a whole stored record. */
+export async function playRuns(runs: SpokenRun[], vocabularyId: string | null): Promise<void> {
   for (const run of runs) {
     if (run.target?.id) {
       await play(run.target);
@@ -283,7 +286,7 @@ export async function playRuns(runs: SpokenRun[]): Promise<void> {
     update({ busy: key });
     let spoken;
     try {
-      spoken = await backendSession.utterance(run.text, run.lang).catch((error) => { throw failure(error); });
+      spoken = await backendSession.utterance(run.text, run.lang, vocabularyId).catch((error) => { throw failure(error); });
     } finally {
       update({ busy: null });
     }

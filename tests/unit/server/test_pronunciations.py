@@ -494,6 +494,46 @@ def test_each_word_is_heard_in_its_own_vocabularys_variety(server):
     assert server.speech.calls[-1]["language"] == "es-MX"
 
 
+def two_varieties(server):
+    """An Argentine word and a Castilian one, each in a vocabulary of its own. The Argentine is first."""
+    argentine, *_ = accented_word(server, "AR")
+    castilian = vocabulary(id="vocabcastilian1", region="ES", displayName="Spanish (Spain)", order=1)
+    coche = lexeme(vocabularyId=castilian["id"], headword="el coche", lemma="coche", status="active")
+    assert server.push({"vocabularies": [castilian], "lexemes": [coche]}).status_code == 200
+    return argentine, coche, castilian
+
+
+def test_two_varieties_are_two_choices_of_voice(server):
+    argentine, coche, _ = two_varieties(server)
+    view = server.put("/pronunciations/settings", {
+        "voices": {"google-cloud": {"Wavenet": {"es-AR": "es-US-Wavenet-A", "es-ES": "es-ES-Wavenet-E"}}},
+    }).json()["data"]
+    assert view["languages"] == ["es-AR", "es-ES"]
+    assert view["readers"]["plain"]["es-AR"][0]["voice"]["name"] == "es-US-Wavenet-A"
+    assert view["readers"]["plain"]["es-ES"][0]["voice"]["name"] == "es-ES-Wavenet-E"
+    assert say(server, "lexemes", argentine["id"]).json()["data"]["voice"] == "es-US-Wavenet-A"
+    assert say(server, "lexemes", coche["id"]).json()["data"]["voice"] == "es-ES-Wavenet-E"
+
+
+def test_a_voice_chosen_for_the_bare_language_reads_every_variety_without_one(server):
+    argentine, coche, _ = two_varieties(server)
+    server.put("/pronunciations/settings", {
+        "voices": {"google-cloud": {"Wavenet": {"es": "es-ES-Wavenet-E", "es-AR": "es-US-Wavenet-A"}}}})
+    assert say(server, "lexemes", coche["id"]).json()["data"]["voice"] == "es-ES-Wavenet-E"
+    assert say(server, "lexemes", argentine["id"]).json()["data"]["voice"] == "es-US-Wavenet-A"
+
+
+def test_a_selection_is_heard_in_the_variety_of_the_vocabulary_it_is_in(server):
+    *_, castilian = two_varieties(server)
+    server.post("/pronunciations/utterance", {"text": "un coche", "language": "es", "vocabularyId": castilian["id"]})
+    assert server.speech.calls[-1]["language"] == "es-ES"
+    # Text in another language than the vocabulary's, and text of no vocabulary, take the general rule.
+    server.post("/pronunciations/utterance", {"text": "a car", "language": "en", "vocabularyId": castilian["id"]})
+    assert server.speech.calls[-1]["language"] == "en"
+    server.post("/pronunciations/utterance", {"text": "un auto", "language": "es"})
+    assert server.speech.calls[-1]["language"] == "es-AR"
+
+
 def test_an_accent_picks_the_nearest_clear_voice_and_tells_an_expressive_one(server):
     """Argentina has no clear voice of its own; a Latin American one is nearer than Spain's. A voice
     that takes an instruction is told the accent, beside the emotion."""
@@ -556,9 +596,10 @@ def test_a_first_voice_that_cannot_take_a_direction_is_refused_for_the_expressiv
 
 
 def test_a_preview_reads_the_sample_in_exactly_that_voice_and_accent_and_stores_nothing(server):
+    """The page names the locale, so a vocabulary with no variety is not previewed in another's accent."""
     accented_word(server, "AR")
     answer = server.post("/pronunciations/preview", {
-        "order": "expressive", "language": "es", "provider": "google-cloud",
+        "order": "expressive", "language": "es-AR", "provider": "google-cloud",
         "model": "gemini-2.5-flash-tts", "voice": "Charon",
         "text": "¡Me pica todo, che!", "emotion": "exasperated"})
     assert answer.status_code == 200 and answer.content[:4] == b"OggS"
@@ -567,6 +608,11 @@ def test_a_preview_reads_the_sample_in_exactly_that_voice_and_accent_and_stores_
     assert call["model"] == "gemini-2.5-flash-tts" and call["words"] == "¡Me pica todo, che!"
     assert "exasperated" in call["style"] and "Argentina" in call["style"]
     assert server.pull().json()["data"]["changes"]["pronunciations"] == []
+
+    server.post("/pronunciations/preview", {
+        "order": "expressive", "language": "es", "provider": "google-cloud",
+        "model": "gemini-2.5-flash-tts", "voice": "Charon", "text": "¡Me pica todo!", "emotion": "exasperated"})
+    assert server.speech.calls[-1]["language"] == "es" and "Argentina" not in server.speech.calls[-1]["style"]
 
 
 def test_a_preview_must_have_something_to_read(server):

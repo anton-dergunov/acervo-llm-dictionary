@@ -250,7 +250,7 @@ export default function StoryReader({ story, title, parts, words, entries, recor
   });
   const listenToSelection = (range: Range) => {
     if (!root.current) return;
-    void playRuns(runsOf(range, root.current, new Map(), story.language)).catch((error: unknown) =>
+    void playRuns(runsOf(range, root.current, new Map(), story.language), story.vocabularyId).catch((error: unknown) =>
       services?.notify(error instanceof Error ? error.message : "That selection could not be read aloud."));
   };
   const lookUpSelection = (range: Range) => {

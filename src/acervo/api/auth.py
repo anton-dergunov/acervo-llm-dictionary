@@ -33,7 +33,7 @@ from acervo.tokens import (
 __all__ = [
     "ALGORITHM", "RENDER_LIFETIME", "TAKE_AUDIENCE", "UNAUTHENTICATED", "WRITE_AUDIENCE",
     "account_for", "bearer_token", "mint", "mint_render", "owner", "owner_id",
-    "resolve_secret", "take_owner", "write_caller",
+    "resolve_secret", "take_caller", "write_caller",
 ]
 
 UNAUTHENTICATED = ApiError(401, "unauthenticated", "Sign in to continue.")
@@ -119,23 +119,30 @@ def owner(request: Request) -> Mapping[str, Any]:
     return account_for(request.app.state.jwt_secret, bearer_token(request))
 
 
-def take_owner(request: Request) -> Mapping[str, Any]:
-    """The account behind a take request: an ordinary session, or a render-scoped token.
+def take_caller(request: Request) -> tuple[Mapping[str, Any], str | None]:
+    """The account behind a take request, and the loop its render token was minted for.
+
+    An ordinary session, or a render-scoped token. The loop is what lets a line be read in the variety
+    of its vocabulary (`services/pronunciations.take`); a session names none.
 
     Both, deliberately. The owner's own session is strictly more privileged than a render token, so
     refusing it would buy nothing and would mean the route could not be exercised without minting a
     token by hand. What the audience buys is the other direction: a render token is *only* this.
     """
-    return account_for(request.app.state.jwt_secret, bearer_token(request), audience=TAKE_AUDIENCE)
+    return _render_caller(request, TAKE_AUDIENCE)
 
 
 def write_caller(request: Request) -> tuple[Mapping[str, Any], str | None]:
     """The account behind a writer request, and the loop its render token was minted for.
 
-    A session or a render-scoped token, as `take_owner`. The loop is what lets the writer be told
+    A session or a render-scoped token, as `take_caller`. The loop is what lets the writer be told
     who it writes for (`services/loops.write`); a session names none, and is answered without.
     """
-    user, claims = _verified(request.app.state.jwt_secret, bearer_token(request), WRITE_AUDIENCE)
+    return _render_caller(request, WRITE_AUDIENCE)
+
+
+def _render_caller(request: Request, audience: str) -> tuple[Mapping[str, Any], str | None]:
+    user, claims = _verified(request.app.state.jwt_secret, bearer_token(request), audience)
     render = claims.get("render")
     return user, (str(render) if render else None)
 

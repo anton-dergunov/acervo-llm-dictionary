@@ -88,8 +88,8 @@ CLIP_LIMIT = 4 * 1024 * 1024
 
 
 def settings_view(settings: Settings, owner: str) -> dict[str, Any]:
-    """What the owner chose, every voice each model in each order offers per language, and who
-    actually reads each language in each order.
+    """What the owner chose, every voice each model in each order offers, and who actually reads in
+    each order — per locale heard: `es-AR` and `es-ES` where two vocabularies are two varieties.
 
     The voice lists travel with the settings for `images.settings_view`'s reason: the selects are
     meaningless without them, and one round trip cannot show a half-loaded screen. `readers` is the
@@ -99,13 +99,13 @@ def settings_view(settings: Settings, owner: str) -> dict[str, Any]:
     catalogue = load_providers(settings)
     chosen = pronunciation_settings.settings(owner)
     vocabularies = graph.owner_vocabularies(owner)
-    languages = [vocabulary["language"] for vocabulary in vocabularies]
+    languages = list(dict.fromkeys(
+        _locale_in(vocabularies, vocabulary["language"], vocabulary["id"]) for vocabulary in vocabularies))
     # What a loop's guide says its lines in: each vocabulary's first gloss language, as a render
     # asks for its translations. The guide voice is chosen per one of these.
     guide_languages = list(dict.fromkeys(
-        (vocabulary.get("glossLangs") or ["en"])[0] for vocabulary in vocabularies))
+        _locale_in(vocabularies, (vocabulary.get("glossLangs") or ["en"])[0]) for vocabulary in vocabularies))
     offered = list(dict.fromkeys([*languages, *guide_languages]))
-    accents = {language: _locale_in(vocabularies, language) for language in offered}
     orders: dict[str, list[dict[str, Any]]] = {}
     for reading in CHAINS:
         entries = []
@@ -118,18 +118,18 @@ def settings_view(settings: Settings, owner: str) -> dict[str, Any]:
                 "available": row.available,
                 "style": "instruction" if row.takes_direction(model) else "none",
                 "voices": {
-                    language: [_option(voice, match) for voice, match in row.voice_options(model, accents[language])]
-                    for language in offered if row.speaks(model, accents[language])
+                    language: [_option(voice, match) for voice, match in row.voice_options(model, language)]
+                    for language in offered if row.speaks(model, language)
                 },
             })
         orders[reading] = entries
     guide = chosen.for_guide()
     return {
-        **chosen, "languages": languages, "guideLanguages": guide_languages, "accents": accents,
+        **chosen, "languages": languages, "guideLanguages": guide_languages,
         "orders": orders,
-        "readers": {order: {language: _walk(settings, owner, order, accents[language], chosen, catalogue)
+        "readers": {order: {language: _walk(settings, owner, order, language, chosen, catalogue)
                             for language in languages} for order in CHAINS},
-        "guideReaders": {order: {language: _walk(settings, owner, order, accents[language], guide, catalogue)
+        "guideReaders": {order: {language: _walk(settings, owner, order, language, guide, catalogue)
                                  for language in guide_languages} for order in CHAINS},
     }
 
@@ -181,7 +181,7 @@ def _locale_in(vocabularies: list[dict[str, Any]], language: str, vocabulary_id:
     The variety of the vocabulary it is read for, when that vocabulary is in this language — two
     Spanish vocabularies may be Argentine and Mexican, and each word is heard in its own. Otherwise,
     for text with no vocabulary of its own in this language (a definition written in another of the
-    owner's languages, a loop's take), the variety of the first vocabulary in it that has one; else the
+    owner's languages, a loop's guide line), the variety of the first vocabulary in it that has one; else the
     bare language.
     """
     own = next((one for one in vocabularies
@@ -196,7 +196,7 @@ def _locale_in(vocabularies: list[dict[str, Any]], language: str, vocabulary_id:
 
 def spoken_locale(owner: str, language: str, vocabulary_id: str | None = None) -> str:
     """The locale this owner hears `language` in — `es-AR` once Spanish is set to Argentina — for a
-    word, a sentence or a story of the vocabulary `vocabulary_id` when one is named. A language
+    word, a sentence, a story or a loop of the vocabulary `vocabulary_id` when one is named. A language
     already carrying a region is kept as it is."""
     if locales.parse(language).region:
         return language
@@ -376,8 +376,10 @@ def pronounce(settings: Settings, owner: str, device: str, route_kind: str, targ
     )
 
 
-def utterance(settings: Settings, owner: str, text: str, language: str) -> tuple[bytes, str, dict[str, str]]:
-    """Say a selection. Nothing is stored; the answer is the audio and who said it."""
+def utterance(settings: Settings, owner: str, text: str, language: str,
+              vocabulary_id: str | None = None) -> tuple[bytes, str, dict[str, str]]:
+    """Say a selection, in the variety of the vocabulary it was selected in. Nothing is stored; the
+    answer is the audio and who said it."""
     started = time.monotonic()
     words = (text or "").strip()
     if not words or len(words) > UTTERANCE_LIMIT:
@@ -390,7 +392,7 @@ def utterance(settings: Settings, owner: str, text: str, language: str) -> tuple
                         result=error, seconds=time.monotonic() - started, **noted)
 
     order = pronunciation_settings.settings(owner).order_for("words")
-    locale = spoken_locale(owner, language)
+    locale = spoken_locale(owner, language, vocabulary_id)
     spoken = _speak(settings, owner, words, locale, order, directed(settings, locale, None),
                     "pronounce-selection", failed)
     # Compressed like a stored clip, though nothing is stored: this one is downloaded before it can
@@ -398,7 +400,7 @@ def utterance(settings: Settings, owner: str, text: str, language: str) -> tuple
     result = spoken.result
     audio, mime = encode.compact(result.data, result.mime)
     journal.outcome(
-        "pronounce-selection", lang=language, chars=len(words), text=words,
+        "pronounce-selection", lang=locale, chars=len(words), text=words,
         pair=f"{result.answer.provider_id}:{result.answer.model}", voice=result.voice,
         bytes=len(audio), answered=f"{result.mime}:{len(result.data)}", mime=mime, result="spoken",
         seconds=time.monotonic() - started,
@@ -414,7 +416,7 @@ def preview(settings: Settings, owner: str, body: dict[str, Any]) -> tuple[bytes
     The page chooses the text — something of the owner's own, from the replica, and with it the
     example's `emotion` — so a sample it keeps is kept under the words it says. Read in exactly the
     voice asked for — the pair is pinned, so nothing falls through to a backup and what is heard is
-    what was pressed — in the vocabulary's accent, with the emotion for the expressive order. Nothing
+    what was pressed — in the locale the page names, with the emotion for the expressive order. Nothing
     is stored, as for a selection; the call log is its only trace.
     """
     started = time.monotonic()
@@ -436,25 +438,24 @@ def preview(settings: Settings, owner: str, body: dict[str, Any]) -> tuple[bytes
         raise ApiError(400, "unknown_provider", f"This server has no provider called {provider_id}.") from None
     if not row.serves("audio") or model not in row.models_for("audio"):
         raise ApiError(400, "unknown_model", f"{row.label} does not offer {model} for speech.")
-    locale = spoken_locale(owner, language)
-    offered = row.voices_for(model, locale)
+    offered = row.voices_for(model, language)
     if voice and offered and voice not in offered:
         raise ApiError(400, "unknown_voice", f"{model} has no voice {voice!r} for {language}.")
 
     def failed(error: str, **noted: Any) -> None:
-        journal.outcome(speaking.CALLERS["preview"], True, lang=locale, order=order,
+        journal.outcome(speaking.CALLERS["preview"], True, lang=language, order=order,
                         pair=f"{provider_id}:{model}", voice=voice, result=error,
                         seconds=time.monotonic() - started, **noted)
 
     style = None
     if order == "expressive" and emotion:
-        style = speaking.direction(prompt_text(Path(settings.prompts_path), STYLE_PROMPT), emotion, locale)
-    spoken = _speak(settings, owner, words, locale, order, directed(settings, locale, style),
+        style = speaking.direction(prompt_text(Path(settings.prompts_path), STYLE_PROMPT), emotion, language)
+    spoken = _speak(settings, owner, words, language, order, directed(settings, language, style),
                     speaking.CALLERS["preview"], failed, pinned=(row.id, model, voice))
     result = spoken.result
     audio, mime = encode.compact(result.data, result.mime)
     journal.outcome(
-        speaking.CALLERS["preview"], lang=locale, order=order, chars=len(words), text=words,
+        speaking.CALLERS["preview"], lang=language, order=order, chars=len(words), text=words,
         pair=f"{result.answer.provider_id}:{result.answer.model}", voice=result.voice,
         style="sent" if spoken.direction else "none", bytes=len(audio), mime=mime, result="spoken",
         seconds=time.monotonic() - started,
@@ -464,7 +465,8 @@ def preview(settings: Settings, owner: str, body: dict[str, Any]) -> tuple[bytes
     }
 
 
-def take(settings: Settings, owner: str, body: dict[str, Any]) -> tuple[bytes, str, dict[str, str]]:
+def take(settings: Settings, owner: str, body: dict[str, Any],
+         loop_id: str | None = None) -> tuple[bytes, str, dict[str, str]]:
     """One line of a loop, as the **master**, cached by what it is a recording of.
 
     Not `utterance`, and the difference is the whole point. A selection is downloaded before it can
@@ -480,6 +482,10 @@ def take(settings: Settings, owner: str, body: dict[str, Any]) -> tuple[bytes, s
     **A directed voice that is only out of allowance, busy or unreachable is not a dropped
     direction**: the route answers that refusal (`llm_rate_limited` and its two siblings), and the
     caller waits and asks again (`deploy/acervo/lexibeat/serve.py`), so the line keeps its voice.
+
+    `loop_id` is the loop the render token was minted for, and its vocabulary's variety is what the
+    line is heard in. A session names none, and a loop deleted mid-render has none; either is read as
+    text of no vocabulary (`_locale_in`). The generator names a language and never learns of varieties.
 
     A stored pronunciation is deliberately not read through. A plain headword take has the same text,
     language, model and voice as the clip the article already holds — but that clip is Opus at about
@@ -516,9 +522,10 @@ def take(settings: Settings, owner: str, body: dict[str, Any]) -> tuple[bytes, s
     if role == "guide":
         preferences = preferences.for_guide()
     order = preferences.order_for("loops")
-    # The line is heard in the accent of its language's vocabulary — a guide line in English too,
-    # where English is one of the owner's vocabularies. Everything below speaks and keys on this.
-    language = spoken_locale(owner, language)
+    # The line is heard in the variety of the loop's vocabulary, and a guide line in English in that of
+    # the owner's English one, where there is one. Everything below speaks and keys on this.
+    loop = graph.owned_records(owner, "loops", [loop_id]).get(loop_id) if loop_id else None
+    language = spoken_locale(owner, language, loop["vocabularyId"] if loop else None)
     style = None
     if direction_text and order == "expressive":
         style = speaking.direction(

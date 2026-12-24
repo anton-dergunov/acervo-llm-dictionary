@@ -249,7 +249,8 @@ pronunciation_settings = Table(
     # meant switching emotion off still spent the expensive voice on every sentence. Choosing the
     # directed order is what asking for emotion now means — one mechanism where there were two.
     Column("delivery", JSON, nullable=False, default=dict),
-    # The owner's voice per model per language: {provider: {model: {language: voice}}}. Absent means
+    # The owner's voice per model per language: {provider: {model: {language: voice}}}, the language
+    # being the locale heard (`es-AR`), or `es` for every variety with no choice of its own. Absent means
     # the provider's first voice for it, so a voice list that grows never changes a choice.
     Column("voices", JSON, nullable=False, default=dict),
     # Who says a loop's guide lines — translations, remarks, announcements — in the same shape, where

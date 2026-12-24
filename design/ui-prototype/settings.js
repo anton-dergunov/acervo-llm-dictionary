@@ -298,10 +298,14 @@ Never use the word "literally" in a gloss.</textarea>
       select("Words and definitions", "", ["Clear voice", "Expressive voice"], "Clear voice"),
       select("Example sentences", "", ["Clear voice", "Expressive voice"], "Expressive voice")
     ], "The expressive voice reads with emotion; the clear one is cheaper and faster."),
-    group("🇪🇸 Spanish · Argentina", [
+    group("🇦🇷 Spanish · Argentina", [
       voiceLink("Clear voice", "Wavenet-A · United States", "voice", "wavenet · 1 backup"),
       voiceLink("Expressive voice", "Kore · Argentina", "voice-expressive", "gemini-3.1-flash-tts-preview · 1 backup")
     ], "No clear voice has an accent from Argentina yet; the nearest reads."),
+    group("🇪🇸 Spanish · Spain", [
+      voiceLink("Clear voice", "Wavenet-F · Spain", "voice", "wavenet · 1 backup"),
+      voiceLink("Expressive voice", "Puck · Spain", "voice-expressive", "gemini-3.1-flash-tts-preview · 1 backup")
+    ]),
     group("🇬🇧 English · United Kingdom", [
       voiceLink("Clear voice", "Wavenet-A · United Kingdom", "voice", "wavenet · 1 backup"),
       voiceLink("Expressive voice", "Puck · United Kingdom", "voice-expressive", "gemini-3.1-flash-tts-preview · 1 backup")
@@ -430,7 +434,7 @@ const SUBPAGES = {
       row("ɑ̃", "UofG Language Modules · CC BY-SA 4.0 · A-nasal.wav · trimmed, noise-reduced and level-adjusted")
     ], "From Wikimedia Commons. A recording under CC BY-SA keeps that licence in its changed form.", "165")
   ] },
-  voice: { parent: "pronunciation", title: "Spanish · Clear voice", render: () => [
+  voice: { parent: "pronunciation", title: "🇦🇷 Clear voice", render: () => [
     group("United States", [
       choice("Wavenet-A · female", "Google Cloud Text-to-Speech · wavenet", true),
       choice("Wavenet-B · male", "Google Cloud Text-to-Speech · wavenet"),
@@ -446,7 +450,7 @@ const SUBPAGES = {
     ], "Each is asked in turn, in the order Providers gives."),
     group("", [action("Use the default voice")])
   ] },
-  "voice-expressive": { parent: "pronunciation", title: "Spanish · Expressive voice", render: () => [
+  "voice-expressive": { parent: "pronunciation", title: "🇦🇷 Expressive voice", render: () => [
     group("Speaks any accent", [
       choice("Kore · female · firm", "Google Cloud Text-to-Speech · gemini-3.1-flash-tts-preview", true),
       choice("Puck · male · upbeat", "Google Cloud Text-to-Speech · gemini-3.1-flash-tts-preview"),

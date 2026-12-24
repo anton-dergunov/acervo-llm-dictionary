@@ -12,7 +12,7 @@ import {
   type StoryWord, type StudyState, type SyncFields,
   type Topic, type Vocabulary, type VocabularyGraph
 } from "./domain";
-import { glossLanguagesFor, isMandarin, notesLanguageFor, speechVariety, presentationOf, type LanguagePresentation } from "./languages";
+import { glossLanguagesFor, isMandarin, localeOf, notesLanguageFor, speechVariety, presentationOf, withoutRegion, type LanguagePresentation } from "./languages";
 import { pinyinSearchForms } from "./pinyin";
 // Type-only, so it is erased at build time and the cycle with `yaml.ts` — which imports `Article`
 // from here — never exists at runtime.
@@ -1508,16 +1508,20 @@ export interface VoiceSample {
 const SAMPLE_LIMIT = 240;
 
 /**
- * What a voice reads when it is auditioned, in `language`.
+ * What a voice reads when it is auditioned for `locale`, `es-AR` or a bare `es`.
  *
- * A vocabulary's own voice reads the newest example written in the language, with its emotion, or
- * failing that the newest word. A loop's **guide** says the translations, so its voice reads the
+ * A vocabulary's own voice reads the newest example written in a vocabulary of that variety, with its
+ * emotion, or failing that the newest word; while there is none, the same from the language's other
+ * vocabularies, since a voice is often chosen before the first word is added. A loop's **guide** says the translations, so its voice reads the
  * newest example translated *into* the language — which is there even when no vocabulary is kept in
  * it — and falls back the same way. Newest rather than fixed so it is in the variety being learned;
  * the text is part of what a played sample is kept under, so a new example is simply heard next time.
  * Null when there is nothing in the language at all.
  */
-export function voiceSample(graph: VocabularyGraph, language: string, role: "native" | "guide"): VoiceSample | null {
+export function voiceSample(graph: VocabularyGraph, locale: string, role: "native" | "guide"): VoiceSample | null {
+  const language = withoutRegion(locale);
+  const speaks = (tag: string | null) => tag === locale || (tag !== null && withoutRegion(tag) === language);
+  const ofVariety = new Set(graph.vocabularies.filter((one) => !one.deleted && localeOf(one) === locale).map((one) => one.id));
   const lexemes = new Map(graph.lexemes.filter((lexeme) => !lexeme.deleted).map((lexeme) => [lexeme.id, lexeme]));
   const senses = new Map(graph.senses.filter((sense) => !sense.deleted && lexemes.has(sense.lexemeId)).map((sense) => [sense.id, sense]));
   const newest = <T extends { editedAt: string }>(records: T[]): T | undefined =>
@@ -1526,11 +1530,17 @@ export function voiceSample(graph: VocabularyGraph, language: string, role: "nat
   const fits = (text: string | null): text is string => Boolean(text?.trim()) && text!.length <= SAMPLE_LIMIT;
 
   if (role === "guide") {
-    const translated = newest(live.filter((example) => example.translationLang === language && fits(example.translation)));
+    const translated = newest(live.filter((example) => speaks(example.translationLang) && fits(example.translation)));
     if (translated) return { text: translated.translation!, emotion: translated.emotion };
   }
-  const example = newest(live.filter((one) => one.textLang === language && lexemes.get(senses.get(one.senseId)!.lexemeId)?.language === language && fits(one.text)));
-  if (example) return { text: example.text, emotion: example.emotion };
-  const word = newest([...lexemes.values()].filter((lexeme) => lexeme.language === language));
-  return word ? { text: word.headword, emotion: null } : null;
+  const words = [...lexemes.values()].filter((lexeme) => speaks(lexeme.language));
+  const own = words.filter((lexeme) => ofVariety.has(lexeme.vocabularyId));
+  for (const from of [own, words]) {
+    const ids = new Set(from.map((lexeme) => lexeme.id));
+    const example = newest(live.filter((one) => speaks(one.textLang) && ids.has(senses.get(one.senseId)!.lexemeId) && fits(one.text)));
+    if (example) return { text: example.text, emotion: example.emotion };
+    const word = newest(from);
+    if (word) return { text: word.headword, emotion: null };
+  }
+  return null;
 }

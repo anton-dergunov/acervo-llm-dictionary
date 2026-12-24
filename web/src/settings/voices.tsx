@@ -3,6 +3,10 @@
  * what each sounds like. Settings ▸ Pronunciation draws a language's two voices with it, and
  * Settings ▸ Loops its guide's.
  *
+ * A `language` here is a locale the server lists: `es-AR` and `es-ES` where two vocabularies are two
+ * varieties, `es` where none is chosen. A choice is kept under it, and one kept under the bare language
+ * reads every variety with none of its own.
+ *
  * Nothing here knows a provider. A voice is what a catalogue row declares — a name, perhaps a gender
  * and a word for its character, and the locale it was made for, or none when it speaks any accent it
  * is told — and who actually reads a language, first and then as backups, is the server's readout
@@ -15,7 +19,7 @@ import {
   backendSession, type FirstVoices, type PronunciationOrder, type PronunciationSettings,
   type VoiceChoices, type VoiceMatch, type VoiceOption, type VoiceReader
 } from "../api";
-import { languageOf, regionName, regionOf } from "../languages";
+import { languageName, regionName, regionOf, withoutRegion } from "../languages";
 import { playPreview, useSpeechState } from "../pronunciation";
 import { repository } from "../repository";
 import { voiceSample } from "../selectors";
@@ -113,6 +117,11 @@ function withVoice(voices: VoiceChoices, provider: string, model: string, langua
   return { ...voices, [provider]: { ...(voices[provider] ?? {}), [model]: forModel } };
 }
 
+/** The key a choice for `language` is read from: its own, else the bare language's. Null with neither. */
+function keptUnder(chosen: Record<string, unknown> | undefined, language: string): string | null {
+  return [language, withoutRegion(language)].find((key) => chosen?.[key]) ?? null;
+}
+
 function changesFor(role: Role, voices: VoiceChoices, first: FirstVoices): VoiceChanges {
   return role === "guide" ? { guideVoices: voices, guideFirst: first } : { voices, first };
 }
@@ -131,14 +140,13 @@ function usePreview(settings: PronunciationSettings, role: Role, language: strin
   const speech = useSpeechState();
   const snapshot = repository.snapshot();
   const sample = useMemo(() => voiceSample(snapshot, language, role), [snapshot, language, role]);
-  const accent = settings.accents?.[language] ?? language;
   return (order: PronunciationOrder, provider: string, model: string, voice: string | null, name: string): ReactNode => {
-    const key = `preview:${order}:${accent}:${provider}:${model}:${voice ?? ""}:${sample?.text ?? ""}`;
+    const key = `preview:${order}:${language}:${provider}:${model}:${voice ?? ""}:${sample?.text ?? ""}`;
     return <Listen
       name={name} playing={speech.playing === key} busy={speech.busy === key}
       onPlay={() => {
         if (!sample) {
-          onNotify(`Add a word in ${languageOf(language).name} to hear its voices.`);
+          onNotify(`Add a word in ${languageName(withoutRegion(language))} to hear its voices.`);
           return;
         }
         void playPreview(key, () => backendSession.previewVoice({
@@ -162,7 +170,6 @@ export function VoiceRow({ settings, role, order, language, label = ORDER_NAMES[
 }) {
   const listen = usePreview(settings, role, language, onNotify);
   const readers = readersOf(settings, role, order, language);
-  const locale = settings.accents?.[language] ?? language;
   const first = readers[0];
   if (!first) {
     return <Row label={label} hint={order === "expressive"
@@ -173,7 +180,7 @@ export function VoiceRow({ settings, role, order, language, label = ORDER_NAMES[
   return <Link
     label={label}
     hint={`${first.model}${backups ? ` · ${backups} ${backups === 1 ? "backup" : "backups"}` : ""}`}
-    value={`${first.voice ? voiceName(first.voice) : "Its own voice"} · ${accentOf(first.voice, locale)}`}
+    value={`${first.voice ? voiceName(first.voice) : "Its own voice"} · ${accentOf(first.voice, language)}`}
     before={listen(order, first.provider, first.model, first.voice?.name ?? null, first.voice ? voiceName(first.voice) : first.model)}
     onOpen={onOpen}
   />;
@@ -182,7 +189,7 @@ export function VoiceRow({ settings, role, order, language, label = ORDER_NAMES[
 /** Whether the voice that reads first has the accent asked for — made for it, or told it. */
 export function speaksTheAccent(settings: PronunciationSettings, role: Role, order: PronunciationOrder, language: string): boolean {
   const match = readersOf(settings, role, order, language)[0]?.voice?.match;
-  return !regionOf(settings.accents?.[language]) || match === "exact" || match === "any";
+  return !regionOf(language) || match === "exact" || match === "any";
 }
 
 interface Offered { provider: string; providerLabel: string; model: string; available: boolean; option: VoiceOption }
@@ -198,8 +205,7 @@ export function VoicePage({ settings, role, order, language, apply, onNotify }: 
 }) {
   const listen = usePreview(settings, role, language, onNotify);
   const readers = readersOf(settings, role, order, language);
-  const locale = settings.accents?.[language] ?? language;
-  const region = regionOf(locale);
+  const region = regionOf(language);
   const first = readers[0];
 
   /* Every voice of every model in the order, once: two models of one provider that share a voice
@@ -215,7 +221,7 @@ export function VoicePage({ settings, role, order, language, apply, onNotify }: 
   const groups = new Map<string, { title: string; rank: number; voices: Offered[] }>();
   for (const one of offered) {
     const key = one.option.locale ?? (one.option.match === "any" ? "*" : "?");
-    const title = key === "*" ? "Speaks any accent" : accentOf(one.option, locale);
+    const title = key === "*" ? "Speaks any accent" : accentOf(one.option, language);
     const group = groups.get(key) ?? { title, rank: RANK[one.option.match], voices: [] };
     group.rank = Math.min(group.rank, RANK[one.option.match]);
     group.voices.push(one);
@@ -231,20 +237,25 @@ export function VoicePage({ settings, role, order, language, apply, onNotify }: 
   };
   const chooseBackup = (reader: VoiceReader, name: string) => {
     const { voices, first: firsts } = documents(settings, role);
-    const changes = changesFor(role, withVoice(voices, reader.provider, reader.model, language, name), firsts);
+    const under = keptUnder(voices[reader.provider]?.[reader.model], language) ?? language;
+    const changes = changesFor(role, withVoice(voices, reader.provider, reader.model, name ? language : under, name), firsts);
     apply(changes, optimistic(settings, changes));
   };
+  /* The choice in effect, which may be the bare language's: letting go of that one is the only way back
+     to the default for a variety that has none of its own. */
+  const firstUnder = keptUnder((role === "guide" ? settings.guideFirst : settings.first)?.[order], language);
+  const voiceUnder = first
+    ? keptUnder((role === "guide" ? settings.guideVoices : settings.voices)[first.provider]?.[first.model], language) : null;
   const chooseDefault = () => {
     const { voices, first: firsts } = documents(settings, role);
     const kept = { ...(firsts[order] ?? {}) };
-    delete kept[language];
+    if (firstUnder) delete kept[firstUnder];
     const changes = changesFor(role,
-      first ? withVoice(voices, first.provider, first.model, language, "") : voices,
+      first && voiceUnder ? withVoice(voices, first.provider, first.model, voiceUnder, "") : voices,
       { ...firsts, [order]: kept });
     apply(changes, optimistic(settings, changes));
   };
-  const chosen = Boolean((role === "guide" ? settings.guideFirst : settings.first)?.[order]?.[language]
-    || (first && (role === "guide" ? settings.guideVoices : settings.voices)[first.provider]?.[first.model]?.[language]));
+  const chosen = Boolean(firstUnder || voiceUnder);
   const accentMet = speaksTheAccent(settings, role, order, language);
 
   return <>
@@ -269,11 +280,12 @@ export function VoicePage({ settings, role, order, language, apply, onNotify }: 
     {readers.length > 1 && <Group title="If it can’t answer" foot="Each is asked in turn, in the order Providers gives.">
       {readers.slice(1).map((reader) => {
         const voices = settings.orders[order].find((model) => model.provider === reader.provider && model.model === reader.model)?.voices[language] ?? [];
-        const own = (role === "guide" ? settings.guideVoices : settings.voices)[reader.provider]?.[reader.model]?.[language] ?? "";
+        const kept = (role === "guide" ? settings.guideVoices : settings.voices)[reader.provider]?.[reader.model];
+        const own = kept?.[keptUnder(kept, language) ?? ""] ?? "";
         return <Select
           key={`${reader.provider}/${reader.model}`}
           label={`${reader.providerLabel} · ${reader.model}`}
-          hint={accentOf(reader.voice, locale)}
+          hint={accentOf(reader.voice, language)}
           value={own}
           options={[
             { value: "", label: `Automatic · ${reader.voice ? voiceName(reader.voice) : "its own voice"}` },

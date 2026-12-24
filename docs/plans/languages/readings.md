@@ -94,5 +94,5 @@ derived from it ([`../../features/articles.md`](../../features/articles.md), "Re
 
 The six tones are already in the spelling as diacritics. Colouring syllables by tone would be cheap,
 since the tone can be read off the letters, but the learner gains little from it. There is one
-regional difference: in the south, the *hỏi* and *ngã* tones merge, which belongs with
-[`accents.md`](accents.md).
+regional difference: in the south, the *hỏi* and *ngã* tones merge, which belongs with the
+vocabulary's variety ([`../../features/pronunciation.md`](../../features/pronunciation.md)).

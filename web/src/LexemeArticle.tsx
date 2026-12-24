@@ -944,14 +944,14 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
      or a live proposal's marks — has placeholder ids and words that are not stored yet, so it is read
      aloud as it stands and nothing is kept. */
   const stored = meta && !marks;
-  const listen = useCallback((target: SayTarget) => hear(stored ? target : { ...target, id: null }, onNotify),
-    [stored, onNotify]);
+  const listen = useCallback((target: SayTarget) => hear(stored ? target : { ...target, id: null, vocabularyId: lexeme.vocabularyId || null }, onNotify),
+    [stored, lexeme.vocabularyId, onNotify]);
   const listenToSelection = useCallback((range: Range) => {
     if (!root.current) return;
     const runs = runsOf(range, root.current, targetsOf(article, stored), lexeme.language);
-    void playRuns(runs).catch((error: unknown) =>
+    void playRuns(runs, lexeme.vocabularyId || null).catch((error: unknown) =>
       onNotify(error instanceof Error ? error.message : "That selection could not be read aloud."));
-  }, [article, stored, lexeme.language, onNotify]);
+  }, [article, stored, lexeme.language, lexeme.vocabularyId, onNotify]);
   useSelectAll(root, view);
 
   const lookable = useCallback((block: Element) => !block.closest('[data-say^="lexeme:"]'), []);

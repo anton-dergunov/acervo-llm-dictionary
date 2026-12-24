@@ -17,7 +17,7 @@
 import { useEffect, useState } from "react";
 import { AcervoApiError, backendSession, type PronunciationOrder, type PronunciationSettings } from "../api";
 import { setLoopCacheEnabled, useLoopCache } from "../editorPreferences";
-import { languageOf } from "../languages";
+import { languageName, withoutRegion } from "../languages";
 import { forgetLoops, keptLoopBytes } from "../loops";
 import { SETTINGS, useServerSetting } from "./cache";
 import { Action, Group, Notice, Placeholder, Row, Segmented, Toggle, Value, useSubPage } from "./kit";
@@ -90,8 +90,8 @@ export default function LoopPanel({ onNotify }: { onNotify(message: string): voi
       {guideLanguages.length > 0 && <Group title="Guide’s voice" foot="Who says the lines in your own language. Unchosen, the same voice says every line.">
         {guideLanguages.map((language) => <VoiceRow
           key={language} settings={voice} role="guide" order={voice.delivery.loops} language={language}
-          label={languageOf(language).name} onNotify={onNotify}
-          onOpen={() => open({ id: `guide:${language}`, title: `${languageOf(language).name} · Guide’s voice` })}
+          label={languageName(withoutRegion(language))} onNotify={onNotify}
+          onOpen={() => open({ id: `guide:${language}`, title: `${languageName(withoutRegion(language))} · Guide’s voice` })}
         />)}
       </Group>}
     </> : <Placeholder rows={2} />}

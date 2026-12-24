@@ -177,6 +177,12 @@ backend for that request around it, which works because `render_lesson_speech` t
 render. Nothing is stored, nothing outlives the render, and there is no login flow — narrower than
 `acervo-worker`'s owner password, which is a one-shot container rather than a service.
 
+**The token also says which variety the lines are heard in.** It names its loop, and the take route
+reads the loop's vocabulary from it, so a loop of Castilian words is Castilian when the first Spanish
+vocabulary is Argentine. The generator names only the language and never learns of varieties. A loop
+deleted mid-render, or a session, names no vocabulary and takes the general rule
+([`pronunciation.md`](pronunciation.md), "Accent, and which voice reads first").
+
 Minting that token is `src/acervo/tokens.py`, a leaf that knows JWT and a secret and nothing else: a
 render is a job, `work/` may not import `api/`, and minting used to live in `api/auth.py`, which now
 re-exports it. There is no startup dependency in either direction: render requests arrive *from* the

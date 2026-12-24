@@ -155,6 +155,18 @@ describe("Settings ▸ Vocabularies", () => {
     expect(screen.getByText("🇲🇽 Spanish · español")).toBeInTheDocument();
   });
 
+  it("offers a variety only a voice is declared for, whichever variety's list the voice is in", async () => {
+    const voice = { name: "es-PR-Neural", label: null, gender: null, note: null, locale: "es-PR", match: "near" };
+    vi.spyOn(backendSession, "pronunciationSettings").mockResolvedValue({
+      orders: { plain: [{ voices: { "es-AR": [voice], "en-GB": [{ ...voice, locale: "en-ZA" }] } }], expressive: [] }
+    } as never);
+    editor(withSpanish({ region: "AR" }) as never);
+    fireEvent.click(screen.getByRole("button", { name: /Spanish/ }));
+    const variety = await screen.findByRole("combobox", { name: "Variety" });
+    await waitFor(() => expect(variety).toHaveTextContent("Puerto Rico"));
+    expect(variety).not.toHaveTextContent("South Africa");
+  });
+
   it("names the language on a kept vocabulary's page too", async () => {
     editor(withSpanish({ displayName: "Class words", region: "AR" }) as never);
     fireEvent.click(screen.getByRole("button", { name: /Class words/ }));

@@ -483,6 +483,21 @@ describe("what a voice reads when it is auditioned", () => {
       .toEqual({ text: "My nose itches.", emotion: "exasperated, scratching at the collar" });
   });
 
+  it("reads from the vocabulary of the variety, and from the language while that one is empty", () => {
+    const base = graph();
+    const [spanish] = base.vocabularies.filter((one) => one.language === "es");
+    const older = base.lexemes.find((lexeme) => lexeme.language === "es"
+      && !base.senses.some((sense) => sense.lexemeId === lexeme.id && base.examples.some((one) => one.senseId === sense.id && one.id === "examplepicar010")))!;
+    const two = { ...base,
+      vocabularies: [{ ...spanish, region: "AR" }, { ...spanish, id: "vocabcastilian1", region: "ES" }],
+      lexemes: base.lexemes.map((lexeme) => lexeme.id === older.id ? { ...lexeme, vocabularyId: "vocabcastilian1" } : lexeme) };
+    expect(voiceSample(two, "es-AR", "native")?.text).toBe("Me pica la nariz.");
+    const castilian = voiceSample(two, "es-ES", "native")!.text;
+    const ids = base.senses.filter((sense) => sense.lexemeId === older.id).map((sense) => sense.id);
+    expect([older.headword, ...base.examples.filter((one) => ids.includes(one.senseId)).map((one) => one.text)]).toContain(castilian);
+    expect(voiceSample({ ...two, lexemes: base.lexemes }, "es-ES", "native")?.text).toBe("Me pica la nariz.");
+  });
+
   it("falls back to the newest word, and to nothing when the language has none", () => {
     const noExamples = { ...graph(), examples: [] };
     expect(voiceSample(noExamples, "es", "native")?.emotion).toBeNull();

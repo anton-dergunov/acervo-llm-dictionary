@@ -7,6 +7,7 @@ The generator is faked at the HTTP boundary and fed the responses recorded from 
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 import httpx
@@ -477,6 +478,38 @@ def test_a_render_s_writer_is_told_its_vocabulary_s_level_and_variety_and_the_ru
     assert "B1, intermediate" in prompt and "Spanish of Argentina" in prompt
     assert note not in prompt and "own words" not in prompt
     assert prompt.endswith(RULES)
+
+
+def test_a_loop_is_heard_in_the_variety_of_its_own_vocabulary(server, generator, monkeypatch, caplog):
+    """The generator names only the language; the loop its token was minted for says which Spanish."""
+    from acervo.repository import accounts
+    from acervo.tokens import mint_render, resolve_secret
+    from provider_rows import GOOGLE
+
+    server.add_provider(GOOGLE)
+    asked = []
+    monkeypatch.setattr("acervo.models.google_tts.speech",
+                        lambda row, model, said, **k: (asked.append(k["language"]) or b"ID3-a-line", "audio/mpeg"))
+    castilian = vocabulary(id="vocabcastilian1", region="ES", displayName="Spanish (Spain)", order=1)
+    coche = lexeme(vocabularyId=castilian["id"], headword="el coche", lemma="coche", status="active",
+                   primaryGloss="car", emotion="plainly")
+    server.push({"vocabularies": [vocabulary(region="AR"), castilian], "lexemes": [coche],
+                 "senses": [sense(coche["id"])]})
+    loop = ask(server, [coche["id"]], vocabularyId=castilian["id"]).json()["data"]["loop"]
+
+    def take(render: str, said: str) -> str:
+        token = mint_render(resolve_secret(server.settings), accounts.by_id(server.owner), render)
+        answer = server.client.post("/api/acervo/v1/pronunciations/take",
+                                    json={"text": said, "language": "es", "direction": None, "take": 0},
+                                    headers={"Authorization": f"Bearer {token}"})
+        assert answer.status_code == 200, answer.text
+        return asked[-1]
+
+    with caplog.at_level(logging.INFO, logger="acervo.models.calls"):
+        assert take(loop["id"], "el coche") == "es-ES"
+    assert any("outcome" in line and "lang=es-ES" in line for line in caplog.messages)
+    # A loop deleted mid-render names no vocabulary: its line is read as text of none.
+    assert take("loopgone0000001", "la calle") == "es-AR"
 
 
 def test_a_writer_asked_nothing_is_refused(server):

@@ -339,6 +339,23 @@ def test_without_a_guide_voice_every_line_is_said_by_the_one_voice(server):
     assert ask(server, text="disgust", language="en", role="guide").headers["x-acervo-voice"] == "Puck"
 
 
+def test_a_guide_voice_for_the_language_beats_a_usual_one_for_its_variety(server):
+    """`en` was chosen for the guide, and `en-GB` for the English vocabulary's own words."""
+    server.push({"vocabularies": [vocabulary(language="en", region="GB", definitionLang="en", glossLangs=["es"],
+                                             displayName="English", order=1)]})
+    view = server.put("/pronunciations/settings", {
+        "voices": {"google-cloud": {GEMINI: {"en-GB": "Kore"}}},
+        "guideVoices": {"google-cloud": {GEMINI: {"en": "Charon"}}},
+        "first": {"expressive": {"en-GB": ["google-cloud", "gemini-2.5-flash-tts"]}},
+        "guideFirst": {"expressive": {"en": ["google-cloud", GEMINI]}},
+    }).json()["data"]
+    assert view["guideLanguages"] == ["en-GB", "es"]
+    assert view["guideReaders"]["expressive"]["en-GB"][0]["voice"]["name"] == "Charon"
+    guide = ask(server, text="disgust", language="en", role="guide")
+    assert guide.headers["x-acervo-voice"] == "Charon" and guide.headers["x-acervo-model"] == GEMINI
+    assert ask(server, text="disgust", language="en").headers["x-acervo-model"] == "gemini-2.5-flash-tts"
+
+
 def test_a_role_that_is_neither_is_refused(server):
     answer = ask(server, role="narrator")
     assert answer.status_code == 400

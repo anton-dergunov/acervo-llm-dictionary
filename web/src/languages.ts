@@ -104,6 +104,23 @@ export function regionOf(locale: string | null | undefined): string | null {
   return found ? found.toUpperCase() : null;
 }
 
+/** A locale without its region: `es` of `es-AR`, `zh-Hans` of `zh-Hans-CN`. */
+export function withoutRegion(locale: string): string {
+  const [language, script] = locale.split("-");
+  return script?.length === 4 ? `${language}-${script}` : language;
+}
+
+/** The locale a vocabulary is heard in: `es-AR` for Spanish set to Argentina, else its bare language. */
+export function localeOf(vocabulary: Pick<Vocabulary, "language" | "region">): string {
+  return vocabulary.region ? `${withoutRegion(vocabulary.language)}-${vocabulary.region.toUpperCase()}` : vocabulary.language;
+}
+
+/** What a locale is called: "Spanish · Argentina", or "Spanish" with no region. */
+export function localeName(locale: string): string {
+  const region = regionOf(locale);
+  return region ? `${languageName(withoutRegion(locale))} · ${regionName(region)}` : languageName(locale);
+}
+
 /**
  * The variety whose speakers a search of recorded speech puts first: `es-MX` for a Spanish vocabulary
  * set to Mexico. Null where none is chosen, or where it is wider than a country (`419`), which is no
@@ -112,8 +129,7 @@ export function regionOf(locale: string | null | undefined): string | null {
 export function speechVariety(vocabulary: Pick<Vocabulary, "region"> | null | undefined, code: string): string | null {
   const region = vocabulary?.region;
   if (!region || !/^[A-Za-z]{2}$/.test(region)) return null;
-  const [language, script] = code.split("-");
-  return [language, script?.length === 4 ? script : null, region.toUpperCase()].filter(Boolean).join("-");
+  return localeOf({ language: code, region });
 }
 
 /** What a region is called: "Argentina", "Latin America". The code where the platform has no name. */
