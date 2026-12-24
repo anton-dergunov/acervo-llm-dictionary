@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DictionaryArticle } from "./dictionary";
 import { lookup } from "./dictionaries";
 import { Transcription } from "./ipa/Transcription";
-import { ReadingText } from "./Reading";
+import { ReadingText, StressedHeadword } from "./Reading";
 import { CaretIcon } from "./icons";
 import {
   externalEntryOf, genderOf, posOf, type ExternalEntry, type ExternalSection
@@ -81,7 +81,9 @@ function FieldsArticle({ article, entry, single, named }: {
   named: boolean;
 }) {
   return <div className="ext-entry">
-    {named && <p className="ext-headword">{article.headword}{article.reading && <span className="rdg">
+    {named && <p className="ext-headword">
+      <StressedHeadword headword={article.headword} ipas={[article.ipa]} language={article.language ?? entry.language ?? ""} />
+      {article.reading && <span className="rdg">
       <ReadingText reading={article.reading} language={article.language ?? entry.language ?? ""} />
     </span>}</p>}
     <GrammarLine article={article} entry={entry} single={single} />
@@ -170,7 +172,11 @@ export default function ExternalArticle({ entry, onAdd, busy = false }: {
       <div className="head-row">
         <div className="emoji-plate ext">{online ? <GlobeIcon /> : <BookIcon />}</div>
         <div className="head-text">
-          <h1 className="headword">{entry.word}</h1>
+          <h1 className="headword">
+            {/* One spelling may be two words (за́мок, замо́к), so every transcription here has a say. */}
+            <StressedHeadword headword={entry.word} language={entry.language ?? ""}
+              ipas={entry.sections.flatMap((section) => section.articles.map((article) => article.ipa))} />
+          </h1>
           {entry.reading && <div className="reading">
             <ReadingText reading={entry.reading} language={entry.language ?? ""} />
           </div>}

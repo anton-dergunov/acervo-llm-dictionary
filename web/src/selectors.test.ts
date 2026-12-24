@@ -78,6 +78,23 @@ describe("vocabulary selectors", () => {
     expect(visibleRows(graph, { ...query, query: "espolvorear" }).rows).toHaveLength(1);
   });
 
+  it("finds a word typed without the marks ordinary writing leaves out, or with one the page draws", () => {
+    const find = (language: string, headword: string, reading: string | null, typed: string) => {
+      const graph = testGraph();
+      Object.assign(graph.lexemes.find((lexeme) => lexeme.id === "lexemebalsa0001")!, { language, headword, lemma: headword, reading });
+      return visibleRows(graph, { ...query, query: typed }).rows.map((row) => row.headword);
+    };
+    expect(find("ar", "سَمَاء", null, "سماء")).toEqual(["سَمَاء"]);
+    expect(find("ar", "سماء", null, "سَمَاء")).toEqual(["سماء"]);
+    expect(find("he", "שָׁלוֹם", null, "שלום")).toEqual(["שָׁלוֹם"]);
+    expect(find("ru", "молоко", null, "молоко́")).toEqual(["молоко"]);
+    for (const typed of ["hok saang", "hoksaang", "hok6 saang1", "Hok6saang1"]) {
+      expect(find("yue", "學生", "hok6 saang1", typed)).toEqual(["學生"]);
+    }
+    // An accent that is spelling is still compared.
+    expect(find("es", "la canción", null, "cancion")).toEqual([]);
+  });
+
   it("puts a word set aside after the rest, sorted the same, and out of the counts", () => {
     const graph = testGraph();
     const balsa = graph.lexemes.find((lexeme) => lexeme.id === "lexemebalsa0001")!;

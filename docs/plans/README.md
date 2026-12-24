@@ -19,7 +19,7 @@ what it said.
 - [`languages/language-support.md`](languages/language-support.md) — every feature in the languages people learn.
 - [`languages/cjk.md`](languages/cjk.md) — Chinese, Japanese and Korean: words without spaces (Rare, taps), the characters, the tones, and photos.
 - [`languages/character-pictures.md`](languages/character-pictures.md) — a picture over a pictographic character, after an experiment on whether a model can draw one.
-- [`languages/readings.md`](languages/readings.md) — showing what spelling hides in other languages: tones, pitch accent, stress, vowels; three sessions, the first interface only.
+- [`languages/readings.md`](languages/readings.md) — showing what spelling hides in other languages: tones, pitch accent, stress, vowels; two sessions.
 
 **Quality** — whether what the models write is right. [`quality/README.md`](quality/README.md) says where each part
 stands; each file below is one session.

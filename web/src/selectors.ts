@@ -13,6 +13,7 @@ import {
   type Topic, type Vocabulary, type VocabularyGraph
 } from "./domain";
 import { glossLanguagesFor, isMandarin, localeOf, notesLanguageFor, speechVariety, presentationOf, withoutRegion, type LanguagePresentation } from "./languages";
+import { isCantonese, jyutpingSearchForms } from "./jyutping";
 import { pinyinSearchForms } from "./pinyin";
 // Type-only, so it is erased at build time and the cycle with `yaml.ts` — which imports `Article`
 // from here — never exists at runtime.
@@ -30,6 +31,8 @@ export interface ListRow {
   language: string;
   headword: string;
   reading: string | null;
+  /** Says where a Russian or Ukrainian headword is stressed. */
+  ipa: string | null;
   emoji: string | null;
   shortGloss: string;
   senseCount: number;
@@ -212,23 +215,40 @@ export function shortGlossOf(graph: VocabularyGraph, lexeme: Lexeme): string {
   return effectiveShortGloss(graph, lexeme.id) ?? "";
 }
 
+// Arabic's tatweel, and the vowel points of Hebrew and the harakat of Arabic: written or left out at
+// will, so never what tells two words apart. A Thai vowel or a Devanagari matra is spelling, and stays.
+const OPTIONAL_MARKS = /\u0640|(?=\p{Mn})[\u0591-\u05C7\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/gu;
+const OPTIONAL_MARK = new RegExp(`^(?:${OPTIONAL_MARKS.source})$`, "u");
+
 /**
- * A reading as search finds it: as written, and for Mandarin every way Pinyin is typed — marked,
- * numbered, toneless — so `tushu`, `tú shū` and `tu2` all find 图书馆 however its reading is stored.
+ * Text as every search compares it, the typed query and what it is looked for in alike: lowercased,
+ * and without the marks a language leaves out of ordinary writing. An Arabic headword is stored
+ * vowelled and typed bare (`سَمَاء`, `سماء`), Hebrew's points are the same, and a Russian stress mark is
+ * drawn on a word and never stored in it. Every other accent is spelling, and is compared.
+ */
+export function searchKey(text: string): string {
+  return text.normalize("NFC").toLowerCase().replace(OPTIONAL_MARKS, "").replace(/(\p{Script=Cyrillic})\u0301/gu, "$1");
+}
+
+/**
+ * A reading as search finds it: as written, and every way it is typed — Pinyin marked, numbered and
+ * toneless, Jyutping toneless — so `tushu`, `tú shū` and `tu2` all find 图书馆 however its reading is
+ * stored, and `hoksaang` finds 學生.
  */
 function searchableReading(lexeme: Lexeme): string {
   if (!lexeme.reading) return "";
+  if (isCantonese(lexeme.language)) return [lexeme.reading, ...jyutpingSearchForms(lexeme.reading)].join(" ");
   if (!isMandarin(lexeme.language)) return lexeme.reading;
   return [lexeme.reading, ...pinyinSearchForms(lexeme.reading)].join(" ");
 }
 
 function searchHaystack(graph: VocabularyGraph, lexeme: Lexeme): string {
   const senses = sensesOf(graph, lexeme.id);
-  return [
+  return searchKey([
     lexeme.headword, lexeme.lemma, searchableReading(lexeme), lexeme.shortGloss ?? "",
     ...senses.map((sense) => sense.definition),
     ...senses.flatMap((sense) => sense.glosses.flatMap((gloss) => gloss.terms))
-  ].join(" ").toLowerCase();
+  ].join(" "));
 }
 
 export interface ListQuery {
@@ -248,7 +268,7 @@ export interface ListView {
 }
 
 export function visibleRows(graph: VocabularyGraph, { vocabularyId, topic, query, sort }: ListQuery): ListView {
-  const search = query.trim().toLowerCase();
+  const search = searchKey(query.trim());
   const language = vocabularyFor(graph, vocabularyId)?.language;
   let rows = lexemesIn(graph, vocabularyId);
   if (search) {
@@ -272,6 +292,7 @@ export function visibleRows(graph: VocabularyGraph, { vocabularyId, topic, query
       language: lexeme.language,
       headword: lexeme.headword,
       reading: lexeme.reading,
+      ipa: lexeme.ipa,
       emoji: lexeme.emoji,
       shortGloss: shortGlossOf(graph, lexeme),
       senseCount: sensesOf(graph, lexeme.id).length,
@@ -1064,14 +1085,14 @@ export function madeStories(graph: VocabularyGraph, query: MadeQuery): MadeList<
 function madeRows<T extends { id: string; createdAt: string; starred: boolean; archived: boolean }>(
   graph: VocabularyGraph, all: T[], words: Map<string, Searchable[]>, { query, sort, rarity, plays }: MadeQuery
 ): MadeList<T> {
-  const search = query.trim().toLowerCase();
+  const search = searchKey(query.trim());
   const matches = new Map<string, MadeWord[]>();
   let rows = all;
   if (search) {
     const held = heldWordText(graph);
     rows = all.filter((one) => {
       const hits = (words.get(one.id) ?? []).filter((word) =>
-        [word.source, word.target, ...word.also, held.get(word.lexemeId) ?? ""].join(" ").toLowerCase().includes(search));
+        searchKey([word.source, word.target, ...word.also, held.get(word.lexemeId) ?? ""].join(" ")).includes(search));
       if (hits.length) matches.set(one.id, hits.map(({ lexemeId, source, target }) => ({ lexemeId, source, target })));
       return hits.length > 0;
     });
@@ -1402,10 +1423,6 @@ export function segmentSpans(text: string, words: StoryWord[], segments: AudioSe
   });
   return runs.filter((run) => run.spans.length > 0);
 }
-
-// Arabic's tatweel, and the vowel points of Hebrew and the harakat of Arabic: written or left out at
-// will, so never what tells two words apart. A Thai vowel or a Devanagari matra is spelling, and stays.
-const OPTIONAL_MARK = /^(?:\u0640|(?=\p{Mn})[\u0591-\u05C7\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF])$/u;
 
 /**
  * `value` lowercased, without accents or optional vowel marks, and for each of its UTF-16 units the

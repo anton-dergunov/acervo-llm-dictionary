@@ -95,7 +95,7 @@ const toneOf = (syllable) => {
   return at < 0 ? 5 : at + 1;
 };
 const isMandarin = (x) => /^zh(?!-yue)/i.test(x.language || "");
-/* Cantonese is one line of Jyutping, its tone numbers raised. */
+/* Cantonese on one line is Jyutping with its tone numbers raised. */
 const isCantonese = (x) => /^(yue|zh-yue)/i.test(x.language || "");
 const readingHtml = (x) => isMandarin(x)
   ? x.reading.split(" ").map((s) => `<span class="tone-${toneOf(s)}">${esc(s)}</span>`).join(" ")
@@ -105,10 +105,60 @@ const readingHtml = (x) => isMandarin(x)
 const writeButton = (x) => /^(zh(?!-yue)|cmn)/.test(x.language) && /\p{Script=Han}/u.test(x.headword)
   ? `<button class="say always head write" data-write aria-label="Write ${esc(x.headword)}">${ICON.brush}</button>` : "";
 const hanziColumns = (x) => {
-  if (!isMandarin(x) || !x.reading) return null;
+  if (!(isMandarin(x) || isCantonese(x)) || !x.reading) return null;
   const chars = [...x.headword], syllables = x.reading.split(" ");
   return chars.length === syllables.length ? chars.map((c, i) => ({ c, s: syllables[i] })) : null;
 };
+/* Hiragana over each run of kanji (`web/src/furigana.ts`): the word's own kana are found in the reading
+   and the rest is the kanji's. The app also refuses a word that can be cut two ways. */
+const KANA = /^[\u3041-\u30FF]+$/;
+const hiragana = (s) => s.replace(/[\u30A1-\u30F6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const furiganaRuns = (x) => {
+  if (!/^ja/i.test(x.language || "") || !x.reading) return null;
+  const runs = x.headword.match(/[\u3041-\u30FF]+|[^\u3041-\u30FF]+/g) || [];
+  if (runs.every((run) => KANA.test(run))) return null;
+  const cut = new RegExp(`^${runs.map((run) => KANA.test(run) ? hiragana(run) : "(.+)").join("")}$`).exec(hiragana(x.reading));
+  if (!cut) return null;
+  let at = 0;
+  return runs.map((run) => ({ run, over: KANA.test(run) ? null : cut[++at] }));
+};
+/* A Russian or Ukrainian headword with its stress, read off its transcription (`web/src/stress.ts`). The
+   marked letter is drawn over the plain one, so the text is still the word. */
+const headwordHtml = (x) => {
+  const words = x.headword.split(" "), spoken = (x.ipa || "").replace(/[/[\]]/g, "").normalize("NFD").split(" ");
+  if (!/^(ru|uk)/i.test(x.language || "") || words.length !== spoken.length) return esc(x.headword);
+  const vowelsIn = (ipa) => (ipa.match(/[aeiouyæɐɑɒɔəɘɛɜɞɨɪʉʊʏøœɤɯʌɵ](?!\p{M}*\u032F)/gu) || []).length;
+  return words.map((word, i) => {
+    const vowels = [...word].flatMap((c, at) => /[аеёиоуыэюяіїє]/i.test(c) ? [at] : []);
+    const parts = spoken[i].split("ˈ");
+    if (parts.length !== 2 || vowels.length < 2 || /ё/i.test(word) || vowelsIn(spoken[i]) !== vowels.length) return esc(word);
+    const at = vowels[vowelsIn(parts[0])];
+    return at === undefined ? esc(word)
+      : `${esc(word.slice(0, at))}<span class="stressed" data-stressed="${word[at]}\u0301">${word[at]}</span>${esc(word.slice(at + 1))}`;
+  }).join(" ");
+};
+/* The word with its reading drawn on it, or null where the reading is a line of its own. */
+const readHeadword = (x) => {
+  const columns = hanziColumns(x), runs = furiganaRuns(x);
+  if (columns) return { line: "hanzi", html: columns.map(({ c, s }, i, all) => {
+    if (isCantonese(x)) return `<span class="hz jyut-${s.slice(-1)}" data-reading="${esc(s)}">${esc(c)}</span>`;
+    const tone = toneOf(s);
+    const before = all.slice(0, i).map((one) => toneOf(one.s)).filter((t) => t !== 5).pop();
+    return `<span class="hz tone-${tone}${tone === 5 && before ? ` after-${before}` : ""}" data-reading="${esc(s)}">${esc(c)}</span>`;
+  }).join("") };
+  if (runs) return { line: "furigana", html: runs.map(({ run, over }) =>
+    over ? `<span class="kanji" data-reading="${esc(over)}">${esc(run)}</span>` : esc(run)).join("") };
+  return null;
+};
+/* Text as every search compares it (`searchKey` in `web/src/selectors.ts`): without Arabic's and Hebrew's
+   optional marks, and without a stress mark, which is drawn and never stored. */
+const searchKey = (s) => s.normalize("NFC").toLowerCase()
+  .replace(/\u0640|(?=\p{Mn})[\u0591-\u05C7\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/gu, "")
+  .replace(/(\p{Script=Cyrillic})\u0301/gu, "$1");
+/* A Cantonese reading is also found without its tone numbers, spaced or run together. */
+const searchableReading = (x) => isCantonese(x) && x.reading
+  ? [x.reading, x.reading.replace(/ /g, ""), x.reading.replace(/\d/g, ""), x.reading.replace(/[\d ]/g, "")].join(" ")
+  : x.reading || "";
 
 const ICON = {
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>',
@@ -304,12 +354,12 @@ function setAside(ids, aside) {
 
 function visible() {
   let rows = inVocabulary();
-  const q = state.query.trim().toLowerCase();
+  const q = searchKey(state.query.trim());
   if (q) {
     rows = rows.filter((x) => {
-      const hay = [x.headword, x.lemma, x.reading || "", x.shortGloss || "",
+      const hay = searchKey([x.headword, x.lemma, searchableReading(x), x.shortGloss || "",
         ...x.senses.map((s) => s.definition),
-        ...x.senses.flatMap((s) => s.glosses.flatMap((g) => g.terms))].join(" ").toLowerCase();
+        ...x.senses.flatMap((s) => s.glosses.flatMap((g) => g.terms))].join(" "));
       return hay.includes(q);
     });
   } else if (state.topic === "inbox") {
@@ -517,7 +567,7 @@ function renderList() {
         <button class="row${x.status === "inbox" ? " inbox" : ""}${x.status === "aside" ? " aside" : ""}${on ? " picked" : ""}" data-open="${x.id}">
           <span class="plate">${x.emoji || "\u{1F4C4}"}${on ? `<span class="pick-badge" role="img" aria-label="Selected">${ICON.check}</span>` : ""}</span>
           <span>
-            <span class="word">${esc(x.headword)}${x.reading ? `<span class="rdg">${readingHtml(x)}</span>` : ""}</span>
+            <span class="word">${headwordHtml(x)}${x.reading ? `<span class="rdg">${readingHtml(x)}</span>` : ""}</span>
             <span class="gloss">${esc(shortGlossOf(x))}</span>
           </span>
           <span class="meta">
@@ -842,13 +892,9 @@ function masthead(x) {
       <div class="head-row">
         <div class="emoji-plate">${x.emoji || "\u{1F4C4}"}</div>
         <div class="head-text">
-          ${hanziColumns(x)
-            ? `<div class="head-line hanzi"><h1 class="headword" aria-label="${esc(x.headword)}">${hanziColumns(x).map(({ c, s }, i, all) => {
-                const tone = toneOf(s);
-                const before = all.slice(0, i).map((one) => toneOf(one.s)).filter((t) => t !== 5).pop();
-                return `<span class="hz tone-${tone}${tone === 5 && before ? ` after-${before}` : ""}" data-reading="${esc(s)}">${esc(c)}</span>`;
-              }).join("")}</h1>${say(x.headword, "always head")}${writeButton(x)}</div>`
-            : `<div class="head-line"><h1 class="headword">${esc(x.headword)}</h1>${say(x.headword, "always head")}</div>
+          ${readHeadword(x)
+            ? `<div class="head-line ${readHeadword(x).line}"><h1 class="headword" lang="${x.language}" aria-label="${esc(x.headword)}">${readHeadword(x).html}</h1>${say(x.headword, "always head")}${writeButton(x)}</div>`
+            : `<div class="head-line"><h1 class="headword">${headwordHtml(x)}</h1>${say(x.headword, "always head")}</div>
           ${x.reading ? `<div class="reading">${readingHtml(x)}</div>` : ""}`}
           <div class="pron-row">
             ${x.ipa ? `<button class="ipa ipa-open" data-ipa aria-haspopup="dialog" aria-expanded="false">${esc(x.ipa)}</button>` : ""}
@@ -1033,7 +1079,7 @@ function renderCards(x) {
       <header class="cards-head">
         <div class="cards-word">
           <span class="cw-emoji">${x.emoji || "\u{1F4C4}"}</span>
-          <div class="cw-line" data-length="${x.headword.length > 24 ? "long" : x.headword.length > 14 ? "mid" : "short"}"><h1 class="cw-headword">${esc(x.headword)}</h1>${say(x.headword, "always head")}${writeButton(x)}</div>
+          <div class="cw-line" data-length="${x.headword.length > 24 ? "long" : x.headword.length > 14 ? "mid" : "short"}"><h1 class="cw-headword">${headwordHtml(x)}</h1>${say(x.headword, "always head")}${writeButton(x)}</div>
           ${x.reading ? `<span class="reading">${readingHtml(x)}</span>` : ""}
         </div>
         <nav class="cards-nav" aria-label="Senses and sections">
@@ -1923,7 +1969,7 @@ function madeWords(kind, id) {
 function haystackOf(lexemeId) {
   const x = LEXEMES.find((one) => one.id === lexemeId);
   if (!x) return "";
-  return fold([x.headword, x.lemma, x.reading || "", x.shortGloss || "",
+  return fold([x.headword, x.lemma, searchableReading(x), x.shortGloss || "",
     ...x.senses.flatMap((s) => s.glosses.flatMap((g) => g.terms))].join(" "));
 }
 function madeMatches(kind, id, q) {

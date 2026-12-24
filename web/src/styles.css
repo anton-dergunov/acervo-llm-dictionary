@@ -385,6 +385,14 @@ input, textarea { font: inherit; color: inherit; }
 .tone-5.after-1 { --contour: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Ccircle cx='12' cy='12.5' r='2.2'/%3E%3C/svg%3E"); }
 .tone-5.after-3 { --contour: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Ccircle cx='12' cy='5.5' r='2.2'/%3E%3C/svg%3E"); }
 .tone-5.after-4 { --contour: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Ccircle cx='12' cy='16' r='2.2'/%3E%3C/svg%3E"); }
+/* Cantonese's six, on the same five levels: 55, 35, 33, 21, 13, 22. No colours: six are too many to
+   learn, and three of the tones are level, so what tells them apart is the height of the line. */
+.jyut-1 { --contour: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M3 2H21' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.jyut-2 { --contour: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M3 9L21 2' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.jyut-3 { --contour: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M3 9H21' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.jyut-4 { --contour: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M3 12.5L21 16' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.jyut-5 { --contour: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M3 16L21 9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.jyut-6 { --contour: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M3 12.5H21' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .play {
   display: inline-flex; align-items: center; gap: 6px;
   height: 28px; padding: 0 11px 0 9px; border-radius: 999px;
@@ -562,20 +570,41 @@ details.fold .fold-body { padding: 4px 0 18px; }
 }
 .head-line .headword { display: inline; margin: 0; font-size: inherit; }
 .head-line .say.head { vertical-align: middle; margin: 0 0 0 .28em; }
-/* A Mandarin headword: each character a column, its tone's contour above it and its syllable below,
-   all in the tone's colour. The contour and the syllable are generated content, so the heading's text
-   is still only the characters — what a selection reads aloud and what is copied. A column is as wide
-   as the wider of the two, so a long syllable (zhuāng) pushes its neighbours apart rather than into
-   them. Flex rather than the inline line above: the button centres on the whole column block. */
+/* A Mandarin or Cantonese headword: each character a column, its tone's contour above it and its
+   syllable below. Mandarin's is all in the tone's colour; Cantonese's has none. The contour and the
+   syllable are generated content, so the heading's text is still only the characters — what a selection
+   reads aloud and what is copied. A column is as wide as the wider of the two, so a long syllable
+   (zhuāng) pushes its neighbours apart rather than into them. The columns are inline blocks and not flex
+   items, because a browser copies a line break between two flex items. The line around them is a flex
+   row, so the button centres on the whole column block. */
 .head-line.hanzi { display: flex; align-items: center; flex-wrap: wrap; row-gap: 6px; }
-.head-line.hanzi .headword { display: flex; flex-wrap: wrap; letter-spacing: 0; }
+.head-line.hanzi .headword { letter-spacing: 0; }
 .head-line.hanzi .say.head { margin-left: .3em; }
-.hz { display: inline-flex; flex-direction: column; align-items: center; padding: 0 .07em; }
+.hz { display: inline-block; text-align: center; padding: 0 .07em; }
 .hz::before {
-  content: ""; width: .62em; height: .46em; margin-bottom: .04em; background: currentColor;
+  content: ""; display: block; width: .62em; height: .46em; margin: 0 auto .04em; background: currentColor;
   -webkit-mask: var(--contour) center / contain no-repeat; mask: var(--contour) center / contain no-repeat;
 }
-.hz::after { content: attr(data-reading); font: 500 15px/1.3 var(--mono); letter-spacing: 0; margin-top: 3px; }
+.hz::after { content: attr(data-reading); display: block; font: 500 15px/1.3 var(--mono); letter-spacing: 0; margin-top: 3px; }
+[class*="jyut-"]::before { background: var(--core); }
+[class*="jyut-"]::after { color: var(--core); }
+/* Furigana: hiragana over each run of kanji, generated for the reason above. A column rather than `ruby`,
+   which each browser gives a gap of its own: an inline block stands on its last line, so the kanji stay
+   level with the bare kana beside them. */
+.head-line.furigana .headword { letter-spacing: 0; }
+.kanji { display: inline-block; text-align: center; }
+.kanji::before {
+  content: attr(data-reading); display: block; margin-bottom: 2px; white-space: nowrap;
+  font: 500 15px/1.2 var(--mono); letter-spacing: 0; color: var(--core);
+}
+/* A stressed vowel. Its letter keeps its place in the text with its ink taken off, and the marked letter
+   is drawn exactly over it: the font then sets the mark, which it does not do across two elements in every
+   browser, and nothing moves. The empty alternative keeps a screen reader from saying the vowel twice. */
+.stressed { position: relative; -webkit-text-fill-color: transparent; }
+.stressed::before {
+  content: attr(data-stressed); content: attr(data-stressed) / "";
+  position: absolute; left: 0; top: 0; line-height: normal; white-space: nowrap; -webkit-text-fill-color: currentColor;
+}
 /* Baseline, not centre: a mono IPA, an italic serif and a small mono filing line only look level when
    their letters sit on one line. */
 .pron-row { align-items: baseline; column-gap: 14px; row-gap: 2px; margin-top: 8px; }

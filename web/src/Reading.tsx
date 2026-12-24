@@ -1,18 +1,25 @@
 /**
- * A word's reading as a learner reads it: for Mandarin, tones shown as tones.
+ * A word's reading as a learner reads it: what its spelling hides, drawn on the word where it can be.
  *
- * A Mandarin reading is drawn from its syllables, never from the stored string, so numbered and
- * tone-marked Pinyin look the same (`docs/features/articles.md`, "Readings"). Each syllable carries a
- * `tone-1`…`tone-5` class, which is its colour; on the word page each character also stands over its
- * own syllable, with the pitch contour of its tone above it. A Cantonese reading is one line of Jyutping
- * with its tone numbers raised. Any other reading is shown as written.
+ * A reading is drawn from its parsed syllables, never from the stored string, so numbered and
+ * tone-marked Pinyin look the same (`docs/features/articles.md`, "Readings"). On the word page a
+ * Mandarin or Cantonese character stands over its own syllable with its tone's pitch contour above it,
+ * and Japanese kanji have their hiragana over them; a Russian or Ukrainian word carries its stress mark
+ * wherever it is a heading or a row. Elsewhere a reading is one line, with a Mandarin syllable in its
+ * tone's colour and a Cantonese tone number raised. Any other reading is shown as written.
+ *
+ * **Whatever is drawn on a headword is generated content**, from a `data-*` attribute, so the
+ * element's text stays exactly the headword: what a selection reads aloud, a tap looks up, and a copy
+ * takes.
  */
 
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Lexeme } from "./domain";
 import { isMandarin } from "./languages";
-import { isCantonese, jyutpingSyllables } from "./jyutping";
+import { furigana, isJapanese, type FuriganaRun } from "./furigana";
+import { alignJyutping, isCantonese, jyutpingSyllables } from "./jyutping";
 import { alignHanzi, pinyinSyllables, type HanziColumn } from "./pinyin";
+import { STRESS_MARK, stressedVowels } from "./stress";
 
 type Readable = Pick<Lexeme, "language" | "headword" | "reading">;
 
@@ -23,15 +30,41 @@ export function hanziColumns(lexeme: Readable): HanziColumn[] | null {
   return syllables ? alignHanzi(lexeme.headword, syllables) : null;
 }
 
-/**
- * The characters of a Mandarin headword, each a column over its syllable. It goes *inside* the
- * headword's own element, which keeps its `data-say`: the syllable and the contour are drawn by CSS
- * from `data-reading` and the tone class, so the element's text stays exactly the headword — what a
- * selection reads aloud, and what can be copied.
- */
-export function HanziColumns({ columns }: { columns: readonly HanziColumn[] }) {
+type JyutpingColumns = NonNullable<ReturnType<typeof alignJyutping>>;
+
+/** A headword that carries its own reading, which is then not said again on a line of its own. */
+export type ReadHeadword =
+  | { kind: "pinyin"; columns: HanziColumn[] }
+  | { kind: "jyutping"; columns: JyutpingColumns }
+  | { kind: "furigana"; runs: FuriganaRun[] };
+
+/** How the word page draws a headword with its reading, or `null` where the two do not line up. */
+export function readHeadword(lexeme: Readable): ReadHeadword | null {
+  if (!lexeme.reading) return null;
+  if (isJapanese(lexeme.language)) {
+    const runs = furigana(lexeme.headword, lexeme.reading);
+    return runs && { kind: "furigana", runs };
+  }
+  if (isCantonese(lexeme.language)) {
+    const syllables = jyutpingSyllables(lexeme.reading);
+    const columns = syllables && alignJyutping(lexeme.headword, syllables);
+    return columns && { kind: "jyutping", columns };
+  }
+  const columns = hanziColumns(lexeme);
+  return columns && { kind: "pinyin", columns };
+}
+
+/** The inside of a headword's own element, which keeps its `data-say`. */
+export function HeadwordWithReading({ read }: { read: ReadHeadword }) {
+  if (read.kind === "furigana") return <>{read.runs.map((run, index) => run.reading
+    ? <span key={index} className="kanji" data-reading={run.reading}>{run.text}</span>
+    : <Fragment key={index}>{run.text}</Fragment>)}</>;
+  if (read.kind === "jyutping") return <>{read.columns.map(({ character, syllable }, index) =>
+    <span key={index} className={`hz jyut-${syllable.tone}`} data-reading={syllable.letters + syllable.tone}>
+      {character}
+    </span>)}</>;
   let lastFull: number | null = null;
-  return <>{columns.map((column, index) => {
+  return <>{read.columns.map((column, index) => {
     const { tone } = column.syllable;
     // A neutral syllable has no pitch of its own: it lands where the full tone before it leaves the
     // voice, so its dot is drawn at that height (`after-1`…`after-4`). A run of neutral syllables
@@ -42,6 +75,24 @@ export function HanziColumns({ columns }: { columns: readonly HanziColumn[] }) {
       {column.characters}
     </span>;
   })}</>;
+}
+
+/**
+ * A headword with its stress marked where its transcriptions say, and as written everywhere else. The
+ * stressed letter is in the text unmarked, and CSS draws the marked one in its place.
+ */
+export function StressedHeadword({ headword, ipas, language }: {
+  headword: string; ipas: readonly (string | null | undefined)[]; language: string;
+}) {
+  const pieces: ReactNode[] = [];
+  let from = 0;
+  for (const at of stressedVowels(headword, ipas, language)) {
+    pieces.push(headword.slice(from, at),
+      <span key={at} className="stressed" data-stressed={headword[at] + STRESS_MARK}>{headword[at]}</span>);
+    from = at + 1;
+  }
+  pieces.push(headword.slice(from));
+  return <>{pieces}</>;
 }
 
 /**

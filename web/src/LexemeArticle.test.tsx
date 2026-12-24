@@ -412,13 +412,22 @@ describe("looking a word up", () => {
 });
 
 describe("a Cantonese word's reading", () => {
-  const cantonese = (reading: string) => {
+  const cantonese = (reading: string, headword = "學生") => {
     const article = picar();
-    return { ...article, lexeme: { ...article.lexeme, language: "yue", headword: "學生", reading } };
+    return { ...article, lexeme: { ...article.lexeme, language: "yue", headword, reading } };
   };
 
-  it("is Jyutping on one line with its tone numbers raised, and still copies as Jyutping", () => {
+  it("stands under its characters, each with its own tone's contour", () => {
     const { container } = render(<LexemeArticle article={cantonese("hok6 saang1")} onNotify={() => undefined} />);
+    const heading = screen.getByRole("heading", { level: 1, name: "學生" });
+    expect(heading.textContent).toBe("學生");
+    expect([...heading.querySelectorAll(".hz")].map((column) => [column.textContent, column.getAttribute("data-reading"), column.className]))
+      .toEqual([["學", "hok6", "hz jyut-6"], ["生", "saang1", "hz jyut-1"]]);
+    expect(container.querySelector(".masthead .reading")).toBeNull();
+  });
+
+  it("is one line with its tone numbers raised where they do not pair, and still copies as Jyutping", () => {
+    const { container } = render(<LexemeArticle article={cantonese("hok6 saang1", "學生T")} onNotify={() => undefined} />);
     const line = container.querySelector(".masthead .reading")!;
     expect(line.textContent).toBe("hok6 saang1");
     expect([...line.querySelectorAll("sup")].map((one) => one.textContent)).toEqual(["6", "1"]);
@@ -428,6 +437,43 @@ describe("a Cantonese word's reading", () => {
   it("is shown as written when it is not Jyutping", () => {
     const { container } = render(<LexemeArticle article={cantonese("hohk sāang")} onNotify={() => undefined} />);
     expect(container.querySelector(".masthead .reading")!.innerHTML).toBe("hohk sāang");
+  });
+});
+
+describe("a Japanese word's reading", () => {
+  const japanese = (headword: string, reading: string) => {
+    const article = picar();
+    return { ...article, lexeme: { ...article.lexeme, language: "ja", headword, reading } };
+  };
+
+  it("stands over the kanji alone, and the heading still reads as the word", () => {
+    const { container } = render(<LexemeArticle article={japanese("食べ物", "たべもの")} onNotify={() => undefined} />);
+    const heading = screen.getByRole("heading", { level: 1, name: "食べ物" });
+    expect(heading.textContent).toBe("食べ物");
+    expect([...heading.querySelectorAll(".kanji")].map((one) => [one.textContent, one.getAttribute("data-reading")]))
+      .toEqual([["食", "た"], ["物", "もの"]]);
+    expect(container.querySelector(".masthead .reading")).toBeNull();
+  });
+
+  it("is a line where the two do not line up", () => {
+    const { container } = render(<LexemeArticle article={japanese("食べ物", "のみもの")} onNotify={() => undefined} />);
+    expect(container.querySelector(".kanji")).toBeNull();
+    expect(container.querySelector(".masthead .reading")!.textContent).toBe("のみもの");
+  });
+});
+
+describe("a Russian word's stress", () => {
+  const russian = () => {
+    const article = picar();
+    return { ...article, lexeme: { ...article.lexeme, language: "ru", headword: "молоко", reading: null, ipa: "/məɫɐˈko/" } };
+  };
+
+  it.each(["page", "cards"] as const)("is drawn on the vowel and never put in the text (%s)", (view) => {
+    const { container } = render(<LexemeArticle article={russian()} view={view} onNotify={() => undefined} />);
+    const heading = container.querySelector("h1")!;
+    expect(heading.textContent).toBe("молоко");
+    expect([...heading.querySelectorAll(".stressed")].map((one) => [one.textContent, one.getAttribute("data-stressed")]))
+      .toEqual([["о", "о\u0301"]]);
   });
 });
 

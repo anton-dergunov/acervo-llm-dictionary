@@ -31,12 +31,24 @@ where the reserved slots keep the layout still while clips and pictures arrive
 
 ## Readings
 
+What a language's spelling hides — a tone, a stress, how a kanji is said — is drawn on the word itself, in the
+notation that language's own dictionaries use. `Reading.tsx` is the one renderer, and three rules hold for
+every language:
+
+- **What is drawn on a headword is generated content**, from a `data-*` attribute, so the heading's text is
+  still exactly the headword: that is what a selection reads aloud, a tap looks up and a copy takes. A stored
+  headword is never changed to carry a mark, because dictionaries, search, clips and voices match on it.
+- **When it cannot be sure, it draws the word plainly.** A guess would teach a mistake.
+- **What needs height is drawn on the word page only**: contours, syllables and furigana. A card and a list row
+  show the reading as a line. A stress mark takes no room, so it is drawn on all three and in a dictionary entry.
+
+### Mandarin
+
 A word's `reading` is shown as a learner reads it, never as it happens to be stored. For Mandarin
 (`isMandarin`: every `zh` tag but Cantonese) the reading is parsed into syllables with tones by
 `web/src/pinyin.ts`, which accepts numbered Pinyin (`tu2 shu1 guan3`, CC-CEDICT's `r5` for 儿),
 tone-marked Pinyin, and marked syllables run together (`túshūguǎn`, cut against the syllable table,
 one mark per syllable). So a reading typed with digits needs no conversion, and none is stored.
-`Reading.tsx` is the one renderer.
 
 - **On the page**, each character of the headword stands over its own syllable, with its tone's pitch
   contour above it: Chao's values on a five-level scale (55 level, 35 rising, 214 dipping, 51 falling).
@@ -86,14 +98,23 @@ opens the sheet for practising the word's characters stroke by stroke
 ([`writing.md`](writing.md)). It sits beside the heading, never inside it, for the reason the columns
 are generated content: the heading's text is the word.
 
+### Cantonese
+
 **A Cantonese reading is Jyutping**, the romanisation Cantonese dictionaries and courses use, which writes
 a syllable's tone as a digit from 1 to 6 after it (`學生` `hok6 saang1`).
 
-- **It is one line, with each tone number small and raised** (`jyutping.ts`, `Reading.tsx`). Jyutping has
+- **On the page each character stands over its syllable**, as in Mandarin, with its tone's contour above it on the
+  same five levels: 55, 35, 33, 21, 13 and 22. Jyutping has one syllable for each character, so pairing is a
+  count. There are no colours: six are too many to remember, and three of the tones are level, so the height of
+  the line is what tells them apart. The syllable keeps its digit (`hok6`), which settles 33 against 22 for a word
+  of one character. The digit is full size there, because the shipped mono face has no raised 4, 5 or 6.
+- **Everywhere else, and where the two do not pair** (卡拉OK), **it is one line, with each tone number small and
+  raised** (`jyutping.ts`, `Reading.tsx`). Jyutping has
   no marked form, so nothing is converted, and the line's text is still `hok6 saang1`: what is copied is
   what is stored. The digits have no line height of their own, so no text moves; under the word page's
   headword, whose characters fill their line, the reading stands 6px lower to clear them. A reading that is
   not Jyutping is shown as written.
+- **Search** finds it without its tones, spaced or run together: `hok saang` and `hoksaang` both find 學生.
 - **Only Jyutping is kept.** `acervo/jyutping.py` cuts a reading into an initial, a final and a tone, and
   one that will not cut is dropped: Mandarin's Pinyin, with marks or digits, Yale, a syllable with no tone.
   The next model is then asked, and when none writes Jyutping the word is saved without a reading
@@ -106,6 +127,43 @@ a syllable's tone as a digit from 1 to 6 after it (`學生` `hok6 saang1`).
   is written because it separates words (三 `/saːm˥/`, 心 `/sɐm˥/`), and final stops are unreleased (`k̚`). The
   tones are 1 `˥`, 2 `˧˥`, 3 `˧`, 4 `˨˩`, 5 `˩˧`, 6 `˨`. With no reading there is no `ipa`, and
   `admin log --failed` names the word.
+
+### Japanese
+
+**On the page the reading is furigana**: hiragana set small over the kanji, with the word's own kana left bare
+(`furigana.ts`). The word's kana are matched against the reading, katakana compared as hiragana, and what is left
+between them belongs to the kanji: 食べ物 with たべもの is 食 た, べ, 物 もの.
+
+- **One piece for each run of kanji, not for each kanji.** Splitting 学生 into がく and せい needs a dictionary of kanji
+  readings, and a word like 今日 (きょう) cannot be split at all.
+- **More than one possible split, or none, means the line** under the word. All 405 starter words with a reading
+  split in exactly one way.
+- **It is a column, not `<ruby>`**: Safari and Chrome leave different gaps over a ruby's kanji.
+
+### Russian and Ukrainian
+
+**The stressed vowel carries an acute** (молоко́), as learner dictionaries print it (`stress.ts`). The vowels
+before `ˈ` in the word's `ipa` are counted, word by word in a phrase, and the same vowel of the spelling is marked.
+A vowel letter with `◌̯` is a glide and is not counted.
+
+- **It comes from the word's own transcription and not from a dictionary**, because the transcription is of the
+  meaning that was saved: за́мок and замо́к are one spelling. A dictionary entry holding both is left unmarked.
+- **No mark is drawn** when the counts of vowels or words differ, when a word has no `ˈ` or two, on a word of one
+  vowel, and on a word with ё, which is always stressed. No other word of the 508 Russian
+  starters is left without its mark.
+- **A mark is as right as the transcription.** Compose's dictionary check compares sounds and not stress, so a
+  transcription wrong only in its stress passes it.
+- **The marked letter is drawn over the plain one**, whose ink is taken off. A mark in an element of its own would
+  depend on the browser joining it to a letter outside it.
+
+### Finding a word by how it is typed
+
+**Search leaves out what ordinary writing leaves out** (`searchKey` in `selectors.ts`), in the query and in the
+text alike: Arabic's vowel marks and tatweel, Hebrew's points, and a stress mark on a Cyrillic letter. `سماء` finds
+`سَمَاء`. The word list, the loop and story lists and the map's find all use it. Any other accent is spelling, and the lists
+compare it.
+
+### Every other language
 
 Any other language's reading is shown as written. Compose writes a reading only for Chinese and
 Japanese: a Japanese one is the whole word in hiragana, for a word with kanji, and a model that leaves it out

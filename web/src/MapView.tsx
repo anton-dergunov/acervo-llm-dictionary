@@ -21,7 +21,7 @@ import { languageOf } from "./languages";
 import { createMapStore, type MapStore } from "./mapStore";
 import { MeaningMap, type MapCamera, type MeaningMapHandle } from "./meaningMap";
 import { usePicture } from "./picture";
-import { mapDataFor, mapPeekFor, type VocabularyOption } from "./selectors";
+import { mapDataFor, mapPeekFor, searchKey, type VocabularyOption } from "./selectors";
 
 let store: MapStore = createMapStore();
 export function replaceMapStoreForTests(replacement: MapStore): void { store = replacement; }
@@ -29,7 +29,7 @@ export function replaceMapStoreForTests(replacement: MapStore): void { store = r
 /* Regions churn below this many senses, so a young language is shown as words with no regions. */
 const REGIONS_FROM = 150;
 const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl+";
-const fold = (text: string) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const fold = (text: string) => searchKey(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
 type Phase = "reading" | "drawing" | "ready" | "offline" | "failed";

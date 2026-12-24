@@ -32,7 +32,7 @@ import { CardPicture, EmptySenseImage, SenseImage, imageStateOf } from "./SenseI
 import { keyOf, play, playRuns, useSpeechState, type SayTarget } from "./pronunciation";
 import { runsOf } from "./selectionSpeech";
 import { SelectionPill } from "./SelectionPill";
-import { HanziColumns, ReadingText, hanziColumns } from "./Reading";
+import { HeadwordWithReading, ReadingText, StressedHeadword, readHeadword } from "./Reading";
 import { wordAtPoint, wordInSelection, type TappedWord } from "./tapWord";
 import { DeckEdges, Hedera, isTyping, useDeck } from "./deck";
 import { isMandarin } from "./languages";
@@ -726,7 +726,9 @@ function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, fo
         {/* The word and its button share one inline line, where `vertical-align: middle` centres the
             button on the word's lowercase letters rather than on the line box. */}
         <div className="cw-line" data-length={lexeme.headword.length > 24 ? "long" : lexeme.headword.length > 14 ? "mid" : "short"}>
-          <h1 className="cw-headword" lang={lexeme.language} data-say={`lexeme:${lexeme.id}`}>{lexeme.headword}</h1>
+          <h1 className="cw-headword" lang={lexeme.language} data-say={`lexeme:${lexeme.id}`}>
+            <StressedHeadword headword={lexeme.headword} ipas={[lexeme.ipa]} language={lexeme.language} />
+          </h1>
           <Say head label={`Listen to ${lexeme.headword}`} target={headwordTarget(lexeme)} onListen={onListen} />
           {onWrite && <WriteButton headword={lexeme.headword} onWrite={onWrite} />}
         </div>
@@ -978,7 +980,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
 
   const head = (field: string) => marks?.field(lexeme.id, field) ?? null;
   const place = placeLine(article);
-  const columns = useMemo(() => hanziColumns(lexeme), [lexeme]);
+  const read = useMemo(() => readHeadword(lexeme), [lexeme]);
   const met = looseAttestations(article);
   /* The Write sheet, here for the clip dialog's reason: it is only shown, and stores nothing. */
   const [writing, setWriting] = useState(false);
@@ -1049,20 +1051,23 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
               about the word, so it stays in view, but it should not cost a line of its own. */}
           {/* Inline rather than flex: `vertical-align: middle` centres the button on the word's
               lowercase letters, which is where the eye reads the word, at every size it wraps to. */}
-          {/* A Mandarin word whose syllables pair with its characters stands each character over its
-              own syllable, and the separate reading line goes: the two are one thing to read. A change
-              to either marks the word as a whole, since the columns cannot carry a word diff. */}
-          <div className={`head-line${columns ? " hanzi" : ""}`}>
-            <h1 className={`headword${tint(head("headword") ?? (columns ? head("reading") : null))}`} lang={lexeme.language}
-              data-say={`lexeme:${lexeme.id}`} aria-label={columns ? lexeme.headword : undefined}>
-              {columns
-                ? <HanziColumns columns={columns} />
-                : <DiffText text={lexeme.headword} form={null} words={head("headword")?.words ?? null} />}
+          {/* A word whose reading lines up with its characters is drawn with it — Mandarin and
+              Cantonese syllables under them, hiragana over the kanji — and the separate reading line
+              goes: the two are one thing to read. A change to either marks the word as a whole, since
+              it cannot carry a word diff as well. A stress mark gives way to one for the same reason. */}
+          <div className={`head-line${read ? read.kind === "furigana" ? " furigana" : " hanzi" : ""}`}>
+            <h1 className={`headword${tint(head("headword") ?? (read ? head("reading") : null))}`} lang={lexeme.language}
+              data-say={`lexeme:${lexeme.id}`} aria-label={read ? lexeme.headword : undefined}>
+              {read
+                ? <HeadwordWithReading read={read} />
+                : head("headword")?.words
+                  ? <DiffText text={lexeme.headword} form={null} words={head("headword")!.words} />
+                  : <StressedHeadword headword={lexeme.headword} ipas={[lexeme.ipa]} language={lexeme.language} />}
             </h1>
             <Say head label={`Listen to ${lexeme.headword}`} target={headwordTarget(lexeme)} onListen={listen} />
             {openWriting && <WriteButton headword={lexeme.headword} onWrite={openWriting} />}
           </div>
-          {lexeme.reading && !columns && <div className={`reading${tint(head("reading"))}`}>
+          {lexeme.reading && !read && <div className={`reading${tint(head("reading"))}`}>
             <ReadingText reading={lexeme.reading} language={lexeme.language} />
           </div>}
           <div className="pron-row">

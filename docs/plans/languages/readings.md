@@ -1,8 +1,8 @@
 # Readings · showing what the spelling hides
 
-**Status:** Mandarin and Cantonese readings are built, and a Japanese word already has its hiragana, shown as a
-plain line ([`../../features/articles.md`](../../features/articles.md), "Readings"). Everything below is not
-started. It is three sessions, each readable on its own, in the order of what they cost.
+**Status:** what the stored fields already hold is drawn: Mandarin and Cantonese tones, Japanese furigana, and
+Russian and Ukrainian stress ([`../../features/articles.md`](../../features/articles.md), "Readings"). Everything
+below is not started. It is two sessions, each readable on its own, in the order of what they cost.
 
 A learner needs to see what a language's ordinary spelling leaves out: the tones, the pitch accent, the
 stress, or the vowels.
@@ -16,25 +16,19 @@ Spanish, Italian, Portuguese, French, German and English need nothing more than 
 
 | Language | Hidden | Shown today | Session |
 | --- | --- | --- | --- |
-| Russian, Ukrainian | stress | in the IPA only | 1 |
-| Japanese | how a kanji is read | hiragana, as a line under the word | 1 (furigana) |
-| Cantonese | tones | Jyutping, as a line | 1 (contours, search) |
-| Arabic | short vowels | the headword itself is vowelled | 1 (search), 2 (transliteration) |
-| Korean | sound changes | in the IPA, where there is one | 2 |
-| Thai | tones | in the IPA, where there is one | 2 |
-| Hindi | which *a* is silent | in the IPA | 2 |
-| Persian, Hebrew | short vowels | in the IPA | 2, after a dictionary is added |
-| Japanese | pitch accent | nowhere | 3 |
+| Arabic | short vowels | the headword itself is vowelled | 1 (transliteration) |
+| Korean | sound changes | in the IPA, where there is one | 1 |
+| Thai | tones | in the IPA, where there is one | 1 |
+| Hindi | which *a* is silent | in the IPA | 1 |
+| Persian, Hebrew | short vowels | in the IPA | 1, after a dictionary is added |
+| Japanese | pitch accent | nowhere | 2 |
 | Vietnamese | nothing: the spelling has the tones | | none |
 
-## What holds for all three
+## What holds for both
 
 - **`Reading.tsx` is the one renderer**, used by the word page, a card, a list row and a dictionary entry.
-  `HanziColumns` keeps the heading's text exactly the headword by drawing the syllable as generated
-  content from `data-reading`; a selection of the heading is read aloud, so anything new over or in a
-  headword keeps to that.
-- **When it cannot be sure, it draws the word plainly.** A guess would teach a mistake.
-- **A stored headword is never changed** to carry a mark: dictionaries, search, clips and voices match on it.
+  Anything new on a headword keeps to the three rules `articles.md` opens "Readings" with: generated content,
+  plain when unsure, and only on the word page if it needs height.
 - **Compose allows a reading only for Chinese and Japanese, in two places**: the `reading` rule in
   `prompts/acervo_compose.md` forbids every other language by name, and `reading_for` in
   `src/acervo/services/capture/vet.py` drops what a model writes anyway. A new reading changes both, the
@@ -42,65 +36,15 @@ Spanish, Italian, Portuguese, French, German and English need nothing more than 
   tests.
 - **Something drawn from stored fields appears on every word at once.** Something compose has to write
   appears only on words made afterwards: there is no backfill, so the starters need a new release.
-- **The interface and the prototype change together** (`design/ui-prototype/app.js`, `readingHtml` and the
-  `hz` columns). Look at a screenshot, and check any new character against the shipped fonts.
+- **The interface and the prototype change together** (`design/ui-prototype/app.js`, `readingHtml` and
+  `readHeadword`). Look at a screenshot, and check any new character against the shipped fonts.
 
 The counts below are over the starter vocabularies (`vocabularies/`, about 500 words a language), against the
 Wiktionary dumps the dictionaries are compiled from (`data/dictionaries/src/`, not committed). The starters'
 transcriptions were corrected, partly against Wiktionary, so agreement with it says that a method works and
 not that a model is right.
 
-## Session 1 · Draw what is already stored
-
-Interface only: no schema change, no prompt change, no model call. Every stored word gains from it.
-
-**Russian and Ukrainian: stress on the headword** (молоко́, as learner dictionaries print it).
-
-- **Take it from the word's own `ipa`.** Count the vowels before `ˈ`, and mark that vowel of the spelling. On 400
-  of the 400 Russian words where Wiktionary has a stressed form to compare, this gives the same vowel. It
-  works word by word in a phrase, and 506 of the 508 starter words can be drawn; the other two write `ɪ̯`
-  between vowels, so skip a vowel letter that carries `◌̯`.
-- **It settles homographs**, which a dictionary look-up does not: за́мок and замо́к are one spelling, and the
-  transcription is of the meaning saved. Wiktionary attests two stresses for 17 of 417 words.
-- **Draw no mark** when the vowel counts differ, when there is no `ˈ`, on a word of one vowel, and on ё, which
-  is always stressed.
-- **How often it would be wrong:** 9 of about 410 first drafts, by the weaker Flash-Lite models, put the stress on
-  the wrong vowel. Compared with the corrected transcription, 8 of those differ enough for compose's dictionary
-  check to ask the next model. That check compares phones and ignores stress as such, so a
-  transcription wrong only in its stress would pass. Worth a rule in `dictionary_check.py` if it is ever seen.
-- The mark is U+0301 over the Cyrillic letter. Literata's Cyrillic file has it. The heading's text has to stay
-  unmarked for selection and copying, so the mark cannot simply be put in the string.
-- Ukrainian has no starter and no dictionary in the catalogue. The same code should serve it; try it on a
-  few words by hand.
-
-**Japanese: furigana**, the hiragana set small over the kanji, with the kana already in the word left bare.
-
-- **One ruby for each run of kanji, not for each kanji.** Match the word's own kana against the reading, and what
-  is left between them belongs to the kanji. This splits all 405 starter words with a reading in exactly one
-  way. Splitting inside a run (学生 into がく and せい) needs a dictionary of kanji readings and cannot be done
-  for words like 今日, so do not start with it.
-- Compare katakana in the headword as hiragana. More than one possible split means the line, as today.
-
-**Cantonese: tone contours and search.**
-
-- **Contours over the characters**, as Mandarin has. The six tones are 55, 35, 33, 21, 13 and 22. No colours: six
-  are too many to remember, and three of the tones are level, so the height of the line is what tells them
-  apart. The `.tone-1` to `.tone-5` classes in `styles.css` are Mandarin's, colour and contour in one, so
-  Cantonese needs its own. Jyutping has one syllable for each character, so pairing is simpler than
-  `alignHanzi`.
-- **Search without tone numbers**: `hok saang` and `hoksaang` do not find 學生 today, and `hok6 saang1` does.
-  `searchableReading` in `selectors.ts` returns any reading but a Mandarin one as it is written.
-
-**Arabic: find a word by its ordinary spelling.** A defect found while checking this plan. Arabic headwords are
-stored vowelled (`سَمَاء`), and `searchHaystack` in `selectors.ts` compares them as written, so typing `سماء` in the
-list finds nothing. `unvowelled` in `dictionary.ts` already has the rule, and the dictionary search uses it. Apply
-it to both sides here, and do the same for Hebrew's points. While there, a Russian word should be found when
-it is typed with its stress mark.
-
-**Done when** each is drawn on the word page, and wherever else it helps, on a phone and at 834×1112, and the
-prototype and `articles.md` say the same.
-
-## Session 2 · Readings a dictionary can check
+## Session 1 · Readings a dictionary can check
 
 Korean, Thai, Hindi and Arabic. One session because it is one mechanism: Wiktionary holds the reading, and our
 converter throws it away.
@@ -143,11 +87,11 @@ What each language needs besides:
   unvowelled there and the reading would carry the vowels. Check the right-to-left layout of the masthead and the
   list.
 
-## Session 3 · Japanese pitch accent
+## Session 2 · Japanese pitch accent
 
 Tokyo Japanese has a pitch accent, not tones: each word either falls after one mora or does not fall
 (*heiban*). The notation is a line over the high morae with a step down at the fall, as the NHK accent
-dictionary and OJAD draw it. It goes over the furigana, so it comes after session 1.
+dictionary and OJAD draw it. It goes over the furigana the word page already has.
 
 - **A model cannot be trusted with it**, so it is looked up and never asked for.
 - **Source: Kanjium's `accents.txt`**, 124,137 words as `word, kana, accent number`, CC BY-SA 4.0 by its README, which
