@@ -13,8 +13,6 @@ from typing import Any
 
 from acervo.domain.ids import is_language
 
-REFERENCE_LIMIT = 8000
-
 
 def trimmed(value: Any) -> str:
     return "" if value is None else str(value).strip()
@@ -43,20 +41,3 @@ def text_list(value: Any) -> list[str]:
 def language_or_none(value: Any) -> str | None:
     text = trimmed(value)
     return text if is_language(text) else None
-
-
-def reference_of(request: dict[str, Any]) -> dict[str, Any] | None:
-    """An external dictionary's entry for the word, when the caller sent one.
-
-    Grounding, and nothing else. It never reaches `resolution.sentences`, so it can never become an
-    attestation: an attestation is a sentence the owner met, and a dictionary's own examples are not
-    that. Provenance is modelled here, never flagged, and the modelling is this separation.
-    """
-    text = trimmed(request.get("reference"))
-    if not text:
-        return None
-    mode = trimmed(request.get("referenceMode"))
-    return {
-        "text": text[:REFERENCE_LIMIT],
-        "mode": mode if mode in ("faithful", "expand") else None,
-    }

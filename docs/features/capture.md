@@ -21,7 +21,7 @@ intelligence on the server means a new transport is an afternoon and losing one 
 | **Add ▸ Text**, in the app | `POST /capture`, then the ordinary save | the floor — a word you *heard* has no source to share from |
 | **Add ▸ Photo** | `POST /photo/read`, `POST /capture/resolve`, then `/capture` | a word met on a printed page or a sign ([`photo-capture.md`](photo-capture.md)) |
 | **A word tapped while reading** | `POST /capture/resolve`, then `POST /captures` into the Inbox | a word met in a story, a loop or an article ([`look-up.md`](look-up.md)) |
-| **"Add to my words"** on a dictionary entry | `/capture` with the entry as `reference` | promoting an external entry ([`dictionaries.md`](dictionaries.md)) |
+| **"Add to my words"** on a dictionary entry | `/capture` with the word and its language | a word met in an external dictionary ([`dictionaries.md`](dictionaries.md)) |
 | **A notes file**, `scripts/ingest_vocabulary_file.py` | `POST /captures`, a job | walking a messy vocabulary file into the Inbox |
 
 The share sheets, a browser extension, an iOS Shortcut and the rest are surveyed, with the experiments
@@ -231,19 +231,15 @@ reply the same way. Each rule has one of five dispositions:
   checked on `compose outcome pair=… checks=off`. `admin calls` totals all of them per model. None of
   it reaches the owner's message.
 
-### Grounding on a reference
+### A dictionary's entry is not sent
 
-A capture may carry a **reference** — a dictionary entry the owner chose to promote — with one of two
-treatments: *stay close to the reference*, carrying over its senses and no others, or *fill in the
-gaps*, keeping what it says right and condensing it. Grounding demotes the model from knowledge source
-to selector and formatter, where hallucinating a meaning is much less likely, and it recovers the
-senses a model silently drops: asked cold, a model gives the two obvious meanings of `picar` and not
-the other five. A reference is grounding and nothing else: it never becomes an attestation, because a
-dictionary's examples are not places the owner met the word. Measured on 60 words, grounding does
-not make better articles: *close to the reference* makes more serious mistakes on both models tried, and *fill
-in the gaps* makes more on Flash-Lite and about as many on 3.8 Flash
-([`article-benchmark/`](../../experiments/article-benchmark/README.md), "Does the dictionary's entry help?"). Whether
-it stays is decided in [`../plans/quality/6-dictionary-reference.md`](../plans/quality/6-dictionary-reference.md).
+"Add to my words" on a dictionary entry captures **the word and its language, never the entry**. Building the article
+from the entry was measured on 60 words
+([`article-benchmark/`](../../experiments/article-benchmark/README.md), "Does the dictionary's entry help?"): keeping close to it
+made more serious mistakes on both models tried, and using it to fill gaps made more on Flash-Lite and about as many on 3.8 Flash,
+with longer lists of meanings. Read blind, the version close to the entry was the worst for all ten words. A free
+dictionary lists every sense, rare and repeated ones too; an article wants the few most useful, grouped, and a model chooses those
+better without the list. What a dictionary is good for is a fact to check against: its transcriptions, genders and readings ("Compose's checks").
 
 ## A proposal, reviewed as the article it will become
 

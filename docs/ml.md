@@ -31,10 +31,9 @@ and the experiments behind them are in [`../experiments/`](../experiments/README
   which language, which sentences are the learner's — is a different job from writing the article, and
   answering the first is what lets duplicates and unknown languages stop before anything is generated.
   ([`features/capture.md`](features/capture.md))
-- **Grounding on a dictionary entry** demotes the model from knowledge source to selector and formatter,
-  and recovers the senses a model drops when asked cold. Whether it makes better articles is unmeasured,
-  and the owner's impression is that it does not — so it is an experiment waiting to run.
-  ([`plans/quality/6-dictionary-reference.md`](plans/quality/6-dictionary-reference.md))
+- **A dictionary's entry is not put in the prompt.** Measured on 60 words, it made no article better: the model copied rare senses
+  and, on Flash-Lite, the dictionary's own definitions. Its transcriptions are shown, because those help.
+  ([`features/capture.md`](features/capture.md), "A dictionary's entry is not sent")
 - **Adding fields to a prompt without thinning the rest** was measured before trusting it: ten substance
   metrics each moved less than their own run-to-run variance across 315 calls.
   ([`features/loops.md`](features/loops.md) §2.8)

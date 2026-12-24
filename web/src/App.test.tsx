@@ -512,7 +512,7 @@ describe("Acervo application", () => {
     expect(screen.getByRole("button", { name: "Add to my words" })).toBeInTheDocument();
   });
 
-  it("adds a dictionary entry through capture, carrying it as reference and not as your sentence", async () => {
+  it("adds a dictionary word through capture in one press, sending the word and never the entry", async () => {
     signedIn();
     dictionariesAnswer({ device: [DEVICE_HIT] });
     vi.mocked(lookupDictionaries).mockResolvedValue([{
@@ -531,16 +531,13 @@ describe("Acervo application", () => {
     fireEvent.change(screen.getByPlaceholderText("Search your words…"), { target: { value: "pica" } });
     fireEvent.click(await screen.findByRole("button", { name: /picadura/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Add to my words" }));
-    fireEvent.click(screen.getByRole("button", { name: "Build entry" }));
 
     await waitFor(() => expect(capture).toHaveBeenCalled());
     const [, request] = capture.mock.calls[0];
     expect(request.headword).toBe("picadura");
-    expect(request.referenceMode).toBe("expand");
-    expect(request.reference).toContain("Mordedura de un insecto.");
-    // The dictionary's own example is reference, never the text a capture turns into attestations.
+    expect(request.language).toBe("es");
     expect(request.text).toBe("picadura");
-    expect(request.text).not.toContain("mosquito");
+    expect(JSON.stringify(request)).not.toMatch(/Mordedura|mosquito/);
   });
 
   it("forgets an abandoned composition rather than reopening it", async () => {
@@ -561,7 +558,6 @@ describe("Acervo application", () => {
     fireEvent.change(screen.getByPlaceholderText("Search your words…"), { target: { value: "pica" } });
     fireEvent.click(await screen.findByRole("button", { name: /picadura/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Add to my words" }));
-    fireEvent.click(screen.getByRole("button", { name: "Build entry" }));
     await waitFor(() => expect(capture).toHaveBeenCalled());
     const spent = capture.mock.calls.length;
 
@@ -575,7 +571,6 @@ describe("Acervo application", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(await screen.findByLabelText(/Paste a word/)).toHaveValue("");
     expect(screen.getByLabelText(/Which word/)).toHaveValue("");
-    expect(screen.queryByText(/What is being sent as reference/)).not.toBeInTheDocument();
     expect(capture).toHaveBeenCalledTimes(spent);
   });
 
@@ -2319,7 +2314,7 @@ describe("folding a photographed sentence into a word already held", () => {
         consumedText: null, gloss: "to itch"
       },
       duplicates: [{ id: "lexemepicar0001", headword: "picar", shortGloss: "to itch; to chop" }],
-      foldable: { sentences: [{ text: "Me pica mucho.", translation: null }], reference: false, note: null }
+      foldable: { sentences: [{ text: "Me pica mucho.", translation: null }], note: null }
     });
     mockChat("Worth keeping.", {
       summary: "Adds the sentence.",

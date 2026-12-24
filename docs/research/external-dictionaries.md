@@ -10,11 +10,9 @@ Two separate needs push toward published dictionaries:
    Looking a word up to *peek* at it should be instant and should work offline — and it is
    independently valuable to check a generated article against a human-compiled one. **This is the
    need that justifies the feature.**
-2. **Grounding** — conditioning composition on a real entry.
-   [6-dictionary-reference.md](../plans/quality/6-dictionary-reference.md) owns that experiment, which is
-   **not yet run**; §1 below argues the expected benefit is narrower
-   than §09 assumes. Grounding is a later, optional consumer of whatever this document produces, not
-   its motivation.
+2. **Grounding** — conditioning composition on a real entry. Built, measured and removed: it made no article better
+   ([`../features/capture.md`](../features/capture.md), "A dictionary's entry is not sent"). §1 below says why a complete entry is
+   not what an article needs.
 
 The storage stance is fixed ([`../features/dictionaries.md`](../features/dictionaries.md)): external dictionaries are **read-only files, read
 directly, never ingested into the database, never in the replica**, and the unit of installation is
@@ -52,12 +50,6 @@ So the dictionary's completeness is a **library property, not an article propert
 - **The narrow real risk remains.** The literature's finding — that models silently drop senses —
   still holds, but only matters when a *common* sense goes missing. That is the thing worth
   measuring: not recall over 37, but whether the top three to five are the right three to five.
-
-### What that means for the grounding spike, when it eventually runs
-
-The metric is not recall. It is: does the grounded variant change the senses that get *shown*, and
-are the changes improvements? With a hard negative check on sense count. This is a materially
-smaller and more honest question than the one §09 implies, and it is a reason the spike can wait.
 
 ### Related, and deliberately noted here
 
@@ -485,9 +477,8 @@ the decision in §7 is a hypothesis, not a commitment.
   when no word of yours matches; a read-only fold at the foot of `LexemeArticle.tsx` that looks the
   headword up only when opened; and "Add to my words" on a dictionary entry. §12 records what was
   built and the three findings that changed the plan.
-- **Stage 4 · grounding.** Built as "Add to my words", and not yet evaluated
-  ([6-dictionary-reference.md](../plans/quality/6-dictionary-reference.md)); re-scoped by §1: the question is
-  whether the *shown* senses improve, not whether coverage increases.
+- **Stage 4 · grounding. Built, measured and removed** ([`../features/capture.md`](../features/capture.md), "A dictionary's entry
+  is not sent").
 
 ### The interface may flex to fit the data
 

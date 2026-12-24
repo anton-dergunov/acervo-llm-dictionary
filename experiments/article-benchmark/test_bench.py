@@ -131,22 +131,6 @@ def test_another_word_list_can_be_written(tmp_path, monkeypatch, capsys):
     assert not (tmp_path / "runs").exists()
 
 
-def test_a_reference_reaches_the_request_under_its_treatment(tmp_path, monkeypatch):
-    listed = bench.words(bench.HERE / "lists" / "dictionary-reference.json")
-    monkeypatch.setattr(bench, "REFERENCES", tmp_path / "references.json")
-    with pytest.raises(SystemExit):
-        bench.bodies(listed, "expand")
-    bench.REFERENCES.write_text(json.dumps({w["id"]: f"## A dictionary\n{w['lemma']}" for w in listed}), encoding="utf-8")
-    folder, word = bench.prompt_folder(bench.PROMPT), listed[0]
-    asked = {mode: bench.request_for(word, folder, [], bench.bodies(listed, mode).get(word["id"]))[1]
-             for mode in (None, "faithful", "expand")}
-    assert "Reference entry" not in asked[None]
-    assert "STAY CLOSE" in asked["faithful"] and "FILL IN THE GAPS" in asked["expand"]
-    assert all(f"## A dictionary\n{word['lemma']}" in asked[mode] for mode in ("faithful", "expand"))
-    with pytest.raises(SystemExit):
-        bench.bodies([{"id": "es-ES/none"}], "expand")
-
-
 def test_the_blind_reading_is_unblinded_by_the_order_shown():
     import read_references as reading
     word = reading.WORDS[0]

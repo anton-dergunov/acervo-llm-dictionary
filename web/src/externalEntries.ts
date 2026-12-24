@@ -371,7 +371,7 @@ export function externalEntryOf(word: string, results: LookupResult[]): External
 }
 
 /**
- * The entry as plain text, for grounding a generated article on what the reader actually saw.
+ * The entry as plain text, for a conversation about what the reader has on screen.
  *
  * Deliberately built from the *rendered* model rather than the raw payloads: what goes to the model
  * should be what is on screen, not a second, richer thing the reader never agreed to.

@@ -69,8 +69,7 @@ CALIBRATION = HERE / "calibration.json"
 RUBRIC = HERE / "rubric.md"
 RUNS = HERE / "runs"
 JUDGED = HERE / "judged"
-OUT = HERE / "out"           # ignored: the free key's call log and allowance, and the dictionaries' text
-REFERENCES = OUT / "references.json"
+OUT = HERE / "out"           # ignored: the free key's call log and allowance
 SPEND = HERE / "spend.jsonl"
 SECOND_JUDGE = HERE.parent / "second-judge"
 FIRST_JUDGE = HERE.parent / "compose-judge" / "runs" / "full" / "faults.jsonl"
@@ -224,28 +223,14 @@ def prompt_folder(prompt: Path) -> Path:
     return folder
 
 
-def request_for(word: dict[str, Any], folder: Path, offered: list[dict[str, str]], body: dict[str, Any] | None = None
+def request_for(word: dict[str, Any], folder: Path, offered: list[dict[str, str]]
                 ) -> tuple[str, str, Callable[[Any], Any], dict[str, Any], dict[str, Any]]:
-    """What compose sends for the word typed by itself, or with the reference `body` carries, as "Add to my
-    words" does: (system, user, check, resolution, vocabulary)."""
+    """What compose sends for the word typed by itself: (system, user, check, resolution, vocabulary)."""
     vocabulary = build.record_for(shown.vocabularies()[word["vocabulary"]])
     resolution = {"language": vocabulary["language"], "headword": word["headword"], "lemma": word["lemma"],
                   "pos": word["pos"], "sentences": []}
-    system, user, check = compose_parts(folder, build.DICTIONARIES, resolution, body or {}, vocabulary, offered)
+    system, user, check = compose_parts(folder, build.DICTIONARIES, resolution, {}, vocabulary, offered)
     return system, user, check, resolution, vocabulary
-
-
-def bodies(listed: list[dict[str, Any]], mode: str | None) -> dict[str, dict[str, Any]]:
-    """The reference each word's capture carries, under one of the button's two treatments (`references.ts`)."""
-    if not mode:
-        return {}
-    if not REFERENCES.exists():
-        raise SystemExit("no out/references.json: run references.ts over the list first")
-    texts = json.loads(REFERENCES.read_text(encoding="utf-8"))
-    missing = [w["id"] for w in listed if w["id"] not in texts]
-    if missing:
-        raise SystemExit(f"no reference for {', '.join(missing[:5])}: run references.ts over this list")
-    return {w["id"]: {"reference": texts[w["id"]], "referenceMode": mode} for w in listed}
 
 
 def judged_by_compose(parsed: Any, check: Callable[[Any], Any], resolution: dict[str, Any],
@@ -308,8 +293,6 @@ def cmd_write(args: argparse.Namespace) -> int:
     if args.words:
         settings["words"] = digest(listed.read_text(encoding="utf-8"))
     held = articles(args.name)
-    if args.reference:
-        settings["reference"] = args.reference
     wanted = words(listed)[: args.limit] if args.limit else words(listed)
     todo = [w for w in wanted if w["id"] not in held]
     print(f"{args.name}: {args.model}, prompt {settings['prompt']}; {len(held)} written, {len(todo)} to write", flush=True)
@@ -326,8 +309,7 @@ def cmd_write(args: argparse.Namespace) -> int:
     if args.prompt:
         (RUNS / args.name / "prompt.md").write_text(prompt.read_text(encoding="utf-8"), encoding="utf-8")
     folder, offered = prompt_folder(prompt), topics()
-    carried = bodies(todo, args.reference)
-    requests = {w["id"]: request_for(w, folder, offered, carried.get(w["id"])) for w in todo}
+    requests = {w["id"]: request_for(w, folder, offered) for w in todo}
 
     def keep(word: dict[str, Any], parsed: Any, text: str, seconds: float, tokens: Iterable[int]) -> None:
         system, user, check, resolution, vocabulary = requests[word["id"]]
@@ -756,8 +738,6 @@ def main(argv: list[str] | None = None) -> int:
             one.add_argument("--provider", choices=("free-key", "vertex"), default="free-key")
             one.add_argument("--max-usd", type=float, default=MAX_USD, help="with vertex: the cap over all runs together")
             one.add_argument("--words", help="another word list than words.json, in the same shape")
-            one.add_argument("--reference", choices=("faithful", "expand"),
-                             help="send the dictionaries' entry, as \"Add to my words\" does, under this treatment")
             one.add_argument("--limit", type=int, help="only the first words of the list")
             one.add_argument("--dry-run", action="store_true")
         if name == "judge":

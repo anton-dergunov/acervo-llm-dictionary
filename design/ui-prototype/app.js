@@ -4033,7 +4033,7 @@ document.addEventListener("click", (ev) => {
   if (jump) { const target = document.getElementById(jump.dataset.jump);
               if (target) target.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
 
-  if (hit("#extAdd")) { toast("Builds the entry from what you are reading — not wired up in the prototype"); return; }
+  if (hit("#extAdd")) { toast("Builds an entry for this word — not wired up in the prototype"); return; }
   if (hit("#onlineBtn")) { state.onlineDone = true; render(); return; }
 
   if (hit("#scopeBtn")) { $("#scopeMenu").classList.toggle("open"); return; }

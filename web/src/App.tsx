@@ -30,7 +30,7 @@ import {
   forgetCachedLookups, hydrateGlosses, lookup as lookupDictionaries, searchDictionaries,
   type SearchTier
 } from "./dictionaries";
-import ExternalArticle, { type DictionaryAddRequest } from "./ExternalArticle";
+import ExternalArticle from "./ExternalArticle";
 import {
   externalEntryOf, EXTERNAL_ROW_LIMIT, mergeHits, referenceTextOf,
   type ExternalEntry, type ExternalRow, type RawHit
@@ -891,20 +891,14 @@ export default function App() {
    * Take a word from a dictionary into your own vocabulary.
    *
    * Not a second way to write: this fills in a capture and lets the ordinary pipeline run, so what
-   * arrives is a proposal to review and the one writer is still
-   * `repository.saveArticle(parseArticle(text))`. What is new is that the capture carries the entry
-   * you were just reading as *reference* — grounding for the article, never sentences of your own.
+   * arrives is a proposal to review. The word alone goes, never the entry: a dictionary's text makes
+   * the article worse (`docs/features/capture.md`, "A dictionary's entry is not sent"). The language does go, being
+   * the one searched in, because a bare word can belong to several.
    */
-  const addFromDictionary = useCallback((request: DictionaryAddRequest) => {
+  const addFromDictionary = useCallback((headword: string, note: string | null = null) => {
     setExternal(null);
-    openCapture({
-      headword: request.headword,
-      reference: request.reference,
-      referenceMode: request.referenceMode,
-      note: request.note,
-      sources: request.sources
-    });
-  }, [openCapture]);
+    openCapture({ headword, language, note });
+  }, [language, openCapture]);
 
   /* `senseId` is the sense to open on — its card, or its section scrolled to — when the word is
      opened for one of its senses, as it is from the map. */
@@ -1088,14 +1082,7 @@ export default function App() {
   /** Pressing *Add to my words* on a reference conversation: the existing capture, one field filled. */
   const captureFromChat = useCallback((capture: ChatCapture) => {
     if (!external) return;
-    addFromDictionary({
-      headword: capture.headword || external.word,
-      language: external.language,
-      reference: referenceTextOf(external),
-      referenceMode: capture.referenceMode,
-      note: capture.note || null,
-      sources: external.sections.map((section) => section.name)
-    });
+    addFromDictionary(capture.headword || external.word, capture.note || null);
   }, [external, addFromDictionary]);
 
   /**
@@ -1919,7 +1906,8 @@ export default function App() {
 
             {/* An external entry replaces the list the way one of your own does, and reads in the
                 same column: a word being looked up is the work, wherever it came from. */}
-            {external ? <ExternalArticle entry={external} busy={saving} onAdd={addFromDictionary} />
+            {external ? <ExternalArticle entry={external} busy={saving}
+                onAdd={() => addFromDictionary(external.word)} />
               : !article ? <LexemeList
                   rows={listed.rows} aside={listed.aside} languageName={active.name} topic={topic}
                   topicLabel={topicLabel} topicIcon={topicIcon} query={query} sort={sort}

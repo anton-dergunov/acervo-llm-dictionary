@@ -183,7 +183,7 @@ describe("the Photo tab", () => {
   });
 
   it("offers to open a word already held and fold this sentence into it", async () => {
-    const foldable = { sentences: [{ text: "Lo llevó a cabo.", translation: null }], reference: false, note: null };
+    const foldable = { sentences: [{ text: "Lo llevó a cabo.", translation: null }], note: null };
     const { props, view } = setUp({
       onLookUp: vi.fn(async () => ({
         ...FOUND, duplicates: [{ id: "lexeme000000001", headword: "llevar a cabo", shortGloss: "to carry out" }], foldable
@@ -204,7 +204,7 @@ describe("the Photo tab", () => {
   });
 
   it("folds in without the photo when it is not to be kept", async () => {
-    const foldable = { sentences: [{ text: "Lo llevó a cabo.", translation: null }], reference: false, note: null };
+    const foldable = { sentences: [{ text: "Lo llevó a cabo.", translation: null }], note: null };
     const { props, view } = setUp({
       onLookUp: vi.fn(async () => ({
         ...FOUND, duplicates: [{ id: "lexeme000000001", headword: "llevar a cabo", shortGloss: "to carry out" }], foldable

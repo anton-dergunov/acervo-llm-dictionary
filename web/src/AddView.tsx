@@ -44,17 +44,13 @@ const REASONS: Record<string, string> = {
  * A composition that starts somewhere other than an empty box — today, a word taken from an
  * external dictionary.
  *
- * It carries what the reader was looking at so the generator is grounded on that rather than on the
- * word alone, and it processes itself on arrival: the choice was already made on the article, and
- * landing on a filled-in form with a Process button to press again would be asking twice.
+ * It processes itself on arrival: the choice was already made on the article, and landing on a
+ * filled-in form with a Process button to press again would be asking twice.
  */
 export interface CaptureSeed {
   headword: string;
-  reference: string;
-  referenceMode: "faithful" | "expand" | null;
+  language: string;
   note: string | null;
-  /** Which dictionaries the reference came from, so the panel can name them. */
-  sources: string[];
 }
 
 /**
@@ -338,10 +334,8 @@ export default function AddView({
       sourceUrl: sourceUrl.trim() || null,
       sourceTitle: sourceTitle.trim() || null,
       note: note.trim() || null,
-      // A dictionary's entry, when there is one. Never `text`: that becomes attestations, and a
-      // dictionary's examples are not sentences this person met.
-      reference: seed?.reference ?? null,
-      referenceMode: seed?.referenceMode ?? null
+      // Known only for the word it came with: another typed over it may be in another language.
+      language: seed && headword.trim() === seed.headword ? seed.language : null
     });
   }
 
@@ -376,9 +370,9 @@ export default function AddView({
     onFoldIn?.(lexemeId, carried, photo);
   }
 
-  /* A seeded composition processes itself. The decision was taken on the article — which word,
-     which treatment — and asking for it a second time here would be a form standing between
-     someone and the thing they already asked for. */
+  /* A seeded composition processes itself. The word was chosen on the article, and
+     asking for it a second time here would be a form standing between someone and the thing they
+     already asked for. */
   const started = useRef(false);
   useEffect(() => {
     // A seed that processes itself would fail on arrival on a server that cannot build entries.
@@ -493,9 +487,7 @@ export default function AddView({
         </div>
       </>}
     >
-      <label className="label" htmlFor="captureText">{seed
-        ? <>A sentence of your own, if you have one <span className="opt">optional</span></>
-        : "Paste a word, or the sentence you met it in"}</label>
+      <label className="label" htmlFor="captureText">Paste a word, or the sentence you met it in</label>
       <textarea
         className="capture-area" id="captureText" style={{ marginTop: 8 }} value={capture}
         onChange={(event) => { setCapture(event.target.value); setDuplicates([]); setFailure(null); }}
@@ -510,28 +502,11 @@ export default function AddView({
         placeholder="picar" onChange={(event) => { setHeadword(event.target.value); setFailure(null); }}
       />
 
-      {seed ? <>
-        <p className="hint">
-          Built from the dictionary entry you were reading, which is sent as reference only — its
-          example sentences are the dictionary's, not places you met the word, so none of them is
-          kept as an attestation. You read the entry before it is saved.
-        </p>
-        {/* Shown rather than merely described. What is sent to a model on someone's behalf should
-            be readable by them first, and "it carries some context" is not the same as saying so. */}
-        <details className="fold capture-fold">
-          <summary>
-            <span className="caret"><CaretIcon /></span>
-            <span className="label">
-              What is being sent as reference{seed.sources.length ? ` · ${seed.sources.join(" · ")}` : ""}
-            </span>
-          </summary>
-          <div className="fold-body"><pre className="reference-text">{seed.reference}</pre></div>
-        </details>
-      </> : <p className="hint">
+      <p className="hint">
         Share the whole sentence — the word is picked out for you unless you name it above, and the
         sentence is kept as the place you met it. You read the entry before it is saved.
         {!untouched && " Processing again replaces the draft you have."}
-      </p>}
+      </p>
 
       <details className="fold capture-fold">
         <summary>

@@ -18,7 +18,6 @@ Return one JSON object and nothing else. No prose, no code fences.
   "followUps": ["Is it common?", "How is it different from «balsa»?", "Add it to my words"],
   "capture": {
     "headword": "el disfraz",
-    "referenceMode": "expand",
     "note": "contrast it with «el traje»; they asked about theatre use"
   }
 }
@@ -52,10 +51,7 @@ entry, and every step after it — resolve, compose, review, save — happens as
 
 - `headword` — the form worth storing, in the language's own convention: `el disfraz` rather than
   `disfraz` for a Spanish noun. A hint, not a command; Acervo checks it.
-- `referenceMode` — `"faithful"` to carry the dictionary's senses across as they are, in its order,
-  or `"expand"` to keep what it has right and fill in what it lacks. Choose `"faithful"` for a
-  well-made entry the learner asked about as-is, `"expand"` for a thin one. `null` if neither fits.
 - `note` — one sentence saying what in this conversation should shape the entry: the sense they care
   about, the word they were contrasting it with, the register they asked about. Write it for the
-  model that builds the entry, not for the learner. The conversation itself is not passed on, so
-  this sentence is the only thing that survives it — but keep it to one sentence.
+  model that builds the entry, not for the learner. Neither the conversation nor the dictionaries are
+  passed on, so this sentence is the only thing that survives — but keep it to one sentence.

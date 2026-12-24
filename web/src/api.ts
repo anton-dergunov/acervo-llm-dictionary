@@ -444,14 +444,11 @@ export interface CaptureDuplicate {
 /**
  * What a repeat capture carried that the stored entry may not have.
  *
- * `null` when the capture was just the word again. The sentences are the learner's own, already
- * separated from anything a dictionary supplied — which is what makes folding them into the entry
- * they belong to safe.
+ * `null` when the capture was just the word again. The sentences are the learner's own, which
+ * is what makes folding them into the entry they belong to safe.
  */
 export interface CaptureFoldable {
   sentences: CaptureSentence[];
-  /** Whether a dictionary entry came with it. The text itself stays on the server. */
-  reference: boolean;
   note: string | null;
 }
 
@@ -493,21 +490,12 @@ export interface CaptureRequest {
    * Absent is the ordinary case — a shared sentence carries no way to point at a word.
    */
   headword?: string | null;
+  /** The language the submitter knows the word is in, when they do. A hint like `headword`. */
+  language?: string | null;
   sourceUrl?: string | null;
   sourceTitle?: string | null;
   /** A free-text request for the generator, sent with the capture. */
   note?: string | null;
-  /**
-   * An external dictionary's entry for this word, as the reader saw it.
-   *
-   * Grounding, and only grounding. It is deliberately *not* sent as `text`: the resolver reads that
-   * as sentences the learner met, and every one of them would become an attestation — a claim about
-   * where this person encountered the word, forged out of a dictionary's own examples. Provenance
-   * is modelled here, never flagged, so the two arrive by different doors.
-   */
-  reference?: string | null;
-  /** How closely to follow it. Absent means the `note` says what to do instead. */
-  referenceMode?: "faithful" | "expand" | null;
   /**
    * What a quick look-up returned for this same text a moment ago. The server checks it rather than
    * trusting it, and does not pay for resolve a second time.
@@ -715,7 +703,6 @@ export interface ChatProposal {
 export interface ChatCapture {
   headword: string;
   note: string;
-  referenceMode: "faithful" | "expand" | null;
 }
 
 export interface ChatResult {
@@ -1493,11 +1480,10 @@ export const backendSession = {
         mode: "single",
         text: request.text,
         headword: request.headword?.trim() || null,
+        language: request.language ?? null,
         sourceUrl: request.sourceUrl ?? null,
         sourceTitle: request.sourceTitle ?? null,
         note: request.note ?? null,
-        reference: request.reference?.trim() || null,
-        referenceMode: request.referenceMode ?? null,
         resolution: request.resolution ?? null,
         photoRef: request.photoRef ?? null,
         photoRegion: request.photoRegion ?? null,

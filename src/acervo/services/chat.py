@@ -30,18 +30,14 @@ from acervo.errors import ApiError
 from acervo.models import journal
 from acervo.models.call import HEDGE_SECONDS
 from acervo.repository import graph
-from acervo.services.capture.coerce import (
-    REFERENCE_LIMIT,
-    pick_optional_choice,
-    text_list,
-    trimmed,
-)
+from acervo.services.capture.coerce import text_list, trimmed
 from acervo.services.models import llm_json
 from acervo.services.prompts import prompt_text
 from acervo.services.reader import vocabulary_for, with_reader
 from acervo.settings import Settings
 
 DOCUMENT_LIMIT = 32000
+REFERENCE_LIMIT = 8000
 TURN_LIMIT = 8
 NEIGHBOUR_LIMIT = 20
 REPLY_LIMIT = 1200
@@ -55,8 +51,6 @@ REPAIR_LIMIT = 2
 # failed edit raises is *which* operation was wrong, and four hundred characters stop before it.
 FAILED_ANSWER_CHARS = 8000
 
-
-REFERENCE_MODES = ("faithful", "expand")
 
 # What each operation must carry to be worth sending to a client, as (field, kind). This is the
 # *shape* only — whether `sense:kq2…` names a record, whether `notes` may be set on it, and whether
@@ -492,8 +486,4 @@ def _capture(raw: Any) -> dict[str, Any] | None:
     headword = trimmed(raw.get("headword"))
     if not headword:
         return None
-    return {
-        "headword": headword,
-        "note": trimmed(raw.get("note")),
-        "referenceMode": pick_optional_choice(raw.get("referenceMode"), REFERENCE_MODES),
-    }
+    return {"headword": headword, "note": trimmed(raw.get("note"))}

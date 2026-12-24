@@ -26,7 +26,6 @@ what it said.
 stands; each file below is one session.
 
 - [`quality/5-clip-prompt.md`](quality/5-clip-prompt.md) — finding and choosing better clips.
-- [`quality/6-dictionary-reference.md`](quality/6-dictionary-reference.md) — whether copying from a dictionary makes a better article.
 
 **For other people**
 

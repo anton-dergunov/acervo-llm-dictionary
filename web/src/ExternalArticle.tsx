@@ -5,7 +5,7 @@ import { Transcription } from "./ipa/Transcription";
 import { ReadingText } from "./Reading";
 import { CaretIcon } from "./icons";
 import {
-  externalEntryOf, genderOf, posOf, referenceTextOf, type ExternalEntry, type ExternalSection
+  externalEntryOf, genderOf, posOf, type ExternalEntry, type ExternalSection
 } from "./externalEntries";
 import { BookIcon, GlobeIcon } from "./icons";
 import { languageOf } from "./languages";
@@ -24,25 +24,6 @@ import { languageOf } from "./languages";
  * chips move between them. Comparing what two dictionaries say about a word is most of the reason
  * for having two, so a tab that hides one behind the other would be working against the feature.
  */
-
-/** What "add this to my words" asks for. The interface never writes: this becomes a capture. */
-export interface DictionaryAddRequest {
-  headword: string;
-  language: string | null;
-  reference: string;
-  referenceMode: "faithful" | "expand" | null;
-  note: string | null;
-  /** The dictionaries it was read from, so the review surface can say where it came from. */
-  sources: string[];
-}
-
-type AddMode = "faithful" | "expand" | "custom";
-
-const MODES: [AddMode, string, string][] = [
-  ["faithful", "Close to the source", "Say what this entry says, and no more."],
-  ["expand", "Fill in the gaps", "Add the glosses, examples, notes and emoji it has no room for."],
-  ["custom", "Tell it what to do", "Ask for exactly what you want from this word."]
-];
 
 const ORIGIN_LABEL: Record<ExternalSection["origin"], string> = {
   device: "stored on this device",
@@ -159,58 +140,12 @@ function Section({ section, entry, scrollMargin }: {
   </section>;
 }
 
-function AddPanel({ entry, onAdd, onCancel, busy }: {
-  entry: ExternalEntry; onAdd(request: DictionaryAddRequest): void; onCancel(): void; busy: boolean;
-}) {
-  const [mode, setMode] = useState<AddMode>("expand");
-  const [note, setNote] = useState("");
-
-  function submit() {
-    onAdd({
-      headword: entry.word,
-      language: entry.language,
-      reference: referenceTextOf(entry),
-      // A free-text instruction is its own thing: the note carries it, and the two canned modes
-      // are wordings that live in `prompts/`, not here.
-      referenceMode: mode === "custom" ? null : mode,
-      note: mode === "custom" ? note.trim() || null : null,
-      sources: entry.sections.map((section) => section.name)
-    });
-  }
-
-  return <div className="ext-add" role="group" aria-label={`Add ${entry.word} to your words`}>
-    <p className="ext-add-title">Add “{entry.word}” to your words</p>
-    {MODES.map(([value, label, help]) => <label key={value} className={`ext-mode ${mode === value ? "on" : ""}`}>
-      <input type="radio" name="ext-add-mode" checked={mode === value} onChange={() => setMode(value)} />
-      <span><strong>{label}</strong><span className="hint">{help}</span></span>
-    </label>)}
-    {mode === "custom" && <input
-      className="capture-word" value={note} autoComplete="off" autoFocus
-      placeholder="contrast it with picante, and keep only the cooking senses"
-      onChange={(event) => setNote(event.target.value)}
-    />}
-    <p className="hint">
-      The entry above is sent as reference, so the article is built from what you just read. It
-      arrives in <b>Inbox</b> for review — nothing is saved until you approve it.
-    </p>
-    <div className="composer-buttons">
-      <span className="spacer" />
-      <button className="tb-btn" onClick={onCancel} disabled={busy}>Cancel</button>
-      <button
-        className="tb-btn primary" disabled={busy || (mode === "custom" && !note.trim())}
-        onClick={submit}
-      >{busy ? "Building…" : "Build entry"}</button>
-    </div>
-  </div>;
-}
-
 export default function ExternalArticle({ entry, onAdd, busy = false }: {
   entry: ExternalEntry;
   /** Absent on the reference fold inside your own article: that word is already yours. */
-  onAdd?(request: DictionaryAddRequest): void;
+  onAdd?(): void;
   busy?: boolean;
 }) {
-  const [adding, setAdding] = useState(false);
   const jump = useRef<HTMLElement>(null);
   const [jumpHeight, setJumpHeight] = useState(0);
 
@@ -268,11 +203,9 @@ export default function ExternalArticle({ entry, onAdd, busy = false }: {
       >{section.name}</button>)}
     </nav>}
 
-    {onAdd && (adding
-      ? <AddPanel entry={entry} onAdd={onAdd} busy={busy} onCancel={() => setAdding(false)} />
-      : <div className="ext-actions">
-          <button className="tb-btn primary" onClick={() => setAdding(true)}>Add to my words</button>
-        </div>)}
+    {onAdd && <div className="ext-actions">
+      <button className="tb-btn primary" disabled={busy} onClick={onAdd}>Add to my words</button>
+    </div>}
 
     {entry.sections.length
       ? entry.sections.map((section) =>

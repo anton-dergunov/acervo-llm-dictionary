@@ -200,54 +200,10 @@ def test_it_passes_on_the_word_the_submitter_named_and_says_nothing_when_they_di
     assert "The learner says the word is" not in prompts_of(seeded)[0]
 
 
-def test_it_carries_a_dictionary_entry_to_both_steps_as_reference_and_only_as_reference(seeded):
+def test_it_passes_on_the_language_a_word_from_a_dictionary_is_in(seeded):
     seeded.model.resolution = {**RESOLUTION, "sentences": []}
-    reference = (
-        "## Wiktionary (es→es)\nverb\n1. Golpear algo con una punta.\n"
-        "   - una tela que pica — an itchy fabric"
-    )
-    seeded.capture(text="picar", headword="picar", reference=reference, referenceMode="expand")
-
-    resolve, compose = prompts_of(seeded)
-    # The resolver is told what it is looking at, and told plainly that it is not learner input.
-    assert "una tela que pica" in resolve
-    assert "CONTEXT ONLY" in resolve
-    # The composer is grounded on it and told which treatment was chosen.
-    assert "Golpear algo con una punta" in compose
-    assert "FILL IN THE GAPS" in compose
-    assert "STAY CLOSE TO THE REFERENCE" not in compose
-
-
-def test_it_says_to_stay_close_when_that_is_what_was_asked_for(seeded):
-    seeded.model.resolution = {**RESOLUTION, "sentences": []}
-    seeded.capture(text="picar", reference="1. Golpear algo con una punta.", referenceMode="faithful")
-    compose = prompts_of(seeded)[1]
-    assert "STAY CLOSE TO THE REFERENCE" in compose
-    assert "FILL IN THE GAPS" not in compose
-
-
-def test_it_ignores_a_reference_mode_it_does_not_recognise_rather_than_passing_it_on(seeded):
-    seeded.model.resolution = {**RESOLUTION, "sentences": []}
-    seeded.capture(text="picar", reference="1. Golpear algo.", referenceMode="whatever-you-like")
-    compose = prompts_of(seeded)[1]
-    assert "Reference entry from an external dictionary" in compose
-    assert "Treatment:" not in compose
-
-
-def test_it_never_turns_a_reference_into_an_attestation(seeded):
-    """The resolver is what mints attestations, and a grounded capture gives it no sentences: the
-    dictionary's examples are the dictionary's, not places this person met the word."""
-    seeded.model.resolution = {**RESOLUTION, "sentences": []}
-    draft = seeded.capture(
-        text="picar",
-        reference="1. Golpear algo con una punta.\n   - una tela que pica",
-        referenceMode="expand",
-    ).json()["data"]["draft"]
-    assert draft["attestations"] == []
-    examples = [example for sense in draft["senses"] for example in sense["examples"]]
-    assert examples
-    assert all(example["sourceAttestationId"] is None for example in examples)
-    assert all(example["origin"] == "llm" for example in examples)
+    seeded.capture(text="picadura", headword="picadura", language="es")
+    assert "The caller believes this is es" in prompts_of(seeded)[0]
 
 
 # ── the draft ───────────────────────────────────────────────────────────────
@@ -1001,7 +957,6 @@ def test_a_repeat_capture_offers_what_it_carried(seeded):
     assert answered["duplicates"]
     assert answered["draft"] is None
     assert answered["foldable"]["sentences"] == RESOLUTION["sentences"]
-    assert answered["foldable"]["reference"] is False
     # One model call, not two: composing an article for a word already held is what this avoids.
     assert len(seeded.model.calls) == 1
 
@@ -1011,16 +966,6 @@ def test_a_repeat_capture_of_just_the_word_offers_nothing(seeded):
     answered = seeded.capture(text="picar").json()["data"]
     assert answered["duplicates"]
     assert answered["foldable"] is None
-
-
-def test_a_repeat_capture_counts_a_dictionary_entry_as_something_to_fold(seeded):
-    seeded.model.resolution = {**RESOLUTION, "headword": "picar", "lemma": "picar", "sentences": []}
-    answered = seeded.capture(text="picar", reference="picar — to itch", referenceMode="expand")
-    folded = answered.json()["data"]["foldable"]
-    assert folded["reference"] is True
-    # The dictionary's text is never offered as a sentence: an attestation is somewhere the learner
-    # met the word, and a dictionary's own examples are not that.
-    assert folded["sentences"] == []
 
 
 def test_a_new_word_has_nothing_to_fold_in(seeded):

@@ -22,7 +22,6 @@ from acervo.models.call import SHORT_HEDGE_SECONDS
 from acervo.services.capture.coerce import (
     language_or_none,
     pick_choice,
-    reference_of,
     trimmed,
 )
 from acervo.services.models import llm_json
@@ -68,7 +67,6 @@ def resolve(
     source = trimmed(request.get("source")) if quick else ""
     photo = source == "photo"
     reading = source == "reading"
-    reference = reference_of(request)
     known = [
         entry["language"]
         + (f" ({entry['displayName']})" if entry.get("displayName") else "")
@@ -90,10 +88,6 @@ def resolve(
             else "",
             f"The learner says the word is: {trimmed(request.get('headword'))}"
             if trimmed(request.get("headword"))
-            else "",
-            "\nReference (an external dictionary's entry for this word — CONTEXT ONLY. Do not\n"
-            "take any sentence from it as one the learner supplied):\n```\n" + reference["text"] + "\n```"
-            if reference
             else "",
             "",
             "The input is text read from a photograph by OCR, one sentence of it." if photo else "",

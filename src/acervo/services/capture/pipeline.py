@@ -17,7 +17,7 @@ from acervo.domain.validation import POS_VALUES
 from acervo.errors import ApiError
 from acervo.models import Answer
 from acervo.repository import graph
-from acervo.services.capture.coerce import language_or_none, pick_choice, reference_of, trimmed
+from acervo.services.capture.coerce import language_or_none, pick_choice, trimmed
 from acervo.services.capture.compose import compose
 from acervo.services.capture.draft import draft_from
 from acervo.services.capture.resolve import resolve
@@ -69,18 +69,16 @@ def _passed_over(*calls: Answer) -> list[dict[str, str]]:
 def _foldable(resolution: dict[str, Any], body: dict[str, Any]) -> dict[str, Any] | None:
     """What this capture carried that the entry already held may not have.
 
-    `resolution["sentences"]` is the learner's own text, corrected — a dictionary's examples never
-    reach it (`coerce.reference_of`), which is exactly what makes folding it in safe: everything
-    here can legitimately become an attestation on the stored word.
+    `resolution["sentences"]` is the learner's own text, corrected, which is what makes folding it in
+    safe: everything here can legitimately become an attestation on the stored word.
 
     None when the capture was just the word again, which is the common case and not worth offering.
     """
     sentences = resolution["sentences"]
     note = trimmed(body.get("note")) or None
-    reference = reference_of(body)
-    if not sentences and not note and reference is None:
+    if not sentences and not note:
         return None
-    return {"sentences": sentences, "reference": reference is not None, "note": note}
+    return {"sentences": sentences, "note": note}
 
 
 @dataclass(frozen=True)

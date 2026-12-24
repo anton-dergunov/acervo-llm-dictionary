@@ -27,7 +27,7 @@ PROPOSAL = {
     "ops": [{"op": "set", "target": "lexeme", "field": "notes", "value": ["Not el traje."]}],
 }
 
-CAPTURE = {"headword": "el disfraz", "referenceMode": "expand", "note": "they asked about theatre"}
+CAPTURE = {"headword": "el disfraz", "note": "they asked about theatre"}
 
 REFERENCE_SUBJECT = {"kind": "reference", "headword": "el disfraz", "language": "es"}
 
@@ -284,12 +284,6 @@ def test_a_reference_subject_never_returns_a_proposal(talking):
 def test_an_article_subject_never_returns_a_capture(talking):
     talking.model.chat = {**REPLY, "proposal": None, "capture": dict(CAPTURE)}
     assert talking.chat().json()["data"]["capture"] is None
-
-
-def test_it_drops_a_reference_mode_it_does_not_know(talking):
-    talking.model.chat_reference = {**REPLY, "capture": {**CAPTURE, "referenceMode": "invent"}}
-    answered = talking.chat(subject=dict(REFERENCE_SUBJECT)).json()["data"]
-    assert answered["capture"]["referenceMode"] is None
 
 
 def test_it_passes_the_focus_on_when_a_block_was_tapped(talking):

@@ -363,7 +363,7 @@ editable on screen. There is instead:
 
 ```jsonc
 { "reply": "…", "followUps": ["…"],
-  "capture": { "headword": "el disfraz", "referenceMode": "expand",
+  "capture": { "headword": "el disfraz",
                "note": "contrast it with «el traje»; they asked about theatre use" } }
 ```
 
@@ -767,14 +767,13 @@ offer is `capture` (`§5.4`), which surfaces as a card:
 
 Pressing it opens `AddView` with a `CaptureSeed` whose `note` the model wrote. That is the existing
 "Add to my words" path with one field filled in — no new writer, no new route, no second pipeline.
-The entry still goes as `reference`, never as `text`, so a dictionary's examples still cannot become
-attestations.
+The dictionary's entry is not sent, so the note is all that comes of the conversation.
 
 ### §8.3 · A capture that is already held — the fold-in
 
 A capture of a word already held stops at the duplicate, and **folding it in needs no extra model
 call.** The resolve step has already returned `resolution.sentences`: the learner's own sentences,
-corrected and separated from anything a dictionary supplied. So at the duplicate branch the server
+corrected. So at the duplicate branch the server
 already knows whether the capture carried anything the stored entry does not have.
 
 ```
@@ -788,7 +787,7 @@ already knows whether the capture carried anything the stored entry does not hav
        no          yes                                           │
         │           │                                            │
         │      anything to fold in?  ◄──────────────────────────-─┘
-        │      (a sentence · a dictionary reference · a note)
+        │      (a sentence · a note)
         │           ┌──────┴───────┐
         │          no             yes
         │           │              │
@@ -803,7 +802,7 @@ already knows whether the capture carried anything the stored entry does not hav
                           any other.
 ```
 
-The capture response carries `foldable: { sentences, reference }` or null, and the duplicate panel in
+The capture response carries `foldable: { sentences, note }` or null, and the duplicate panel in
 `AddView` has one button for it. A photographed sentence keeps its photo: the device holds it and
 `applyOps` attaches it to the sentence the proposal adds, since the model never names a photo
 ([`photo-capture.md`](photo-capture.md)). Two model calls in all, exactly what composing a new entry costs. *A
@@ -869,7 +868,7 @@ export interface ChatResult {
   proposal: { summary: string; ops: EditOp[] } | null;   // article subjects only
   proposalProblem: string | null;   // why a proposal the answer carried could not be used
   rejected: unknown;                // that proposal, for a repair to show the model
-  capture: { headword: string; note: string; referenceMode: "faithful" | "expand" | null } | null;
+  capture: { headword: string; note: string } | null;
   modelId: string;
 }
 ```
@@ -877,7 +876,7 @@ export interface ChatResult {
 - Timeout `CAPTURE_TIMEOUT` (120 s) — one model call, but a slow one, and the sync timeout would
   abort a request that is working. Same reasoning that already applies to capture.
 - Limits, enforced server-side and stated in the prompt: `document` ≤ 32 KB, `reference` ≤ 8 KB
-  (`REFERENCE_LIMIT`, already defined), `turns` ≤ 8 after truncation, `neighbours` ≤ 20, `ops` ≤ 24,
+  (`REFERENCE_LIMIT`), `turns` ≤ 8 after truncation, `neighbours` ≤ 20, `ops` ≤ 24,
   `reply` ≤ 1200 characters, `followUps` ≤ 3 × 40 characters.
 - **One request id per turn**, minted by the device and sent as `X-Request-ID` on the first call, on
   each repair and on `POST /chat/outcome` — the log-only report of a proposal still refused after the

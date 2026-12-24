@@ -4,7 +4,7 @@ One Python service owns the whole server: FastAPI over one SQLite file, serving 
 and the API under `/api/acervo/v1` on one port. It runs on the always-on machine, and everything a
 device does that is not a read goes through it.
 
-Python on the request path is what makes the rest possible: chat, capture, grounding lookups, a real
+Python on the request path is what makes the rest possible: chat, capture, dictionary checks, a real
 HTML sanitiser and any provider that needs a signed token are ordinary library work. One language
 runs from the request path to the batch jobs, and one process holds the database, so capture, the
 sync route and every job share one transaction primitive.

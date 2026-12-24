@@ -15,7 +15,7 @@ from typing import Any, Callable
 from acervo.models import Answer, journal
 from acervo.models.call import HEDGE_SECONDS
 from acervo.repository import model_selection
-from acervo.services.capture.coerce import reference_of, text_list, trimmed
+from acervo.services.capture.coerce import text_list, trimmed
 from acervo.services.capture.dictionary_check import keys_for
 from acervo.services.capture.evidence import block as evidence_block
 from acervo.services.capture.vet import Vetted, vet
@@ -39,7 +39,6 @@ def build_user_message(
     of it — `experiments/compose-lesson-line/` compares two versions of the prompt, and a second
     implementation of this assembly would quietly be part of what it measured.
     """
-    reference = reference_of(request)
     names = {topic["name"].lower(): topic["name"] for topic in topics}
     preferred = [names[name.lower()] for name in text_list(request.get("topics")) if name.lower() in names]
     gloss_langs = vocabulary["glossLangs"]
@@ -74,20 +73,6 @@ def build_user_message(
             else "(none)",
             f"\nThe learner asks specifically: {trimmed(request.get('note'))}"
             if trimmed(request.get("note"))
-            else "",
-            "\nReference entry from an external dictionary, which the learner was reading when\n"
-            "they asked for this. Ground the article on it. Its example sentences are the dictionary's,\n"
-            "NOT sentences the learner supplied:\n```\n" + reference["text"] + "\n```"
-            if reference
-            else "",
-            "\nTreatment: STAY CLOSE TO THE REFERENCE. Carry over its senses and no others, in its\n"
-            "order. Translate and tidy; do not add senses, examples or notes it does not have."
-            if reference and reference["mode"] == "faithful"
-            else "",
-            "\nTreatment: FILL IN THE GAPS. Keep what the reference says right, condense it to the three\n"
-            "to five senses worth reading, and add what it lacks — glosses, an example where the word\n"
-            "needs one, a note on usage, an emoji."
-            if reference and reference["mode"] == "expand"
             else "",
         ]
         if line != ""

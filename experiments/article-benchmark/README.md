@@ -199,10 +199,10 @@ The 20 Spanish test words, re-sent on the free key (`runs/spanish-*`), counted b
 ## Does the dictionary's entry help? (24 Dec 2026)
 
 "Add to my words" on a dictionary entry sends that entry to compose as a reference, under one of two treatments: *close to the
-source* or *fill in the gaps* (the default). 60 words (`lists/dictionary-reference.json`, picked by the session before anything was
+source* or *fill in the gaps* (the default). (This is how it worked when it was measured.) 60 words (`lists/dictionary-reference.json`, picked by the session before anything was
 written: 20 with many meanings, 20 slang words or idioms, 20 plain nouns; Spanish 24, Russian 12, English 12, German 6, French 6)
-were written without the entry and under each treatment, on Flash-Lite and 3.8 Flash, both on Google Cloud. `references.ts` builds
-the text with the app's own functions: every compiled dictionary's section for the word, which the server cuts at 8,000 characters
+were written without the entry and under each treatment, on Flash-Lite and 3.8 Flash, both on Google Cloud. The text was built
+with the app's own functions: every compiled dictionary's section for the word, which the server cuts at 8,000 characters
 (6 of the 60 are longer). Each model's three runs are one judgment (`judged/ref-lite/`, `judged/ref-flash/`).
 
 **The rule, fixed before writing:** a treatment is kept if it makes fewer mistakes than no entry by more than chance on one model
@@ -227,7 +227,16 @@ and is not worse on the other; failing that, the same for the many-meanings word
   It is the only sign of a gain.
 - **Plain nouns get worse on Flash-Lite** (3 → 16 serious) and longer on both models (1.1 → 2.1 and 1.6 meanings).
 
-By the rule the entry is not kept. The decision waits for the blind reading of ten words (`read_references.py`).
+**Read blind by the owner** (`read_references.py`, `judged/ref-reading/labels.json`): ten words, the three versions 3.8 Flash
+wrote, unlabelled and shuffled.
+
+| | without | close to the source | fill in the gaps |
+| --- | ---: | ---: | ---: |
+| best of the three | 4 | 0 | 6 |
+| worst of the three | 0 | **10** | 0 |
+
+Six against four between the other two is what chance gives. **The entry is no longer sent.** The owner's reason, from use: a dictionary
+lists far too many meanings, and the model picks the useful few better by itself.
 
 Limits: one draw a version; the vocabularies are the starters', which define Spanish in English, so a vocabulary that defines a
 language in itself would not suffer the copied definitions; the judge is shown one of the same dictionaries' senses as a hint, which may
@@ -257,8 +266,8 @@ $P $B report --name models --against flash-lite-a --against flash-lite-b
 - `run` writes the articles, judges them in one shuffled judgment together with the `--against` runs, and reports.
 - `--words FILE` takes another list in the shape of `words.json`. `lists.py` draws the prompt changes' lists into `lists/`:
   60 words whose starter first draft had a serious mistake of the change's kinds and 30 with none (marked `had`).
-- `--reference faithful|expand` sends the dictionaries' entry as "Add to my words" does; run `references.ts` over the list first.
-  `report --different-requests` compares such runs with one written without it.
+- `report --different-requests` compares runs that were sent different messages, when the message is what is tested. The code that wrote
+  the `ref-*` runs left with the feature and is in commit `1107009d`.
 - Every command resumes. Paid calls stop before `--max-usd` (default $15) over all runs in `spend.jsonl`.
 - **Compare only within one judgment**, and only runs sent the same messages: `report` refuses runs whose messages differ,
   which happens when a dictionary is installed in between.

@@ -129,7 +129,7 @@ lookup keys — with a lookup at ~0.2 ms and one decoded frame, ~65 KiB, of memo
   comes from wiktextract's gender tags, or from the headword line where it tagged none (Russian in the
   English edition tags 5% of nouns). It is a list because homographs differ: French `livre` is
   masculine as a book and feminine as a pound. The external article shows the genders after the part
-  of speech, and the reference text sent for grounding carries them. An artifact built before these fields has neither, and shows nothing.
+  of speech, and the text sent to a conversation about the entry carries them. An artifact built before these fields has neither, and shows nothing.
 
 **The format is described twice**, in `container.py` (which also holds the server's reader) and
 `web/src/dictionary.ts`, so a change to either is a change to both: `tests/unit/dictionaries/test_fixture.py` builds a small artifact and
@@ -228,9 +228,7 @@ that real entries found. `ExternalArticle.tsx` renders both tiers through `Lexem
 
 ## "Add to my words" is a capture
 
-The entry goes to the ordinary capture route as **`reference`, never as `text`**, with one of three
-treatments — stay close to it, fill in the gaps, or say what you want ([`capture.md`](capture.md)).
-`text` is read as sentences the learner supplied, and each becomes an attestation; a dictionary's own
-examples arriving that way would be a claim about where this person met the word, forged out of a book
-they were only reading. An external entry stays render-only: it never meets Acervo's part-of-speech enum,
-and nothing turns it into a record except that capture and an ordinary save.
+One press sends **the word and the language being searched in** to the ordinary capture route, and the proposal opens for
+review. The entry itself is not sent, because it makes the article worse ([`capture.md`](capture.md), "A dictionary's entry is not
+sent"); the language is, because a bare word can belong to several. An external entry stays render-only: it never meets Acervo's
+part-of-speech enum, and nothing turns it into a record except that capture and an ordinary save.
