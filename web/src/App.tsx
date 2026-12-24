@@ -42,6 +42,7 @@ import LexemeArticle, {
 } from "./LexemeArticle";
 import LexemeList, { type ExternalSearch } from "./LexemeList";
 import { isMandarin, languageOf } from "./languages";
+import { accentStore, accentWord, lookedUpAccent } from "./accentStore";
 import { strokeStore } from "./writing/strokeStore";
 import {
   alreadyInstalledOnThisDevice, canPromptInstall, detectedInstallPlatform,
@@ -439,14 +440,16 @@ export default function App() {
     if (syncStatus.lastPulledAt) void fill();
   }, [syncStatus.lastPulledAt]);
 
-  /* And how every Mandarin word's characters are written, so the Write sheet works offline too. Only
-     what this device lacks is asked for, and a character is fetched once (`writing/strokeStore.ts`). */
+  /* And how every Mandarin word's characters are written, so the Write sheet works offline too, and where every
+     Japanese word's pitch falls. Only what this device lacks is asked for, and once
+     (`writing/strokeStore.ts`, `accentStore.ts`). */
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
   useEffect(() => {
     const lexemes = snapshotRef.current?.lexemes;
     if (!syncStatus.lastPulledAt || !lexemes) return;
     void strokeStore().keep(lexemes.filter((one) => !one.deleted && isMandarin(one.language)).map((one) => one.headword));
+    void accentStore().keep(lexemes.flatMap((one) => (one.deleted ? null : accentWord(one)) ?? []));
   }, [syncStatus.lastPulledAt]);
 
   useEffect(() => {
@@ -1039,7 +1042,8 @@ export default function App() {
         // What the proposal would save, when one is live — not `diff.shown`, which carries removed
         // records back for the reader's sake and would show the model records it just took away.
         document: proposal ? yamlForDraft(proposal.after) : yamlFor(article),
-        focus: askFocus ? `${askFocus.kind}:${askFocus.id}` : null
+        focus: askFocus ? `${askFocus.kind}:${askFocus.id}` : null,
+        ...lookedUpAccent(article.lexeme)
       };
       // Chosen from the replica before the request leaves, offline and for free — which is most of
       // why there is no tool loop. Topic-mates, capped at twenty, headword and gloss only.

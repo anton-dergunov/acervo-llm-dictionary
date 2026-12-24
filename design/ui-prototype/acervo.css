@@ -366,8 +366,8 @@ input, textarea { font: inherit; color: inherit; }
 .tone-digit { font-size: .72em; line-height: 0; vertical-align: .42em; margin-left: .06em; }
 /* On the word page the numbers would reach the characters above them, which fill their line. */
 .masthead .reading:has(.tone-digit) { margin-top: 4px; }
-/* Thai, Arabic and Devanagari set vowels below the letters, and Hangul fills its line: the reading keeps clear. */
-.head-line:has(> :is(:lang(th), :lang(ar), :lang(hi), :lang(ko))) + .reading { margin-top: 7px; }
+/* Thai, Arabic, Persian, Hebrew and Devanagari set marks or tails below the line, and Hangul fills it: the reading keeps clear. */
+.head-line:has(> :is(:lang(th), :lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(ko))) + .reading { margin-top: 7px; }
 /* The IPA face behind the mono one: a reading in Latin letters has ʔ, ḥ, ɔ and tone marks, which Plex
    Mono lacks and Android would draw as boxes. */
 .reading { font-family: var(--mono-ipa); font-size: 15px; color: var(--core); margin: -2px 0 6px; }
@@ -598,6 +598,22 @@ details.fold .fold-body { padding: 4px 0 18px; }
   content: attr(data-reading); display: block; margin-bottom: 2px; white-space: nowrap;
   font: 500 15px/1.2 var(--mono); letter-spacing: 0; color: var(--core);
 }
+/* A Japanese word with its accent: a line over the morae said high, stepping down where the pitch falls. The
+   line is out of the flow, so a word is the same size with it and without, and in a word with kanji it runs
+   at one height, over the hiragana: a bare kana is as tall as the column beside it. The hiragana share the
+   width of their kanji, or the line would break between one column and the next. */
+.mora { position: relative; display: inline-block; }
+.mora.high::after {
+  content: ""; position: absolute; inset: -4px 0 auto; height: 7px; box-sizing: border-box;
+  border-top: 2px solid var(--core); pointer-events: none;
+}
+.mora.fall::after { border-right: 2px solid var(--core); }
+.furigana .headword > .mora::before { content: ""; display: block; height: 20px; }
+.furi { display: flex; margin-bottom: 2px; font: 500 15px/1.2 var(--mono); letter-spacing: 0; color: var(--core); }
+.furi .mora { flex: 1 0 auto; }
+.furi .mora::before { content: attr(data-reading); }
+.kanji.pitched::before { content: none; }
+.head-line.kana .headword { letter-spacing: 0; }
 /* A stressed vowel. Its letter keeps its place in the text with its ink taken off, and the marked letter
    is drawn exactly over it: the font then sets the mark, which it does not do across two elements in every
    browser, and nothing moves. The empty alternative keeps a screen reader from saying the vowel twice. */

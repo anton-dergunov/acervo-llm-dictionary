@@ -243,23 +243,23 @@ def gender_verdict(model: str | None, attested: list[str]) -> Verdict:
 
 # ── which word to look up, and which part of a transcription it answers for ─────────────────────
 
-_ARABIC_MARKS = re.compile("[\u064B-\u065F\u0670\u0640]")
+_VOWEL_MARKS = re.compile("[\u064B-\u065F\u0670\u0640\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]")
 
 
 def unvowelled(word: str) -> str:
-    """`word` without the Arabic vowel marks and the tatweel (`حَقِيبَة` → `حقيبة`): the spelling Wiktionary
-    files. Composed first, so a hamza or madda typed as a separate mark stays part of its letter. A
+    """`word` without its vowel marks: Arabic's, and the tatweel (`حَقِيبَة` → `حقيبة`), and Hebrew's points
+    (`שָׁלוֹם` → `שלום`). It is the spelling Wiktionary files. Composed first, so a hamza or madda typed as a separate mark stays part of its letter. A
     word that carries none of them comes back as it was given.
     `web/src/dictionary.ts` holds the same rule."""
     composed = unicodedata.normalize("NFC", word)
-    bare = _ARABIC_MARKS.sub("", composed)
+    bare = _VOWEL_MARKS.sub("", composed)
     return word if bare == composed else bare
 
 
 def keys_for(headword: str, lemma: str) -> list[str]:
     """What to look a word up under, in order: the headword, then the headword without its first word
     (`el asco`, `se va`: a dictionary files nothing under the article or pronoun), then the lemma,
-    then the headword and the lemma without Arabic vowel marks. Never a phrase's last word alone:
+    then the headword and the lemma without vowel marks. Never a phrase's last word alone:
     `roja` says nothing about `la bandera roja`. Arabic joins its article to the word, so the unvowelled
     headword is not tried without its first word: that would be a noun of the phrase, not an article."""
     words = headword.split()

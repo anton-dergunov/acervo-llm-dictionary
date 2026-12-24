@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { arabicReading } from "./arabicReading";
 import { computedReading, plainLetters, readingOf } from "./computedReading";
+import { hebrewReading } from "./hebrewReading";
 import { hindiReading } from "./hindiReading";
 import { koreanReading } from "./koreanReading";
+import { persianReading } from "./persianReading";
 import { thaiReading } from "./thaiReading";
 
 describe("arabicReading", () => {
@@ -40,6 +42,39 @@ describe("arabicReading", () => {
     expect(arabicReading("هَذَا")).toBeNull();
     expect(arabicReading("هٰذَا")).toBe("hāḏā");
     expect(arabicReading("TV")).toBeNull();
+  });
+});
+
+describe("persianReading", () => {
+  it.each([
+    ["کتاب", "/keˈtɒːb/", "ketâb"], ["کتاب", "[kʰʲe.t̪ʰɒ́ːb̥]", "ketâb"], ["چشم", "/t͡ʃæʃm/", "čašm"], ["جنگل", "/dʒæŋˈɡæl/", "jangal"],
+    ["خیابان", "/xijɒːˈbɒːn/", "xiyâbân"], ["بعد", "/bæʔd/", "ba'd"], ["آب", "/ʔɒːb/", "âb"], ["کوتاه", "[kʰuː.t̪ʰɒːʱ]", "kutâh"],
+    ["دوست داشتن", "/duːst dɒːʃˈtæn/", "dust dâštan"], ["انفجار", "[ʔeɱ.fe.d͡ʒɒ́ːɹ]", "enfejâr"], ["محجبه", "[mo.ɦæd.d͡ʒæ.bé]", "mohajjabe"], ["صبح", "/sobħ/", "sobh"]
+  ])("spells %s %s as %s", (word, ipa, reading) => expect(persianReading(word, ipa)).toBe(reading));
+
+  it("tells ق, غ and خ apart by the spelling, since the sounds run together", () => {
+    expect(persianReading("قلم", "/ɢæˈlæm/")).toBe("qalam");
+    expect(persianReading("غذا", "/ɢæˈzɒː/")).toBe("ġazâ");
+    expect(persianReading("وقت", "/væxt/")).toBe("vaqt");
+    expect(persianReading("نقاش", "/næqˈqɒːʃ/")).toBe("naqqâš");
+  });
+
+  it("says nothing without a transcription, or for one with a sound Iran's Persian has not", () => {
+    expect(persianReading("کتاب", null)).toBeNull();
+    expect(persianReading("کتاب", "[kʰɪ.t̪ʰɑ́ːb]")).toBeNull();
+    expect(persianReading("کتاب", "/qeˈtɒːb/")).toBeNull();
+  });
+});
+
+describe("hebrewReading", () => {
+  it.each([
+    ["/ʃaˈlom/", "shalóm"], ["/ˈsefeʁ/", "séfer"], ["/ˈba.jit/ [ˈbɐ.(j)it]", "báyit"], ["/iʃ/", "ish"], ["/ˈlev/", "lev"],
+    ["/miʃpaˈχa/", "mishpakhá"], ["/t͡saˈhov/", "tsahóv"], ["/ʔeˈmet/", "emét"], ["/meʔaˈʁa/", "me'ará"], ["/bet ˈsefeʁ/", "bet séfer"], ["/ʁǝˈχov/", "rekhóv"]
+  ])("spells %s as %s", (ipa, reading) => expect(hebrewReading(ipa)).toBe(reading));
+
+  it("says nothing without a transcription, or for a biblical one", () => {
+    expect(hebrewReading(null)).toBeNull();
+    expect(hebrewReading("/ˈjɛ.lɛð/")).toBeNull();
   });
 });
 
@@ -132,5 +167,7 @@ describe("readingOf", () => {
   it("is typed without its marks", () => {
     expect(plainLetters("kɔ̀ɔp-kun")).toEqual(["koop-kun", "koop kun", "koopkun"]);
     expect(plainLetters("ʕāʔila")[0]).toBe("aila");
+    expect(plainLetters("češm")).toEqual(expect.arrayContaining(["cesm", "cheshm"]));
+    expect(plainLetters("me'ará")).toContain("meara");
   });
 });

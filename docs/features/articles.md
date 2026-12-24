@@ -39,12 +39,12 @@ every language:
   still exactly the headword: that is what a selection reads aloud, a tap looks up and a copy takes. A stored
   headword is never changed to carry a mark, because dictionaries, search, clips and voices match on it.
 - **When it cannot be sure, it draws the word plainly.** A guess would teach a mistake.
-- **What needs height is drawn on the word page only**: contours, syllables and furigana. A card and a list row
+- **What needs height is drawn on the word page only**: contours, syllables, furigana and pitch accents. A card and a list row
   show the reading as a line. A stress mark takes no room, so it is drawn on all three and in a dictionary entry.
 
-**A reading is stored only where nothing else says it**: Mandarin, Cantonese and Japanese. For Arabic, Korean, Thai and
-Hindi it is worked out from the word each time it is drawn (`computedReading.ts`; "Worked out from the word" below), as
-Russian stress is.
+**A reading is stored only where nothing else says it**: Mandarin, Cantonese and Japanese. For Arabic, Persian,
+Hebrew, Korean, Thai and Hindi it is worked out from the word each time it is drawn (`computedReading.ts`; "Worked out
+from the word" below), as Russian stress is. A Japanese pitch accent is neither: it is looked up.
 
 ### Mandarin
 
@@ -144,6 +144,31 @@ between them belongs to the kanji: 食べ物 with たべもの is 食 た, べ, 
   split in exactly one way.
 - **It is a column, not `<ruby>`**: Safari and Chrome leave different gaps over a ruby's kanji.
 
+**The pitch accent is a line over the high morae, with a step down where the voice falls** (`accent.ts`), as the NHK
+accent dictionary and OJAD draw it: 箸 はし falls after は, 橋 はし after し, 端 はし not at all. It runs over the furigana, or
+over the letters of a word in kana, at one height across a mixed word (食べる). When the furigana cannot be split it goes
+over the reading line. A small kana belongs to the mora before it, and っ, ん and ー are morae of their own.
+
+- **It is looked up, never asked of a model.** Models make accents up: asked in chat, one invented a number for a
+  word that had none. Compose's check strips one a model writes.
+- **The source is Kanjium's `accents.txt`** (124,137 words, CC BY-SA 4.0, credited in Settings ▸ About as its README
+  asks), pinned in the server image like the stroke data. Where its accents come from is not stated, so they were
+  checked against Wiktionary's: 25,220 of the 25,429 words both have agree, and 371 of the starter's 373
+  ([`experiments/pitch-accent/`](../../experiments/pitch-accent/README.md)).
+- **What is drawn is the first accent it lists** for the word with its reading. A list by part of speech gives the
+  word's own, or none. A word in hiragana is mostly filed under its kanji (りんご is 林檎), so it takes the accent of the
+  words said that way when they all share one: いる is 居る, 要る and 射る, and has none. A word in katakana does not, because
+  what sounds like a borrowed word is another word (イラン, 要らん). A noun with する takes the noun's.
+- **`POST /accents`** answers up to 200 words at once. The device asks after a pull and keeps the answers, "none"
+  included, in an IndexedDB database of its own keyed by the dataset (`accentStore.ts`), so the line is there offline.
+  A server built without the data answers `503 accents_unavailable`, which `admin log --failed` shows; the words are drawn plainly.
+- **It is corrected in the `reading`**, with the number Japanese dictionaries print: `はし[1]` falls after the first mora,
+  `[0]` never. A word in kana takes `りんご[0]`. The number wins over the looked-up accent, and deleting it goes back to that
+  one. It can be typed in the YAML or told to chat ([`article-chat.md`](article-chat.md) §5.1). Every line, card and
+  search leaves it out; an export, the Obsidian mirror and Anki keep the reading as written. A number larger than the
+  word has morae is ignored.
+- **Not stored on the word as a field**, so it reached every word already saved, and a new dataset reaches them again.
+
 ### Russian and Ukrainian
 
 **The stressed vowel carries an acute** (молоко́), as learner dictionaries print it (`stress.ts`). The vowels
@@ -167,9 +192,9 @@ text alike: Arabic's vowel marks and tatweel, Hebrew's points, and a stress mark
 `سَمَاء`. The word list, the loop and story lists and the map's find all use it. Any other accent is spelling, and the lists
 compare it.
 
-### Worked out from the word: Arabic, Korean, Thai and Hindi
+### Worked out from the word: Arabic, Persian, Hebrew, Korean, Thai and Hindi
 
-The spelling and the `ipa` of these four already hold the reading, in a form a learner cannot read yet, so a rule
+The spelling and the `ipa` of these six already hold the reading, in a form a learner cannot read yet, so a rule
 writes it out (`computedReading.ts`, and a module for each language). It is one line, on the page, a card, a list row
 and a dictionary entry whose source gives none.
 
@@ -179,7 +204,8 @@ and a dictionary entry whose source gives none.
 - **It is not stored**, so it is not in the YAML, an export, the Obsidian mirror or Anki. A `reading` somebody types in
   the editor is stored, and is shown in its place.
 - **A word the rule is not sure of has no reading**, by the rule every language here follows.
-- **Search** finds the letters with their marks or without: `kitāb` and `kitab` both find كِتَاب.
+- **Search** finds the letters with their marks or without: `kitāb` and `kitab` both find كِتَاب. A `č`, `š` or `ž` is also
+  found as `ch`, `sh` or `zh`.
 - **The line is set in the IPA face behind the mono one** (`--mono-ipa`), which has the `ʔ`, `ḥ`, `ɔ` and tone marks Plex
   Mono lacks, and it stands lower than a Latin word's, clear of the vowels written below the letters.
 
@@ -194,6 +220,25 @@ with every difference listed.
   ʕāmma`). The spelling does not say which, so the `ipa` is read for that.
 - **Nothing** when a vowel is not written: كتاب is `kitāb` and `kuttāb`. Nor for the few words whose long ā is never
   written (لكن, هذا), unless it is marked.
+
+**Persian: Latin letters, from the `ipa`** (`persianReading.ts`): کتاب `ketâb`. The spelling has no short vowels, so unlike
+Arabic it cannot give the reading alone. The letters are the ones Wiktionary romanises the Persian of Iran with.
+
+- **ق, غ and خ come from the spelling** (`q`, `ġ`, `x`). The first two are one sound in Iran, and ق is said like خ before a
+  consonant (وقت `vaqt`), so a transcription cannot say which it is. Wiktionary writes `ġ` for ق in half its entries, and
+  its reading in a dictionary entry is shown as it gives it.
+- **Nothing** when the transcription has a sound Iran's Persian has not, as Dari's has, or more or fewer of those three
+  sounds than the spelling has letters.
+
+**Hebrew: Latin letters with the stress marked, from the `ipa`** (`hebrewReading.ts`): שלום `shalóm`. Stress is marked because
+it separates words, and not on a word of one vowel. ח and כ are both `kh`, one sound today.
+
+- **Nothing** when the transcription has a sound modern Hebrew has not, as a biblical one's has.
+
+**Both are as right as the transcription.** What compose wrote for 50 everyday words of each language was read
+through these rules: with the language's dictionary installed 99 of the 100 readings were right, and without it 91, the
+misses being mostly Persian vowels and Hebrew stress ([`experiments/computed-readings/`](../../experiments/computed-readings/README.md)). So
+install `kaikki-fa-en` or `kaikki-he-en` before learning either.
 
 **Korean: the word as it is said, in Hangul and brackets** (`koreanReading.ts`): 국물 [궁물], 같이 [가치]. It follows the
 Standard Pronunciation, and is shown only when it differs from the spelling. It matters most here, since many Korean
@@ -225,8 +270,9 @@ way to read it is tried, and the one with the transcription's consonants between
 - **Nothing** when none fits, when two do, or without an `ipa`.
 - A borrowed sound is written as the headword spells it: खुश is `khuś`, and ख़ुश, with its dot, `xuś`.
 
-**In an installed dictionary**, Wiktionary's own reading is shown for these four ([`dictionaries.md`](dictionaries.md),
-"The artifact"). An Arabic entry is filed without vowels, so it reads out each word the spelling is: كتاب `kitāb, kuttāb`.
+**In an installed dictionary**, Wiktionary's own reading is shown for these six ([`dictionaries.md`](dictionaries.md),
+"The artifact"). An Arabic, Persian or Hebrew entry is filed without vowels, so it reads out each word the spelling is: كتاب
+`kitāb, kuttāb`.
 
 ### Every other language
 
@@ -234,8 +280,7 @@ Any other language's reading is shown as written. Compose writes a reading only 
 Japanese: a Japanese one is the whole word in hiragana, for a word with kanji, and a model that leaves it out
 is passed over for the next. Compose's check drops one a model writes for any other language
 ([`capture.md`](capture.md), "Compose's checks"). Vietnamese spells its tones, and Spanish, Italian, Portuguese, French,
-German and English need no more than their `ipa`. Japanese pitch accent, Persian and Hebrew are still to do
-([`../plans/languages/readings.md`](../plans/languages/readings.md)).
+German and English need no more than their `ipa`.
 
 ## The document
 

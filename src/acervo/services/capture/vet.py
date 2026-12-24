@@ -255,12 +255,17 @@ _HAN = regex.compile(r"\p{sc=Han}")
 _SECOND_TONE = regex.compile(r"([A-Za-z][1-6])[1-6](?![0-9])")
 
 
+# A pitch accent written after a Japanese reading (`はし[1]`). Its owner may type one; a model cannot be
+# trusted with it, and the interface looks it up.
+_ACCENT = regex.compile(r"[\[［(（]?[0-9０-９]{1,2}[\]］)）]?$")
+
+
 def reading_for(language: str | None, headword: str, reading: str | None) -> str | None:
     """The `reading` a word of `language` keeps (`docs/features/articles.md`, "Readings").
 
     Mandarin keeps its own (Pinyin, checked elsewhere). Cantonese keeps Jyutping, spaced and with
     one tone to a syllable, when every syllable is one Jyutping has. Japanese keeps the whole word in hiragana, and
-    only when the headword has a kanji for it to read; a reading in romaji says nothing a learner can
+    only when the headword has a kanji for it to read, and without a pitch accent; a reading in romaji says nothing a learner can
     line up with the kanji. No other language stores one: the interface works out Arabic, Korean, Thai
     and Hindi from the word itself, and what models wrote there was half a dozen romanisations, some
     with tone marks the language does not have.
@@ -275,7 +280,7 @@ def reading_for(language: str | None, headword: str, reading: str | None) -> str
         return value
     if base != "ja" or not _HAN.search(headword):
         return None
-    joined = "".join(value.split())
+    joined = _ACCENT.sub("", "".join(value.split()))
     if not _KANA.fullmatch(joined):
         return None
     return "".join(chr(ord(char) - 0x60) if "ァ" <= char <= "ヶ" else char for char in joined)

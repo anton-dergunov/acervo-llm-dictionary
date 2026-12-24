@@ -22,6 +22,8 @@ import {
   type Gender, type Gloss, type LexemeStatus, type PartOfSpeech, type Register, type PhotoRegion,
   type SourceKind
 } from "./domain";
+import { isKana, splitAccent } from "./accent";
+import { isJapanese } from "./furigana";
 import { draftKeys } from "./selectors";
 import { lcs, similarity, wordDiff, words, type DiffPart } from "./wordDiff";
 import type { ArticleDraft, AttestationDraft, ExampleDraft, SenseDraft } from "./yaml";
@@ -167,6 +169,12 @@ const ATTESTATION_FIELDS: Record<string, Coerce> = {
 export const SETTABLE = {
   lexeme: LEXEME_FIELDS, sense: SENSE_FIELDS, example: EXAMPLE_FIELDS, attestation: ATTESTATION_FIELDS
 };
+
+/** A Japanese reading is the word in kana, with or without its accent (`はし[1]`). Small models sometimes leave
+ *  a Latin letter in the middle of one, which would be saved and never drawn. */
+function readingFits(language: string, value: unknown): boolean {
+  return typeof value !== "string" || !isJapanese(language) || isKana(splitAccent(value).kana.replace(/\s+/g, ""));
+}
 
 function coerce(field: string, rule: Coerce, value: unknown): unknown {
   const wrong = () => refuse(`\`${field}\` was given a value of the wrong kind, so nothing was changed.`);
@@ -449,6 +457,9 @@ function setField(
   const rule = table[field];
   if (!rule) {
     refuse(`\`${field}\` is not something chat can change on a ${what}, so nothing was changed.`);
+  }
+  if (field === "reading" && !readingFits(String(record.language ?? ""), value)) {
+    refuse("A Japanese `reading` has to be the whole word in hiragana, so nothing was changed.");
   }
   record[field] = coerce(field, rule, value);
 }

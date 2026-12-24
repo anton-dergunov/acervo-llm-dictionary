@@ -327,7 +327,8 @@ build repopulates; they are never committed.
   only when the pin changes and the release archive never carries it. The build needs the npm registry
   for that one step, as it needs Hugging Face for the encoder. A laptop running the server locally
   fetches the same files with `python3 deploy/acervo/strokes/fetch.py` into `vendor/strokes/` and
-  points `ACERVO_STROKES_PATH` at it. **Its healthcheck asserts an HTTP 200**, not a TCP connect, and the command
+  points `ACERVO_STROKES_PATH` at it. The **Japanese pitch accents** (12 MB) come the same way from GitHub:
+  `deploy/acervo/accents/pin.json`, `fetch.py`, `vendor/accents/` and `ACERVO_ACCENTS_PATH`. **Its healthcheck asserts an HTTP 200**, not a TCP connect, and the command
   it runs must be one the image actually has: a container whose healthcheck binary is missing reports
   unhealthy forever while serving perfectly, and the installer then fails a working deployment.
 - **The companions** — the Anki sync server, the spoken-usage corpus and the loop generator — each have

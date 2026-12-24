@@ -356,6 +356,19 @@ export interface ServerHealth {
   capture: CaptureHealth;
 }
 
+/** A Japanese word as its accent is asked for: its reading in kana, where that is not the word itself. */
+export interface AccentWord {
+  headword: string;
+  reading: string | null;
+  pos: string | null;
+}
+
+/** Where a batch of words' pitch falls, in the order asked (`POST /accents`). */
+export interface AccentAnswer {
+  dataset: string;
+  accents: (number | null)[];
+}
+
 /** The stroke data for a batch of characters (`GET /strokes`). */
 export interface StrokeAnswer {
   dataset: string;
@@ -657,7 +670,9 @@ export interface LanguageEntry {
  * about: the word's own, the one a draft is being added to, or the one a looked-up word would go in.
  */
 export type ChatSubject =
-  | { kind: "article"; lexemeId: string; language: string | null; vocabularyId: string | null; document: string; focus: string | null }
+  | { kind: "article"; lexemeId: string; language: string | null; vocabularyId: string | null; document: string; focus: string | null;
+      /** A Japanese word's looked-up accent, null when it has none; left out for any other word. */
+      pitchAccent?: number | null }
   | { kind: "reference"; headword: string; language: string | null; vocabularyId: string | null };
 
 /** Headword and gloss only. Enough to say "you already have «el traje»", and nothing more. */
@@ -1741,6 +1756,11 @@ export const backendSession = {
      on the device by `writing/strokeStore.ts`; a character the dataset lacks comes back in `missing`. */
   strokes(characters: string): Promise<StrokeAnswer> {
     return client.call<StrokeAnswer>(`/strokes?characters=${encodeURIComponent(characters)}`);
+  },
+
+  /* Where Japanese words' pitch falls, from the pinned accents the server holds, kept by `accentStore.ts`. */
+  accents(words: AccentWord[]): Promise<AccentAnswer> {
+    return client.call<AccentAnswer>("/accents", { method: "POST", body: JSON.stringify({ words }) });
   },
 
   listDictionaries(): Promise<{ dictionaries: RemoteDictionary[] }> {

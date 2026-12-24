@@ -1,10 +1,10 @@
 # Computed readings: can a word say its own reading?
 
-Arabic, Korean, Thai and Hindi hide something in their spelling that a reading would show. The plan was to have
+Arabic, Persian, Hebrew, Korean, Thai and Hindi hide something in their spelling that a reading would show. The plan was to have
 the model write one and a dictionary check it. Before that, this asked whether a rule can work it out from what
 a word already stores: its spelling and its `ipa`.
 
-**Status:** measured 24 Dec 2026, free. It can, so the rules shipped (`web/src/computedReading.ts` and a module per
+**Status:** measured 24 Dec 2026, free (Persian and Hebrew the same day, on the free Gemini key). It can, so the rules shipped (`web/src/computedReading.ts` and a module per
 language), the model is still asked for none, and nothing is stored
 ([`articles.md`](../../docs/features/articles.md), "Readings").
 
@@ -53,6 +53,37 @@ Wiktionary gives a pronunciation for.
   rule. In a longer word 35 of 229 add a ㄴ, so those have no reading.
 - Many of the 106 left are words with two accepted pronunciations.
 
+## Persian and Hebrew (`fa.md`, `he.md`, `compose_sample.md`)
+
+Neither has a starter, so there were two questions: does the rule write what Wiktionary does from Wiktionary's own
+transcription, and is the `ipa` compose writes good enough to read from?
+
+**The rule, over every entry with both a transcription and a romanisation:**
+
+| | entries | same | the same, written another way | differs | nothing shown |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Persian | 14,762 | 11,374 | 1,977 | 1,298 (8.8%) | 113 |
+| Hebrew | 5,001 | 3,709 | 672 | 615 (12.3%) | 5 |
+
+- *Written another way* is Wiktionary's `ġ` for ق, its hyphens, and its `m'` and `tz` for `me` and `ts`.
+- The Persian differences are mostly Classical or Dari romanisations beside an Iranian transcription (`čōqūr`, `jālī`), a
+  doubled last consonant nobody says (`kol`, `koll`), and *n* said as *m* before *b* (`gombad`).
+- The Hebrew ones are mostly the romanisation of another word with the same letters (דבר `davár`, `dubár`), and
+  `b'` or `k'` where the transcription has a vowel.
+
+**What compose writes**, for 50 everyday words of each language, with the language's Wiktionary dictionary installed and
+without, on `gemini-3.1-flash-lite` (the free allowance of 3.5 was used up that day). The table in `compose_sample.md`
+compares with any Wiktionary reading of the spelling; Claude then read all 200 for the word that was asked, which no
+speaker of either language has done.
+
+| | Persian right | Hebrew right | wrong |
+| --- | ---: | ---: | --- |
+| With the dictionary | 49 | 50 | مادر `mâder` |
+| Without | 46 | 45 | مادر `mâdâr`, مدرسه `madrase`, خیابان `xiâbân`, قشنگ (nothing shown); בית `bayít`, מים `mayím`, חבר `kháver`, פרי `perí`, עיפרון `ip arón` |
+
+So the readings are shown, and `articles.md` says to install the dictionary. Models write bare spellings: one headword of
+the 200 came with its points.
+
 ## Starter words with an incomplete transcription
 
 These have no reading, or one short of a tone, because of their `ipa`; a later starter release can correct them.
@@ -64,5 +95,5 @@ These have no reading, or one short of a tone, because of their `ipa`; a later s
 
 ## Files
 
-`extract.py` takes the reference from the dumps (`korean.json`, 1.3 MB, is not committed). `measure.ts` runs the rules
-and writes `results.json`, `report.md` and `korean.md`.
+`extract.py` takes the reference from the dumps (`korean.json`, `fa.json` and `he.json` are not committed). `compose_sample.py`
+asks the model and keeps its answers in `compose_sample.jsonl`. `measure.ts` runs the rules and writes the reports.

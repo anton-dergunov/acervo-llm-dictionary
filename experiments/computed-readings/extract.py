@@ -4,7 +4,8 @@
 
 Reads `vocabularies/` and `data/dictionaries/src/` (not committed) and writes `wiktionary.json`: per
 language, each starter word with its lemma, part of speech, transcription and Wiktionary's readings. It also
-writes `korean.json`, every Korean word Wiktionary has a pronunciation for (not committed).
+writes `korean.json`, every Korean word Wiktionary has a pronunciation for, and `fa.json` and `he.json`, every
+Persian and Hebrew entry with both a transcription and a romanisation (none of the three is committed).
 ripgrep keeps only the lines naming a starter word, so it takes seconds. The readings are Wiktionary
 contributors', CC BY-SA 4.0, via kaikki.org.
 """
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import yaml
 
+from acervo.dictionaries.converters import _iranian, _romanised, _transcriptions
 from acervo.services.capture.dictionary_check import unvowelled
 
 HERE = Path(__file__).resolve().parent
@@ -66,8 +68,24 @@ def every_korean_word() -> None:
     print("Korean, every word:", len(rows))
 
 
+def every_unpointed_word(language: str, name: str) -> None:
+    """The transcription and the romanisation exactly as the dictionary's converter takes them."""
+    dump = ROOT / "data" / "dictionaries" / "src" / f"kaikki.org-dictionary-{name}.jsonl"
+    found = subprocess.run(["rg", "-N", "-F", '"ipa"', str(dump)], stdout=subprocess.PIPE, check=True).stdout
+    rows = []
+    for line in found.splitlines():
+        record = json.loads(line)
+        ipas, said = _transcriptions(record), (_iranian if language == "fa" else _romanised)(record)
+        if ipas and said:
+            rows.append(json.dumps([record["word"], record.get("pos") or "", ipas[0], said[0]], ensure_ascii=False))
+    (HERE / f"{language}.json").write_text("[\n" + ",\n".join(rows) + "\n]\n", encoding="utf-8")
+    print(f"{name}, every entry with both:", len(rows))
+
+
 def main() -> None:
     every_korean_word()
+    every_unpointed_word("fa", "Persian")
+    every_unpointed_word("he", "Hebrew")
     out = {}
     for language, (directory, name) in LANGUAGES.items():
         rows = starters(ROOT / "vocabularies" / directory)

@@ -103,6 +103,7 @@ const readingHtml = (x) => isMandarin(x)
   ? x.reading.split(" ").map((s) => `<span class="tone-${toneOf(s)}">${esc(s)}</span>`).join(" ")
   : isCantonese(x) ? esc(x.reading).replace(/([a-z])([1-6])\b/gi, '$1<sup class="tone-digit">$2</sup>')
   : /^ko\b/i.test(x.language || "") ? `[${esc(x.reading)}]`
+  : /^ja/i.test(x.language || "") ? esc(splitAccent(x.reading).kana)
   : esc(x.reading);
 /* The Write sheet's door, beside the word's listen button: Mandarin words only (`writing.js`). */
 const writeButton = (x) => /^(zh(?!-yue)|cmn)/.test(x.language) && /\p{Script=Han}/u.test(x.headword)
@@ -116,11 +117,20 @@ const hanziColumns = (x) => {
    and the rest is the kanji's. The app also refuses a word that can be cut two ways. */
 const KANA = /^[\u3041-\u30FF]+$/;
 const hiragana = (s) => s.replace(/[\u30A1-\u30F6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+/* A Japanese word's pitch accent (`web/src/accent.ts`): 0 never falls, n falls after mora n. The app looks it
+   up; here a word says its own, as one can be typed in the app: `はし[1]`. */
+const splitAccent = (reading) => {
+  const found = /^(.*?)\[(\d+)\]$/.exec(reading || "");
+  return found ? { kana: found[1], accent: Number(found[2]) } : { kana: reading || "", accent: null };
+};
+const pitchOf = (kana, accent) => (kana.match(/[\u3041-\u30FF][ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ]?/g) || []).map((one, i) =>
+  ({ one, cls: `mora${(accent === 1 ? i === 0 : i > 0 && (!accent || i < accent)) ? " high" : ""}${i + 1 === accent ? " fall" : ""}` }));
+const pitchedKana = (morae) => morae.map(({ one, cls }) => `<span class="${cls}">${esc(one)}</span>`).join("");
 const furiganaRuns = (x) => {
   if (!/^ja/i.test(x.language || "") || !x.reading) return null;
   const runs = x.headword.match(/[\u3041-\u30FF]+|[^\u3041-\u30FF]+/g) || [];
   if (runs.every((run) => KANA.test(run))) return null;
-  const cut = new RegExp(`^${runs.map((run) => KANA.test(run) ? hiragana(run) : "(.+)").join("")}$`).exec(hiragana(x.reading));
+  const cut = new RegExp(`^${runs.map((run) => KANA.test(run) ? hiragana(run) : "(.+)").join("")}$`).exec(hiragana(splitAccent(x.reading).kana));
   if (!cut) return null;
   let at = 0;
   return runs.map((run) => ({ run, over: KANA.test(run) ? null : cut[++at] }));
@@ -149,6 +159,22 @@ const readHeadword = (x) => {
     const before = all.slice(0, i).map((one) => toneOf(one.s)).filter((t) => t !== 5).pop();
     return `<span class="hz tone-${tone}${tone === 5 && before ? ` after-${before}` : ""}" data-reading="${esc(s)}">${esc(c)}</span>`;
   }).join("") };
+  const { kana, accent } = splitAccent(x.reading);
+  if (accent !== null && KANA.test(x.headword)) return { line: "kana", html: pitchedKana(pitchOf(x.headword, accent)) };
+  if (runs && accent !== null) {
+    const morae = pitchOf(hiragana(kana), accent);
+    return { line: "furigana", html: runs.map(({ run, over }) => {
+      const share = [];
+      for (let left = (over || run).length; left > 0; left -= share.at(-1).one.length) share.push(morae.shift());
+      return over
+        ? `<span class="kanji pitched"><span class="furi" aria-hidden="true">${share.map(({ one, cls }) =>
+          `<span class="${cls}" data-reading="${esc(one)}"></span>`).join("")}</span>${esc(run)}</span>`
+        : pitchedKana(share.map(({ one, cls }, i) => {
+          const from = share.slice(0, i).reduce((sum, before) => sum + before.one.length, 0);
+          return { one: run.slice(from, from + one.length), cls };
+        }));
+    }).join("") };
+  }
   if (runs) return { line: "furigana", html: runs.map(({ run, over }) =>
     over ? `<span class="kanji" data-reading="${esc(over)}">${esc(run)}</span>` : esc(run)).join("") };
   return null;

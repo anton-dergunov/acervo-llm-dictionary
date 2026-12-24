@@ -2,7 +2,7 @@
  * Settings ▸ About: which version this is, and the credit for everything the app ships that someone
  * else made. The IPA guide's recordings are under CC BY and CC BY-SA, which ask a changed copy to name
  * its author, its licence with a link, where it came from and that it was changed; the fonts, the
- * Mandarin stroke data and the dictionaries carry their own licences.
+ * Mandarin stroke data, the Japanese pitch accents and the dictionaries carry their own licences.
  *
  * Static, like Reading: nothing here comes from the server. Loaded when opened, since the recordings'
  * table is the IPA guide's and too large to ride in the bundle every page loads.
@@ -55,6 +55,7 @@ export default function AboutPage() {
       <Link label="Sounds in the IPA guide" hint="Who recorded each sound, and under what licence"
         value={`${Object.keys(TABLE.recordings).length}`} onOpen={() => open(SOUNDS)} />
       <Row label="Mandarin stroke data" hint={<>Make Me a Hanzi, via hanzi-writer-data 2.0.1 · Arphic Public License</>} />
+      <Row label="Japanese pitch accent" hint={<>Pitch accent notation provided by Uros O. through his free database, <a href="https://github.com/mifunetoshiro/kanjium" {...outside}>Kanjium</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" {...outside}>CC BY-SA 4.0</a></>} />
       <Row label="Fonts" hint="Literata, IBM Plex Sans and IBM Plex Mono; the IPA face, built from Noto Sans; the ivy leaf ❧, drawn from EB Garamond · all SIL Open Font License 1.1" />
     </Group>
     <Group title="Dictionaries" foot="Only the list ships with the app; a dictionary is downloaded when you add it.">

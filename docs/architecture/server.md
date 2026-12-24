@@ -153,10 +153,11 @@ in `backup.secrets.json`, with each account's working copy under `git-backup/`; 
 `git` for it ([`../features/export.md`](../features/export.md), "Backup to git").
 
 **Reference data built into the image lives in no table either**: the stroke data the Write sheet
-draws and checks characters with, at `/app/strokes` (`ACERVO_STROKES_PATH`). It is somebody else's
-dataset, pinned by version and digest in `deploy/acervo/strokes/pin.json` and fetched by the script
-beside the pin while the image is built, so nothing backs it up and a rebuilt image brings it back
-([`../features/writing.md`](../features/writing.md)).
+draws and checks characters with, at `/app/strokes` (`ACERVO_STROKES_PATH`,
+[`../features/writing.md`](../features/writing.md)), and the Japanese pitch accents, a read-only SQLite file at
+`/app/accents` (`ACERVO_ACCENTS_PATH`, [`../features/articles.md`](../features/articles.md), "Japanese"). Each is somebody
+else's dataset, pinned by version and digest in a `pin.json` under `deploy/acervo/strokes/` or `deploy/acervo/accents/`
+and fetched by the script beside the pin while the image is built, so nothing backs it up and a rebuilt image brings it back.
 
 **Derived stores live beside the database file and in no table**: the loop take cache (`takes/`),
 the music styles' samples (`samples/`) and the meaning map's embeddings and drawn maps (`maps/`). All
@@ -233,6 +234,7 @@ The routes, under `/api/acervo/v1` unless shown:
 | Clips and the corpus | `GET`/`PUT /clips/settings`, `GET /clips/corpus` (what the corpus holds, asked of it with a short timeout), and the allow-listed proxy under `/speech/…` |
 | Dictionaries | `GET /dictionaries`, `GET /dictionaries/online/{source}` |
 | Writing | `GET /strokes?characters=` (at most 200; how each is written, from the pinned stroke data) |
+| Pitch accents | `POST /accents` (at most 200 Japanese words with their readings; a read, and a `POST` only for its size) |
 | Settings | `GET /models`, `PUT /models/selection`, `POST /providers`, `PUT`/`DELETE /providers/{id}`, `POST /providers/{id}/check`, `GET /usage`, `GET`/`PUT /rules`, `GET`/`PUT /schedule/settings` |
 | Companions | `POST /companion/text` (the operator token), `POST /loops/write` and `POST /pronunciations/take` (a render token) |
 | Static | `GET /api/acervo/media/{path}` (bearer), `GET /api/acervo/dictionaries/{file}` (bearer), `GET /api/acervo/downloads/{file}` (none), `GET /api/acervo/v1/mac-release` (none), `GET /` (the PWA) |

@@ -122,6 +122,7 @@ describe("reading a compiled dictionary", () => {
     expect(unvowelled("أَكَل")).toBe("أكل");
     expect(unvowelled("أَكَل".normalize("NFD"))).toBe("أكل");
     expect(unvowelled("كتـــاب")).toBe("كتاب");
+    expect(unvowelled("שָׁלוֹם")).toBe("שלום");
     expect(unvowelled("canción")).toBe("canción");
     // Nothing to drop: the word comes back exactly as it was, not recomposed.
     expect(unvowelled("canción".normalize("NFD"))).toBe("canción".normalize("NFD"));

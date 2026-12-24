@@ -243,7 +243,7 @@ function searchableReading(lexeme: Lexeme): string {
   if (computed) return [computed, ...plainLetters(computed)].join(" ");
   if (!lexeme.reading) return "";
   if (isCantonese(lexeme.language)) return [lexeme.reading, ...jyutpingSearchForms(lexeme.reading)].join(" ");
-  if (!isMandarin(lexeme.language)) return lexeme.reading;
+  if (!isMandarin(lexeme.language)) return readingOf(lexeme) ?? "";
   return [lexeme.reading, ...pinyinSearchForms(lexeme.reading)].join(" ");
 }
 

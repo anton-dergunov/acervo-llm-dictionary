@@ -137,6 +137,34 @@ def test_wiktextract_reads_out_every_word_an_arabic_spelling_is(tmp_path):
     assert _reading(tmp_path, "ar", {"word": "قائمة طعام", "forms": _romanisation("t")}) is None
 
 
+def test_wiktextract_shows_persian_as_iran_says_it(tmp_path):
+    """Wiktionary puts the Classical pronunciation and romanisation first. The other living varieties stay
+    attested, after the Iranian one."""
+    path = tmp_path / "fa.jsonl"
+    path.write_text(json.dumps({
+        "word": "کتاب", "lang_code": "fa", "pos": "noun", "senses": [{"glosses": ["book"]}],
+        "forms": [{"form": "kitāb", "tags": ["romanization"]}, {"form": "ketâb", "tags": ["romanization"]}],
+        "sounds": [{"ipa": "/ki.ˈtaːb/", "tags": ["Classical-Persian"]}, {"ipa": "[kʰɪ.t̪ʰɑ́ːb]", "tags": ["Dari", "formal"]},
+                   {"ipa": "[kʰʲe.t̪ʰɒ́ːb̥]", "tags": ["Iran", "formal"]}]}) + "\n", encoding="utf-8")
+    entries, _ = convert(path, row(format="wiktextract", sourceLang="fa"))
+    assert (entries[0].reading, entries[0].ipa) == ("ketâb", "[kʰʲe.t̪ʰɒ́ːb̥]")
+    assert entries[0].ipas == ["[kʰʲe.t̪ʰɒ́ːb̥]", "[kʰɪ.t̪ʰɑ́ːb]"]
+
+
+def test_wiktextract_shows_hebrew_as_it_is_said_now_and_only_for_its_own_word(tmp_path):
+    """The reading traditions of the Bible attest nothing about modern Hebrew. ילד is a boy and *gave birth*."""
+    sounds = [{"ipa": "/ˈjɛ.lɛð/", "note": "יֶלֶד, yéled; Tiberian"},
+              {"ipa": "/ˈje.led/", "tags": ["Modern-Israeli"], "note": "יֶלֶד, yéled"},
+              {"ipa": "/jaˈlad/", "tags": ["Modern-Israeli"], "note": "יָלַד, yalád"}]
+    records = [{"word": "ילד", "lang_code": "he", "pos": pos, "senses": [{"glosses": ["x"]}], "sounds": sounds,
+                "forms": [{"form": said, "tags": ["romanization"]}]} for pos, said in (("noun", "yéled"), ("verb", "yalád"))]
+    path = tmp_path / "he.jsonl"
+    path.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+    entries, _ = convert(path, row(format="wiktextract", sourceLang="he"))
+    assert [(entry.reading, entry.ipa, entry.ipas) for entry in entries] == [
+        ("yéled", "/ˈje.led/", []), ("yalád", "/jaˈlad/", [])]
+
+
 def test_wiktextract_keeps_the_sources_own_part_of_speech_and_invents_none(kaikki_file):
     """A preposition is Acervo's `prep`, and the source's own label is kept beside it. A label Acervo
     has no word for gets none: bucketing it would be a lie and dropping it a worse one."""

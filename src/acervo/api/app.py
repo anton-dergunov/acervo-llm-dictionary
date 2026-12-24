@@ -15,6 +15,7 @@ from acervo import activity, logfiles, trace
 
 from acervo.api import auth, errors, static
 from acervo.api.routes import (
+    accents,
     anki,
     articles,
     backup,
@@ -174,8 +175,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     errors.install(app)
 
     api = APIRouter(prefix=API_ROOT)
-    for module in (health, session, graph, anki, articles, backup, capture, chat, clips, companion, dictionaries,
-                   events, images, imports, jobs, languages, loops, mac_release, meaning, models, photo,
+    for module in (health, session, graph, accents, anki, articles, backup, capture, chat, clips, companion,
+                   dictionaries, events, images, imports, jobs, languages, loops, mac_release, meaning, models, photo,
                    pronunciations, providers, reviews, rules, schedule, speech, stories, strokes, usage,
                    words):
         api.include_router(module.router)

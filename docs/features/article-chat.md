@@ -292,6 +292,12 @@ the YAML as comments (`yaml.ts`) precisely so it cannot be saved back by acciden
 likewise invisible here. Pictures are their own stage ([`sense-images.md`](sense-images.md)) and
 are out of scope for chat.
 
+**A Japanese `reading` may end in its pitch accent** (`はし[1]`, [`articles.md`](articles.md), "Japanese"), and chat writes a
+number only when the learner gives one. The wording alone did not hold: with no accent in the request Flash-Lite made one up. So
+the device sends the accent it looked up, or that there is none, as `subject.pitchAccent`, and the request says that is the
+only one that may be stated. A `reading` that is not all kana before the number is refused by the applier, since a
+small model sometimes leaves a Latin letter in the middle of one; the refusal goes back to it like any other (§5.5).
+
 ### §5.2 · Two rules the data model imposes
 
 **Ids are minted by the device, never by the model.** A document editing a stored entry may not carry ids
@@ -850,7 +856,9 @@ export interface ChatRequest {
   schemaVersion: number;
   deviceId: string;
   subject:
-    | { kind: "article"; lexemeId: string; document: string; focus: string | null }
+    | { kind: "article"; lexemeId: string; document: string; focus: string | null;
+        /** Only for a Japanese word: the accent looked up for it, or null when it has none. */
+        pitchAccent?: number | null }
     | { kind: "reference"; headword: string; language: string | null };
   /** External dictionary text on screen. Read-only context for both subject kinds. */
   reference: string | null;

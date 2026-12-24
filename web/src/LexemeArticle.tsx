@@ -32,6 +32,7 @@ import { CardPicture, EmptySenseImage, SenseImage, imageStateOf } from "./SenseI
 import { keyOf, play, playRuns, useSpeechState, type SayTarget } from "./pronunciation";
 import { runsOf } from "./selectionSpeech";
 import { SelectionPill } from "./SelectionPill";
+import { useAccent } from "./accentStore";
 import { readingOf } from "./computedReading";
 import { HeadwordWithReading, ReadingText, StressedHeadword, readHeadword } from "./Reading";
 import { wordAtPoint, wordInSelection, type TappedWord } from "./tapWord";
@@ -981,7 +982,8 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
 
   const head = (field: string) => marks?.field(lexeme.id, field) ?? null;
   const place = placeLine(article);
-  const read = useMemo(() => readHeadword(lexeme), [lexeme]);
+  const accent = useAccent(lexeme);
+  const read = useMemo(() => readHeadword(lexeme, accent), [lexeme, accent]);
   const reading = readingOf(lexeme);
   const met = looseAttestations(article);
   /* The Write sheet, here for the clip dialog's reason: it is only shown, and stores nothing. */
@@ -1054,10 +1056,10 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
           {/* Inline rather than flex: `vertical-align: middle` centres the button on the word's
               lowercase letters, which is where the eye reads the word, at every size it wraps to. */}
           {/* A word whose reading lines up with its characters is drawn with it — Mandarin and
-              Cantonese syllables under them, hiragana over the kanji — and the separate reading line
+              Cantonese syllables under them, hiragana over the kanji, a line where a Japanese word is high — and the separate reading line
               goes: the two are one thing to read. A change to either marks the word as a whole, since
               it cannot carry a word diff as well. A stress mark gives way to one for the same reason. */}
-          <div className={`head-line${read ? read.kind === "furigana" ? " furigana" : " hanzi" : ""}`}>
+          <div className={`head-line${read ? read.kind === "furigana" ? " furigana" : read.kind === "kana" ? " kana" : " hanzi" : ""}`}>
             <h1 className={`headword${tint(head("headword") ?? (read ? head("reading") : null))}`} lang={lexeme.language}
               data-say={`lexeme:${lexeme.id}`} aria-label={read ? lexeme.headword : undefined}>
               {read
@@ -1070,7 +1072,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
             {openWriting && <WriteButton headword={lexeme.headword} onWrite={openWriting} />}
           </div>
           {reading && !read && <div className={`reading${tint(head("reading"))}`}>
-            <ReadingText reading={reading} language={lexeme.language} />
+            <ReadingText reading={reading} language={lexeme.language} accent={accent} />
           </div>}
           <div className="pron-row">
             {lexeme.ipa && <Transcription ipa={lexeme.ipa} reading={lexeme.reading} language={lexeme.language}

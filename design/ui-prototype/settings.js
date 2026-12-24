@@ -417,6 +417,7 @@ Never use the word "literally" in a gloss.</textarea>
     group("Credits", [
       link("Sounds in the IPA guide", "165", "aboutSounds", "Who recorded each sound, and under what licence"),
       row("Mandarin stroke data", "Make Me a Hanzi, via hanzi-writer-data 2.0.1 · Arphic Public License"),
+      row("Japanese pitch accent", "Pitch accent notation provided by Uros O. through his free database, Kanjium · CC BY-SA 4.0"),
       row("Fonts", "Literata, IBM Plex Sans and IBM Plex Mono; the IPA face, built from Noto Sans; the ivy leaf ❧, drawn from EB Garamond · all SIL Open Font License 1.1")
     ]),
     group("Dictionaries", [

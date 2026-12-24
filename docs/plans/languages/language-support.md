@@ -15,13 +15,16 @@ Russian, Japanese, Chinese, Korean and English — each checked against every fe
 | Capture and compose | an article that is right in the language's own terms: gender, aspect, reading, script |
 | Search | finding a word by its lemma, an inflected form, a transliteration |
 | Fonts and layout | every script renders in the article, the list, loops, stories and Anki cards |
-| Reading | what the spelling hides is shown — tones, pitch accent, stress, unwritten vowels ([`readings.md`](readings.md)) |
+| Reading | what the spelling hides is shown — tones, pitch accent, stress, unwritten vowels ([`../../features/articles.md`](../../features/articles.md), "Readings") |
 | Pictures | a brief that understands the sense |
 | Voices | a voice exists on the chain for the language, plain and expressive |
 | Clips | the corpus holds the language at all |
 | Dictionaries | a source worth installing ([`../dictionaries.md`](../dictionaries.md)) |
 | Rare (word frequency) | a frequency list covers it; Japanese and Korean are refused until MeCab is installed ([`cjk.md`](cjk.md)) |
 | Loops, stories, Anki, the map | made and shown correctly |
+
+**Persian and Hebrew** have dictionaries and readings and no starter vocabulary. A starter for each is the way to find what
+else they need, since nothing else has been made in either.
 
 The result is the table filled in, and a short list of fixes. Chinese has more beyond correctness
 than a row can hold, and shares a plan with Japanese and Korean ([`cjk.md`](cjk.md)), which also

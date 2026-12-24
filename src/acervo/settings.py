@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # The pinned stroke data, fetched into the image at build time (`deploy/acervo/strokes/`). A
     # laptop points this at `vendor/strokes`, which the same script writes.
     strokes_path: Path = Field(default=Path("/app/strokes"), alias="ACERVO_STROKES_PATH")
+    # Japanese pitch accents, the same way (`deploy/acervo/accents/`, `vendor/accents`).
+    accents_path: Path = Field(default=Path("/app/accents"), alias="ACERVO_ACCENTS_PATH")
 
     # Every model call, one line each, rotating. Beside the database rather than on a mount of its
     # own: it is small, it is bounded, and it belongs to the same deployment the database does.

@@ -104,7 +104,7 @@ reply the same way. Each rule has one of five dispositions:
 | An example mostly in a script the word's language is not written in | demote |
 | The headword differs from the one resolve settled | coerce to resolve's |
 | A Russian stress mark typed as a Latin accented vowel (`писáть`) | coerce to the Cyrillic vowel and U+0301 |
-| `reading` outside Chinese and Japanese; a Japanese one not in kana, or for a word with no kanji; a Cantonese one not in Jyutping | drop the field; katakana and spaces are coerced to plain hiragana, Jyutping to lower case with one space between syllables and one tone digit on each |
+| `reading` outside Chinese and Japanese; a Japanese one not in kana, or for a word with no kanji; a Cantonese one not in Jyutping | drop the field; katakana and spaces are coerced to plain hiragana, Jyutping to lower case with one space between syllables and one tone digit on each; a pitch accent after a Japanese one (`はし[1]`) is stripped, since a model makes it up |
 | `ipa` that transcribes the article as well as the word (`der Stern /deːɐ̯ ʃtɛʁn/`) | coerce to the word's, in the form the headword shows |
 | `gender` on a part of speech that has none (only a noun, phrase or idiom has one), or one the language does not have, by CLDR's grammatical features (`acervo/grammatical_gender.py`) | drop the field; a Dutch, Danish or Swedish masculine or feminine is coerced to `common` |
 | `primaryGloss` is one term: no `;`, `,` or `/` | coerce to the first term |

@@ -53,6 +53,15 @@ describe("what may be set", () => {
       .toThrow(/wrong kind/);
   });
 
+  it("takes a Japanese reading in kana, with its accent, and refuses one with another letter in it", () => {
+    const japanese = () => ({ ...draft(), language: "ja-JP", headword: "橋", reading: "はし" });
+    const read = (value: unknown) => applyOps(japanese(), [{ op: "set", target: "lexeme", field: "reading", value }], context).draft.reading;
+    expect(read("はし[2]")).toBe("はし[2]");
+    expect(read(null)).toBeNull();
+    expect(() => read("hashi")).toThrow(/hiragana/);
+    expect(() => read("りōご[0]")).toThrow(/hiragana/);
+  });
+
   it("keeps every settable table a strict subset of the document's own vocabulary", () => {
     // One vocabulary, so a field added to the projection is noticed in one place rather than
     // drifting into a second list nobody remembers to update.

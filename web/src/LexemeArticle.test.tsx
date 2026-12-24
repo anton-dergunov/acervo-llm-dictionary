@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import LexemeArticle, { looseAttestations, quietTitle, type PictureSlot } from "./LexemeArticle";
+import { accentStore } from "./accentStore";
+import { backendSession } from "./api";
 import { play } from "./pronunciation";
 import { articleFor } from "./selectors";
 import { testGraph } from "./testGraph";
@@ -459,6 +461,48 @@ describe("a Japanese word's reading", () => {
     const { container } = render(<LexemeArticle article={japanese("食べ物", "のみもの")} onNotify={() => undefined} />);
     expect(container.querySelector(".kanji")).toBeNull();
     expect(container.querySelector(".masthead .reading")!.textContent).toBe("のみもの");
+  });
+
+  /** The morae the page draws, each with what the line over it does. */
+  const morae = (root: ParentNode) => [...root.querySelectorAll(".mora")].map((one) =>
+    `${one.getAttribute("data-reading") ?? one.textContent}${one.classList.contains("high") ? "¯" : ""}${one.classList.contains("fall") ? "ꜜ" : ""}`);
+
+  it("has its accent over the whole word, hiragana and bare kana alike, and still reads as the word", () => {
+    const { container } = render(<LexemeArticle article={japanese("食べる", "たべる[2]")} onNotify={() => undefined} />);
+    const heading = screen.getByRole("heading", { level: 1, name: "食べる" });
+    expect(heading.textContent).toBe("食べる");
+    expect(morae(heading)).toEqual(["た", "べ¯ꜜ", "る"]);
+    expect(container.querySelector(".masthead .reading")).toBeNull();
+  });
+
+  it("has it over the letters of a word in kana, which says its reading once", () => {
+    const { container } = render(<LexemeArticle article={japanese("りんご", "りんご[0]")} onNotify={() => undefined} />);
+    expect(container.querySelector("h1")!.textContent).toBe("りんご");
+    expect(morae(container)).toEqual(["り", "ん¯", "ご¯"]);
+    expect(container.querySelector(".reading")).toBeNull();
+  });
+
+  it("has it on the line where the two do not line up", () => {
+    const { container } = render(<LexemeArticle article={japanese("食べ物", "のみもの[2]")} onNotify={() => undefined} />);
+    expect(morae(container.querySelector(".masthead .reading")!)).toEqual(["の", "み¯ꜜ", "も", "の"]);
+  });
+
+  it("is only its kana on a card", () => {
+    const { container } = render(<LexemeArticle article={japanese("箸", "はし[1]")} view="cards" onNotify={() => undefined} />);
+    expect(container.querySelector(".reading")!.innerHTML).toBe("はし");
+  });
+
+  it("takes the accent looked up, and the typed one instead of it", async () => {
+    const asked = vi.spyOn(backendSession, "accents").mockImplementation(async (words) =>
+      ({ dataset: "kanjium@9ebca4589565", accents: words.map(() => 2) }));
+    const { container, rerender } = render(<LexemeArticle article={japanese("橋", "はし")} onNotify={() => undefined} />);
+    expect(morae(container)).toEqual([]);
+    await waitFor(() => expect(morae(container)).toEqual(["は", "し¯ꜜ"]));
+    rerender(<LexemeArticle article={japanese("橋", "はし[0]")} onNotify={() => undefined} />);
+    expect(morae(container)).toEqual(["は", "し¯"]);
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(accentStore().peek({ headword: "橋", reading: "はし", pos: "verb" })).toBe(2);
+    asked.mockRestore();
   });
 });
 

@@ -202,6 +202,7 @@ def test_unvowelling_keeps_a_hamza_typed_as_a_separate_mark():
     assert unvowelled("أَكَل") == "أكل"
     assert unvowelled(unicodedata.normalize("NFD", "أَكَل")) == "أكل"
     assert unvowelled("كتـــاب") == "كتاب"
+    assert unvowelled("שָׁלוֹם") == "שלום"
     decomposed = unicodedata.normalize("NFD", "canción")
     assert unvowelled(decomposed) == decomposed        # nothing to drop, so nothing recomposed
 

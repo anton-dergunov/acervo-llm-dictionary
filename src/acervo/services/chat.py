@@ -189,6 +189,8 @@ def _subject(body: dict[str, Any]) -> dict[str, Any]:
             "vocabularyId": trimmed(raw.get("vocabularyId")) or None,
             "document": document[:DOCUMENT_LIMIT],
             "focus": trimmed(raw.get("focus")) or None,
+            # A Japanese word's looked-up accent, or None for one without; absent for any other word.
+            **({"pitchAccent": _accent(raw["pitchAccent"])} if "pitchAccent" in raw else {}),
         }
     if kind == "reference":
         headword = trimmed(raw.get("headword"))
@@ -201,6 +203,20 @@ def _subject(body: dict[str, Any]) -> dict[str, Any]:
             "vocabularyId": trimmed(raw.get("vocabularyId")) or None,
         }
     raise ApiError(400, "invalid_input", "That request is about something Acervo does not recognise.")
+
+
+def _accent(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 100 else None
+
+
+def _accent_line(subject: dict[str, Any]) -> str:
+    """What the model may say of a Japanese word's accent. Told nothing, it makes one up."""
+    if "pitchAccent" not in subject:
+        return ""
+    accent = subject["pitchAccent"]
+    if accent is None:
+        return "Pitch accent: Acervo has none for this word, and you do not know it."
+    return f"Pitch accent, looked up by Acervo and already drawn on their page: [{accent}]"
 
 
 def _turns(body: dict[str, Any]) -> list[dict[str, str]]:
@@ -300,6 +316,7 @@ def _user_turn(subject: dict[str, Any], body: dict[str, Any]) -> str:
             "They tapped this part of the entry, so keep any edit inside it: " + subject["focus"]
             if subject["kind"] == "article" and subject["focus"]
             else "",
+            _accent_line(subject),
             "The dictionary entry they are reading: " + subject["headword"]
             if subject["kind"] == "reference"
             else "",

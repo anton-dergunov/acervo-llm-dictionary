@@ -53,8 +53,9 @@ What a Chinese word needs before anything is built on top of it — part of maki
 every language ([`language-support.md`](language-support.md)), but specific enough to list here.
 Tones shown as tones, and Pinyin search with or without them, are built
 ([`../../features/articles.md`](../../features/articles.md), "Readings"), and a new word's reading is
-checked against a dictionary ([`../../features/capture.md`](../../features/capture.md), "Compose's checks"). How other
-scripts would show what their spelling hides is [`readings.md`](readings.md).
+checked against a dictionary ([`../../features/capture.md`](../../features/capture.md), "Compose's checks"). Showing
+the model the dictionary's Jyutping before it writes one is not worth building unless Cantonese readings turn out wrong in
+use: they are checked afterwards already, and the model would copy the dictionary's own mistakes (阿姨, 姐姐).
 
 ### Learning the characters
 

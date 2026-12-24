@@ -272,3 +272,54 @@ def test_it_replaces_a_translation_everywhere_and_nowhere_else():
                    ("example:pvs056rz7zyuix1", "translation")]:
         assert wanted in fields, f"missed {wanted}"
     assert "абиссальн" not in str([op.get("value") for op in proposal["ops"]])
+
+
+def japanese(headword: str, reading: str | None, meaning: str = "chopsticks") -> str:
+    said = f"reading: {reading}\n" if reading else ""
+    return f"""id: zx4p8m2v6n1t7wq
+language: ja
+headword: {headword}
+lemma: {headword}
+{said}pos: noun
+register: neutral
+status: active
+shortGloss: {meaning}
+senses:
+  - id: {SENSE}
+    order: 0
+    definition: "{meaning}: something found on a table at a meal."
+    definitionLang: en
+    glosses:
+      - {{lang: en, terms: [{meaning}]}}
+"""
+
+
+def readings_set(document: str, question: str, **subject) -> list:
+    answered = ask(question, subject={"kind": "article", "lexemeId": "zx4p8m2v6n1t7wq",
+                                      "document": document, "focus": None, **subject}, neighbours=[])
+    return [op["value"] for op in (answered["proposal"] or {"ops": []})["ops"] if op.get("field") == "reading"]
+
+
+@pytest.mark.parametrize("headword, reading, question, wanted", [
+    ("箸", "はし", "The pitch accent is 1, please fix it.", "はし[1]"),
+    ("箸", "はし[2]", "The accent is wrong: the pitch falls after the first mora.", "はし[1]"),
+    ("りんご", None, "Set the pitch accent to 0 (heiban).", "りんご[0]"),
+])
+def test_it_writes_a_pitch_accent_the_owner_gives(headword, reading, question, wanted):
+    meaning = "apple" if headword == "りんご" else "chopsticks"
+    assert readings_set(japanese(headword, reading, meaning), question) == [wanted]
+
+
+@pytest.mark.parametrize("accent", [1, None])
+@pytest.mark.parametrize("question", [
+    "Add a note that they are placed on a rest between bites.", "What is the pitch accent of this word?",
+    "Add the pitch accent.", "Is the pitch accent right?"])
+def test_it_never_makes_up_a_pitch_accent(question, accent):
+    # Writing the accent it was given is needless and harmless; any other is made up.
+    written = readings_set(japanese("箸", "はし"), question, pitchAccent=accent)
+    assert set(written) <= ({f"はし[{accent}]"} if accent is not None else set())
+
+
+def test_a_reading_changed_for_another_reason_gets_no_other_accent():
+    # Flash-Lite drops the number about once in three; the looked-up accent is then drawn again.
+    assert readings_set(japanese("箸", "ばし[1]"), "The reading is wrong, it is はし.")[0] in ("はし[1]", "はし")

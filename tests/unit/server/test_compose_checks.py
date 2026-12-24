@@ -447,6 +447,7 @@ def japanese(reading, headword="同僚"):
     ("どうりょう", "どうりょう", None),
     ("どう りょう", "どうりょう", "fixed"),        # spaced
     ("ドウリョウ", "どうりょう", "fixed"),         # katakana
+    ("どうりょう[0]", "どうりょう", "fixed"),      # an accent, which is looked up and never a model's
 ])
 def test_a_japanese_reading_is_the_word_in_hiragana(reading, kept, field):
     vetted = checked(japanese(reading), FOR_JAPANESE, JAPANESE)

@@ -156,17 +156,18 @@ function folded(word: string): string {
   return word.normalize("NFC").toLowerCase();
 }
 
-const ARABIC_MARKS = /[\u064B-\u065F\u0670\u0640]/g;
+const VOWEL_MARKS = /[\u064B-\u065F\u0670\u0640\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/g;
 
 /**
- * The word without the Arabic vowel marks and the tatweel: `حَقِيبَة` is filed as `حقيبة`.
+ * The word without its vowel marks: Arabic's, with the tatweel (`حَقِيبَة` is filed as `حقيبة`), and
+ * Hebrew's points (`שָׁלוֹם` as `שלום`).
  *
  * Composed first, so a hamza or madda typed as a separate mark stays part of its letter. A word that
  * carries none of them comes back as it was given. `dictionary_check.unvowelled` is the same rule.
  */
 export function unvowelled(word: string): string {
   const composed = word.normalize("NFC");
-  const bare = composed.replace(ARABIC_MARKS, "");
+  const bare = composed.replace(VOWEL_MARKS, "");
   return bare === composed ? word : bare;
 }
 

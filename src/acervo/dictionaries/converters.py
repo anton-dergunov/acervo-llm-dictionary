@@ -139,6 +139,34 @@ def _by_pos(group: list[dict]) -> list[list[dict]]:
     return list(filed.values())
 
 
+#: The transcriptions of a language no longer said so, by tag. Wiktionary gives a Persian word's Classical
+#: pronunciation first.
+_HISTORICAL = {"fa": "Classical-Persian"}
+#: The variety a learner of the language is taught, when Wiktionary gives several.
+_TAUGHT = {"fa": "Iran", "he": "Modern-Israeli"}
+
+
+def _of_the_word(record: dict) -> list[dict]:
+    """The sounds of the word as it is said now, the variety taught first.
+
+    Persian keeps its other living varieties after the Iranian one. Hebrew's others are the reading
+    traditions of the Bible, so only the modern ones are kept; a Hebrew sound also says which word of the
+    spelling it is of (`יֶלֶד, yéled`), and another word's is left out.
+    """
+    language = record.get("lang_code")
+    sounds = [sound for sound in record.get("sounds") or []
+              if _HISTORICAL.get(language) not in (sound.get("tags") or [])]
+    taught = _TAUGHT.get(language)
+    if not taught:
+        return sounds
+    first = [sound for sound in sounds if taught in (sound.get("tags") or [])]
+    if language != "he":
+        return first + [sound for sound in sounds if sound not in first]
+    said = _romanised(record)
+    own = [sound for sound in first if said and re.search(rf", {re.escape(said[0])}$", sound.get("note") or "")]
+    return own or [sound for sound in first if ", " not in (sound.get("note") or "")]
+
+
 def _transcriptions(record: dict) -> list[str]:
     """A record's own transcriptions: no placeholder, and no plural's beside the headword's.
 
@@ -149,7 +177,7 @@ def _transcriptions(record: dict) -> list[str]:
     both numbers (`prix fixe`) is the headword's.
     """
     found: list[tuple[str, bool]] = []
-    for sound in record.get("sounds") or []:
+    for sound in _of_the_word(record):
         raw = (sound.get("ipa") or "").strip()
         if any(char.isalpha() for char in raw):
             tags = sound.get("tags") or []
@@ -219,6 +247,14 @@ def _romanised(record: dict) -> list[str]:
             if "romanization" in (form.get("tags") or []) and len(form.get("form") or "") > 1][:1]
 
 
+def _iranian(record: dict) -> list[str]:
+    """Persian as it is romanised in Iran. Where both are given, the Classical ones come first and the
+    Iranian after, one for one (`kitāb`, `ketâb`)."""
+    forms = [form["form"] for form in record.get("forms") or []
+             if form.get("tags") == ["romanization"] and form.get("form")]
+    return forms[len(forms) // 2:][:1]
+
+
 def _paiboon(record: dict) -> list[str]:
     """Thai in Paiboon, which marks tones. A form ending in a hyphen is only the start of a compound."""
     return [sound["roman"] for sound in record.get("sounds") or []
@@ -231,7 +267,7 @@ def _hangeul(record: dict) -> list[str]:
             for sound in record.get("sounds") or [] if sound.get("hangeul")]
 
 
-#: How many of an Arabic spelling's words are read out beside it.
+#: How many of an unvowelled spelling's words are read out beside it.
 _MOST_READINGS = 3
 
 
@@ -248,8 +284,8 @@ def _reading_of(records: list[dict], language: str) -> str | None:
     """What the spelling leaves out, for the languages whose reading is designed (articles.md, "Readings").
 
     A Korean word has one only when it is not said as it is spelled, and of several pronunciations the one
-    closest to the spelling. An Arabic spelling is filed without vowels and may be several words, so all are
-    given: كتاب is `kitāb, kuttāb`.
+    closest to the spelling. An Arabic, Persian or Hebrew spelling is filed without vowels and may be several
+    words, so all are given: كتاب is `kitāb, kuttāb`.
     """
     base = language.split("-", 1)[0].lower()
     if base == "ko":
@@ -259,9 +295,9 @@ def _reading_of(records: list[dict], language: str) -> str | None:
             return None
         letters = unicodedata.normalize("NFD", word)
         return max(said, key=lambda value: SequenceMatcher(None, letters, unicodedata.normalize("NFD", value)).ratio())
-    if base == "ar":
+    if unvowelled := {"ar": _romanised, "fa": _iranian, "he": _romanised}.get(base):
         own = [record for record in records if _is_a_word(record)] or records
-        listed = list(dict.fromkeys(value for record in own for value in _romanised(record)))
+        listed = list(dict.fromkeys(value for record in own for value in unvowelled(record)))
         return ", ".join(listed[:_MOST_READINGS]) or None
     read = {"th": _paiboon, "hi": _romanised}.get(base)
     return next((value for record in records for value in read(record)), None) if read else None

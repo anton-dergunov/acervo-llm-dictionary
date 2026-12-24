@@ -4,7 +4,8 @@
  * A reading is drawn from its parsed syllables, never from the stored string, so numbered and
  * tone-marked Pinyin look the same (`docs/features/articles.md`, "Readings"). On the word page a
  * Mandarin or Cantonese character stands over its own syllable with its tone's pitch contour above it,
- * and Japanese kanji have their hiragana over them; a Russian or Ukrainian word carries its stress mark
+ * and Japanese kanji have their hiragana over them, with a line over the morae said high that steps down
+ * where the pitch falls (`accent.ts`); a Russian or Ukrainian word carries its stress mark
  * wherever it is a heading or a row. Elsewhere a reading is one line, with a Mandarin syllable in its
  * tone's colour, a Cantonese tone number raised and a Korean pronunciation in brackets. Any other
  * reading is shown as written. Which reading a word has is `computedReading.ts`.
@@ -15,6 +16,7 @@
  */
 
 import { Fragment, type ReactNode } from "react";
+import { isKana, pitchOf, shareMorae, splitAccent, type Mora } from "./accent";
 import type { Lexeme } from "./domain";
 import { isMandarin } from "./languages";
 import { furigana, isJapanese, type FuriganaRun } from "./furigana";
@@ -37,15 +39,13 @@ type JyutpingColumns = NonNullable<ReturnType<typeof alignJyutping>>;
 export type ReadHeadword =
   | { kind: "pinyin"; columns: HanziColumn[] }
   | { kind: "jyutping"; columns: JyutpingColumns }
-  | { kind: "furigana"; runs: FuriganaRun[] };
+  | { kind: "furigana"; runs: FuriganaRun[]; pitch: Mora[][] | null }
+  | { kind: "kana"; pitch: Mora[] };
 
 /** How the word page draws a headword with its reading, or `null` where the two do not line up. */
-export function readHeadword(lexeme: Readable): ReadHeadword | null {
+export function readHeadword(lexeme: Readable, accent: number | null = null): ReadHeadword | null {
+  if (isJapanese(lexeme.language)) return readJapanese(lexeme.headword.trim(), splitAccent(lexeme.reading ?? "").kana, accent);
   if (!lexeme.reading) return null;
-  if (isJapanese(lexeme.language)) {
-    const runs = furigana(lexeme.headword, lexeme.reading);
-    return runs && { kind: "furigana", runs };
-  }
   if (isCantonese(lexeme.language)) {
     const syllables = jyutpingSyllables(lexeme.reading);
     const columns = syllables && alignJyutping(lexeme.headword, syllables);
@@ -55,8 +55,34 @@ export function readHeadword(lexeme: Readable): ReadHeadword | null {
   return columns && { kind: "pinyin", columns };
 }
 
+function readJapanese(headword: string, kana: string, accent: number | null): ReadHeadword | null {
+  if (isKana(headword)) {
+    const pitch = accent === null || (kana && kana !== headword) ? null : pitchOf(headword, accent);
+    return pitch && { kind: "kana", pitch };
+  }
+  const runs = kana ? furigana(headword, kana) : null;
+  if (!runs) return null;
+  const spoken = runs.map((run) => run.reading ?? run.text);
+  const pitch = accent === null ? null : pitchOf(spoken.join(""), accent);
+  return { kind: "furigana", runs, pitch: pitch && shareMorae(pitch, spoken) };
+}
+
+const moraClass = ({ high, fall }: Mora) => `mora${high ? " high" : ""}${fall ? " fall" : ""}`;
+
+/** Kana that is the text itself, a mora to an element for its line to stand on. */
+function PitchedKana({ morae }: { morae: Mora[] }) {
+  return <>{morae.map((mora, index) => <span key={index} className={moraClass(mora)}>{mora.kana}</span>)}</>;
+}
+
 /** The inside of a headword's own element, which keeps its `data-say`. */
 export function HeadwordWithReading({ read }: { read: ReadHeadword }) {
+  if (read.kind === "kana") return <PitchedKana morae={read.pitch} />;
+  if (read.kind === "furigana" && read.pitch) return <>{read.runs.map((run, index) => run.reading
+    // The hiragana one mora to an element, each empty and drawn from its attribute.
+    ? <span key={index} className="kanji pitched"><span className="furi" aria-hidden="true">
+      {read.pitch![index].map((mora, at) => <span key={at} className={moraClass(mora)} data-reading={mora.kana} />)}
+    </span>{run.text}</span>
+    : <PitchedKana key={index} morae={read.pitch![index]} />)}</>;
   if (read.kind === "furigana") return <>{read.runs.map((run, index) => run.reading
     ? <span key={index} className="kanji" data-reading={run.reading}>{run.text}</span>
     : <Fragment key={index}>{run.text}</Fragment>)}</>;
@@ -99,9 +125,15 @@ export function StressedHeadword({ headword, ipas, language }: {
 /**
  * A reading on one line: Mandarin syllables tone-marked and coloured by tone, Cantonese ones with the
  * tone number raised, Korean between the brackets its dictionaries write a pronunciation in, anything
- * else as written.
+ * else as written. A Japanese one has its accent drawn where the page gives it, for a word whose
+ * hiragana could not be shared out to its kanji.
  */
-export function ReadingText({ reading, language }: { reading: string; language: string }) {
+export function ReadingText({ reading, language, accent = null }: { reading: string; language: string; accent?: number | null }) {
+  if (isJapanese(language)) {
+    const { kana } = splitAccent(reading);
+    const pitch = accent === null ? null : pitchOf(kana, accent);
+    return pitch ? <PitchedKana morae={pitch} /> : <>{kana}</>;
+  }
   const jyutping = isCantonese(language) ? jyutpingSyllables(reading) : null;
   if (jyutping) return <>{jyutping.map(({ letters, tone }, index) => <Fragment key={index}>
     {index > 0 && " "}{letters}<sup className="tone-digit">{tone}</sup>

@@ -61,6 +61,11 @@ snapshot_download(pin['model'], revision=pin['revision'], allow_patterns=pin['fi
 COPY deploy/acervo/strokes /app/strokes-pin
 RUN python /app/strokes-pin/fetch.py /app/strokes --pin /app/strokes-pin/pin.json \
     && chmod -R a+rX /app/strokes
+# Where Japanese words' pitch falls — Kanjium's accents.txt, pinned and fetched the same way
+# (`deploy/acervo/accents/pin.json`). ~12 MB, one SQLite file.
+COPY deploy/acervo/accents /app/accents-pin
+RUN python /app/accents-pin/fetch.py /app/accents --pin /app/accents-pin/pin.json \
+    && chmod -R a+rX /app/accents
 ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \
     NUMBA_CACHE_DIR=/tmp/numba

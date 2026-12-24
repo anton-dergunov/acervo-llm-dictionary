@@ -71,3 +71,72 @@ if (existsSync(at("korean.json"))) {
   writeFileSync(at("korean.md"), `${lines.join("\n")}\n`);
   console.log(every.length, counts);
 }
+
+/** What is only a way of writing it. Wiktionary has ق as `ġ`, joins a Persian compound with hyphens, and in
+ *  Hebrew writes `m'` for `me`, `tz` for `ts`, `ḥ` for `kh`, and marks a word's only vowel as stressed. */
+function loose(language: string, text: string): string {
+  let out = even(text).toLowerCase().replace(/[\s!]/g, "").replace(/š/g, language === "he" ? "sh" : "š");
+  if (language === "fa") return out.replace(/ġ/g, "q").replace(/'/g, "");
+  out = out.normalize("NFD").replace(/h\u0323/g, "kh").replace(/tz/g, "ts").replace(/q/g, "k").replace(/['ʼʾʿ’]/g, "'")
+    .replace(/(?<=[a-z])'(?=[a-z])/g, "").replace(/e(?!\u0301)/g, "").replace(/'/g, "");
+  return (out.match(/[aiou]|e\u0301/g)?.length ?? 0) < 2 ? out.replace(/\u0301/g, "") : out;
+}
+
+for (const [language, title] of [["fa", "Persian"], ["he", "Hebrew"]]) {
+  if (!existsSync(at(`${language}.json`))) continue;
+  const every = JSON.parse(readFileSync(at(`${language}.json`), "utf8")) as [string, string, string, string][];
+  const counts = { same: 0, "the same, written another way": 0, "differs": 0, "nothing shown": 0 };
+  const wrong: string[] = [];
+  for (const [headword, , ipa, said] of every) {
+    const reading = computedReading({ language, headword, ipa });
+    if (reading === null) counts["nothing shown"] += 1;
+    else if (reading === said) counts.same += 1;
+    else if (loose(language, reading) === loose(language, said)) counts["the same, written another way"] += 1;
+    else {
+      counts.differs += 1;
+      wrong.push(`| ${headword} | ${ipa} | ${reading} | ${said} |`);
+    }
+  }
+  // About sixty are enough to see what kind they are; the whole list is a run away.
+  const step = Math.max(1, Math.floor(wrong.length / 60));
+  const lines = [`# The ${title} rule over every entry Wiktionary gives both a transcription and a romanisation`, "",
+    "| | entries |", "| --- | ---: |", ...Object.entries(counts).map(([kind, count]) => `| ${kind} | ${count} |`), "",
+    `## Differences, one in ${step}`, "", "| word | transcription | worked out | Wiktionary |", "| --- | --- | --- | --- |",
+    ...wrong.filter((_, index) => index % step === 0)];
+  writeFileSync(at(`${language}.md`), `${lines.join("\n")}\n`);
+  console.log(title, every.length, counts);
+}
+
+// What compose writes as `ipa` for everyday words (`compose_sample.py`), and the reading that gives.
+if (existsSync(at("compose_sample.jsonl"))) {
+  interface Asked { language: string; arm: string; word: string; pos: string; headword?: string; reading?: string; ipa?: string }
+  const asked = readFileSync(at("compose_sample.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as Asked);
+  const bare = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "");
+  const said = new Map<string, Set<string>>();
+  for (const language of ["fa", "he"]) {
+    for (const [word, , , romanised] of JSON.parse(readFileSync(at(`${language}.json`), "utf8")) as string[][]) {
+      const key = `${language} ${bare(word)}`;
+      said.set(key, (said.get(key) ?? new Set()).add(loose(language, romanised)));
+    }
+  }
+  const lines = ["# The reading from the `ipa` compose writes", "",
+    "| language | dictionary shown | words | a Wiktionary reading of the spelling | another | nothing shown | not in Wiktionary |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: |"];
+  const rows: string[] = [];
+  for (const language of ["fa", "he"]) for (const arm of ["dictionary", "none"]) {
+    const counts: Record<string, number> = { same: 0, another: 0, nothing: 0, unknown: 0 };
+    const of = asked.filter((row) => row.language === language && row.arm === arm);
+    for (const row of of) {
+      const headword = row.headword ?? row.word;
+      const reading = computedReading({ language, headword, ipa: row.ipa });
+      const known = said.get(`${language} ${bare(headword)}`);
+      const kind = !reading ? "nothing" : !known ? "unknown" : known.has(loose(language, reading)) ? "same" : "another";
+      counts[kind] += 1;
+      if (kind !== "same") rows.push(`| ${language} | ${arm} | ${headword} | ${row.ipa ?? ""} | ${reading ?? ""} | ${[...known ?? []].join(", ")} |`);
+    }
+    lines.push(`| ${language} | ${arm} | ${of.length} | ${Object.values(counts).join(" | ")} |`);
+  }
+  writeFileSync(at("compose_sample.md"), `${[...lines, "", "## Every one that is not a Wiktionary reading", "",
+    "| language | dictionary shown | word | ipa written | reading | Wiktionary |", "| --- | --- | --- | --- | --- | --- |", ...rows].join("\n")}\n`);
+  console.log(lines.slice(2).join("\n"));
+}

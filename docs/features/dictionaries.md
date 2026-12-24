@@ -31,8 +31,8 @@ what is still to do is [`../plans/dictionaries.md`](../plans/dictionaries.md).
 
 ## The catalogue
 
-`dictionaries/catalogue.json` is tracked and ships the **list, never the data**: 69 rows across over twenty
-languages — 57 offline, 2 online, 10 link-outs — each with id, name, kind, tier, format, languages,
+`dictionaries/catalogue.json` is tracked and ships the **list, never the data**: 71 rows across over twenty
+languages — 59 offline, 2 online, 10 link-outs — each with id, name, kind, tier, format, languages,
 source URL, licence, attribution, approximate size and a note, enough to render the Settings pane with
 nothing fetched. It is a starting list, **not an allow-list**: a server can compile a dictionary nobody
 wrote a row for, and an installed artifact carries its own name, licence and languages, so the pane and
@@ -130,10 +130,16 @@ lookup keys — with a lookup at ~0.2 ms and one decoded frame, ~65 KiB, of memo
   English edition tags 5% of nouns). It is a list because homographs differ: French `livre` is
   masculine as a book and feminine as a pound. The external article shows the genders after the part
   of speech, and the text sent to a conversation about the entry carries them. An artifact built before these fields has neither, and shows nothing.
-- **A wiktextract entry keeps the reading of four languages** ([`articles.md`](articles.md), "Readings"): a Korean word as it is
+- **A wiktextract entry keeps the reading of six languages** ([`articles.md`](articles.md), "Readings"): a Korean word as it is
   said, when that is not how it is spelled, and of several pronunciations the one closest to the spelling; Thai in Paiboon;
-  Hindi's romanisation; and for Arabic up to three, because an unvowelled spelling is several words (كتاب `kitāb, kuttāb`),
+  Hindi's romanisation; and for Arabic, Persian and Hebrew up to three, because an unvowelled spelling is several words (كتاب
+  `kitāb, kuttāb`),
   leaving out records that are only a verb's forms. Where an entry has none, the interface works one out from the word.
+- **Persian and Hebrew are given as they are spoken now.** Wiktionary lists the Classical Persian pronunciation and
+  romanisation first and the Iranian one after it (`kitāb`, `ketâb`): the Classical transcriptions are left out, Iran's
+  comes first and Dari's and Tajik's after it. Of Hebrew's only the modern Israeli ones are kept, so that a check of a
+  model's `ipa` cannot match a biblical reading; where Wiktionary says which word of the spelling a sound is of, the
+  other words' are left out.
 
 **The format is described twice**, in `container.py` (which also holds the server's reader) and
 `web/src/dictionary.ts`, so a change to either is a change to both: `tests/unit/dictionaries/test_fixture.py` builds a small artifact and
@@ -198,10 +204,10 @@ off**, so anything Acervo can reach is on until someone says otherwise, and the 
 - **Both the typed spelling and its case-folded form are searched**, each with the full result budget,
   because a phone capitalises the first letter of everything typed into a search box. The word actually
   typed leads a trimmed pool, and results are deduplicated by entry, not by spelling.
-- **An Arabic word is also looked up and searched without its vowel marks.** Acervo writes headwords
+- **An Arabic or Hebrew word is also looked up and searched without its vowel marks.** Acervo writes headwords
   fully vowelled (`حَقِيبَة`) and Wiktionary files them bare (`حقيبة`), so the exact spelling alone finds
   almost nothing and looks like a dictionary that lacks the word. The rule (`unvowelled`) drops
-  U+064B–U+065F, U+0670 and the tatweel after composing, so a separately typed hamza stays on its letter.
+  U+064B–U+065F, U+0670, the tatweel and Hebrew's points after composing, so a separately typed hamza stays on its letter.
   It is by character rather than by language, always comes after the spelling as written, and is not a
   key in the artifact. It is written twice, in `dictionary.ts` and in `dictionary_check.py`. An online
   source is asked for it too, when the spelling as written has no entry.
