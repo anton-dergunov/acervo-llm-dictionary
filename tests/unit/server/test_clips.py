@@ -15,6 +15,7 @@ import pytest
 
 from acervo.clips.ids import clip_example_id
 from acervo.errors import ApiError
+from acervo.services import clips
 from acervo.services.clips import find_clips
 
 from graph_records import attestation, example, lexeme, sense, vocabulary
@@ -292,6 +293,16 @@ def test_an_unreachable_corpus_is_a_failure_and_not_an_answer_of_nothing(server,
 
     assert answer.status_code == 502
     assert answer.json()["error"]["code"] == "corpus_unreachable"
+
+
+@pytest.mark.parametrize(("vocabulary", "indexed", "searched"), [
+    ("zh-Hans", ["es", "zh"], "zh"),
+    ("zh", ["zh"], "zh"),
+    ("zh-Hant", ["zh"], None),
+    ("es", ["fr"], None),
+])
+def test_a_language_is_searched_under_the_corpuss_own_tag(vocabulary, indexed, searched):
+    assert clips._indexed_as(vocabulary, indexed) == searched
 
 
 def test_a_language_the_corpus_does_not_index_is_skipped(server, corpus):

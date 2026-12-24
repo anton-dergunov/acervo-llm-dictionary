@@ -29,8 +29,13 @@ WORKDIR /app
 # No ffmpeg and no ffprobe: they are needed only by the optional audio path, which is off by
 # default, and yt-dlp is reached as a Python module rather than as a system binary. No Stanza
 # either — `analyzer=auto` falls back to simplemma and never downloads a model implicitly.
+#
+# `languages` splits Chinese, Japanese, Thai and Korean into words. Without it those are still
+# searched, by character, but a word is not told from part of a longer one, and Korean and Japanese
+# verbs are found only in the form typed.
 COPY vendor/speech/*.whl /tmp/wheels/
-RUN pip install --no-cache-dir /tmp/wheels/*.whl && rm -rf /tmp/wheels
+RUN for wheel in /tmp/wheels/*.whl; do pip install --no-cache-dir "${wheel}[languages]" || exit 1; done \
+    && rm -rf /tmp/wheels
 
 # `data` holds two very different things and they are mounted separately: `raw/` is acquired
 # captions, which cost bandwidth and are the one thing here nothing may delete, while `index/` and

@@ -201,6 +201,10 @@ The search is the lexeme's `lemma`, falling back to its `headword`, in the lexem
 candidates go to the model with the article's senses, and the model returns for each sense either one
 candidate id or nothing — with the translation of the clip it chose, which is §13.
 
+**The corpus's tag for a language may be shorter than the vocabulary's.** A `zh-Hans` vocabulary is
+searched in the corpus's `zh`: the two are one language when CLDR gives them the same script
+(`locales.same_language`, and `Intl.Locale` in the browser).
+
 **A vocabulary's country is heard first.** When the word's vocabulary has a variety that is a country
 (`MX`), the search sends `variety=es-MX`, and the corpus puts the clips of channels whose main
 speakers come from there before all others. It is a preference that hides nobody: the rest of the

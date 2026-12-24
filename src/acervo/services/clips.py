@@ -154,6 +154,13 @@ def _variety(article: ArticleView) -> str | None:
     return locales.with_region(article.language, region) if region.isalpha() else None
 
 
+def _indexed_as(language: str, indexed: Collection[str]) -> str | None:
+    """The corpus's own tag for a language: a `zh-Hans` vocabulary is searched in its `zh`."""
+    if language in indexed:
+        return language
+    return next((tag for tag in indexed if locales.same_language(tag, language)), None)
+
+
 def _clips_of(records: dict[str, list[dict]], sense_id: str) -> list[dict]:
     return [row for row in live(records.get("examples", []))
             if row["senseId"] == sense_id and row["origin"] == CLIP_ORIGIN]
@@ -191,13 +198,14 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str,
     except CorpusError as error:
         raise _corpus_refusal(error) from None
 
-    if article.language not in indexed:
+    language = _indexed_as(article.language, indexed)
+    if language is None:
         # Not a failure: the corpus holds nothing in this language, and was not asked.
         return _answer(article, [], 0, None, searched=False, skipped="language_not_indexed")
 
     try:
         # The lemma, because that is the form a corpus is keyed on, exactly as a dictionary is.
-        candidates = corpus.search(article.language, article.lemma, variety=_variety(article))
+        candidates = corpus.search(language, article.lemma, variety=_variety(article))
     except CorpusError as error:
         if error.reason != "rejected":
             raise _corpus_refusal(error) from None

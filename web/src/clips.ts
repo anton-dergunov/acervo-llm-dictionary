@@ -125,6 +125,20 @@ export async function clipFor(stored: StoredClip, signal?: AbortSignal): Promise
   }
 }
 
+/**
+ * The corpus's own tag for a language: a `zh-Hans` vocabulary is searched in its `zh`. Only a tag
+ * that says more than the language can differ, so only for one of those is the corpus asked.
+ */
+async function indexedAs(language: string, signal?: AbortSignal): Promise<string> {
+  const indexed = (await corpus().status({ signal })).indexed_languages;
+  const written = (tag: string) => {
+    const { language: base, script } = new Intl.Locale(tag).maximize();
+    return `${base}-${script}`;
+  };
+  return indexed.find((tag) => tag === language)
+    ?? indexed.find((tag) => written(tag) === written(language)) ?? language;
+}
+
 /** The most passages one search shows: the corpus answers with no more than this. */
 const SEARCH_LIMIT = 50;
 
@@ -140,7 +154,7 @@ const SEARCH_LIMIT = 50;
 export async function searchClips(language: string, query: string, variety: string | null,
                                   signal?: AbortSignal): Promise<StoredClip[]> {
   const answer = await corpus().search({
-    language, query, variety: variety ?? undefined, matchMode: "auto", order: "ranked", limit: SEARCH_LIMIT, signal
+    language: language.includes("-") ? await indexedAs(language, signal) : language, query, variety: variety ?? undefined, matchMode: "auto", order: "ranked", limit: SEARCH_LIMIT, signal
   });
   const seen = new Set<string>();
   return answer.results.filter((row) => !seen.has(row.segment_id) && seen.add(row.segment_id)).map((row) => ({
