@@ -80,7 +80,7 @@ def corpus(server, monkeypatch) -> CorpusStub:
     return stub
 
 
-def word(server, **overrides):
+def word(server, *, region=None, **overrides):
     """One word with two senses and the owner's own sentence, saved and ready to be searched."""
     entry = lexeme(headword="picar", lemma="picar", **overrides)
     itch = sense(entry["id"], definition="Causar picor o comezón.", order=0)
@@ -91,7 +91,7 @@ def word(server, **overrides):
         origin="attestation", sourceAttestationId=source["id"], modelId=None,
     )
     answer = server.push({
-        "vocabularies": [vocabulary()],
+        "vocabularies": [vocabulary(region=region)],
         "lexemes": [entry], "senses": [itch, chop],
         "attestations": [source], "examples": [sentence],
     })
@@ -250,6 +250,17 @@ def test_choosing_nothing_writes_nothing_and_is_an_answer(server, corpus):
 
     assert answer.json()["data"]["examples"] == []
     assert stored_clips(server) == []
+
+
+@pytest.mark.parametrize(("region", "variety"), [("MX", "es-MX"), (None, None), ("419", None)])
+def test_a_vocabularys_country_is_heard_first(server, corpus, region, variety):
+    """Latin America is no channel's home, and the corpus answers 400 to it, which would be read as
+    a word it can never find."""
+    entry, itch, _chop = word(server, region=region)
+    chooses(server, (itch, segments()[0]))
+    assert find(server, entry).status_code == 200
+    (asked,) = [url for url in corpus.calls if url.path.endswith("/search")]
+    assert asked.params.get("variety") == variety
 
 
 def test_a_corpus_with_nothing_to_offer_costs_no_model_call(server, corpus):

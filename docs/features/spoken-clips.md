@@ -201,6 +201,15 @@ The search is the lexeme's `lemma`, falling back to its `headword`, in the lexem
 candidates go to the model with the article's senses, and the model returns for each sense either one
 candidate id or nothing — with the translation of the clip it chose, which is §13.
 
+**A vocabulary's country is heard first.** When the word's vocabulary has a variety that is a country
+(`MX`), the search sends `variety=es-MX`, and the corpus puts the clips of channels whose main
+speakers come from there before all others. It is a preference that hides nobody: the rest of the
+candidates come from everywhere else. It comes before match quality, so a common word is offered to
+the model from that country alone. A wider variety, such as `419`, is sent as nothing, because it is
+no channel's home and the corpus answers it with a 400. Where a channel's speakers come from is its
+`regions` in the retrieval service's catalogue; a channel added in Settings ▸ Clips has none until
+one is set with `speech-retrieval channels update --region`, and is then never preferred.
+
 The senses are described to the model the way `prompts/acervo_image_brief.md` describes them, and
 for the reason that prompt learned the hard way: **the definition in the language being learned is
 the authority, and the glosses are hints that can mislead.** A gloss is a rough handle chosen for
@@ -334,9 +343,9 @@ dialog**: from the clip where there is one, and from the film icon in the sense'
 none, beside the one that asks for a picture.
 
 - **The search is the owner's own words**, starting from the lemma, and may be any form or phrase the
-  corpus accepts. It goes through the proxy's `GET /search` and shows up to 50 passages; each is played
-  before it is taken. It opens already searched where there is no clip, and on *Find another clip* where
-  there is one. Closing the dialog changes nothing.
+  corpus accepts. It goes through the proxy's `GET /search`, with the same variety first (§2.7), and shows
+  up to 50 passages; each is played before it is taken. It opens already searched where there is no clip,
+  and on *Find another clip* where there is one. Closing the dialog changes nothing.
 - **Taking a passage is a job**, `clip.take` about the sense, because the passage has to be translated
   (§2.13) and the owner has gone back to reading. The passage is read from the corpus by its id, so the
   stored sentence is never the browser's copy. The form of the word in it comes from the search, which

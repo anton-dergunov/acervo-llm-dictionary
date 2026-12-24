@@ -250,17 +250,22 @@ class Corpus:
             },
         }
 
-    def search(self, language: str, query: str, *, limit: int = CANDIDATE_LIMIT) -> tuple[Candidate, ...]:
+    def search(self, language: str, query: str, *, limit: int = CANDIDATE_LIMIT,
+               variety: str | None = None) -> tuple[Candidate, ...]:
         """The bounded candidate set for one word.
 
         `match_mode=auto` unions surface and contiguous lemma matches, which is why the lemma is
         the right query: `estar podrido de` retrieves `estoy podrido de`. `order=ranked` is the
         corpus's own quality order — the model is the last gate, not the retrieval mechanism.
+
+        `variety` (`es-MX`) puts that country's speakers before everybody else and leaves nobody out.
+        It must name a country: the corpus answers 400 to `es-419`, which would read as a query it
+        can never serve.
         """
         payload = self._get(
             "/search",
             {"language": language, "q": query, "match_mode": "auto", "order": "ranked",
-             "limit": max(1, min(int(limit), 50))},
+             "limit": max(1, min(int(limit), 50)), **({"variety": variety} if variety else {})},
         )
         if not isinstance(payload, dict):
             raise CorpusError("refused", "The corpus did not answer with a search result.")

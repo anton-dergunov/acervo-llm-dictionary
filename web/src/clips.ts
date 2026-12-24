@@ -134,9 +134,14 @@ const SEARCH_LIMIT = 50;
  * Shaped as a stored clip, because that is what each becomes if it is taken — so the list, the player
  * and the article all read one shape. There is no translation: none exists until one is chosen. The
  * corpus answers per *occurrence*, so a passage saying the word twice is kept once.
+ *
+ * `variety` (`es-MX`) puts that country's speakers first and hides nobody else's.
  */
-export async function searchClips(language: string, query: string, signal?: AbortSignal): Promise<StoredClip[]> {
-  const answer = await corpus().search({ language, query, matchMode: "auto", order: "ranked", limit: SEARCH_LIMIT, signal });
+export async function searchClips(language: string, query: string, variety: string | null,
+                                  signal?: AbortSignal): Promise<StoredClip[]> {
+  const answer = await corpus().search({
+    language, query, variety: variety ?? undefined, matchMode: "auto", order: "ranked", limit: SEARCH_LIMIT, signal
+  });
   const seen = new Set<string>();
   return answer.results.filter((row) => !seen.has(row.segment_id) && seen.add(row.segment_id)).map((row) => ({
     videoRef: row.video.url,

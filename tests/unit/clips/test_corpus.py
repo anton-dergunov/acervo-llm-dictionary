@@ -45,6 +45,14 @@ def test_the_search_asks_for_what_the_design_fixed():
     assert handler.seen.url.path == "/api/v1/search"
 
 
+def test_a_variety_is_asked_for_only_when_there_is_one():
+    handler = answering(recorded())
+    Corpus("http://corpus/api/v1", http=serving(handler)).search("es", "picar", variety="es-MX")
+    assert handler.seen.url.params["variety"] == "es-MX"
+    # The corpus's default, which hides nobody: said by leaving it out.
+    assert "variety_mode" not in handler.seen.url.params
+
+
 def test_a_result_becomes_a_candidate_carrying_only_what_a_clip_needs():
     found = Corpus("http://corpus/api/v1", http=serving(answering(recorded()))).search("es", "picar")
 

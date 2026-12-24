@@ -1417,7 +1417,7 @@ describe("Acervo application", () => {
   });
 
   it("gives a meaning the clip the owner found, as a server job", async () => {
-    signedIn();
+    signedIn((graph) => { graph.vocabularies.find((entry) => entry.id === SPANISH)!.region = "MX"; });
     await openList();
     vi.spyOn(backendSession, "speechHeaders").mockReturnValue({});
     vi.spyOn(backendSession, "speechBaseUrl").mockReturnValue("https://acervo.example.com/speech");
@@ -1438,6 +1438,9 @@ describe("Acervo application", () => {
     const enqueue = vi.spyOn(backendSession, "enqueueJob").mockResolvedValue(taking);
     fireEvent.click(screen.getByRole("button", { name: /picar/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Find a clip" }));
+    // The word's vocabulary is Mexican Spanish, so Mexican speakers are asked for first.
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url)).find((url) => url.includes("/speech/search")))
+      .toContain("variety=es-MX");
     fireEvent.click(await screen.findByRole("button", { name: /Me pica la espalda/ }));
     fireEvent.click(screen.getByRole("button", { name: "Use this clip" }));
     expect(enqueue).toHaveBeenCalledWith({

@@ -104,6 +104,18 @@ export function regionOf(locale: string | null | undefined): string | null {
   return found ? found.toUpperCase() : null;
 }
 
+/**
+ * The variety whose speakers a search of recorded speech puts first: `es-MX` for a Spanish vocabulary
+ * set to Mexico. Null where none is chosen, or where it is wider than a country (`419`), which is no
+ * channel's home.
+ */
+export function speechVariety(vocabulary: Pick<Vocabulary, "region"> | null | undefined, code: string): string | null {
+  const region = vocabulary?.region;
+  if (!region || !/^[A-Za-z]{2}$/.test(region)) return null;
+  const [language, script] = code.split("-");
+  return [language, script?.length === 4 ? script : null, region.toUpperCase()].filter(Boolean).join("-");
+}
+
 /** What a region is called: "Argentina", "Latin America". The code where the platform has no name. */
 export function regionName(region: string): string {
   try {

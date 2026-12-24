@@ -1001,6 +1001,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
     headword={lexeme.headword}
     query={lexeme.lemma || lexeme.headword}
     language={lexeme.language}
+    variety={article.speechVariety}
     glossLang={article.glossLangs[0] ?? null}
     onClose={closeClip}
     /* Changing a clip belongs to the clip, where you have just watched it — not under every one on

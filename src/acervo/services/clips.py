@@ -28,7 +28,7 @@ from acervo.clips.select import ClipSelector, Selection
 from acervo.clips.translate import ClipTranslator
 from acervo.domain.ids import now_instant
 from acervo.errors import ApiError
-from acervo.models import ChainExhausted, ProviderError, chain
+from acervo.models import ChainExhausted, ProviderError, chain, locales
 from acervo.repository import clip_settings, graph
 from acervo.services.models import chain_for, refusal
 from acervo.services.prompts import prompt_text
@@ -145,6 +145,15 @@ def _article(owner: str, lexeme_id: str) -> tuple[ArticleView, dict[str, list[di
     return article, records
 
 
+def _variety(article: ArticleView) -> str | None:
+    """Whose speakers to hear first: the word's own vocabulary's variety, when it is a country.
+
+    A wider one, such as 419 for Latin America, is no channel's home, so it asks for nobody.
+    """
+    region = str((article.vocabulary or {}).get("region") or "")
+    return locales.with_region(article.language, region) if region.isalpha() else None
+
+
 def _clips_of(records: dict[str, list[dict]], sense_id: str) -> list[dict]:
     return [row for row in live(records.get("examples", []))
             if row["senseId"] == sense_id and row["origin"] == CLIP_ORIGIN]
@@ -188,7 +197,7 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str,
 
     try:
         # The lemma, because that is the form a corpus is keyed on, exactly as a dictionary is.
-        candidates = corpus.search(article.language, article.lemma)
+        candidates = corpus.search(article.language, article.lemma, variety=_variety(article))
     except CorpusError as error:
         if error.reason != "rejected":
             raise _corpus_refusal(error) from None

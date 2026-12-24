@@ -46,13 +46,15 @@ const SpeechClipPlayer = lazy(async () =>
   ({ default: (await import("@spoken-usage-retrieval/react/player")).SpeechClipPlayer })
 );
 
-export function ClipDialog({ stored, headword, query, language, glossLang, onClose, onRemove, onTake }: {
+export function ClipDialog({ stored, headword, query, language, variety, glossLang, onClose, onRemove, onTake }: {
   /** The clip the meaning has. Null where it has none, and then the dialog opens on the search. */
   stored: StoredClip | null;
   headword: string;
   /** What the search starts with: the word's dictionary form, which is what the corpus is keyed on. */
   query: string;
   language: string;
+  /** Whose speakers the search puts first (`es-MX`), or null for nobody in particular. */
+  variety: string | null;
   /** What the player's target text is asked for in. The vocabulary's first gloss language. */
   glossLang: string | null;
   onClose(): void;
@@ -105,7 +107,7 @@ export function ClipDialog({ stored, headword, query, language, glossLang, onClo
           {onRemove && <button type="button" className="link-btn clip-remove" onClick={onRemove}>Remove this clip</button>}
         </p>}
 
-        {searching && <ClipSearch start={query} language={language} current={stored?.clipRef ?? null}
+        {searching && <ClipSearch start={query} language={language} variety={variety} current={stored?.clipRef ?? null}
           tried={tried?.clipRef ?? null}
           onTry={(passage) => setTried(passage.clipRef === stored?.clipRef ? null : passage)} />}
 
@@ -124,9 +126,10 @@ export function ClipDialog({ stored, headword, query, language, glossLang, onClo
  * then whenever the owner asks. The field takes no focus: on a tablet that would raise the keyboard
  * over the list it has just filled.
  */
-function ClipSearch({ start, language, current, tried, onTry }: {
+function ClipSearch({ start, language, variety, current, tried, onTry }: {
   start: string;
   language: string;
+  variety: string | null;
   /** The passage the meaning has now, marked in the list rather than hidden from it. */
   current: string | null;
   tried: string | null;
@@ -146,11 +149,11 @@ function ClipSearch({ start, language, current, tried, onTry }: {
     const cancel = new AbortController();
     setFound(null);
     setTrouble(null);
-    searchClips(language, asked.query, cancel.signal)
+    searchClips(language, asked.query, variety, cancel.signal)
       .then((passages) => { if (!cancel.signal.aborted) setFound(passages); })
       .catch((error: unknown) => { if (!cancel.signal.aborted) setTrouble(searchTrouble(error)); });
     return () => cancel.abort();
-  }, [language, asked]);
+  }, [language, variety, asked]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

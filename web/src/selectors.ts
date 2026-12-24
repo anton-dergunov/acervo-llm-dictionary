@@ -12,7 +12,7 @@ import {
   type StoryWord, type StudyState, type SyncFields,
   type Topic, type Vocabulary, type VocabularyGraph
 } from "./domain";
-import { glossLanguagesFor, isMandarin, notesLanguageFor, presentationOf, type LanguagePresentation } from "./languages";
+import { glossLanguagesFor, isMandarin, notesLanguageFor, speechVariety, presentationOf, type LanguagePresentation } from "./languages";
 import { pinyinSearchForms } from "./pinyin";
 // Type-only, so it is erased at build time and the cycle with `yaml.ts` — which imports `Article`
 // from here — never exists at runtime.
@@ -63,6 +63,8 @@ export interface Article {
   glossLangs: string[];
   /** The language the notes are written in, so a selection of one is read in that language. */
   notesLang: string;
+  /** Whose speakers a search for a clip puts first (`es-MX`), or null for nobody in particular. */
+  speechVariety: string | null;
 }
 
 /** One of the owner's vocabularies as the switcher offers it: `code` is its language, `id` itself. */
@@ -442,7 +444,8 @@ export function articleReader(graph: VocabularyGraph): (lexemeId: string) => Art
       images: byAge(own.filter((image) => image.senseId === null)),
       study: weakestOf(study.get(lexemeId) ?? []),
       glossLangs: glossLanguagesFor(vocabularyOf(graph, lexeme), lexeme.language),
-      notesLang: notesLanguageFor(vocabularyOf(graph, lexeme), lexeme.language)
+      notesLang: notesLanguageFor(vocabularyOf(graph, lexeme), lexeme.language),
+      speechVariety: speechVariety(vocabularyOf(graph, lexeme), lexeme.language)
     };
   };
 }
@@ -604,7 +607,8 @@ export function articleFromDraft(graph: VocabularyGraph, draft: ArticleDraft, vo
     // A document cannot carry study state, so a proposal never has any to show.
     study: null,
     glossLangs: glossLanguagesFor(vocabulary, draft.language),
-    notesLang: notesLanguageFor(vocabulary, draft.language)
+    notesLang: notesLanguageFor(vocabulary, draft.language),
+    speechVariety: speechVariety(vocabulary, draft.language)
   };
 }
 
