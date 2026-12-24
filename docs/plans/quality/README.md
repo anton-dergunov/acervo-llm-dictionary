@@ -16,7 +16,7 @@ Numbers from the owner's server are from 23 Dec 2026.
 | **Meanings, notes and examples** | In the starters, 19% of first drafts had a serious mistake here, most often a false note; the starters were corrected. Three prompt changes aimed at false notes, missing meanings and the wrong word were measured and none is kept ([`article-benchmark/`](../../../experiments/article-benchmark/README.md), "Prompt changes") | Nothing planned: a stronger model is the lever | |
 | **The owner's own words** | 9.8% of 1,535 articles taught something false; all corrected on 24 Dec 2026 ([`own-words/`](../../../experiments/own-words/README.md)) | Nothing | |
 | **Clips** | 413 clips, on 340 of 957 Spanish words | How many are good, and whether better search and a better prompt would find more | [5](5-clip-prompt.md) |
-| **"Add to my words"** from a dictionary | Built, and the owner dislikes the articles it makes | Whether the dictionary entry helps or hurts | [6](6-dictionary-reference.md) |
+| **"Add to my words"** from a dictionary | Built, and the owner dislikes the articles it makes | Measured: it hurts on Flash-Lite and does not help on Flash. The owner's blind reading of ten words, then the decision | [6](6-dictionary-reference.md) |
 | Stories, loops, pictures, voices | Measured, and closed | Nothing | |
 
 ## Order

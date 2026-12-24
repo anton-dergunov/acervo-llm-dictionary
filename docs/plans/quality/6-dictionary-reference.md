@@ -7,31 +7,25 @@ are reading a word in an installed dictionary, you can press **"Add to my words"
 dictionary's entry and is told to base the article on it.
 
 The hope was that the model would invent less and forget fewer meanings. You have used it and dislike the articles. That may be
-because dictionary entries are long, uneven and full of rare meanings. Nobody has compared the two ways, so we do not know whether the
-entry helps, hurts, or helps only for some words.
+because dictionary entries are long, uneven and full of rare meanings. The two ways are now compared, below.
 
-## Steps
+## Measured
 
-1. **Pick 30 words** the installed dictionaries hold: 10 with many meanings (*picar*), 10 slang words or idioms, 10 plain nouns (*el cuchillo*).
-2. **Write each one three ways**, with the same model and the same prompt:
-   - without the dictionary entry, as when you type the word;
-   - with it, set to **Close to the source**;
-   - with it, set to **Fill in the gaps** (what the button does by default).
-3. **Count the mistakes** with the article test ([`experiments/article-benchmark/`](../../../experiments/article-benchmark/README.md)):
-   `bench.py judge` works as it is. `write` sends only the first of the three requests and needs an option for the other two
-   (`request_for`), and `report` refuses runs that were sent different messages, which here is the point (`same_requests`). Also count the meanings in each article. More meanings is a warning, not a success:
-   the known risk is a clear article turning into a long list.
-4. **You read** ten of the words side by side, without knowing which is which.
+60 words three ways on two models ([`article-benchmark/`](../../../experiments/article-benchmark/README.md), "Does the
+dictionary's entry help?"). *Close to the source* is worse on both models. *Fill in the gaps* is worse on Flash-Lite and level on
+3.8 Flash. The one sign of a gain is *fill in the gaps* for words with many meanings on Flash, where the interval ends at zero.
 
-**Then decide:**
+## What is left
 
-- **It helps:** keep it as it is.
-- **It helps only for words with many meanings:** send the entry only for those.
-- **It does not help:** "Add to my words" adds the word without sending the entry, and that part of the prompt is deleted.
+1. **You read** ten words side by side, without knowing which is which:
+   `.venv/bin/python experiments/article-benchmark/read_references.py serve`, then `… score`.
+2. **Then decide:**
+   - **Remove it** (what the measurement says): "Add to my words" adds the word without sending the entry, the two treatments and the
+     prompt sections go, and what you ask for in your own words stays, as the capture's note.
+   - **Keep it only for words with many meanings, under *fill in the gaps***: first confirm the gain on 40 new such words, on Flash
+     (about $1).
 
 **Done when** the decision is made, built, and written into [`../../features/capture.md`](../../features/capture.md), "Grounding on a reference".
-
-**Cost.** About $1. Run it after session 3, on the prompt and model that session chose.
 
 ## Details
 

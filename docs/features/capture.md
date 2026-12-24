@@ -239,9 +239,11 @@ gaps*, keeping what it says right and condensing it. Grounding demotes the model
 to selector and formatter, where hallucinating a meaning is much less likely, and it recovers the
 senses a model silently drops: asked cold, a model gives the two obvious meanings of `picar` and not
 the other five. A reference is grounding and nothing else: it never becomes an attestation, because a
-dictionary's examples are not places the owner met the word. Whether grounding makes better articles
-than no grounding is unmeasured, and the evaluation is planned in
-[`../plans/quality/6-dictionary-reference.md`](../plans/quality/6-dictionary-reference.md).
+dictionary's examples are not places the owner met the word. Measured on 60 words, grounding does
+not make better articles: *close to the reference* makes more serious mistakes on both models tried, and *fill
+in the gaps* makes more on Flash-Lite and about as many on 3.8 Flash
+([`article-benchmark/`](../../experiments/article-benchmark/README.md), "Does the dictionary's entry help?"). Whether
+it stays is decided in [`../plans/quality/6-dictionary-reference.md`](../plans/quality/6-dictionary-reference.md).
 
 ## A proposal, reviewed as the article it will become
 

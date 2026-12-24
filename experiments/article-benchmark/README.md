@@ -196,6 +196,43 @@ The 20 Spanish test words, re-sent on the free key (`runs/spanish-*`), counted b
   the next model, and the block's shape was measured for transcriptions (`experiments/dictionary-evidence/`), so neither changes.
 - So a free-key run carries a few such mistakes in the Spanish words of a list; a pair of runs from that one service still compares.
 
+## Does the dictionary's entry help? (24 Dec 2026)
+
+"Add to my words" on a dictionary entry sends that entry to compose as a reference, under one of two treatments: *close to the
+source* or *fill in the gaps* (the default). 60 words (`lists/dictionary-reference.json`, picked by the session before anything was
+written: 20 with many meanings, 20 slang words or idioms, 20 plain nouns; Spanish 24, Russian 12, English 12, German 6, French 6)
+were written without the entry and under each treatment, on Flash-Lite and 3.8 Flash, both on Google Cloud. `references.ts` builds
+the text with the app's own functions: every compiled dictionary's section for the word, which the server cuts at 8,000 characters
+(6 of the 60 are longer). Each model's three runs are one judgment (`judged/ref-lite/`, `judged/ref-flash/`).
+
+**The rule, fixed before writing:** a treatment is kept if it makes fewer mistakes than no entry by more than chance on one model
+and is not worse on the other; failing that, the same for the many-meanings words alone.
+
+| per article | without | close to the source | fill in the gaps |
+| --- | ---: | ---: | ---: |
+| Flash-Lite, serious | 0.48 | 1.10; **+0.62 [+0.28, +0.98]** | 0.83; **+0.35 [+0.10, +0.62]** |
+| Flash-Lite, with milder | 2.42 | 3.87; **+1.45 [+0.82, +2.13]** | 2.70; +0.28 [−0.17, +0.73] |
+| Flash-Lite, doubted by compose's check | 1 of 60 | 10 | 13 |
+| Flash-Lite, meanings | 1.7 | 4.4 | 2.5 |
+| Flash, serious | 0.23 | 0.42; **+0.18 [+0.02, +0.37]** | 0.20; −0.03 [−0.15, +0.08] |
+| Flash, with milder | 1.12 | 2.17; **+1.05 [+0.68, +1.43]** | 1.05; −0.07 [−0.37, +0.25] |
+| Flash, meanings | 1.8 | 2.7 | 2.3 |
+
+- **Close to the source is worse on both models.** It carries over rare and regional senses (*bosser* "to raise an anchor", *currar*
+  "to swindle" for Spain, *прикольный* led by "mooring") and has no notes.
+- **Fill in the gaps is worse on Flash-Lite and level on Flash.** On Flash-Lite the harm is copied definitions: a Spanish word
+  defined in Spanish where English was asked for (17 against 1). Without that kind the two are level (+0.08 [−0.15, +0.32]).
+- **Many-meanings words, fill in the gaps**: on Flash 10 → 5 serious, −0.25 [−0.50, 0.00] a word, and on Flash-Lite 16 → 19. The Flash
+  interval ends at zero, so by the rule it does not pass, and it is one of twelve splits by kind, so one near miss is expected.
+  It is the only sign of a gain.
+- **Plain nouns get worse on Flash-Lite** (3 → 16 serious) and longer on both models (1.1 → 2.1 and 1.6 meanings).
+
+By the rule the entry is not kept. The decision waits for the blind reading of ten words (`read_references.py`).
+
+Limits: one draw a version; the vocabularies are the starters', which define Spanish in English, so a vocabulary that defines a
+language in itself would not suffer the copied definitions; the judge is shown one of the same dictionaries' senses as a hint, which may
+favour or count against an article built from it.
+
 ## Limits
 
 - One judge, one prompt, and one run each of Flash and Pro.
@@ -220,10 +257,12 @@ $P $B report --name models --against flash-lite-a --against flash-lite-b
 - `run` writes the articles, judges them in one shuffled judgment together with the `--against` runs, and reports.
 - `--words FILE` takes another list in the shape of `words.json`. `lists.py` draws the prompt changes' lists into `lists/`:
   60 words whose starter first draft had a serious mistake of the change's kinds and 30 with none (marked `had`).
+- `--reference faithful|expand` sends the dictionaries' entry as "Add to my words" does; run `references.ts` over the list first.
+  `report --different-requests` compares such runs with one written without it.
 - Every command resumes. Paid calls stop before `--max-usd` (default $15) over all runs in `spend.jsonl`.
 - **Compare only within one judgment**, and only runs sent the same messages: `report` refuses runs whose messages differ,
   which happens when a dictionary is installed in between.
 - The free key serves 500 calls a day at about 8 a minute, so one Flash-Lite run takes about 25 minutes. With `--provider vertex` it
   takes about a minute and costs $0.50. Compare Flash-Lite runs only from the same service.
 
-Tests: `.venv/bin/python -m pytest experiments/article-benchmark`. Spent: $25.02 on Google Cloud ($8.57 for the models, $16.45 for the prompt changes and the final runs); the judge ran on the subscription.
+Tests: `.venv/bin/python -m pytest experiments/article-benchmark`. Spent: $27.65 on Google Cloud ($8.57 for the models, $16.45 for the prompt changes and the final runs, $2.63 for the dictionary's entry); the judge ran on the subscription.

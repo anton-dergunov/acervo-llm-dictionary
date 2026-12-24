@@ -69,7 +69,8 @@ CALIBRATION = HERE / "calibration.json"
 RUBRIC = HERE / "rubric.md"
 RUNS = HERE / "runs"
 JUDGED = HERE / "judged"
-OUT = HERE / "out"           # ignored: the free key's call log and allowance
+OUT = HERE / "out"           # ignored: the free key's call log and allowance, and the dictionaries' text
+REFERENCES = OUT / "references.json"
 SPEND = HERE / "spend.jsonl"
 SECOND_JUDGE = HERE.parent / "second-judge"
 FIRST_JUDGE = HERE.parent / "compose-judge" / "runs" / "full" / "faults.jsonl"
@@ -223,14 +224,28 @@ def prompt_folder(prompt: Path) -> Path:
     return folder
 
 
-def request_for(word: dict[str, Any], folder: Path, offered: list[dict[str, str]]
+def request_for(word: dict[str, Any], folder: Path, offered: list[dict[str, str]], body: dict[str, Any] | None = None
                 ) -> tuple[str, str, Callable[[Any], Any], dict[str, Any], dict[str, Any]]:
-    """What compose sends for the word typed by itself: (system, user, check, resolution, vocabulary)."""
+    """What compose sends for the word typed by itself, or with the reference `body` carries, as "Add to my
+    words" does: (system, user, check, resolution, vocabulary)."""
     vocabulary = build.record_for(shown.vocabularies()[word["vocabulary"]])
     resolution = {"language": vocabulary["language"], "headword": word["headword"], "lemma": word["lemma"],
                   "pos": word["pos"], "sentences": []}
-    system, user, check = compose_parts(folder, build.DICTIONARIES, resolution, {}, vocabulary, offered)
+    system, user, check = compose_parts(folder, build.DICTIONARIES, resolution, body or {}, vocabulary, offered)
     return system, user, check, resolution, vocabulary
+
+
+def bodies(listed: list[dict[str, Any]], mode: str | None) -> dict[str, dict[str, Any]]:
+    """The reference each word's capture carries, under one of the button's two treatments (`references.ts`)."""
+    if not mode:
+        return {}
+    if not REFERENCES.exists():
+        raise SystemExit("no out/references.json: run references.ts over the list first")
+    texts = json.loads(REFERENCES.read_text(encoding="utf-8"))
+    missing = [w["id"] for w in listed if w["id"] not in texts]
+    if missing:
+        raise SystemExit(f"no reference for {', '.join(missing[:5])}: run references.ts over this list")
+    return {w["id"]: {"reference": texts[w["id"]], "referenceMode": mode} for w in listed}
 
 
 def judged_by_compose(parsed: Any, check: Callable[[Any], Any], resolution: dict[str, Any],
@@ -293,6 +308,8 @@ def cmd_write(args: argparse.Namespace) -> int:
     if args.words:
         settings["words"] = digest(listed.read_text(encoding="utf-8"))
     held = articles(args.name)
+    if args.reference:
+        settings["reference"] = args.reference
     wanted = words(listed)[: args.limit] if args.limit else words(listed)
     todo = [w for w in wanted if w["id"] not in held]
     print(f"{args.name}: {args.model}, prompt {settings['prompt']}; {len(held)} written, {len(todo)} to write", flush=True)
@@ -309,7 +326,8 @@ def cmd_write(args: argparse.Namespace) -> int:
     if args.prompt:
         (RUNS / args.name / "prompt.md").write_text(prompt.read_text(encoding="utf-8"), encoding="utf-8")
     folder, offered = prompt_folder(prompt), topics()
-    requests = {w["id"]: request_for(w, folder, offered) for w in todo}
+    carried = bodies(todo, args.reference)
+    requests = {w["id"]: request_for(w, folder, offered, carried.get(w["id"])) for w in todo}
 
     def keep(word: dict[str, Any], parsed: Any, text: str, seconds: float, tokens: Iterable[int]) -> None:
         system, user, check, resolution, vocabulary = requests[word["id"]]
@@ -618,7 +636,8 @@ def cmd_report(args: argparse.Namespace) -> int:
     if unknown:
         raise SystemExit(f"not in this judgment: {', '.join(sorted(unknown))}")
     runs = {run: articles(run) for run in sorted(faults)}
-    same_requests(runs)
+    if not getattr(args, "different_requests", False):
+        same_requests(runs)
     settings = {run: json.loads((RUNS / run / "manifest.json").read_text(encoding="utf-8")) for run in runs}
     judge = json.loads((judgment / "manifest.json").read_text(encoding="utf-8"))
     lines = [f"# {args.name}", "", f"Judge: {judge['judge']}, effort {judge['effort']}, rubric {judge['rubric']}. "
@@ -671,6 +690,32 @@ def cmd_report(args: argparse.Namespace) -> int:
     lines += [f"| {k} | " + " | ".join(f"{kinds[r][k]} ({mild[r][k]})" for r in runs) + " |" for k in order]
     out["kinds"] = {run: {"serious": dict(kinds[run]), "milder": dict(mild[run])} for run in runs}
 
+    lines += ["", "## Size of an article", "", "Means over the drafts judged.", "",
+              "| run | meanings | examples | notes | articles with 6 or more meanings |", "| --- | ---: | ---: | ---: | ---: |"]
+    for run in runs:
+        drafts = [runs[run][ident]["draft"] for ident in faults[run]]
+        sizes = {"meanings": [len(d["senses"]) for d in drafts],
+                 "examples": [sum(len(s.get("examples") or []) for s in d["senses"]) for d in drafts],
+                 "notes": [len(d.get("notes") or []) for d in drafts]}
+        means = {k: round(sum(v) / max(1, len(v)), 2) for k, v in sizes.items()}
+        long = sum(n >= 6 for n in sizes["meanings"])
+        lines.append(f"| {run} | {means['meanings']} | {means['examples']} | {means['notes']} | {long} |")
+        out["runs"][run]["size"] = {**means, "sixOrMore": long}
+
+    # A list that says what kind of word each is (`lists/dictionary-reference.json`) is read by kind too.
+    named = {w["id"]: w["kind"] for path in (HERE / "lists").glob("*.json") for w in words(path) if w.get("kind")}
+    if all(ident in named for run in runs for ident in faults[run]):
+        lines += ["", "## By kind of word, all answers", "", "Serious mistakes, with milder ones in brackets, and the mean number of "
+                  "meanings.", "", "| words | " + " | ".join(runs) + " |", head[1]]
+        for kind in sorted(set(named.values())):
+            cells = []
+            for run in runs:
+                mine = {i: f for i, f in faults[run].items() if named[i] == kind}
+                meanings = sum(len(runs[run][i]["draft"]["senses"]) for i in mine) / max(1, len(mine))
+                cells.append(f"{sum(count(f, 'serious') for f in mine.values())} "
+                             f"({sum(count(f, 'all') for f in mine.values())}); {meanings:.1f}")
+            lines.append(f"| {kind} ({sum(named[i] == kind for i in faults[next(iter(runs))])}) | " + " | ".join(cells) + " |")
+
     lines += ["", "## By language, all answers", "", "Serious mistakes in ten articles, and with milder ones in brackets. "
               "Ten words are an anecdote: read a language only where every run agrees.", "",
               "| language | " + " | ".join(runs) + " |", head[1]]
@@ -711,10 +756,15 @@ def main(argv: list[str] | None = None) -> int:
             one.add_argument("--provider", choices=("free-key", "vertex"), default="free-key")
             one.add_argument("--max-usd", type=float, default=MAX_USD, help="with vertex: the cap over all runs together")
             one.add_argument("--words", help="another word list than words.json, in the same shape")
+            one.add_argument("--reference", choices=("faithful", "expand"),
+                             help="send the dictionaries' entry, as \"Add to my words\" does, under this treatment")
             one.add_argument("--limit", type=int, help="only the first words of the list")
             one.add_argument("--dry-run", action="store_true")
         if name == "judge":
             one.add_argument("--run", action="append", required=True)
+        if name == "report":
+            one.add_argument("--different-requests", action="store_true",
+                             help="compare runs sent different messages, when the message is what is being tested")
         if name in ("report", "run"):
             one.add_argument("--against", action="append", help="the run, or runs, to compare with")
         if name in ("calibrate", "judge", "run"):
