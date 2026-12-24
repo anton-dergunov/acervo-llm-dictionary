@@ -25,7 +25,9 @@ import io
 import json
 import re
 import tarfile
+import unicodedata
 import zipfile
+from difflib import SequenceMatcher
 from html import escape
 from pathlib import Path
 from typing import Callable, Iterator
@@ -211,6 +213,60 @@ def _genders_of(records: list[dict]) -> list[str]:
     return genders
 
 
+def _romanised(record: dict) -> list[str]:
+    """The romanisations of the headword itself. A single letter is a fragment of a broken template."""
+    return [form["form"] for form in record.get("forms") or []
+            if "romanization" in (form.get("tags") or []) and len(form.get("form") or "") > 1][:1]
+
+
+def _paiboon(record: dict) -> list[str]:
+    """Thai in Paiboon, which marks tones. A form ending in a hyphen is only the start of a compound."""
+    return [sound["roman"] for sound in record.get("sounds") or []
+            if "Paiboon" in (sound.get("raw_tags") or []) and sound.get("roman") and not sound["roman"].endswith("-")]
+
+
+def _hangeul(record: dict) -> list[str]:
+    """A Korean word as it is said, in Hangul, without the vowel length most speakers no longer have."""
+    return [sound["hangeul"].replace("(ː)", "").replace("ː", "")
+            for sound in record.get("sounds") or [] if sound.get("hangeul")]
+
+
+#: How many of an Arabic spelling's words are read out beside it.
+_MOST_READINGS = 3
+
+
+def _is_a_word(record: dict) -> bool:
+    """Whether a record has a meaning of its own: not a verb form's, which only names another verb, and not
+    one with a conjugation and no gloss, whose romanisations are all of its forms."""
+    senses = [sense for sense in record.get("senses") or [] if sense.get("glosses")]
+    if record.get("pos") == "verb":
+        senses = [sense for sense in senses if "form-of" not in (sense.get("tags") or [])]
+    return bool(senses)
+
+
+def _reading_of(records: list[dict], language: str) -> str | None:
+    """What the spelling leaves out, for the languages whose reading is designed (articles.md, "Readings").
+
+    A Korean word has one only when it is not said as it is spelled, and of several pronunciations the one
+    closest to the spelling. An Arabic spelling is filed without vowels and may be several words, so all are
+    given: كتاب is `kitāb, kuttāb`.
+    """
+    base = language.split("-", 1)[0].lower()
+    if base == "ko":
+        word = records[0]["word"]
+        said = [value for record in records for value in _hangeul(record)]
+        if not said or word in said:
+            return None
+        letters = unicodedata.normalize("NFD", word)
+        return max(said, key=lambda value: SequenceMatcher(None, letters, unicodedata.normalize("NFD", value)).ratio())
+    if base == "ar":
+        own = [record for record in records if _is_a_word(record)] or records
+        listed = list(dict.fromkeys(value for record in own for value in _romanised(record)))
+        return ", ".join(listed[:_MOST_READINGS]) or None
+    read = {"th": _paiboon, "hi": _romanised}.get(base)
+    return next((value for record in records for value in read(record)), None) if read else None
+
+
 def convert_wiktextract(path: Path, row: CatalogueEntry, report: BuildReport) -> Iterator[Entry]:
     """The only load-bearing converter: ~20 Wiktionary editions and hundreds of languages.
 
@@ -276,7 +332,7 @@ def _wiktextract_entry(records: list[dict], row: CatalogueEntry, report: BuildRe
         ipas = [ipa, *(item for item in ipas if item != ipa)]
     return Entry(
         headword=word, lemma=word, language=row.sourceLang,
-        definitionLang=row.targetLang, senses=senses,
+        definitionLang=row.targetLang, senses=senses, reading=_reading_of(records, row.sourceLang),
         ipa=ipa, ipas=ipas if len(ipas) > 1 else [],
         pos=pos, posLabel=pos_label, register=register, genders=_genders_of(records),
     )

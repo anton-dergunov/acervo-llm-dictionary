@@ -95,11 +95,14 @@ const toneOf = (syllable) => {
   return at < 0 ? 5 : at + 1;
 };
 const isMandarin = (x) => /^zh(?!-yue)/i.test(x.language || "");
-/* Cantonese on one line is Jyutping with its tone numbers raised. */
+/* Cantonese on one line is Jyutping with its tone numbers raised, and a Korean pronunciation stands in
+   brackets. The app works out the Arabic, Korean, Thai and Hindi ones (`web/src/computedReading.ts`);
+   here a word says its own. */
 const isCantonese = (x) => /^(yue|zh-yue)/i.test(x.language || "");
 const readingHtml = (x) => isMandarin(x)
   ? x.reading.split(" ").map((s) => `<span class="tone-${toneOf(s)}">${esc(s)}</span>`).join(" ")
   : isCantonese(x) ? esc(x.reading).replace(/([a-z])([1-6])\b/gi, '$1<sup class="tone-digit">$2</sup>')
+  : /^ko\b/i.test(x.language || "") ? `[${esc(x.reading)}]`
   : esc(x.reading);
 /* The Write sheet's door, beside the word's listen button: Mandarin words only (`writing.js`). */
 const writeButton = (x) => /^(zh(?!-yue)|cmn)/.test(x.language) && /\p{Script=Han}/u.test(x.headword)

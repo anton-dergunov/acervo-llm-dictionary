@@ -43,4 +43,4 @@ When a session is done, its result goes into the feature's own document and its 
 - **Models voting on an answer, or reviewing their own.** No decision waits on it.
 - **Listening to word and example recordings automatically.** You are there when they are made, and "Record again"
   is next to them ([`../../features/pronunciation.md`](../../features/pronunciation.md)).
-- **Japanese and Korean pronunciation.** That is a feature, planned in [`../languages/readings.md`](../languages/readings.md).
+- **Japanese pitch accent.** That is a feature, planned in [`../languages/readings.md`](../languages/readings.md).

@@ -91,8 +91,17 @@ describe("vocabulary selectors", () => {
     for (const typed of ["hok saang", "hoksaang", "hok6 saang1", "Hok6saang1"]) {
       expect(find("yue", "學生", "hok6 saang1", typed)).toEqual(["學生"]);
     }
+    // A reading worked out from the word, with its marks or as somebody types it.
+    for (const typed of ["kitāb", "kitab", "Kitab"]) expect(find("ar", "كِتَاب", null, typed)).toEqual(["كِتَاب"]);
     // An accent that is spelling is still compared.
     expect(find("es", "la canción", null, "cancion")).toEqual([]);
+  });
+
+  it("gives a row the reading its word is shown with", () => {
+    const graph = testGraph();
+    Object.assign(graph.lexemes.find((lexeme) => lexeme.id === "lexemebalsa0001")!,
+      { language: "ko-KR", headword: "국물", lemma: "국물", reading: null });
+    expect(visibleRows(graph, query).rows.find((row) => row.headword === "국물")?.reading).toBe("궁물");
   });
 
   it("puts a word set aside after the rest, sorted the same, and out of the counts", () => {

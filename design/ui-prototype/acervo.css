@@ -294,7 +294,7 @@ input, textarea { font: inherit; color: inherit; }
   font-family: var(--serif); font-size: 18.5px; font-weight: 600;
   letter-spacing: -.01em; line-height: 1.25;
 }
-.row .word .rdg { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: .02em; }
+.row .word .rdg { font-family: var(--mono-ipa); font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 8px; letter-spacing: .02em; }
 .row .gloss {
   font-family: var(--serif); font-style: italic; font-size: 14.5px; color: var(--ink-2);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -366,7 +366,11 @@ input, textarea { font: inherit; color: inherit; }
 .tone-digit { font-size: .72em; line-height: 0; vertical-align: .42em; margin-left: .06em; }
 /* On the word page the numbers would reach the characters above them, which fill their line. */
 .masthead .reading:has(.tone-digit) { margin-top: 4px; }
-.reading { font-family: var(--mono); font-size: 15px; color: var(--core); margin: -2px 0 6px; }
+/* Thai, Arabic and Devanagari set vowels below the letters, and Hangul fills its line: the reading keeps clear. */
+.head-line:has(> :is(:lang(th), :lang(ar), :lang(hi), :lang(ko))) + .reading { margin-top: 7px; }
+/* The IPA face behind the mono one: a reading in Latin letters has ʔ, ḥ, ɔ and tone marks, which Plex
+   Mono lacks and Android would draw as boxes. */
+.reading { font-family: var(--mono-ipa); font-size: 15px; color: var(--core); margin: -2px 0 6px; }
 .pron-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 0; }
 .ipa { font-family: var(--mono-ipa); font-size: 13.5px; color: var(--ink-3); }
 /* A syllable's tone: its colour wherever a reading is shown, and on the word page the contour drawn
@@ -1877,7 +1881,7 @@ button.make-chip.other:hover { background: var(--core-soft); border-color: color
   font-family: var(--serif); font-size: 21px; font-weight: 600; margin: 0;
   letter-spacing: -.01em;
 }
-.ext-headword .rdg { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 9px; }
+.ext-headword .rdg { font-family: var(--mono-ipa); font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 9px; }
 .ext-entry + .ext-entry { border-top: 1px solid var(--rule-soft); padding-top: 16px; }
 .ext-entry { display: flex; flex-direction: column; gap: 10px; }
 .ext-entry .gram, .ext-entry .pron-row { margin: 0; }

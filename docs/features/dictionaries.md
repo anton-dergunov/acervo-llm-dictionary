@@ -130,6 +130,10 @@ lookup keys — with a lookup at ~0.2 ms and one decoded frame, ~65 KiB, of memo
   English edition tags 5% of nouns). It is a list because homographs differ: French `livre` is
   masculine as a book and feminine as a pound. The external article shows the genders after the part
   of speech, and the text sent to a conversation about the entry carries them. An artifact built before these fields has neither, and shows nothing.
+- **A wiktextract entry keeps the reading of four languages** ([`articles.md`](articles.md), "Readings"): a Korean word as it is
+  said, when that is not how it is spelled, and of several pronunciations the one closest to the spelling; Thai in Paiboon;
+  Hindi's romanisation; and for Arabic up to three, because an unvowelled spelling is several words (كتاب `kitāb, kuttāb`),
+  leaving out records that are only a verb's forms. Where an entry has none, the interface works one out from the word.
 
 **The format is described twice**, in `container.py` (which also holds the server's reader) and
 `web/src/dictionary.ts`, so a change to either is a change to both: `tests/unit/dictionaries/test_fixture.py` builds a small artifact and

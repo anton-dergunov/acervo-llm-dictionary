@@ -32,6 +32,7 @@ import { CardPicture, EmptySenseImage, SenseImage, imageStateOf } from "./SenseI
 import { keyOf, play, playRuns, useSpeechState, type SayTarget } from "./pronunciation";
 import { runsOf } from "./selectionSpeech";
 import { SelectionPill } from "./SelectionPill";
+import { readingOf } from "./computedReading";
 import { HeadwordWithReading, ReadingText, StressedHeadword, readHeadword } from "./Reading";
 import { wordAtPoint, wordInSelection, type TappedWord } from "./tapWord";
 import { DeckEdges, Hedera, isTyping, useDeck } from "./deck";
@@ -734,7 +735,7 @@ function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, fo
         </div>
         {/* No transcription on a card: the play button is how a word is heard, and the line it took
             is room the card needs more. A reading (pinyin) is part of the word, so it stays. */}
-        {lexeme.reading && <span className="reading"><ReadingText reading={lexeme.reading} language={lexeme.language} /></span>}
+        {readingOf(lexeme) && <span className="reading"><ReadingText reading={readingOf(lexeme)!} language={lexeme.language} /></span>}
       </div>
       <nav className="cards-nav" aria-label="Senses and sections" ref={nav}>
         {groups.map((group, index) => <Fragment key={group.group}>
@@ -981,6 +982,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
   const head = (field: string) => marks?.field(lexeme.id, field) ?? null;
   const place = placeLine(article);
   const read = useMemo(() => readHeadword(lexeme), [lexeme]);
+  const reading = readingOf(lexeme);
   const met = looseAttestations(article);
   /* The Write sheet, here for the clip dialog's reason: it is only shown, and stores nothing. */
   const [writing, setWriting] = useState(false);
@@ -1067,8 +1069,8 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
             <Say head label={`Listen to ${lexeme.headword}`} target={headwordTarget(lexeme)} onListen={listen} />
             {openWriting && <WriteButton headword={lexeme.headword} onWrite={openWriting} />}
           </div>
-          {lexeme.reading && !read && <div className={`reading${tint(head("reading"))}`}>
-            <ReadingText reading={lexeme.reading} language={lexeme.language} />
+          {reading && !read && <div className={`reading${tint(head("reading"))}`}>
+            <ReadingText reading={reading} language={lexeme.language} />
           </div>}
           <div className="pron-row">
             {lexeme.ipa && <Transcription ipa={lexeme.ipa} reading={lexeme.reading} language={lexeme.language}

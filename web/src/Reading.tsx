@@ -6,7 +6,8 @@
  * Mandarin or Cantonese character stands over its own syllable with its tone's pitch contour above it,
  * and Japanese kanji have their hiragana over them; a Russian or Ukrainian word carries its stress mark
  * wherever it is a heading or a row. Elsewhere a reading is one line, with a Mandarin syllable in its
- * tone's colour and a Cantonese tone number raised. Any other reading is shown as written.
+ * tone's colour, a Cantonese tone number raised and a Korean pronunciation in brackets. Any other
+ * reading is shown as written. Which reading a word has is `computedReading.ts`.
  *
  * **Whatever is drawn on a headword is generated content**, from a `data-*` attribute, so the
  * element's text stays exactly the headword: what a selection reads aloud, a tap looks up, and a copy
@@ -97,13 +98,15 @@ export function StressedHeadword({ headword, ipas, language }: {
 
 /**
  * A reading on one line: Mandarin syllables tone-marked and coloured by tone, Cantonese ones with the
- * tone number raised, anything else as written. The text stays the reading, `hok6 saang1`.
+ * tone number raised, Korean between the brackets its dictionaries write a pronunciation in, anything
+ * else as written.
  */
 export function ReadingText({ reading, language }: { reading: string; language: string }) {
   const jyutping = isCantonese(language) ? jyutpingSyllables(reading) : null;
   if (jyutping) return <>{jyutping.map(({ letters, tone }, index) => <Fragment key={index}>
     {index > 0 && " "}{letters}<sup className="tone-digit">{tone}</sup>
   </Fragment>)}</>;
+  if (/^ko\b/i.test(language)) return <>[{reading}]</>;
   const syllables = isMandarin(language) ? pinyinSyllables(reading) : null;
   if (!syllables) return <>{reading}</>;
   return <>{syllables.map((syllable, index) => <Fragment key={index}>

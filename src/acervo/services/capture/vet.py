@@ -261,9 +261,9 @@ def reading_for(language: str | None, headword: str, reading: str | None) -> str
     Mandarin keeps its own (Pinyin, checked elsewhere). Cantonese keeps Jyutping, spaced and with
     one tone to a syllable, when every syllable is one Jyutping has. Japanese keeps the whole word in hiragana, and
     only when the headword has a kanji for it to read; a reading in romaji says nothing a learner can
-    line up with the kanji. Every other language has no reading yet
-    (`docs/plans/languages/readings.md`): what models wrote there was half a dozen romanisations,
-    some with tone marks the language does not have.
+    line up with the kanji. No other language stores one: the interface works out Arabic, Korean, Thai
+    and Hindi from the word itself, and what models wrote there was half a dozen romanisations, some
+    with tone marks the language does not have.
     """
     value = trimmed(reading)
     if not value:

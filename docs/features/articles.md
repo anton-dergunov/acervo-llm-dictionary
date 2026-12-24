@@ -42,6 +42,10 @@ every language:
 - **What needs height is drawn on the word page only**: contours, syllables and furigana. A card and a list row
   show the reading as a line. A stress mark takes no room, so it is drawn on all three and in a dictionary entry.
 
+**A reading is stored only where nothing else says it**: Mandarin, Cantonese and Japanese. For Arabic, Korean, Thai and
+Hindi it is worked out from the word each time it is drawn (`computedReading.ts`; "Worked out from the word" below), as
+Russian stress is.
+
 ### Mandarin
 
 A word's `reading` is shown as a learner reads it, never as it happens to be stored. For Mandarin
@@ -163,14 +167,72 @@ text alike: Arabic's vowel marks and tatweel, Hebrew's points, and a stress mark
 `سَمَاء`. The word list, the loop and story lists and the map's find all use it. Any other accent is spelling, and the lists
 compare it.
 
+### Worked out from the word: Arabic, Korean, Thai and Hindi
+
+The spelling and the `ipa` of these four already hold the reading, in a form a learner cannot read yet, so a rule
+writes it out (`computedReading.ts`, and a module for each language). It is one line, on the page, a card, a list row
+and a dictionary entry whose source gives none.
+
+- **No model is asked for it.** Models wrote half a dozen romanisations, some with tone marks the language does not
+  have (`experiments/compose-audit/`). A rule always writes the same one, costs nothing, and gives every word its
+  reading at once, those already saved included.
+- **It is not stored**, so it is not in the YAML, an export, the Obsidian mirror or Anki. A `reading` somebody types in
+  the editor is stored, and is shown in its place.
+- **A word the rule is not sure of has no reading**, by the rule every language here follows.
+- **Search** finds the letters with their marks or without: `kitāb` and `kitab` both find كِتَاب.
+- **The line is set in the IPA face behind the mono one** (`--mono-ipa`), which has the `ʔ`, `ḥ`, `ɔ` and tone marks Plex
+  Mono lacks, and it stands lower than a Latin word's, clear of the vowels written below the letters.
+
+How often each agrees with Wiktionary is in [`experiments/computed-readings/`](../../experiments/computed-readings/README.md),
+with every difference listed.
+
+**Arabic: Latin letters, from the vowelled headword** (`arabicReading.ts`): كِتَاب `kitāb`. The letters are Wiktionary's.
+
+- The article's *l* becomes a sun letter as it is said (السَّلَامَة `as-salāma`), and an opening alif with no hamza is `i`
+  (اسْم `ism`) unless a `u` follows, where it may be either.
+- A noun in ة is said with a *t* before a noun it belongs to and without before an adjective (`ḡurfat nawm`, `ḥadīqa
+  ʕāmma`). The spelling does not say which, so the `ipa` is read for that.
+- **Nothing** when a vowel is not written: كتاب is `kitāb` and `kuttāb`. Nor for the few words whose long ā is never
+  written (لكن, هذا), unless it is marked.
+
+**Korean: the word as it is said, in Hangul and brackets** (`koreanReading.ts`): 국물 [궁물], 같이 [가치]. It follows the
+Standard Pronunciation, and is shown only when it differs from the spelling. It matters most here, since many Korean
+words have no `ipa` for the guide to open.
+
+- **Nothing** where a compound may add a ㄴ (담요 is [담뇨]) or ends in a part that is mostly tensed (달빛 [달삗]). Both are habits of
+  the word and not of its spelling.
+- **A tensed consonant the spelling does not hint at is missed**: 손가락 is said [손까락] and has no reading. So a word
+  without one is not always said as it is spelled.
+- A verb's ending is tensed after its own ㄴ or ㅁ (신다 [신따]), which takes the part of speech to know.
+- Of the 7,814 readings it gives over every Korean word in Wiktionary, 1.4% differ from Wiktionary's.
+
+**Thai: Paiboon, from the `ipa`** (`thaiReading.ts`): ขอบคุณ `kɔ̀ɔp-kun`. Paiboon marks tones, which the government's
+romanisation does not. It has one letter for each sound, so the transcription is rewritten, whether its tones are Chao
+letters or accents.
+
+- **It is as right as the transcription**, as a Russian stress mark is.
+- **Nothing** when the transcription left a tone out: on a short syllable or one closed by a stop, which is never mid;
+  when the spelling has more tone marks than the transcription has tones; or when the word opens with a high-class
+  consonant and no syllable has a tone.
+
+**Hindi: Latin letters, from the spelling and the `ipa` together** (`hindiReading.ts`): कमरा `kamrā`. The spelling gives
+every letter but not which unwritten *a* is silent, nor whether a nasal sign is a consonant or colours the vowel. Every
+way to read it is tried, and the one with the transcription's consonants between its vowels is kept.
+
+- **Nothing** when none fits, when two do, or without an `ipa`.
+- A borrowed sound is written as the headword spells it: खुश is `khuś`, and ख़ुश, with its dot, `xuś`.
+
+**In an installed dictionary**, Wiktionary's own reading is shown for these four ([`dictionaries.md`](dictionaries.md),
+"The artifact"). An Arabic entry is filed without vowels, so it reads out each word the spelling is: كتاب `kitāb, kuttāb`.
+
 ### Every other language
 
 Any other language's reading is shown as written. Compose writes a reading only for Chinese and
 Japanese: a Japanese one is the whole word in hiragana, for a word with kanji, and a model that leaves it out
-is passed over for the next. Every other language gets
-none until its reading is designed, and compose's check drops one a model writes anyway
-([`capture.md`](capture.md), "Compose's checks"). What other scripts would gain from the same
-treatment is [`../plans/languages/readings.md`](../plans/languages/readings.md).
+is passed over for the next. Compose's check drops one a model writes for any other language
+([`capture.md`](capture.md), "Compose's checks"). Vietnamese spells its tones, and Spanish, Italian, Portuguese, French,
+German and English need no more than their `ipa`. Japanese pitch accent, Persian and Hebrew are still to do
+([`../plans/languages/readings.md`](../plans/languages/readings.md)).
 
 ## The document
 

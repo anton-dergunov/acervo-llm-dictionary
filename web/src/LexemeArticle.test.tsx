@@ -462,6 +462,28 @@ describe("a Japanese word's reading", () => {
   });
 });
 
+describe("a reading worked out from the word", () => {
+  const word = (language: string, headword: string, ipa: string | null, reading: string | null = null) => {
+    const article = picar();
+    return { ...article, lexeme: { ...article.lexeme, language, headword, lemma: headword, ipa, reading } };
+  };
+
+  it.each(["page", "cards"] as const)("is a line, and the heading stays the word (%s)", (view) => {
+    const { container } = render(<LexemeArticle article={word("ko-KR", "국물", null)} view={view} onNotify={() => undefined} />);
+    expect(container.querySelector("h1")!.textContent).toBe("국물");
+    expect(container.querySelector(".reading")!.textContent).toBe("[궁물]");
+  });
+
+  it("gives way to one that was typed, and is left out where nothing is sure", () => {
+    const { container, rerender } = render(<LexemeArticle article={word("ar", "كِتَاب", null)} onNotify={() => undefined} />);
+    expect(container.querySelector(".masthead .reading")!.textContent).toBe("kitāb");
+    rerender(<LexemeArticle article={word("ar", "كِتَاب", null, "kitaab")} onNotify={() => undefined} />);
+    expect(container.querySelector(".masthead .reading")!.textContent).toBe("kitaab");
+    rerender(<LexemeArticle article={word("ar", "كتاب", null)} onNotify={() => undefined} />);
+    expect(container.querySelector(".masthead .reading")).toBeNull();
+  });
+});
+
 describe("a Russian word's stress", () => {
   const russian = () => {
     const article = picar();

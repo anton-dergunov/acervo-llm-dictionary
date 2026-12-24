@@ -13,6 +13,7 @@ import {
   type Topic, type Vocabulary, type VocabularyGraph
 } from "./domain";
 import { glossLanguagesFor, isMandarin, localeOf, notesLanguageFor, speechVariety, presentationOf, withoutRegion, type LanguagePresentation } from "./languages";
+import { computedReading, plainLetters, readingOf } from "./computedReading";
 import { isCantonese, jyutpingSearchForms } from "./jyutping";
 import { pinyinSearchForms } from "./pinyin";
 // Type-only, so it is erased at build time and the cycle with `yaml.ts` — which imports `Article`
@@ -30,6 +31,7 @@ export interface ListRow {
   /** The lexeme's own, which says how its reading is written (`isMandarin`). */
   language: string;
   headword: string;
+  /** The one it is shown with: stored, or worked out (`computedReading.ts`). */
   reading: string | null;
   /** Says where a Russian or Ukrainian headword is stressed. */
   ipa: string | null;
@@ -233,9 +235,12 @@ export function searchKey(text: string): string {
 /**
  * A reading as search finds it: as written, and every way it is typed — Pinyin marked, numbered and
  * toneless, Jyutping toneless — so `tushu`, `tú shū` and `tu2` all find 图书馆 however its reading is
- * stored, and `hoksaang` finds 學生.
+ * stored, and `hoksaang` finds 學生. An Arabic, Thai or Hindi word is found by plain letters too:
+ * `kitab` finds كِتَاب.
  */
 function searchableReading(lexeme: Lexeme): string {
+  const computed = lexeme.reading ? null : computedReading(lexeme);
+  if (computed) return [computed, ...plainLetters(computed)].join(" ");
   if (!lexeme.reading) return "";
   if (isCantonese(lexeme.language)) return [lexeme.reading, ...jyutpingSearchForms(lexeme.reading)].join(" ");
   if (!isMandarin(lexeme.language)) return lexeme.reading;
@@ -291,7 +296,7 @@ export function visibleRows(graph: VocabularyGraph, { vocabularyId, topic, query
       id: lexeme.id,
       language: lexeme.language,
       headword: lexeme.headword,
-      reading: lexeme.reading,
+      reading: readingOf(lexeme),
       ipa: lexeme.ipa,
       emoji: lexeme.emoji,
       shortGloss: shortGlossOf(graph, lexeme),

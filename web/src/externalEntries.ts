@@ -16,7 +16,8 @@ import type { OnlineArticle } from "./api";
 import { unvowelled, type DictionaryArticle, type DictionaryEntry, type DictionaryTier } from "./dictionary";
 import type { LookupResult } from "./dictionaries";
 import { normaliseDictionaryHtml } from "./externalHtml";
-import { isCantonese } from "./jyutping";
+import { computedReading } from "./computedReading";
+import { isMandarin } from "./languages";
 import { accentedPinyin, accentedPinyinInText } from "./pinyin";
 
 /** Where an answer came from. The interface says this out loud so nothing looks offline that isn't. */
@@ -287,15 +288,18 @@ function cleanSenses(senses: Sense[]): Sense[] {
 export function cleanArticle(article: DictionaryArticle): DictionaryArticle {
   const headword = article.headword?.trim() ?? "";
   const reading = article.reading?.trim();
+  const language = article.language ?? "";
   return {
     ...article,
     headword,
     // JMdict stores the reading even when it is the headword — `ゼーマンこうか` under itself — and
     // printing a word twice under itself says nothing. CC-CEDICT stores `Fang1 shan1 Xian4`,
-    // which is the storage format rather than the word (`pinyin.ts`). Jyutping ends in digits too, and
-    // keeps them: read as Pinyin, `saang1` would become `sāang`.
-    reading: !reading || reading === headword ? undefined
-      : isCantonese(article.language ?? "") ? reading : accentedPinyin(reading),
+    // which is the storage format rather than the word (`pinyin.ts`). No other
+    // language's reading is Pinyin: read so, Jyutping's `saang1` would become `sāang`.
+    // A source with no reading gets the one the word itself gives, as a word of the owner's own does.
+    reading: !reading || reading === headword
+      ? computedReading({ language, headword, ipa: article.ipa, pos: article.pos }) ?? undefined
+      : !language || isMandarin(language) ? accentedPinyin(reading) : reading,
     senses: cleanSenses(article.senses ?? [])
   };
 }

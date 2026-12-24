@@ -93,6 +93,50 @@ def test_one_look_up_returns_every_part_of_speech(kaikki_file, tmp_path):
     assert report.entry_count == 2 and report.merged_entries == 1
 
 
+def _reading(tmp_path, language: str, *records: dict) -> str | None:
+    path = _kaikki(tmp_path, [{"pos": "noun", "senses": [{"glosses": ["a meaning"]}], **record} for record in records])
+    entries, _ = convert(path, row(format="wiktextract", sourceLang=language))
+    return entries[0].reading
+
+
+def _romanisation(*values: str) -> list[dict]:
+    return [{"form": value, "tags": ["romanization"]} for value in values]
+
+
+def test_wiktextract_keeps_how_a_korean_word_is_said_when_it_is_not_as_spelled(tmp_path):
+    said = lambda word, *values: _reading(tmp_path, "ko", {"word": word, "sounds": [{"hangeul": value} for value in values]})
+    assert said("국물", "궁물") == "궁물"
+    assert said("사람", "사(ː)람") is None
+    # Of several, the closest to the spelling; and none when the spelling is one of them.
+    assert said("외롭다", "웨롭따", "외롭따") == "외롭따"
+    assert said("회사", "훼사", "회사") is None
+
+
+def test_wiktextract_keeps_a_thai_word_in_paiboon(tmp_path):
+    sounds = [{"raw_tags": ["Paiboon"], "roman": "nám-"}, {"raw_tags": ["Paiboon"], "roman": "náam"},
+              {"raw_tags": ["Royal Institute"], "roman": "nam"}]
+    assert _reading(tmp_path, "th", {"word": "น้ำ", "sounds": sounds}) == "náam"
+
+
+def test_wiktextract_keeps_a_hindi_romanisation_and_no_other_languages(tmp_path):
+    assert _reading(tmp_path, "hi", {"word": "कंपनी", "forms": _romanisation("kampnī", "kampanī")}) == "kampnī"
+    assert _reading(tmp_path, "ru", {"word": "молоко", "forms": _romanisation("moloko")}) is None
+
+
+def test_wiktextract_reads_out_every_word_an_arabic_spelling_is(tmp_path):
+    assert _reading(tmp_path, "ar", {"word": "كتاب", "forms": _romanisation("kitāb")},
+                    {"word": "كتاب", "forms": _romanisation("kuttāb")},
+                    {"word": "كتاب", "forms": _romanisation("kuttāb")}) == "kitāb, kuttāb"
+    # A form of another verb is not another word, nor is a conjugation with no meaning, and one letter is a
+    # broken template.
+    form = {"pos": "verb", "senses": [{"glosses": ["passive of"], "tags": ["form-of"]}]}
+    bare = {"pos": "verb", "senses": [{"tags": ["form-ii", "no-gloss"]}]}
+    assert _reading(tmp_path, "ar", {"word": "أخذ", "pos": "verb", "forms": _romanisation("ʔaḵaḏa")},
+                    {"word": "أخذ", "forms": _romanisation("ʔuḵiḏa"), **form},
+                    {"word": "أخذ", "forms": _romanisation("ʔuʔaḵḵiḏu"), **bare}) == "ʔaḵaḏa"
+    assert _reading(tmp_path, "ar", {"word": "قائمة طعام", "forms": _romanisation("t")}) is None
+
+
 def test_wiktextract_keeps_the_sources_own_part_of_speech_and_invents_none(kaikki_file):
     """A preposition is Acervo's `prep`, and the source's own label is kept beside it. A label Acervo
     has no word for gets none: bucketing it would be a lie and dropping it a worse one."""

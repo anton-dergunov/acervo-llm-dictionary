@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import ExternalArticle from "./ExternalArticle";
 import type { LookupResult } from "./dictionaries";
@@ -73,5 +73,17 @@ describe("a section with several articles", () => {
       { headword: "行", language: "yue", reading: "hang4", senses: [] },
       { headword: "行", language: "yue", reading: "hong4", senses: [{ definition: "row" }] }
     ]).headwords).toEqual(["行hang4", "行hong4"]);
+  });
+
+  it("shows a source's own reading as written, and works one out where it has none", () => {
+    const reading = (word: string, article: Record<string, unknown>) => {
+      cleanup();
+      shown(word, [{ headword: word, senses: [{ definition: "a meaning" }], ...article }]);
+      return document.querySelector(".masthead .reading")?.textContent;
+    };
+    expect(reading("كتاب", { language: "ar", reading: "kitāb, kuttāb" })).toBe("kitāb, kuttāb");
+    expect(reading("같이", { language: "ko", reading: "가치" })).toBe("[가치]");
+    expect(reading("국물", { language: "ko" })).toBe("[궁물]");
+    expect(reading("งาน", { language: "th", ipa: "/ŋaːn˧/" })).toBe("ngaan");
   });
 });

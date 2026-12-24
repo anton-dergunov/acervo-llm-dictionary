@@ -49,3 +49,4 @@ experiment with heavy dependencies keeps them in its own environment, never in `
 
 `image_benchmark/` is a Python package rather than a hyphenated directory, because its tests and
 its command line import it: `python -m experiments.image_benchmark.benchmark_image_models list`.
+| [`computed-readings/`](computed-readings/README.md) | Can Arabic, Korean, Thai and Hindi readings be worked out from a word's spelling and `ipa`, with no model or dictionary? | Measured 24 Dec 2026 against Wiktionary, free. Starter words where both have a reading and they differ: Arabic 4 of 450, Korean 0 of 480, Thai 12 of 465, Hindi 17 of 445. Over all 33,821 Korean words in Wiktionary, 1.4% of the readings shown differ. Rules shipped | [`docs/features/articles.md`](../docs/features/articles.md) |
