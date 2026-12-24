@@ -204,6 +204,7 @@ words have no `ipa` for the guide to open.
 - **A tensed consonant the spelling does not hint at is missed**: 손가락 is said [손까락] and has no reading. So a word
   without one is not always said as it is spelled.
 - A verb's ending is tensed after its own ㄴ or ㅁ (신다 [신따]), which takes the part of speech to know.
+- Vowel length, which Wiktionary marks as `(ː)`, is left out.
 - Of the 7,814 readings it gives over every Korean word in Wiktionary, 1.4% differ from Wiktionary's.
 
 **Thai: Paiboon, from the `ipa`** (`thaiReading.ts`): ขอบคุณ `kɔ̀ɔp-kun`. Paiboon marks tones, which the government's
@@ -211,6 +212,8 @@ romanisation does not. It has one letter for each sound, so the transcription is
 letters or accents.
 
 - **It is as right as the transcription**, as a Russian stress mark is.
+- **It is a line and not contours over syllables**, as Mandarin has, because Thai is written with no mark between
+  syllables. Pairing them needs Wiktionary's respelling (`ขอบ-คุน`) or a segmenter.
 - **Nothing** when the transcription left a tone out: on a short syllable or one closed by a stop, which is never mid;
   when the spelling has more tone marks than the transcription has tones; or when the word opens with a high-class
   consonant and no syllable has a tone.
