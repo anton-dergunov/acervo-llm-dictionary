@@ -26,7 +26,6 @@ what it said.
 stands; each file below is one session.
 
 - [`quality/3-compose-prompt.md`](quality/3-compose-prompt.md) — fewer false notes and wrong meanings.
-- [`quality/4-own-words.md`](quality/4-own-words.md) — whether the articles already in the owner's vocabulary are correct.
 - [`quality/5-clip-prompt.md`](quality/5-clip-prompt.md) — finding and choosing better clips.
 - [`quality/6-dictionary-reference.md`](quality/6-dictionary-reference.md) — whether copying from a dictionary makes a better article.
 

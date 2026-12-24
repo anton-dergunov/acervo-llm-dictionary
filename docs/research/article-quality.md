@@ -39,6 +39,10 @@ Asking "which article is better?" about fields that have a right answer measures
 - **Check a judge against known mistakes before using it.** Recall ranged from 0.39 to 0.68 across models and rubrics
   ([`experiments/writer-faults/`](../../experiments/writer-faults/README.md)). On articles, Claude Sonnet 5.6 named 29 of 30
   ([`experiments/article-benchmark/`](../../experiments/article-benchmark/README.md)).
+- **A second reading finds more.** Reading 200 corrected articles again, the judge raised something serious in 15, mostly a mistake it had
+  missed the first time, so a rate from one reading is a floor ([`experiments/own-words/`](../../experiments/own-words/README.md)).
+- **Let one model judge and another correct,** and let the corrector reject a claim. Then look for a rule behind the findings: the judge
+  called one mechanical fault serious, mild or nothing, and a rule found every case.
 - **Use a judge from another family than the writer.** Then read its disagreements: half of the second judge's were its own mistakes
   ([`experiments/second-judge/`](../../experiments/second-judge/README.md)).
 
