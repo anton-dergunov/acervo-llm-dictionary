@@ -9,7 +9,7 @@ design of record is the prototype (`design/ui-prototype/`, `?open=图书馆&writ
 ## Where it is
 
 **Write**, a brush beside the headword's listen button on the page and on a card, opens the sheet for
-that word ([`articles.md`](articles.md), "Readings"). It is offered for a Mandarin word with at least
+that word ([`articles.md`](articles.md), "Readings"). **Write** on a character's card opens it on that character. It is offered for a Mandarin word with at least
 one Han character, and nowhere else.
 
 It is a sheet in the article rather than a tab beside Loops and Stories, on purpose. A tab earns its

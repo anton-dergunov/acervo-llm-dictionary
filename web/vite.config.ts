@@ -44,8 +44,9 @@ export default defineConfig({
     },
     workbox: {
       // Everything the app reads offline: the IPA guide's recordings (ogg) and the make dialogs'
-      // pictures (webp) are files in the build like its fonts, so they are precached with it.
-      globPatterns: ["**/*.{html,js,css,svg,png,ico,woff,woff2,webmanifest,ogg,webp}"],
+      // pictures (webp) are files in the build like its fonts, so they are precached with it. So are
+      // the tables behind the character card (json).
+      globPatterns: ["**/*.{html,js,css,svg,png,ico,woff,woff2,webmanifest,ogg,webp,json}"],
       navigateFallback: "index.html",
       navigateFallbackDenylist: [/^\/api\//, /^\/_\//],
       runtimeCaching: []

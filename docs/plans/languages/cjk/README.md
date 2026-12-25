@@ -11,15 +11,14 @@ goes into the feature's own document and its file here is deleted.
 | **Rare** (word frequency) | All three ([`loops.md`](../../../features/loops.md)) | Nothing | |
 | **Tap a word while reading** | Works without spaces, and measured: the right word for 96% of Chinese taps and 90% of Japanese ([`look-up.md`](../../../features/look-up.md)) | Nothing | |
 | **Photos** | All three, printed across or down, and measured ([`photo-capture.md`](../../../features/photo-capture.md), "How well it reads") | Nothing | |
-| **Characters** | The Write sheet, for Mandarin ([`writing.md`](../../../features/writing.md)) | What a character is made of | [3](3-character-card.md) |
-| **Measure words** | A mention in the notes of about half the Chinese starter's nouns | Shown for every noun a dictionary has one for | [3](3-character-card.md) |
+| **Characters** | The Write sheet, and what a character is made of, for Mandarin ([`writing.md`](../../../features/writing.md); [`articles.md`](../../../features/articles.md), "The character card") | Nothing | |
+| **Measure words** | Shown for every Mandarin noun CC-CEDICT has one for ([`articles.md`](../../../features/articles.md), "Measure words") | Nothing | |
 | **Writing Japanese** | Nothing | The Write sheet for kanji and kana | [4](4-japanese-writing.md) |
 | **Clips** | Search finds words in all three | Nothing here: which channels are indexed is the corpus's side | |
 
 ## Order
 
-3, then 4. Neither depends on the other, apart from one line in session 4: the character card for Japanese comes after
-the card itself. Session 4 is proposed, not yet agreed.
+Only session 4 is left. It is proposed, not yet agreed.
 
 ## Later
 
@@ -31,7 +30,7 @@ the card itself. Session 4 is proposed, not yet agreed.
   a schema change with a throwaway converter. **Recognising a character** on its own, without the word around it,
   would be a second kind of question in the same queue.
 - **Pictures over pictographic characters** have a plan of their own ([`../character-pictures.md`](../character-pictures.md)).
-  They go on session 3's card once they are chosen.
+  They go on the character card once they are chosen.
 
 ## Not planned, and why
 

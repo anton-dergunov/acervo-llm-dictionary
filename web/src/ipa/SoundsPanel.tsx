@@ -3,8 +3,7 @@
  * nearest English sound or a word that has it, and ▶. A tone is drawn as a pitch line and named; a
  * Mandarin word also lists its Pinyin letters with the IPA each stands for.
  *
- * Under the transcription on a tablet or desktop; on a phone a sheet over the lower part of the
- * screen, so the word it explains stays in view above it. A mark is explained inside its letter's
+ * Where it opens is `WordPanel.tsx`'s. A mark is explained inside its letter's
  * row (`u̯` is one row, with a line for ̯); stress and phrasing marks are rows of their own, where the
  * transcription has them, and stress is lit in the panel's copy of the transcription. Both were
  * chosen by trying the alternatives on a tablet and a phone (docs/features/ipa-guide.md).
@@ -13,30 +12,15 @@
  * `Zh-dà` for d), so a row says what its recording says.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { CloseIcon, PlayIcon } from "../icons";
+import { useMemo, useState, type ReactNode } from "react";
+import { PlayIcon } from "../icons";
 import { isMandarin } from "../languages";
 import { useSpeechState } from "../pronunciation";
+import { WordPanel } from "../WordPanel";
 import { pinyinParts } from "./pinyinParts";
 import { soundKey, playSound } from "./sounds";
 import { distinctUnits, soundOf, splitTranscription, type MarkUse, type Unit } from "./split";
 import { readTone, recordingSays, STRESS, type LetterRow } from "./table";
-
-const PHONE = "(max-width: 720px)";
-
-function usePhone(): boolean {
-  const query = () => typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
-  const [phone, setPhone] = useState(query);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const list = window.matchMedia(PHONE);
-    const changed = () => setPhone(list.matches);
-    list.addEventListener?.("change", changed);
-    return () => list.removeEventListener?.("change", changed);
-  }, []);
-  return phone;
-}
 
 /** A combining mark is shown on a dotted circle, as the chart prints it, and a stress mark before one. */
 const onCircle = (mark: string) => /\p{M}/u.test(mark) ? `◌${mark}` : STRESS.has(mark) ? `${mark}◌` : mark;
@@ -164,36 +148,15 @@ function PinyinRows({ reading, onError }: { reading: string; onError(message: st
 export default function SoundsPanel({ ipa, reading, language, onClose }: {
   ipa: string; reading: string | null; language: string | null; onClose(): void;
 }) {
-  const phone = usePhone();
-  const panel = useRef<HTMLElement>(null);
   const [error, setError] = useState<string | null>(null);
   const units = useMemo(() => distinctUnits(splitTranscription(ipa)), [ipa]);
   const mandarin = Boolean(language && isMandarin(language));
 
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    const away = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      if (!target || panel.current?.contains(target) || target.closest(".ipa-open")) return;
-      if (!phone) onClose();
-    };
-    window.addEventListener("keydown", key);
-    document.addEventListener("pointerdown", away);
-    return () => { window.removeEventListener("keydown", key); document.removeEventListener("pointerdown", away); };
-  }, [onClose, phone]);
-
-  const body = <section ref={panel} className={`ipa-panel ${phone ? "sheet" : "pop"}`} role="dialog" aria-label={`Sounds in ${ipa}`}>
-    <header className="ipa-head">
-      <Heading ipa={ipa} />
-      <button type="button" className="icon-btn ipa-close" aria-label="Close" onClick={onClose}><CloseIcon /></button>
-    </header>
+  return <WordPanel label={`Sounds in ${ipa}`} heading={<Heading ipa={ipa} />} opener=".ipa-open" onClose={onClose}>
     {error && <p className="ipa-error" role="status">{error}</p>}
     <ul className="ipa-rows">
       {units.map((unit, index) => <UnitRow key={index} unit={unit} mandarin={mandarin} onError={setError} />)}
     </ul>
     {mandarin && reading && <PinyinRows reading={reading} onError={setError} />}
-  </section>;
-
-  /* A sheet goes to the document, so nothing the article is inside can clip or move it. */
-  return phone ? createPortal(<><div className="ipa-backdrop" onClick={onClose} />{body}</>, document.body) : body;
+  </WordPanel>;
 }

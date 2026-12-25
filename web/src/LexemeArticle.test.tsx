@@ -1,10 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import LexemeArticle, { looseAttestations, quietTitle, type PictureSlot } from "./LexemeArticle";
+import LexemeArticle, { hiddenGender, looseAttestations, quietTitle, type PictureSlot } from "./LexemeArticle";
+import measuresText from "./characters/measureWords.json?raw";
+import partsText from "./characters/parts.json?raw";
 import { accentStore } from "./accentStore";
 import { backendSession } from "./api";
 import { play } from "./pronunciation";
-import { articleFor } from "./selectors";
+import { loadMeasureWords } from "./characters/tables";
+import { LookUpContext, type LookUpServices } from "./LookUpSheet";
+import { articleFor, wordsWithCharacter } from "./selectors";
 import { testGraph } from "./testGraph";
 import { aimAt, forgetTaps, TAP } from "./testTap";
 
@@ -605,5 +609,109 @@ describe("a Mandarin word's reading", () => {
     const article = picar();
     const { container } = render(<LexemeArticle article={{ ...article, lexeme: { ...article.lexeme, reading: "pi1 car" } }} onNotify={() => undefined} />);
     expect(container.querySelector(".masthead .reading")?.textContent).toBe("pi1 car");
+  });
+});
+
+describe("the character card and the measure word", () => {
+  /* The tables are files in the build, so a test hands over the committed ones. */
+  const withTables = () => vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+    new Response(String(url).includes("measureWords") ? measuresText : partsText));
+  const chinese = (headword: string, reading: string, more: object = {}) => {
+    const article = picar();
+    return { ...article, lexeme: { ...article.lexeme, language: "zh-Hans", pos: "noun" as const, gender: null, headword, reading, ...more } };
+  };
+  const words = () => {
+    const graph = testGraph();
+    const [first] = graph.lexemes;
+    const word = (id: string, headword: string, more: object = {}) =>
+      ({ ...first, id, language: "zh-Hans", headword, reading: null, shortGloss: `gloss of ${headword}`, status: "active" as const, ...more });
+    return { ...graph, lexemes: [
+      word("lexemepicar0001", "电脑"), word("w1", "打电话"), word("w2", "电影"), word("w3", "电视"),
+      word("w4", "电灯", { status: "aside" }), word("w5", "电梯", { vocabularyId: "another" }), word("w6", "电池", { deleted: true }), word("w7", "脑子")
+    ] };
+  };
+  const show = (article: ReturnType<typeof chinese>, view: "page" | "cards" = "page", props: object = {}) => {
+    const open = vi.fn();
+    const rendered = render(<LookUpContext.Provider value={{ graph: words(), open } as unknown as LookUpServices}>
+      <LexemeArticle article={article} onNotify={() => undefined} view={view} {...props} />
+    </LookUpContext.Provider>);
+    return { ...rendered, open, heading: screen.getByRole("heading", { level: 1 }) };
+  };
+
+  it("opens on the character tapped on the page, with its parts and their roles", async () => {
+    withTables();
+    const { heading } = show(chinese("妈妈", "māma"));
+    fireEvent.click(heading.querySelectorAll(".hz")[1]);
+    const card = await screen.findByRole("dialog", { name: "The character 妈" });
+    expect(within(card).getAllByRole("button", { name: "妈" })[1]).toHaveAttribute("aria-current", "true");
+    expect((await within(card).findByRole("listitem", { name: "Part 女" })).textContent).toContain("Meaning");
+    expect(within(card).getByRole("listitem", { name: "Part 马" }).textContent).toContain("Sound");
+    expect(heading.textContent).toBe("妈妈");
+  });
+
+  it("opens on the character tapped on a card, and looks nothing up", async () => {
+    withTables();
+    const onWordTap = vi.fn();
+    const { heading } = show(chinese("电脑", "diànnǎo"), "cards", { onWordTap });
+    aimAt(heading, "电脑", 2);
+    fireEvent.click(heading, TAP);
+    expect(await screen.findByRole("dialog", { name: "The character 脑" })).toBeInTheDocument();
+    expect(onWordTap).not.toHaveBeenCalled();
+  });
+
+  it("lists the vocabulary's other words with the character, and opens one", async () => {
+    expect(wordsWithCharacter(words(), picar().lexeme.vocabularyId, "电", "lexemepicar0001").map((word) => word.id).sort())
+      .toEqual(["w1", "w2", "w3"]);
+    withTables();
+    const { open } = show(chinese("电脑", "diànnǎo"));
+    fireEvent.click(screen.getByRole("button", { name: "Characters in 电脑" }));
+    const mine = await screen.findByRole("region", { name: "Your words with it" });
+    expect(mine.querySelectorAll("li")[2].textContent).toContain("打电话");
+    fireEvent.click(within(mine).getByRole("button", { name: /电影/ }));
+    expect(open).toHaveBeenCalledWith("w2", null);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the Write sheet on its character", async () => {
+    withTables();
+    show(chinese("电脑", "diànnǎo"));
+    fireEvent.click(screen.getByRole("button", { name: "Characters in 电脑" }));
+    fireEvent.click(await screen.findByRole("button", { name: "脑" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Write" }));
+    expect(await screen.findByRole("dialog", { name: "Write 电脑" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Character 2, 脑" })).toHaveAttribute("aria-current", "true");
+  });
+
+  it("says why when the table cannot be read", async () => {
+    vi.resetModules();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 404 }));
+    const { characterParts } = await import("./characters/tables");
+    await expect(characterParts("妈")).rejects.toThrow("The character table could not be read (404).");
+  });
+
+  it("is not there for a word that is not Mandarin", () => {
+    show(chinese("電話", "din6 waa2", { language: "yue-Hant" }));
+    expect(screen.queryByRole("button", { name: /^Characters in/ })).toBeNull();
+  });
+
+  it("shows a noun's measure word on the page and on a card", async () => {
+    withTables();
+    await loadMeasureWords();
+    for (const view of ["page", "cards"] as const) {
+      const { container, unmount } = show(chinese("书", "shū"), view);
+      expect(container.querySelector(".measure")?.textContent).toBe("本 běn / 册 cè / 部 bù");
+      unmount();
+    }
+    const { container } = show(chinese("带", "dài", { pos: "verb" }));
+    expect(container.querySelector(".measure")).toBeNull();
+  });
+
+  it("gives a card the gender only where the article does not say it", () => {
+    expect(hiddenGender({ headword: "l'heure", gender: "feminine" })).toBe("feminine");
+    expect(hiddenGender({ headword: "l’ospedale", gender: "masculine" })).toBe("masculine");
+    expect(hiddenGender({ headword: "el agua", gender: "feminine" })).toBe("feminine");
+    for (const [headword, gender] of [["el libro", "masculine"], ["la mesa", "feminine"], ["книга", "feminine"], ["l'heure", null]] as const) {
+      expect(hiddenGender({ headword, gender })).toBeNull();
+    }
   });
 });

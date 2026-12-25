@@ -12,7 +12,7 @@
  */
 
 import {
-  createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
+  createContext, Fragment, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type ReactNode
 } from "react";
 import { PhotoThumb, PhotoViewer } from "./AttestationPhoto";
@@ -35,11 +35,15 @@ import { SelectionPill } from "./SelectionPill";
 import { useAccent } from "./accentStore";
 import { readingOf } from "./computedReading";
 import { HeadwordWithReading, ReadingText, StressedHeadword, readHeadword } from "./Reading";
-import { wordAtPoint, wordInSelection, type TappedWord } from "./tapWord";
+import { characterAtPoint, wordAtPoint, wordInSelection, type TappedWord } from "./tapWord";
 import { DeckEdges, Hedera, isTyping, useDeck } from "./deck";
 import { isMandarin } from "./languages";
 import { WritingDialog } from "./WritingDialog";
 import { hanCharacters } from "./writing/strokeData";
+import { loadMeasureWords, measureWordsOf, type MeasureWord } from "./characters/tables";
+
+/* Loaded on the first tap, from the precache, as the IPA guide is. */
+const CharacterCard = lazy(() => import("./characters/CharacterCard"));
 
 /* Plain words rather than a grammarian's abbreviations: "noun, feminine", not "n. · f.". */
 const POS_WORD: Record<string, string> = {
@@ -83,6 +87,45 @@ export function grammarWords(lexeme: Lexeme): string {
   if (lexeme.register && lexeme.register !== "neutral") bits.push(REGISTER_WORD[lexeme.register] ?? lexeme.register);
   if (lexeme.dialect) bits.push(lexeme.dialect);
   return bits.join(" · ");
+}
+
+/**
+ * The gender a card has to say, because the article does not: `l'heure`, and Spanish's feminine
+ * `el agua`. Any other article shows it, and the page always says it.
+ */
+export function hiddenGender({ gender, headword }: Pick<Lexeme, "gender" | "headword">): string | null {
+  if (!gender) return null;
+  return /^l['’]/i.test(headword) || (/^el\s/i.test(headword) && gender === "feminine") ? gender : null;
+}
+
+/** The measure words a Chinese noun takes: 本 běn. */
+function MeasureWords({ words, language }: { words: MeasureWord[]; language: string }) {
+  if (!words.length) return null;
+  return <span className="measure" title={words.length > 1 ? "Measure words" : "Measure word"}>{words.map((word, index) =>
+    <Fragment key={word.character}>{index > 0 && <span className="sep"> / </span>}
+      <span lang={language}>{word.character}</span> <ReadingText reading={word.reading} language={language} />
+    </Fragment>)}</span>;
+}
+
+/**
+ * Which of a headword's Han characters a tap is on, counted among them, or null. A character on the
+ * page stands in a column with its tone and syllable, and the whole column is it.
+ */
+function characterTapped(event: React.MouseEvent, heading: Element): number | null {
+  const text = heading.textContent ?? "";
+  const column = event.target instanceof Element ? event.target.closest(".hz") : null;
+  let offset: number | null = null;
+  if (column && Array.from(column.textContent ?? "").length === 1) {
+    offset = 0;
+    for (let before = column.previousElementSibling; before; before = before.previousElementSibling) offset += before.textContent?.length ?? 0;
+  } else offset = characterAtPoint(event, heading);
+  if (offset === null || !hanCharacters(String.fromCodePoint(text.codePointAt(offset) ?? 0)).length) return null;
+  return hanCharacters(text.slice(0, offset)).length;
+}
+
+/** The way to the character card without a pointer: seen only when the keyboard reaches it. */
+function CharactersButton({ headword, onOpen }: { headword: string; onOpen(): void }) {
+  return <button type="button" className="char-open char-key" aria-haspopup="dialog" onClick={onOpen}>Characters in {headword}</button>;
 }
 
 /** Where the word is filed, as a quiet line rather than a row of chips. */
@@ -587,11 +630,16 @@ interface Card {
  * picture is the part that gives way when a card is short of room; a card whose words alone do not
  * fit scrolls on its own, as the exception, and nothing forbids it.
  */
-function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, focusSense = null, onMap = null, onWrite = null }: {
+function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, focusSense = null, onMap = null, onWrite = null,
+                        measures = [], onCharacters = null, characterCard = null }: {
   article: Article; pictures: PictureSlot | null;
   onListen: Listen; onPlayClip(example: Example): void;
   /** Open the Write sheet; absent for a word that is not Mandarin. */
   onWrite?: (() => void) | null;
+  measures?: MeasureWord[];
+  /** Open the character card; absent for a word that is not Mandarin. */
+  onCharacters?: (() => void) | null;
+  characterCard?: ReactNode;
   onReference?(entry: ExternalEntry | null): void;
   focusSense?: string | null;
   onMap?: ((senseId: string) => void) | null;
@@ -728,15 +776,19 @@ function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, fo
         {/* The word and its button share one inline line, where `vertical-align: middle` centres the
             button on the word's lowercase letters rather than on the line box. */}
         <div className="cw-line" data-length={lexeme.headword.length > 24 ? "long" : lexeme.headword.length > 14 ? "mid" : "short"}>
-          <h1 className="cw-headword" lang={lexeme.language} data-say={`lexeme:${lexeme.id}`}>
+          <h1 className={`cw-headword${onCharacters ? " char-open" : ""}`} lang={lexeme.language} data-say={`lexeme:${lexeme.id}`}>
             <StressedHeadword headword={lexeme.headword} ipas={[lexeme.ipa]} language={lexeme.language} />
           </h1>
           <Say head label={`Listen to ${lexeme.headword}`} target={headwordTarget(lexeme)} onListen={onListen} />
           {onWrite && <WriteButton headword={lexeme.headword} onWrite={onWrite} />}
+          {onCharacters && <CharactersButton headword={lexeme.headword} onOpen={onCharacters} />}
         </div>
         {/* No transcription on a card: the play button is how a word is heard, and the line it took
             is room the card needs more. A reading (pinyin) is part of the word, so it stays. */}
         {readingOf(lexeme) && <span className="reading"><ReadingText reading={readingOf(lexeme)!} language={lexeme.language} /></span>}
+        {hiddenGender(lexeme) && <span className="gram">{hiddenGender(lexeme)}</span>}
+        <MeasureWords words={measures} language={lexeme.language} />
+        {characterCard}
       </div>
       <nav className="cards-nav" aria-label="Senses and sections" ref={nav}>
         {groups.map((group, index) => <Fragment key={group.group}>
@@ -959,10 +1011,23 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
   useSelectAll(root, view);
 
   const lookable = useCallback((block: Element) => !block.closest('[data-say^="lexeme:"]'), []);
+  const writable = isMandarin(lexeme.language) && hanCharacters(lexeme.headword).length > 0;
+  /* The character card, by which of the word's characters it is on. It belongs to the word it opened from. */
+  const [character, setCharacter] = useState<{ lexeme: string; at: number } | null>(null);
+  const openCharacter = (at: number) => setCharacter({ lexeme: lexeme.id, at });
+  const closeCharacter = useCallback(() => setCharacter(null), []);
   /* A tap on a control is the control's; one that ends a drag is a selection, which the pill answers. */
   const tap = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!onWordTap || !root.current) return;
-    if (window.getSelection()?.toString()) return;
+    if (!root.current || window.getSelection()?.toString()) return;
+    const heading = writable && event.target instanceof Element ? event.target.closest(".char-open") : null;
+    const at = heading?.tagName === "H1" ? characterTapped(event, heading) : null;
+    if (at !== null) {
+      onTapAway?.();
+      if (character?.lexeme === lexeme.id && character.at === at) closeCharacter();
+      else openCharacter(at);
+      return;
+    }
+    if (!onWordTap) return;
     if (event.target instanceof Element
         && event.target.closest("button, a, input, textarea, select, label, summary, [role='button'], [role='dialog'], [role='status']")) return;
     const tapped = wordAtPoint(event, root.current, lexeme.language, lookable);
@@ -987,16 +1052,32 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
   const reading = readingOf(lexeme);
   const met = looseAttestations(article);
   /* The Write sheet, here for the clip dialog's reason: it is only shown, and stores nothing. */
-  const [writing, setWriting] = useState(false);
-  const writable = isMandarin(lexeme.language) && hanCharacters(lexeme.headword).length > 0;
-  const openWriting = writable ? () => setWriting(true) : null;
-  const writingDialog = writing && writable && <WritingDialog
+  const [writing, setWriting] = useState<number | null>(null);
+  const openWriting = writable ? () => setWriting(0) : null;
+  const openCharacters = writable ? () => openCharacter(0) : null;
+  const characterCard = writable && character?.lexeme === lexeme.id && <Suspense fallback={null}><CharacterCard
+    word={{ id: lexeme.id, vocabularyId: lexeme.vocabularyId, language: lexeme.language, headword: lexeme.headword,
+      reading: lexeme.reading ?? null, stored }}
+    at={character.at}
+    onChoose={openCharacter}
+    onWrite={(at) => { closeCharacter(); setWriting(at); }}
+    onClose={closeCharacter}
+  /></Suspense>;
+  /* What the table says as the word opens, and not later: a measure word that arrived while the line
+     was being read would move it. The application has the table before its first frame. */
+  const { language, headword, reading: written, pos } = lexeme;
+  const measures = useMemo(() => {
+    if (isMandarin(language)) void loadMeasureWords();
+    return measureWordsOf({ language, headword, reading: written, pos });
+  }, [language, headword, written, pos]);
+  const writingDialog = writing !== null && writable && <WritingDialog
+    start={writing}
     headword={lexeme.headword}
     reading={lexeme.reading}
     language={lexeme.language}
     gloss={glossForWriting(article)}
     listen={<Say head label={`Listen to ${lexeme.headword}`} target={headwordTarget(lexeme)} onListen={listen} />}
-    onClose={() => setWriting(false)}
+    onClose={() => setWriting(null)}
   />;
   const closeClip = useCallback(() => { setPlaying(null); setFinding(null); }, []);
   /* Only a stored meaning can be given a clip, and only a stored clip taken off: a proposal's ids
@@ -1036,7 +1117,8 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
   if (view === "cards") {
     return <Photos.Provider value={photos}><div className="article-root cards-root" ref={root} onClick={tap}>
       <ArticleCards article={article} pictures={pictures} onListen={listen} onPlayClip={setPlaying} onReference={onReference}
-        focusSense={focusSense} onMap={stored ? onMap : null} onWrite={openWriting} />
+        focusSense={focusSense} onMap={stored ? onMap : null} onWrite={openWriting}
+        measures={measures} onCharacters={openCharacters} characterCard={characterCard} />
       <SelectionPill root={root} onListen={listenToSelection} onLookUp={lookUpSelection} />
       {lookSheet}
       {dialog}
@@ -1060,7 +1142,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
               goes: the two are one thing to read. A change to either marks the word as a whole, since
               it cannot carry a word diff as well. A stress mark gives way to one for the same reason. */}
           <div className={`head-line${read ? read.kind === "furigana" ? " furigana" : read.kind === "kana" ? " kana" : " hanzi" : ""}`}>
-            <h1 className={`headword${tint(head("headword") ?? (read ? head("reading") : null))}`} lang={lexeme.language}
+            <h1 className={`headword${writable ? " char-open" : ""}${tint(head("headword") ?? (read ? head("reading") : null))}`} lang={lexeme.language}
               data-say={`lexeme:${lexeme.id}`} aria-label={read ? lexeme.headword : undefined}>
               {read
                 ? <HeadwordWithReading read={read} />
@@ -1070,6 +1152,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
             </h1>
             <Say head label={`Listen to ${lexeme.headword}`} target={headwordTarget(lexeme)} onListen={listen} />
             {openWriting && <WriteButton headword={lexeme.headword} onWrite={openWriting} />}
+            {openCharacters && <CharactersButton headword={lexeme.headword} onOpen={openCharacters} />}
           </div>
           {reading && !read && <div className={`reading${tint(head("reading"))}`}>
             <ReadingText reading={reading} language={lexeme.language} accent={accent} />
@@ -1080,7 +1163,9 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
             <span className={`gram${tint(head("pos") ?? head("gender") ?? head("register") ?? head("dialect"))}`}>
               {grammarWords(lexeme)}
             </span>
+            <MeasureWords words={measures} language={lexeme.language} />
             {place && <span className={`place${tint(head("topics") ?? head("status"))}`}>{place}</span>}
+            {characterCard}
           </div>
         </div>
       </div>

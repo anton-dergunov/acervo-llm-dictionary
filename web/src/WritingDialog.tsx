@@ -52,11 +52,13 @@ type Loaded =
   | { state: "failed"; message: string }
   | { state: "ready"; characters: Map<string, Character | null>; unreachable: Set<string> };
 
-export function WritingDialog({ headword, reading, language, gloss, listen, onClose, store = strokeStore() }: {
+export function WritingDialog({ headword, reading, language, gloss, start = 0, listen, onClose, store = strokeStore() }: {
   headword: string;
   reading: string | null;
   language: string;
   gloss: string | null;
+  /** Which of the word's characters it opens on. */
+  start?: number;
   /** The article's own listen button for the word, so the sheet plays what the article plays. */
   listen?: ReactNode;
   onClose(): void;
@@ -66,7 +68,7 @@ export function WritingDialog({ headword, reading, language, gloss, listen, onCl
   const symbols = useMemo(() => hanCharacters(headword), [headword]);
   const [mode, setModeState] = useState<WritingMode>(rememberedMode);
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(start);
   const [runs, setRuns] = useState<Run[]>(() => symbols.map(startRun));
   const [said, setSaid] = useState("");
   const [animate, setAnimate] = useState<Animated | null>(null);

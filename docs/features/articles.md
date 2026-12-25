@@ -22,6 +22,9 @@ proposal means reading the entry you are about to get. What `articleFromDraft` r
 mistake. **Do not render an article by round-tripping stored records through YAML text**: the
 projection is for editing and serialising, not for display.
 
+**A card says a noun's gender only where its article does not**: `l'heure` and `el agua` are feminine. Any other article shows it, and the
+page always says it.
+
 **Two ways to read it.** *Page* is the whole article in one column; *Cards* is one sense at a time in
 the same deck a story is read in. Which one an article opens in is a per-device preference — `auto` is
 Cards on a touch screen, where a word is glanced at, and Page where there is a pointer — and the switch
@@ -101,6 +104,42 @@ one mark per syllable). So a reading typed with digits needs no conversion, and 
 opens the sheet for practising the word's characters stroke by stroke
 ([`writing.md`](writing.md)). It sits beside the heading, never inside it, for the reason the columns
 are generated content: the heading's text is the word.
+
+#### The character card
+
+**A tap on a character of a Mandarin headword opens its card** (`web/src/characters/`): what it is made of, and the owner's own words
+with it. A dictionary explains any character; only Acervo can explain it through the words somebody chose. It opens where the
+IPA guide does (`WordPanel.tsx`): under the word, or as a sheet on a phone. A dotted underline says a character can be tapped, and a
+button that only the keyboard and a screen reader meet opens it without a pointer. On a phone's Cards the word is the toolbar's
+title, so the card is on Page there, as Write is.
+
+- **Each part has its reading, its meaning and, where known, its role**: 妈 is 女 for the meaning beside 马 *mǎ* for the sound.
+- **A part is drawn from the character's own strokes**, lit among the rest, never as a letter: Android's fonts lack parts such as ⺼ and ⺮.
+  The strokes are the Write sheet's, already on the device. Before they arrive the parts are letters.
+- **Your words with it** are the vocabulary's others, without those set aside. Each opens its article, except from a proposal, which
+  leaving would lose. **Write** opens the sheet on that character.
+- **The parts are Make Me a Hanzi's; the roles are Wiktionary's where it has them.** A role goes only to a part still visible in the
+  character. A part that simplification put in the sound's place has one only if it rhymes with the character (中 in 钟, not 力 in 边).
+  Of 100 common characters read against their origins, 96 were right
+  ([`experiments/character-parts/`](../../experiments/character-parts/README.md)).
+- **Where the sources do not support a role, the part is shown without one**, and a picture such as 车 is not cut up: it would be a seven and a
+  ten. Make Me a Hanzi's hints about origins are left out, because many are folk stories.
+- **The meanings are in English**, as the source is, whatever the vocabulary's glosses are.
+- **Not for Cantonese**, whose readings the table does not have.
+
+#### Measure words
+
+**A Mandarin noun shows the measure words it takes** (书 `本 běn`), after the part of speech on the page and after the reading on a card. A measure word is
+to a Chinese noun what gender is to a Spanish one.
+
+- **Looked up in CC-CEDICT, never asked of a model**, so it reached every word already saved and is not a field of the word. Up to three are
+  shown, in the script of the headword; a noun it has none for shows nothing.
+- **Matched on the reading too**, a neutral tone matching any, and for nouns only: 画 saved as a verb takes none.
+- **Nothing moves when it appears.** The table is read before the first frame, and a word is drawn with it or without it until it is next
+  opened.
+
+**Both tables ship in the web build**, precached and loaded when needed, so they need no route and no store on the device. Each is written by the
+script beside it. CC-CEDICT's address always serves its newest release, so what is committed is the extracted table, with its date.
 
 ### Cantonese
 

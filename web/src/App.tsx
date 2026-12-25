@@ -42,6 +42,7 @@ import LexemeArticle, {
 } from "./LexemeArticle";
 import LexemeList, { type ExternalSearch } from "./LexemeList";
 import { isMandarin, languageOf } from "./languages";
+import { loadMeasureWords } from "./characters/tables";
 import { accentStore, accentWord, lookedUpAccent } from "./accentStore";
 import { strokeStore } from "./writing/strokeStore";
 import {
@@ -486,6 +487,12 @@ export default function App() {
       await repository.load(session.userId);
       if (cancelled) return;
       const loaded = repository.snapshot();
+      // A Chinese noun is drawn with its measure word, so the table is here before the first frame: a
+      // file in the build, read from the device. A slow one is not waited for.
+      if (loaded.vocabularies.some((one) => !one.deleted && isMandarin(one.language))) {
+        await Promise.race([loadMeasureWords(), new Promise((resolve) => setTimeout(resolve, 400))]);
+        if (cancelled) return;
+      }
       setSnapshot(loaded);
       // In the same render as the words themselves, so a cold start opens on the page you left
       // rather than flashing the first vocabulary's list on the way there.

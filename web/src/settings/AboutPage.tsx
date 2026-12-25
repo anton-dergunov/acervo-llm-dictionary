@@ -55,6 +55,8 @@ export default function AboutPage() {
       <Link label="Sounds in the IPA guide" hint="Who recorded each sound, and under what licence"
         value={`${Object.keys(TABLE.recordings).length}`} onOpen={() => open(SOUNDS)} />
       <Row label="Mandarin stroke data" hint={<>Make Me a Hanzi, via hanzi-writer-data 2.0.1 · Arphic Public License</>} />
+      <Row label="Parts of Chinese characters" hint={<><a href="https://github.com/skishore/makemeahanzi" {...outside}>Make Me a Hanzi</a>, shortened · <a href="https://www.gnu.org/licenses/lgpl-3.0.html" {...outside}>LGPL 3 or later</a> · which part has the meaning and which the sound: <a href="https://en.wiktionary.org/" {...outside}>Wiktionary</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" {...outside}>CC BY-SA 4.0</a></>} />
+      <Row label="Chinese measure words" hint={<><a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict" {...outside}>CC-CEDICT</a>, its measure words alone · <a href="https://creativecommons.org/licenses/by-sa/4.0/" {...outside}>CC BY-SA 4.0</a></>} />
       <Row label="Japanese pitch accent" hint={<>Pitch accent notation provided by Uros O. through his free database, <a href="https://github.com/mifunetoshiro/kanjium" {...outside}>Kanjium</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" {...outside}>CC BY-SA 4.0</a></>} />
       <Row label="Fonts" hint="Literata, IBM Plex Sans and IBM Plex Mono; the IPA face, built from Noto Sans; the ivy leaf ❧, drawn from EB Garamond · all SIL Open Font License 1.1" />
     </Group>

@@ -32,7 +32,7 @@ does not: the strokes have to be drawn as lines of an even width, with round end
    Japanese word and the Chinese way in a Chinese one.
 4. **Offer Write on Japanese words**, kana included, with furigana as the prompt.
 5. **Check the matching** on small strokes and curves (は, ぬ, the marks of が and ぱ), which Chinese does not have.
-6. **The character card for Japanese**, if session 3 is done: KanjiVG also says what a kanji is made of. Leave out "this part gives the
+6. **The character card for Japanese** ([`articles.md`](../../../features/articles.md), "The character card"): KanjiVG also says what a kanji is made of. Leave out "this part gives the
    sound", since that is the Chinese sound and often says nothing about the Japanese reading.
 
 **Done when** every kanji and kana of the Japanese starter can be watched, traced and written, and

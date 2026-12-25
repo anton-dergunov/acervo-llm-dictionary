@@ -128,6 +128,21 @@ export function heldWord(graph: VocabularyGraph, vocabularyId: string, form: str
   return found ? { id: found.id, headword: found.headword, gloss: shortGlossOf(graph, found) } : null;
 }
 
+export interface WordWithCharacter extends HeldWord { reading: string | null; language: string }
+
+/** The vocabulary's other words written with a character, for its card: those it opens first, then the
+ *  shorter ones. A word set aside is not one being learned. */
+export function wordsWithCharacter(graph: VocabularyGraph, vocabularyId: string, character: string, except: string): WordWithCharacter[] {
+  return lexemesIn(graph, vocabularyId)
+    .filter((lexeme) => lexeme.id !== except && lexeme.status !== "aside" && lexeme.headword.includes(character))
+    .sort((left, right) => Number(right.headword.startsWith(character)) - Number(left.headword.startsWith(character))
+      || left.headword.length - right.headword.length || left.headword.localeCompare(right.headword))
+    .map((lexeme) => ({
+      id: lexeme.id, headword: lexeme.headword, gloss: shortGlossOf(graph, lexeme),
+      reading: lexeme.reading, language: lexeme.language
+    }));
+}
+
 export function vocabularies(graph: VocabularyGraph): Vocabulary[] {
   return live(graph.vocabularies)
     .slice()

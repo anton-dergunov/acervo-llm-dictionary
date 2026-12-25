@@ -168,6 +168,19 @@ export function wordAtPoint(
   return onBoxes(found.range, point.clientX, point.clientY) ? found : null;
 }
 
+/** Which character of a block's text a pointer is on, as an offset into that text, or null for none. */
+export function characterAtPoint(point: { clientX: number; clientY: number }, block: Element): number | null {
+  const caret = caretAt(point.clientX, point.clientY);
+  if (!caret || !block.contains(caret.node)) return null;
+  const nodes = readNodes(block);
+  const offset = offsetIn(nodes, caret.node, caret.offset);
+  if (offset < 0) return null;
+  const text = nodes.map((node) => node.data).join("");
+  const at = letterUnder(nodes, text, offset, point.clientX, point.clientY);
+  const letter = String.fromCodePoint(text.codePointAt(at) ?? 0);
+  return at < text.length && onBoxes(rangeOver(nodes, at, at + letter.length), point.clientX, point.clientY) ? at : null;
+}
+
 /**
  * What a selection inside `root` asks to be looked up: the selected text within the block it begins
  * in, trimmed. This is how a phrase the tap did not widen to is looked up.
