@@ -19,10 +19,14 @@ uvicorn[standard]
 
 # How common a word is (`acervo/frequency/`), for the make dialogs' "Rare" order. wordfreq's code is
 # Apache-2.0 and its word lists CC BY-SA 4.0; its lists for ~40 languages are about 60 MB in the
-# image. `jieba` (MIT) is the tokeniser it reads Chinese with; Japanese and Korean would need MeCab
-# and its dictionaries, which are not installed, so those two are refused by name.
+# image. It cuts Chinese into words with `jieba` (MIT), and Japanese and Korean with MeCab
+# (`mecab-python3`, BSD) and a dictionary each: `ipadic` (NAIST's permissive licence, 51 MB) and
+# `mecab-ko-dic` (Apache-2.0, 106 MB). wordfreq reads neither language without them.
 wordfreq
 jieba
+mecab-python3
+ipadic
+mecab-ko-dic
 
 # Listening to a loop take before it is kept (`acervo/hearing/`): Whisper base on CTranslate2, int8,
 # which transcribes a take in 2.0 s on the NAS against 4.1 s for transformers'

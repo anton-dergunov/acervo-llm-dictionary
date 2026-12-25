@@ -35,8 +35,34 @@ def test_a_regional_tag_reads_its_languages_list():
     assert frequency.zipf("casa", "es-AR") == frequency.zipf("casa", "es")
 
 
-def test_a_word_no_list_has_seen_is_the_rarest_there_is():
+def test_a_word_a_long_list_lacks_is_the_rarest_there_is():
     assert frequency.zipf("xyzzyqwv", "es") == 0
+
+
+def test_a_word_a_short_list_lacks_is_not_known_rather_than_the_rarest():
+    assert frequency.zipf("νόστιμος", "el") is None
+    assert frequency.zipf("점심밥", "ko") is None
+
+
+def test_japanese_is_cut_into_words_to_be_looked_up():
+    assert frequency.covers("ja-JP")
+    assert frequency.zipf("喉が渇く", "ja") > 0
+    assert frequency.zipf("水", "ja") > frequency.zipf("怠け者", "ja") > 0
+
+
+@pytest.mark.parametrize("verb", ["가다", "주다", "춥다", "크다", "이다", "자다"])
+def test_a_common_korean_verb_mecab_leaves_whole_is_common(verb):
+    assert frequency.covers("ko-KR")
+    assert frequency.zipf(verb, "ko") > 4
+
+
+def test_a_word_with_no_figure_is_left_out_of_the_answer(server):
+    go = lexeme(headword="가다", lemma="가다", language="ko", status="active")
+    lunch = lexeme(headword="점심밥", lemma="점심밥", language="ko", status="active")
+    server.push({"vocabularies": [vocabulary(language="ko", displayName="Korean")], "lexemes": [go, lunch]})
+    answer = server.get("/words/rarity?language=ko")
+    assert answer.status_code == 200
+    assert set(answer.json()["data"]["zipf"]) == {go["id"]}
 
 
 @pytest.fixture
@@ -53,15 +79,15 @@ def activity_log(tmp_path, monkeypatch):
 
 
 def test_a_language_with_no_list_is_refused_by_name_and_written_down(activity_log, server):
-    answer = server.get("/words/rarity?language=ja")
+    answer = server.get("/words/rarity?language=th")
     assert answer.status_code == 422
     error = answer.json()["error"]
     assert error["code"] == "rarity_unavailable"
-    assert "Japanese" in error["message"]
+    assert "Thai" in error["message"]
     for handler in logging.getLogger(activity.LOGGER).handlers:
         handler.flush()
     line = next(line for line in activity_log.read_text(encoding="utf-8").splitlines() if "rarity_unavailable" in line)
-    assert "language=ja" in line and "Japanese" in line
+    assert "language=th" in line and "Thai" in line
 
 
 def test_a_request_naming_no_language_is_refused(server):

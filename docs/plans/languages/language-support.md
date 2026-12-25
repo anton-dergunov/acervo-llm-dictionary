@@ -20,7 +20,7 @@ Russian, Japanese, Chinese, Korean and English — each checked against every fe
 | Voices | a voice exists on the chain for the language, plain and expressive |
 | Clips | the corpus holds the language at all |
 | Dictionaries | a source worth installing ([`../dictionaries.md`](../dictionaries.md)) |
-| Rare (word frequency) | a frequency list covers it; Japanese and Korean are refused until MeCab is installed ([`cjk/1-rare-and-taps.md`](cjk/1-rare-and-taps.md)) |
+| Rare (word frequency) | a frequency list covers it: Thai has none, and a short list (Korean, Greek, Hindi, Turkish) lacks some everyday words ([`../../features/loops.md`](../../features/loops.md)) |
 | Loops, stories, Anki, the map | made and shown correctly |
 
 **Persian and Hebrew** have dictionaries and readings and no starter vocabulary. A starter for each is the way to find what

@@ -7,6 +7,10 @@
  * a loop's line and an article are hit-tested as they are already drawn, and nothing about looking a
  * word up can move a line of text.
  *
+ * **The letter under the finger decides, not the caret.** A caret falls between letters, on the side
+ * the finger is nearer, so the right half of a word's last letter puts it where the next word begins.
+ * A space hides that; Chinese and Japanese have none, and the tap would choose the neighbour.
+ *
  * **A tap near nothing selects nothing.** The caret lands on the nearest letter wherever the finger
  * is — in a margin, past the end of a line — so the point must also fall on the word's own boxes,
  * give or take a fifth of a line: the rule photo capture's tap keeps (`photoText.ts`).
@@ -102,6 +106,28 @@ function rangeOver(nodes: Text[], start: number, end: number): Range {
   return range;
 }
 
+/** The node holding the character at `index`, or null past the end. */
+function nodeAt(nodes: Text[], index: number): Text | null {
+  let seen = 0;
+  for (const node of nodes) {
+    seen += node.data.length;
+    if (index < seen) return node;
+  }
+  return null;
+}
+
+/** The character the point is on: the one before the caret when its box holds the point, else the one after. */
+function letterUnder(nodes: Text[], text: string, caret: number, x: number, y: number): number {
+  if (caret === 0) return caret;
+  const pair = caret > 1 && (text.codePointAt(caret - 2) ?? 0) > 0xffff;
+  const before = caret - (pair ? 2 : 1);
+  const range = rangeOver(nodes, before, caret);
+  if (typeof range.getClientRects !== "function") return caret;
+  const under = Array.from(range.getClientRects()).some((box) =>
+    x >= box.left && x <= box.right && y >= box.top - box.height * 0.2 && y <= box.bottom + box.height * 0.2);
+  return under ? before : caret;
+}
+
 function onBoxes(range: Range, x: number, y: number): boolean {
   if (typeof range.getClientRects !== "function") return false;
   return Array.from(range.getClientRects()).some((box) => {
@@ -134,10 +160,11 @@ export function wordAtPoint(
   const offset = offsetIn(nodes, caret.node, caret.offset);
   if (offset < 0) return null;
   const text = nodes.map((node) => node.data).join("");
-  const word = wordAt(text, offset, language);
+  const letter = letterUnder(nodes, text, offset, point.clientX, point.clientY);
+  const word = wordAt(text, letter, language);
   if (!word) return null;
-  const found = tapped(block, nodes, word.start, word.end, language,
-    caret.node.parentElement?.closest("[data-lexeme]")?.getAttribute("data-lexeme") || null);
+  const marked = (nodeAt(nodes, letter) ?? caret.node).parentElement?.closest("[data-lexeme]");
+  const found = tapped(block, nodes, word.start, word.end, language, marked?.getAttribute("data-lexeme") || null);
   return onBoxes(found.range, point.clientX, point.clientY) ? found : null;
 }
 

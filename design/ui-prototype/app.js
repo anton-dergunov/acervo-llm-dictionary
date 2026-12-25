@@ -4446,6 +4446,15 @@ function offsetIn(nodes, node, offset) {
   return -1;
 }
 
+/* The character the point is on. A caret falls between letters, so the right half of a word's last
+   letter puts it where the next word begins, and without spaces the tap would choose the neighbour. */
+function letterUnder(nodes, caret, x, y) {
+  if (caret === 0) return caret;
+  const under = [...rangeOver(nodes, caret - 1, caret).getClientRects()].some((box) =>
+    x >= box.left && x <= box.right && y >= box.top - box.height * 0.2 && y <= box.bottom + box.height * 0.2);
+  return under ? caret - 1 : caret;
+}
+
 /* The word under a tap, or nothing. **A tap near nothing selects nothing**: the caret lands on the
    nearest letter wherever the finger is, so the point must fall on the word itself, give or take a
    fifth of a line — the rule photo capture's tap already keeps. */
@@ -4459,7 +4468,8 @@ function wordAtPoint(ev) {
   const nodes = textNodesOf(block);
   const text = nodes.map((node) => node.data).join("");
   const offset = offsetIn(nodes, caret.node, caret.offset);
-  const word = offset < 0 ? null : wordIn(text, offset, state.lang);
+  const letter = offset < 0 ? offset : letterUnder(nodes, offset, ev.clientX, ev.clientY);
+  const word = letter < 0 ? null : wordIn(text, letter, state.lang);
   if (!word) return null;
   const range = rangeOver(nodes, word.start, word.end);
   const onWord = [...range.getClientRects()].some((box) => {
@@ -4468,7 +4478,9 @@ function wordAtPoint(ev) {
       && ev.clientY >= box.top - give && ev.clientY <= box.bottom + give;
   });
   if (!onWord) return null;
-  const mark = caret.node.parentElement.closest("[data-lexeme]");
+  let past = 0;
+  const held = nodes.find((node) => letter < (past += node.data.length)) || caret.node;
+  const mark = held.parentElement.closest("[data-lexeme]");
   return { surface, block, text, range, start: word.start, end: word.end, lexemeId: mark ? mark.dataset.lexeme : null };
 }
 

@@ -8,7 +8,9 @@ rather than pay for resolve a second time (`pipeline.given_resolution`).
 
 A word tapped while reading in Acervo — a story, a loop's line, an example — is the same quick
 look-up with `source: "reading"`: the sentence is somebody's finished text, not the learner's notes to
-be corrected, and it has to come back verbatim for the capture that follows to accept it.
+be corrected, and the capture that follows refuses one that was changed. So the sentence is the request's
+own, and only its translation is the model's: asked to copy a sentence, it alters one in eighty
+(`experiments/reading-taps/`).
 """
 
 from __future__ import annotations
@@ -133,6 +135,10 @@ def resolve(
         if not sentence:
             continue
         sentences.append({"text": sentence, "translation": trimmed(item.get("translation")) or None})
+
+    if reading and text.strip():
+        translation = sentences[0]["translation"] if len(sentences) == 1 else None
+        sentences = [{"text": text.strip(), "translation": translation}]
 
     # At least one line, always: a walk that consumes nothing loops on the same block forever.
     consumed_lines = max(1, min(consumed or 1, len(lines))) if stream else len(lines)

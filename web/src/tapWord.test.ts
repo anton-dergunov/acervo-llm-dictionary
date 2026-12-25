@@ -65,6 +65,47 @@ describe("the word under a tap", () => {
     expect(wordAtPoint(tap, root, "es", (block) => !block.closest('[data-say^="lexeme:"]'))).toBeNull();
   });
 
+  /* Each letter 20 wide from x = 0, and the caret where a browser puts it: at the nearer edge. */
+  function tapAt(text: string, lang: string, x: number, mark?: string) {
+    const root = document.createElement("div");
+    root.innerHTML = `<p lang="${lang}">${mark ? text.replace(mark, `<b data-lexeme="lexememarked001">${mark}</b>`) : text}</p>`;
+    document.body.replaceChildren(root);
+    const nodes: Text[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    const place = (node: Node, offset: number) =>
+      nodes.slice(0, nodes.indexOf(node as Text)).reduce((sum, one) => sum + one.data.length, 0) + offset;
+    Range.prototype.getClientRects = function getClientRects() {
+      const left = place(this.startContainer, this.startOffset) * 20;
+      const right = place(this.endContainer, this.endOffset) * 20;
+      return [{ left, right, top: 40, bottom: 60, width: right - left, height: 20 }] as unknown as DOMRectList;
+    };
+    let at = Math.round(x / 20);
+    const node = nodes.find((one) => at <= one.data.length || (at -= one.data.length) < 0)!;
+    (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
+      const range = document.createRange();
+      range.setStart(node, at);
+      return range;
+    };
+    return wordAtPoint({ clientX: x, clientY: 50 }, root, lang);
+  }
+
+  it.each([["zh", "借两本书", "本"], ["ja", "新しい靴を買う", "靴"]])(
+    "is the one the finger is on, on either half of it, where no space follows (%s)", (lang, text, word) => {
+      const left = text.indexOf(word) * 20;
+      for (const into of [2, 9, 11, 18]) expect(tapAt(text, lang, left + into)?.word).toBe(word);
+    });
+
+  it("still takes a word's last letter in a language with spaces", () => {
+    for (const x of [22, 58, 78]) expect(tapAt("un paso firme", "es", 60 + x - 20)?.word).toBe("paso");
+  });
+
+  it("is not named by the mark of the word beside it", () => {
+    const at = "借两本书".indexOf("书") * 20;
+    expect(tapAt("借两本书", "zh", at + 4, "本")).toMatchObject({ word: "书", lexemeId: null });
+    expect(tapAt("借两本书", "zh", at - 4, "本")).toMatchObject({ word: "本", lexemeId: "lexememarked001" });
+  });
+
   it("finds nothing without a caret to ask", () => {
     const root = page();
     boxesAt(100, 50);

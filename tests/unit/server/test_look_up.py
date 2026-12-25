@@ -63,6 +63,13 @@ def test_a_tap_while_reading_is_a_quick_look_up_that_keeps_the_sentence_as_writt
     assert call["model"] == "gemini/gemini-3.5-flash-lite", "the quick chain answers it"
 
 
+@pytest.mark.parametrize("copied", ["Camina con *paso* firme hacia el mostrador y espera su turno.", "Camina firme."])
+def test_the_sentence_is_the_one_read_however_the_model_copied_it(reading, copied):
+    reading.model.resolution["sentences"] = [{"text": copied, "translation": "He walks firmly up to the counter."}]
+    answer = look_up(reading).json()["data"]["resolution"]
+    assert answer["sentences"] == [{"text": SENTENCE, "translation": "He walks firmly up to the counter."}]
+
+
 def test_reading_is_a_quick_look_up_only(reading):
     reading.capture(text=SENTENCE, source="reading")
     system, _ = messages(reading.model.calls[0])

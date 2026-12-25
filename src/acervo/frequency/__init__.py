@@ -9,10 +9,19 @@ the owner asks for the rare ones, so it is one number per headword and nothing e
 an article is too common to move the figure: "el muro" and "muro" both answer 4.45. So there is no
 article stripping here to keep in step with anything.
 
-**A language it cannot read is not covered, and says so.** Chinese is read through `jieba`, which is
-installed; Japanese and Korean need MeCab and its dictionaries, which are not, so they are not covered
-rather than half-covered. A word wordfreq has never seen answers 0, which is what it is: rarer than
-anything on its lists.
+**A language with no list is not covered, and says so.** Chinese is cut into words by `jieba`, Japanese
+and Korean by MeCab with a dictionary each; all are in `requirements/server.txt`.
+
+**Not on the list is not always the rarest.** A long list goes down to Zipf 1, so a word it lacks is
+rarer than anything on it, and answers 0. A short list stops at Zipf 3, and lacks everyday words too:
+Greek has no νόστιμος (*tasty*), Hindi no चाहना (*to want*). There the answer is None, not known,
+because 0 would put them before every word that really is rare.
+
+**A Korean verb is looked up by its stem as well.** The list holds stems, since MeCab cuts the ending
+다 off; but it leaves some of the shortest and commonest verbs whole, and 가다 (*go*) answers 0 and
+크다 (*big*) 3.3. So one word ending in 다 takes the higher of its own figure and its stem's. MeCab
+calls those verbs nouns, so a real noun in 다 cannot be told apart and may read as commoner than it is
+(수다, *chatter*): a few rare nouns missed, rather than the commonest verbs offered as rare.
 
 Stands alone — imports nothing of Acervo's — like the other pipeline packages; `services/rarity.py`
 is what knows whose words these are.
@@ -20,13 +29,13 @@ is what knows whose words these are.
 
 from __future__ import annotations
 
+import unicodedata
 from functools import cache
 
-from wordfreq import zipf_frequency
+from wordfreq import available_languages, freq_to_zipf, get_frequency_dict, zipf_frequency
 
-# A word every covered language has, to ask whether the language can be read at all. Any failure
-# answering it — no list for the language, or no tokeniser installed for its script — means the same
-# thing to the caller: this language cannot be ordered by frequency here.
+# A word to ask whether the language has a list at all. Only a missing list is an answer: a tokeniser
+# that is not installed is a broken image, and raises rather than passing for a language with no list.
 _PROBE = "a"
 
 
@@ -35,15 +44,33 @@ def covers(language: str) -> bool:
     """Whether this language's words can be given a frequency."""
     try:
         zipf_frequency(_PROBE, _base(language))
-    except (LookupError, ImportError, ValueError):
+    except LookupError:
         return False
     return True
 
 
-def zipf(text: str, language: str) -> float:
-    """How common `text` is, from 0 (unseen) to about 8. Call `covers` first: an uncovered language
-    raises rather than answering a figure that means nothing."""
-    return float(zipf_frequency(text, _base(language)))
+def zipf(text: str, language: str) -> float | None:
+    """How common `text` is, from 0 (rarer than a long list goes) to about 8, or None for a word a
+    short list does not hold. Call `covers` first: an uncovered language raises."""
+    base = _base(language)
+    figure = float(zipf_frequency(text, base))
+    if base == "ko":
+        figure = max(figure, _korean_stem(text))
+    return None if figure == 0 and not _long_list(base) else figure
+
+
+def _korean_stem(text: str) -> float:
+    """The figure of a dictionary form's stem, or 0: 가 for 가다."""
+    word = unicodedata.normalize("NFC", text).strip()
+    if not word.endswith("다") or " " in word:
+        return 0.0
+    frequency = get_frequency_dict("ko").get(word[:-1])
+    return round(freq_to_zipf(frequency), 2) if frequency else 0.0
+
+
+@cache
+def _long_list(base: str) -> bool:
+    return base in available_languages("large")
 
 
 def _base(language: str) -> str:

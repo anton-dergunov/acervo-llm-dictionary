@@ -617,7 +617,10 @@ Within that the owner chooses the order:
 - **Rare** — how common the headword is in the language, as wordfreq's Zipf figure (code Apache-2.0,
   word lists CC BY-SA 4.0), rarest first. It is a fact about the language, not the record, so it is
   asked for (`GET /words/rarity?language=`, once a session) rather than replicated; a language with
-  no list — Japanese and Korean, which would need MeCab — is refused by name and the dialog says so.
+  no list, such as Thai, is refused by name and the dialog says so. Japanese and Korean are cut into
+  words by MeCab, and a Korean verb takes its stem's figure where that is higher (`frequency/`). Some lists are short
+  and lack everyday words (Korean, Greek, Hindi, Turkish), so a word missing from one has no
+  figure and goes last, rather than first as the rarest.
 - **Newest** — the most recently added.
 - **The selection**, when there is one, sent as chosen.
 

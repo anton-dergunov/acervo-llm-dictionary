@@ -16,9 +16,9 @@ headless `POST /captures` job carrying that answer ([`capture.md`](capture.md)).
 
 - **The sentence comes back verbatim.** A photo's text may be repaired, since OCR damages it; text
   read in Acervo is finished, and the `reading` section of `prompts/acervo_resolve.md` switches
-  "Fixing the input" off for it. Without that, resolve "corrects" a story's sentence, the capture
-  refuses a sentence its text does not contain (`pipeline.given_resolution`), and the attestation is
-  no longer what was read. The section is quick-only, like `photo`: the full resolve never sees it,
+  "Fixing the input" off for it. The server then answers with the sentence it was sent and takes only the
+  translation from the model, because a model asked to copy a sentence changes about one in eighty, and the
+  capture refuses a sentence its text does not contain (`pipeline.given_resolution`). The section is quick-only, like `photo`: the full resolve never sees it,
   because Add carries the look-up's answer and does not resolve again.
 - **Add files the word in the Inbox** rather than opening a review. The owner is reading, and a
   review screen would take them out of the story. The job checks the carried answer as `/capture`
@@ -81,8 +81,24 @@ so the card stays a button.
   already carries for `selectionSpeech.ts`. It must be in the language being learned: a translation,
   a gloss or a note in the reader's own language is not looked up, nor is an article's headword.
 - **A language written without spaces** gets its unit from the segmenter's word boundaries around the
-  tapped character, and the quick prompt widens it as it does *New York*. How often that finds the right
-  word is still to be measured ([`../plans/languages/cjk/1-rare-and-taps.md`](../plans/languages/cjk/1-rare-and-taps.md)).
+  tapped character, and the quick prompt widens it as it does *New York*. The cut is often only a piece
+  (買い|ま|した), and the look-up repairs it: see the numbers below.
+- **The letter under the finger decides, not the caret.** A caret falls between letters, so on the
+  right half of a word's last letter it is where the next word begins. A space hides that. Without one,
+  the tap chose the neighbour or nothing, for 20–25% of taps on Chinese and Japanese text.
+
+**Measured** in Chromium and WebKit, which cut alike, on 40 Chinese and 40 Japanese sentences from the
+starters ([`../../experiments/reading-taps/`](../../experiments/reading-taps/README.md)):
+
+| | The cut is the whole word | The look-up answers with the right word | Median |
+|---|---|---|---|
+| Chinese | 84% | **96%** of 118 taps | 0.74 s |
+| Japanese | 45% | **90%** of 117 taps | 0.8 s |
+
+So nothing cuts words on the server. Half the Japanese misses are a tap on an ending cut off alone (て, ます),
+answered with what the ending does. Prompt rules for it did no better on sentences they were not tuned on, and
+answered with a different verb instead. In 3% of Japanese taps and 1% of Chinese the wrong piece is
+itself a word the starter holds, which `heldWord` answers without asking.
 
 ## The sheet
 
