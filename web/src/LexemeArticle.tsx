@@ -39,7 +39,7 @@ import { characterAtPoint, wordAtPoint, wordInSelection, type TappedWord } from 
 import { DeckEdges, Hedera, isTyping, useDeck } from "./deck";
 import { isMandarin } from "./languages";
 import { WritingDialog } from "./WritingDialog";
-import { hanCharacters } from "./writing/strokeData";
+import { hanCharacters, writableCharacters } from "./writing/strokeData";
 import { loadMeasureWords, measureWordsOf, type MeasureWord } from "./characters/tables";
 
 /* Loaded on the first tap, from the precache, as the IPA guide is. */
@@ -1014,7 +1014,8 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
   useSelectAll(root, view);
 
   const lookable = useCallback((block: Element) => !block.closest('[data-say^="lexeme:"]'), []);
-  const writable = isMandarin(lexeme.language) && hanCharacters(lexeme.headword).length > 0;
+  const writable = writableCharacters(lexeme.headword, lexeme.language).length > 0;
+  const hasCards = isMandarin(lexeme.language) && writable;
   /* The character card, by which of the word's characters it is on. It belongs to the word it opened from. */
   const [character, setCharacter] = useState<{ lexeme: string; at: number } | null>(null);
   const [measuring, setMeasuring] = useState<string | null>(null);
@@ -1024,7 +1025,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
   /* A tap on a control is the control's; one that ends a drag is a selection, which the pill answers. */
   const tap = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!root.current || window.getSelection()?.toString()) return;
-    const heading = writable && event.target instanceof Element ? event.target.closest(".char-open") : null;
+    const heading = hasCards && event.target instanceof Element ? event.target.closest(".char-open") : null;
     const at = heading?.tagName === "H1" ? characterTapped(event, heading) : null;
     if (at !== null) {
       onTapAway?.();
@@ -1059,8 +1060,8 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
   /* The Write sheet, here for the clip dialog's reason: it is only shown, and stores nothing. */
   const [writing, setWriting] = useState<number | null>(null);
   const openWriting = writable ? () => setWriting(0) : null;
-  const openCharacters = writable ? () => openCharacter(0) : null;
-  const characterCard = writable && character?.lexeme === lexeme.id && <Suspense fallback={null}><CharacterCard
+  const openCharacters = hasCards ? () => openCharacter(0) : null;
+  const characterCard = hasCards && character?.lexeme === lexeme.id && <Suspense fallback={null}><CharacterCard
     word={{ id: lexeme.id, vocabularyId: lexeme.vocabularyId, language: lexeme.language, headword: lexeme.headword,
       reading: lexeme.reading ?? null, stored }}
     at={character.at}
@@ -1153,7 +1154,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
               goes: the two are one thing to read. A change to either marks the word as a whole, since
               it cannot carry a word diff as well. A stress mark gives way to one for the same reason. */}
           <div className={`head-line${read ? read.kind === "furigana" ? " furigana" : read.kind === "kana" ? " kana" : " hanzi" : ""}`}>
-            <h1 className={`headword${writable ? " char-open" : ""}${tint(head("headword") ?? (read ? head("reading") : null))}`} lang={lexeme.language}
+            <h1 className={`headword${hasCards ? " char-open" : ""}${tint(head("headword") ?? (read ? head("reading") : null))}`} lang={lexeme.language}
               data-say={`lexeme:${lexeme.id}`} aria-label={read ? lexeme.headword : undefined}>
               {read
                 ? <HeadwordWithReading read={read} />

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { gradeStroke } from "./grade";
 import { judge, strokeMatches } from "./match";
-import { fixture, shaky, shifted, traced } from "./testStrokes";
+import type { Point } from "./strokeData";
+import { fixture, japanese, shaky, shifted, traced } from "./testStrokes";
 
 describe("a stroke is accepted only when it is the next one, written the right way", () => {
   it.each(["人", "口", "妈", "水"] as const)("every stroke of %s, drawn along its median in order, is accepted", (symbol) => {
@@ -74,5 +75,43 @@ describe("the precision grade", () => {
   it("does not grade a stroke that stops halfway as close", () => {
     const half = traced(median).slice(0, Math.floor(traced(median).length / 2));
     expect(gradeStroke(half, median).score).toBeLessThan(80);
+  });
+});
+
+describe("Japanese strokes, known by their centre lines", () => {
+  it.each(["食", "あ", "ぱ"] as const)("accepts every stroke of %s in order, and none drawn backwards or before its turn", (symbol) => {
+    const character = japanese(symbol);
+    for (const { index, median } of character.strokes) {
+      expect(judge(traced(median), character, index, { outline: true })).toEqual({ kind: "match" });
+      expect(judge(traced(median).reverse(), character, index, { outline: true })).toEqual({ kind: "backwards" });
+      const next = character.strokes[index + 1];
+      if (next) expect(judge(traced(next.median), character, index, { outline: true })).toEqual({ kind: "later", drawn: index + 1 });
+    }
+  });
+
+  /* The ring of ぱ, begun `from` degrees round and drawn for `sweep` of them; the model goes clockwise. */
+  const ring = (from: number, sweep: number, radius = 67): Point[] => {
+    const xs = japanese("ぱ").strokes[3].median.map((p) => p.x);
+    const ys = japanese("ぱ").strokes[3].median.map((p) => p.y);
+    const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+    return Array.from({ length: 40 }, (_, index) => {
+      const angle = ((from - (sweep * index) / 39) * Math.PI) / 180;
+      return { x: middle(xs) + radius * Math.cos(angle), y: middle(ys) + radius * Math.sin(angle) };
+    });
+  };
+
+  it("accepts a ring begun anywhere, left open or overlapping, and grades it by its path", () => {
+    const pa = japanese("ぱ");
+    for (const drawn of [ring(-90, 360), ring(90, 360), ring(0, 300), ring(-60, 420), ring(-90, 350, 95)]) {
+      expect(judge(drawn, pa, 3, { outline: true })).toEqual({ kind: "match" });
+    }
+    expect(gradeStroke(ring(90, 360), pa.strokes[3].median).score).toBeGreaterThan(90);
+  });
+
+  it("refuses a ring drawn the other way round, half of one, and one far too large", () => {
+    const pa = japanese("ぱ");
+    expect(judge(ring(-90, -360), pa, 3)).toEqual({ kind: "backwards" });
+    expect(judge(ring(-90, 170), pa, 3)).toEqual({ kind: "miss" });
+    expect(judge(ring(-90, 360, 200), pa, 3).kind).not.toBe("match");
   });
 });

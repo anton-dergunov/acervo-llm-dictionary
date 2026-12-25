@@ -55,8 +55,8 @@ pin = json.load(open('/app/models/hearing.json')); \
 snapshot_download(pin['model'], revision=pin['revision'], allow_patterns=pin['files'])" \
     && chmod -R a+rX /opt/huggingface
 # The stroke data the Write sheet draws and checks characters with — Make Me a Hanzi, as packaged by
-# hanzi-writer-data — at the version and digest `deploy/acervo/strokes/pin.json` names, fetched and
-# verified by the script beside it. ~32 MB of small JSON files, above Acervo's own code, so a deploy
+# hanzi-writer-data, and KanjiVG for Japanese — at the versions and digests
+# `deploy/acervo/strokes/pin.json` names, fetched and verified by the script beside it. ~50 MB of small JSON files, above Acervo's own code, so a deploy
 # fetches it only when the pin changes, and never inside the release archive.
 COPY deploy/acervo/strokes /app/strokes-pin
 RUN python /app/strokes-pin/fetch.py /app/strokes --pin /app/strokes-pin/pin.json \

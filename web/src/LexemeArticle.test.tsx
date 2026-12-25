@@ -597,7 +597,21 @@ describe("a Mandarin word's reading", () => {
     expect(screen.getByRole("button", { name: "Write 图书馆" })).toBeInTheDocument();
   });
 
-  it("does not offer to write a word that is not Mandarin, or has no characters", () => {
+  it("offers to write a Japanese word, in kana too, without the Chinese character card", async () => {
+    const japanese = (headword: string, reading: string | null) => {
+      const article = chinese(headword, reading ?? "");
+      return { ...article, lexeme: { ...article.lexeme, language: "ja-JP", reading } };
+    };
+    const { container, unmount } = render(<LexemeArticle article={japanese("食べる", "たべる")} onNotify={() => undefined} />);
+    expect(container.querySelector(".char-open")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Write 食べる" }));
+    expect(await screen.findByRole("dialog", { name: "Write 食べる" })).toBeInTheDocument();
+    unmount();
+    render(<LexemeArticle article={japanese("コーヒー", null)} onNotify={() => undefined} />);
+    expect(screen.getByRole("button", { name: "Write コーヒー" })).toBeInTheDocument();
+  });
+
+  it("does not offer to write a word that is neither Mandarin nor Japanese, or has no characters", () => {
     const { unmount } = render(<LexemeArticle article={picar()} onNotify={() => undefined} />);
     expect(screen.queryByRole("button", { name: /^Write / })).toBeNull();
     unmount();

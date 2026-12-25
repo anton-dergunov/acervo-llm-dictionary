@@ -100,7 +100,7 @@ one mark per syllable). So a reading typed with digits needs no conversion, and 
   `Reading` field through `acervo/pinyin.py`, the Python twin of the numbered-to-marked step. The two
   are held to one case file, `web/src/testFixtures/pinyinVectors.json`.
 
-**Beside a Mandarin headword's listen button is Write** — a brush, on the page and on a card — which
+**Beside a Mandarin or Japanese headword's listen button is Write** — a brush, on the page and on a card — which
 opens the sheet for practising the word's characters stroke by stroke
 ([`writing.md`](writing.md)). It sits beside the heading, never inside it, for the reason the columns
 are generated content: the heading's text is the word.
@@ -125,7 +125,7 @@ title, so the card is on Page there, as Write is.
 - **Where the sources do not support a role, the part is shown without one**, and a picture such as 车 is not cut up: it would be a seven and a
   ten. Make Me a Hanzi's hints about origins are left out, because many are folk stories.
 - **The meanings are in English**, as the source is, whatever the vocabulary's glosses are.
-- **Not for Cantonese**, whose readings the table does not have.
+- **Not for Cantonese or Japanese**, whose readings the table does not have.
 
 #### Measure words
 

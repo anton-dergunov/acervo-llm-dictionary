@@ -4,11 +4,23 @@ import ren from "../testFixtures/strokes/人.json";
 import kou from "../testFixtures/strokes/口.json";
 import ma from "../testFixtures/strokes/妈.json";
 import shui from "../testFixtures/strokes/水.json";
+import a from "../testFixtures/strokes/ja/あ.json";
+import pa from "../testFixtures/strokes/ja/ぱ.json";
+import taberu from "../testFixtures/strokes/ja/食.json";
 import { character, type Character, type CharacterStrokes, type Point } from "./strokeData";
 
 export const FIXTURES: Record<string, CharacterStrokes> = {
   人: ren as CharacterStrokes, 口: kou as CharacterStrokes, 妈: ma as CharacterStrokes, 水: shui as CharacterStrokes
 };
+
+/** Japanese ones, which have centre lines alone. */
+export const JAPANESE_FIXTURES: Record<string, CharacterStrokes> = {
+  あ: a as CharacterStrokes, ぱ: pa as CharacterStrokes, 食: taberu as CharacterStrokes
+};
+
+export function japanese(symbol: keyof typeof JAPANESE_FIXTURES & string): Character {
+  return character(symbol, JAPANESE_FIXTURES[symbol]);
+}
 
 export function fixture(symbol: keyof typeof FIXTURES & string): Character {
   return character(symbol, FIXTURES[symbol]);

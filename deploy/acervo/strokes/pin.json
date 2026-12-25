@@ -1,9 +1,22 @@
 {
-  "note": "The stroke data the Write sheet draws and checks characters with: Make Me a Hanzi's strokes and medians, as packaged by hanzi-writer-data. Fetched into the server image at build time by fetch.py, beside this file; upgrading it is editing this pin, and the client's STROKE_DATASET in web/src/writing/strokeStore.ts with it (a test holds the two equal). See docs/features/writing.md.",
-  "package": "hanzi-writer-data",
-  "version": "2.0.1",
-  "tarball": "https://registry.npmjs.org/hanzi-writer-data/-/hanzi-writer-data-2.0.1.tgz",
-  "sha256": "72baf3d82b114e60d6e40ea05f24d2262a05cd39d544e2f322ba2fceb7beff15",
-  "licence": "Arphic Public License",
-  "licenceFile": "ARPHICPL.TXT"
+  "note": "The stroke data the Write sheet draws and checks characters with, by the language it is for: Make Me a Hanzi's strokes and medians, as packaged by hanzi-writer-data, and KanjiVG's centre lines. Fetched into the server image at build time by fetch.py, beside this file; upgrading one is editing this pin, and the client's STROKE_DATASETS in web/src/writing/strokeStore.ts with it (a test holds them equal). See docs/features/writing.md.",
+  "datasets": {
+    "zh": {
+      "package": "hanzi-writer-data",
+      "version": "2.0.1",
+      "url": "https://registry.npmjs.org/hanzi-writer-data/-/hanzi-writer-data-2.0.1.tgz",
+      "sha256": "72baf3d82b114e60d6e40ea05f24d2262a05cd39d544e2f322ba2fceb7beff15",
+      "licence": "Arphic Public License",
+      "licenceFile": "ARPHICPL.TXT"
+    },
+    "ja": {
+      "package": "kanjivg",
+      "version": "r20260714",
+      "url": "https://github.com/KanjiVG/kanjivg/releases/download/r20260714/kanjivg-20260714.xml.gz",
+      "sha256": "d4a8e5e11533fe6a5d81a158b2c153964322641d2982c90a919461f3c06dca6b",
+      "licence": "CC BY-SA 3.0",
+      "licenceFile": "LICENSE.txt",
+      "credit": "KanjiVG, copyright (C) 2009-2013 Ulrich Apel, https://kanjivg.tagaini.net, under the Creative Commons Attribution-Share Alike 3.0 licence, https://creativecommons.org/licenses/by-sa/3.0/. Changed by Acervo: each stroke's curve is kept as points in a 1024-unit box, with the strokes of the radical named. These files are under the same licence."
+    }
+  }
 }

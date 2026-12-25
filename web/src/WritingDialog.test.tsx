@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StrokeAnswer } from "./api";
 import { WritingDialog } from "./WritingDialog";
 import { MARGIN, TOP, type Point } from "./writing/strokeData";
-import { createShelf, STROKE_DATASET, StrokeStore } from "./writing/strokeStore";
-import { FIXTURES, traced } from "./writing/testStrokes";
+import { createShelf, STROKE_DATASETS, StrokeStore } from "./writing/strokeStore";
+import { FIXTURES, JAPANESE_FIXTURES, traced } from "./writing/testStrokes";
 
 const SPAN = 1024 + 2 * MARGIN;
 
@@ -25,7 +25,7 @@ if (!("PointerEvent" in window)) {
 
 function serving(): StrokeStore {
   return new StrokeStore(createShelf(), async (characters): Promise<StrokeAnswer> => ({
-    dataset: STROKE_DATASET,
+    dataset: STROKE_DATASETS.zh,
     characters: Object.fromEntries(Array.from(characters).filter((one) => one in FIXTURES).map((one) => [one, FIXTURES[one]])),
     missing: Array.from(characters).filter((one) => !(one in FIXTURES))
   }));
@@ -146,6 +146,35 @@ describe("the Write sheet", () => {
     localStorage.setItem("acervo-writing-mode", "trace");
     render(<WritingDialog headword="𠮷" reading="jí" language="zh-Hans" gloss={null} store={serving()} onClose={() => undefined} />);
     expect(await screen.findByText("There is no stroke data for 𠮷.")).toBeInTheDocument();
+  });
+
+  describe("a Japanese word", () => {
+    const japanese = () => new StrokeStore(createShelf(), async (characters, language): Promise<StrokeAnswer> => ({
+      dataset: STROKE_DATASETS[language],
+      characters: Object.fromEntries(Array.from(characters).filter((one) => one in JAPANESE_FIXTURES).map((one) => [one, JAPANESE_FIXTURES[one]])),
+      missing: []
+    }));
+    const show = async (word: string, reading: string | null, mode: string) => {
+      localStorage.setItem("acervo-writing-mode", mode);
+      render(<WritingDialog headword={word} reading={reading} language="ja-JP" gloss="to eat" store={japanese()} onClose={() => undefined} />);
+      return pad();
+    };
+
+    it("is written kanji and kana, each stroke checked in order", async () => {
+      const target = await show("食あ", "しょくあ", "trace");
+      expect(screen.getAllByRole("button", { name: /^Character \d/ })).toHaveLength(2);
+      for (const median of JAPANESE_FIXTURES["食"].medians) draw(target, traced(median.map(([x, y]) => ({ x, y }))));
+      expect(said()).toBe("9 strokes · 9 right first time · precision 100, clean");
+    });
+
+    it("is asked for by its hiragana, except in kana alone, where that is the answer", async () => {
+      await show("食あ", "しょくあ", "write");
+      expect(screen.getByText("しょくあ")).toBeInTheDocument();
+      cleanup();
+      await show("あぱ", "あぱ", "write");
+      expect(screen.queryByText("あぱ")).toBeNull();
+      expect(screen.getByText("to eat")).toBeInTheDocument();
+    });
   });
 
   it("remembers the way of practising on this device", async () => {

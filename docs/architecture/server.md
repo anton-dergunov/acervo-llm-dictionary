@@ -233,7 +233,7 @@ The routes, under `/api/acervo/v1` unless shown:
 | Anki | `GET /anki`, `PUT /anki/settings`, `POST /anki/push`, `POST /anki/pull` (due at once) |
 | Clips and the corpus | `GET`/`PUT /clips/settings`, `GET /clips/corpus` (what the corpus holds, asked of it with a short timeout), and the allow-listed proxy under `/speech/…` |
 | Dictionaries | `GET /dictionaries`, `GET /dictionaries/online/{source}` |
-| Writing | `GET /strokes?characters=` (at most 200; how each is written, from the pinned stroke data) |
+| Writing | `GET /strokes?language=&characters=` (`zh` or `ja`, at most 200; how each is written, from the pinned stroke data) |
 | Pitch accents | `POST /accents` (at most 200 Japanese words with their readings; a read, and a `POST` only for its size) |
 | Settings | `GET /models`, `PUT /models/selection`, `POST /providers`, `PUT`/`DELETE /providers/{id}`, `POST /providers/{id}/check`, `GET /usage`, `GET`/`PUT /rules`, `GET`/`PUT /schedule/settings` |
 | Companions | `POST /companion/text` (the operator token), `POST /loops/write` and `POST /pronunciations/take` (a render token) |

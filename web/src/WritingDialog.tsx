@@ -1,12 +1,13 @@
 /**
- * Writing a Mandarin word's characters, stroke by stroke (`docs/features/writing.md`).
+ * Writing a Mandarin or Japanese word's characters, stroke by stroke (`docs/features/writing.md`).
  *
  * Three ways to practise one word, one character at a time:
  *
  * - **Watch** — the strokes are written in order and direction, numbered, the radical in its own
  *   colour;
  * - **Trace** — over the faint outline, each stroke you draw checked against the next one;
- * - **Write** — no outline, from the reading, the meaning and the sound.
+ * - **Write** — no outline, from the reading, the meaning and the sound. A word in kana alone is its own
+ *   reading, so there it is from the meaning and the sound.
  *
  * What a drawn stroke did is `writing/practice.ts`: only the next stroke in the standard order is
  * accepted, in the direction it is written, and a refusal says why — which stroke that was, or that
@@ -23,7 +24,7 @@ import { precisionWord } from "./writing/grade";
 import {
   attempt, feedback, isDone, markHinted, nextStroke, startRun, strokeStanding, summarize, type Run
 } from "./writing/practice";
-import { character as characterOf, hanCharacters, type Character } from "./writing/strokeData";
+import { character as characterOf, isHan, strokeLanguage, writableCharacters, type Character } from "./writing/strokeData";
 import { strokeStore, type StrokeStore } from "./writing/strokeStore";
 import { animationTime, HINT_FADE, WritingPad, type Animated, type InkPoint } from "./writing/WritingPad";
 
@@ -65,7 +66,7 @@ export function WritingDialog({ headword, reading, language, gloss, start = 0, l
   /** Where the strokes come from: this device's store, unless a test hands it another. */
   store?: StrokeStore;
 }) {
-  const symbols = useMemo(() => hanCharacters(headword), [headword]);
+  const symbols = useMemo(() => writableCharacters(headword, language), [headword, language]);
   const [mode, setModeState] = useState<WritingMode>(rememberedMode);
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [at, setAt] = useState(start);
@@ -90,7 +91,7 @@ export function WritingDialog({ headword, reading, language, gloss, start = 0, l
 
   useEffect(() => {
     let current = true;
-    store.strokesOf(symbols).then(({ found, unreachable }) => {
+    store.strokesOf(symbols, strokeLanguage(language) ?? "zh").then(({ found, unreachable }) => {
       if (!current) return;
       const characters = new Map<string, Character | null>();
       for (const symbol of symbols) {
@@ -102,7 +103,7 @@ export function WritingDialog({ headword, reading, language, gloss, start = 0, l
       if (current) setLoaded({ state: "failed", message: error instanceof Error ? error.message : "The strokes could not be read." });
     });
     return () => { current = false; };
-  }, [symbols, store]);
+  }, [symbols, language, store]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
@@ -225,6 +226,7 @@ export function WritingDialog({ headword, reading, language, gloss, start = 0, l
       : `There is no stroke data for ${symbol}.`
     : null;
   const hidden = mode === "write";
+  const answer = hidden && !symbols.some(isHan);
 
   const title = hidden ? "Write from memory" : `Write ${headword}`;
   const strokeCount = character?.strokes.length ?? 0;
@@ -240,7 +242,7 @@ export function WritingDialog({ headword, reading, language, gloss, start = 0, l
       <div className="settings-body writing-body">
         <div className="writing-top">
           <div className="writing-prompt">
-            {reading && <span className="writing-reading">{columns
+            {reading && !answer && <span className="writing-reading">{columns
               ? columns.map((column, index) => <span key={index}
                   className={`tone-${column.syllable.tone}${index === at ? " now" : ""}`}>{column.syllable.text}</span>)
               : <ReadingText reading={reading} language={language} />}</span>}

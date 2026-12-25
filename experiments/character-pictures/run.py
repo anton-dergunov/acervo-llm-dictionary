@@ -51,7 +51,7 @@ OUT = HERE / "out" / STAGE
 RESULTS = HERE / "results" / STAGE
 PROMPTS = HERE / "prompts"
 SCRIPTS = HERE / "scripts"
-STROKES = REPO / "vendor" / "strokes"
+STROKES = REPO / "vendor" / "strokes" / "zh"
 DICTIONARY = HERE / "out" / "cache" / "dictionary.txt"
 
 KINDS = ("pictographic", "ideographic")
@@ -144,7 +144,7 @@ def fetch(_: argparse.Namespace) -> None:
         DICTIONARY.write_bytes(data)
         print(f"  verified, {len(data) // 1024} KB, {pin['licence']}")
     if not (STROKES / "dataset.json").exists():
-        sys.exit("No stroke data in vendor/strokes: run `python3 deploy/acervo/strokes/fetch.py`.")
+        sys.exit("No stroke data in vendor/strokes/zh: run `python3 deploy/acervo/strokes/fetch.py`.")
     print(f"stroke data: {json.loads((STROKES / 'dataset.json').read_text())['dataset']}")
 
 

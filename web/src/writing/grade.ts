@@ -17,7 +17,7 @@
  * the iPad, which is the only place "that felt like an 80" can be measured (`docs/features/writing.md`).
  */
 
-import { distance, length } from "./match";
+import { distance, isRing, length } from "./match";
 import type { Point } from "./strokeData";
 
 export const PATH_PERFECT = 6;
@@ -82,6 +82,8 @@ export function gradeStroke(drawn: Point[], median: Point[]): StrokeGrade {
   const inward = rms(along(median).map((point) => toLine(point, drawn)));
   const path = (outward + inward) / 2;
   const ends = (distance(drawn[0], median[0]) + distance(drawn[drawn.length - 1], median[median.length - 1])) / 2;
+  // Where a ring is begun says nothing about how well it is drawn.
+  if (isRing(median)) return { score: Math.round(100 * fall(path, PATH_PERFECT, PATH_NONE)), path, ends };
   const score = Math.round(100 * (PATH_WEIGHT * fall(path, PATH_PERFECT, PATH_NONE)
     + (1 - PATH_WEIGHT) * fall(ends, ENDS_PERFECT, ENDS_NONE)));
   return { score, path, ends };

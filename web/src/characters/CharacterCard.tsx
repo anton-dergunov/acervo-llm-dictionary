@@ -13,7 +13,7 @@ import { LookUpContext } from "../LookUpSheet";
 import { hanziColumns, ReadingText } from "../Reading";
 import { wordsWithCharacter } from "../selectors";
 import { WordPanel } from "../WordPanel";
-import { BOX, FLIP, hanCharacters, type CharacterStrokes } from "../writing/strokeData";
+import { BOX, character as characterOf, FLIP, hanCharacters, type CharacterStrokes } from "../writing/strokeData";
 import { strokeStore } from "../writing/strokeStore";
 import { characterParts, type CharacterParts, type Part, type Role } from "./tables";
 
@@ -30,7 +30,7 @@ function Drawn({ character, strokes, parts, dim, className }: {
   if (!strokes) return <span className={`${className} char-letter`} lang="zh" aria-hidden="true">{dim ? parts[0]?.character : character}</span>;
   const roleOf = (stroke: number) => parts.find((part) => part.strokes.includes(stroke));
   return <svg className={className} viewBox={`0 0 ${BOX} ${BOX}`} aria-hidden="true">
-    <g transform={FLIP}>{strokes.strokes.map((outline, index) => {
+    <g transform={FLIP}>{characterOf(character, strokes).strokes.map(({ outline, index }) => {
       const part = roleOf(index);
       return <path key={index} d={outline} className={part ? `lit ${part.role ?? "plain"}` : dim ? "dim" : "lit plain"} />;
     })}</g>
@@ -59,7 +59,7 @@ export default function CharacterCard({ word, at, onChoose, onWrite, onClose }: 
   useEffect(() => {
     let current = true;
     setAll(false);
-    Promise.all([characterParts(character), strokeStore().strokesOf([character]).catch(() => null)]).then(
+    Promise.all([characterParts(character), strokeStore().strokesOf([character], "zh").catch(() => null)]).then(
       ([found, strokes]) => {
         if (current) setLoaded({ state: "ready", character, found, strokes: strokes?.found.get(character) ?? null });
       },

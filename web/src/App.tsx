@@ -441,7 +441,7 @@ export default function App() {
     if (syncStatus.lastPulledAt) void fill();
   }, [syncStatus.lastPulledAt]);
 
-  /* And how every Mandarin word's characters are written, so the Write sheet works offline too, and where every
+  /* And how every Mandarin and Japanese word's characters are written, so the Write sheet works offline too, and where every
      Japanese word's pitch falls. Only what this device lacks is asked for, and once
      (`writing/strokeStore.ts`, `accentStore.ts`). */
   const snapshotRef = useRef(snapshot);
@@ -449,7 +449,7 @@ export default function App() {
   useEffect(() => {
     const lexemes = snapshotRef.current?.lexemes;
     if (!syncStatus.lastPulledAt || !lexemes) return;
-    void strokeStore().keep(lexemes.filter((one) => !one.deleted && isMandarin(one.language)).map((one) => one.headword));
+    void strokeStore().keep(lexemes.filter((one) => !one.deleted));
     void accentStore().keep(lexemes.flatMap((one) => (one.deleted ? null : accentWord(one)) ?? []));
   }, [syncStatus.lastPulledAt]);
 

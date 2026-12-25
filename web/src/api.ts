@@ -2,7 +2,7 @@ import type { Bed, Loop, PartOfSpeech, PhotoRegion, Pronunciation, Pronunciation
 import { normalizeServerURL, sessionStore, type StoredSession } from "./session";
 import type { ImportPlan } from "./transfer";
 import type { ArticleDraft } from "./yaml";
-import type { CharacterStrokes } from "./writing/strokeData";
+import type { CharacterStrokes, StrokeLanguage } from "./writing/strokeData";
 
 type Envelope<T> = { data?: T; error?: { code?: string; message?: string; [asking: string]: unknown } };
 type LoginResponse = { token: string; user: { id: string; email: string } };
@@ -1754,8 +1754,8 @@ export const backendSession = {
 
   /* How characters are written, from the pinned stroke data the server holds. Reference data, kept
      on the device by `writing/strokeStore.ts`; a character the dataset lacks comes back in `missing`. */
-  strokes(characters: string): Promise<StrokeAnswer> {
-    return client.call<StrokeAnswer>(`/strokes?characters=${encodeURIComponent(characters)}`);
+  strokes(characters: string, language: StrokeLanguage): Promise<StrokeAnswer> {
+    return client.call<StrokeAnswer>(`/strokes?language=${language}&characters=${encodeURIComponent(characters)}`);
   },
 
   /* Where Japanese words' pitch falls, from the pinned accents the server holds, kept by `accentStore.ts`. */

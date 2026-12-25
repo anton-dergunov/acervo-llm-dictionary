@@ -16,10 +16,16 @@
  */
 
 import { backendSession, type StrokeAnswer } from "../api";
-import { hanCharacters, type CharacterStrokes } from "./strokeData";
+import { strokeLanguage, writableCharacters, type CharacterStrokes, type StrokeLanguage } from "./strokeData";
 
-/** The dataset this interface draws with. Held equal to the pin by `tests/unit/server/test_strokes.py`. */
-export const STROKE_DATASET = "hanzi-writer-data@2.0.1";
+/**
+ * The datasets this interface draws with, by the language they are for: the same character can be
+ * written in another order or shape in the other. Held equal to the pin by `tests/unit/server/test_strokes.py`.
+ */
+export const STROKE_DATASETS: Record<StrokeLanguage, string> = {
+  zh: "hanzi-writer-data@2.0.1",
+  ja: "kanjivg@r20260714"
+};
 /** What one request asks for: the server's bound. */
 export const BATCH = 200;
 
@@ -36,11 +42,11 @@ interface Stored {
 }
 
 export interface StrokeShelf {
-  read(characters: string[]): Promise<Map<string, CharacterStrokes | null>>;
-  save(records: Map<string, CharacterStrokes | null>): Promise<void>;
+  read(dataset: string, characters: string[]): Promise<Map<string, CharacterStrokes | null>>;
+  save(dataset: string, records: Map<string, CharacterStrokes | null>): Promise<void>;
 }
 
-const keyOf = (character: string) => `${STROKE_DATASET}/${character}`;
+const keyOf = (dataset: string, character: string) => `${dataset}/${character}`;
 
 function request<T>(value: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -78,34 +84,35 @@ class IndexedShelf implements StrokeShelf {
 
   /** What an earlier pin left behind. A few hundred records at most, so a walk is cheap. */
   private async forgetOtherDatasets(database: IDBDatabase): Promise<void> {
+    const current = Object.values(STROKE_DATASETS);
     const transaction = database.transaction(STORE, "readwrite");
     const cursor = transaction.objectStore(STORE).openCursor();
     cursor.onsuccess = () => {
       const at = cursor.result;
       if (!at) return;
-      if ((at.value as Stored).dataset !== STROKE_DATASET) at.delete();
+      if (!current.includes((at.value as Stored).dataset)) at.delete();
       at.continue();
     };
     await settled(transaction);
   }
 
-  async read(characters: string[]): Promise<Map<string, CharacterStrokes | null>> {
+  async read(dataset: string, characters: string[]): Promise<Map<string, CharacterStrokes | null>> {
     const database = await this.open();
     const store = database.transaction(STORE, "readonly").objectStore(STORE);
     const found = new Map<string, CharacterStrokes | null>();
     await Promise.all(characters.map(async (character) => {
-      const record = await request(store.get(keyOf(character))) as Stored | undefined;
+      const record = await request(store.get(keyOf(dataset, character))) as Stored | undefined;
       if (record) found.set(character, record.strokes);
     }));
     return found;
   }
 
-  async save(records: Map<string, CharacterStrokes | null>): Promise<void> {
+  async save(dataset: string, records: Map<string, CharacterStrokes | null>): Promise<void> {
     const database = await this.open();
     const transaction = database.transaction(STORE, "readwrite");
     const store = transaction.objectStore(STORE);
     for (const [character, strokes] of records) {
-      store.put({ key: keyOf(character), dataset: STROKE_DATASET, character, strokes } satisfies Stored);
+      store.put({ key: keyOf(dataset, character), dataset, character, strokes } satisfies Stored);
     }
     await settled(transaction);
   }
@@ -114,11 +121,12 @@ class IndexedShelf implements StrokeShelf {
 /** Where there is no IndexedDB — a test, a private window that refuses it. */
 class MemoryShelf implements StrokeShelf {
   private records = new Map<string, CharacterStrokes | null>();
-  async read(characters: string[]) {
-    return new Map(characters.filter((one) => this.records.has(one)).map((one) => [one, this.records.get(one) ?? null] as const));
+  async read(dataset: string, characters: string[]) {
+    return new Map(characters.filter((one) => this.records.has(keyOf(dataset, one)))
+      .map((one) => [one, this.records.get(keyOf(dataset, one)) ?? null] as const));
   }
-  async save(records: Map<string, CharacterStrokes | null>) {
-    for (const [character, strokes] of records) this.records.set(character, strokes);
+  async save(dataset: string, records: Map<string, CharacterStrokes | null>) {
+    for (const [character, strokes] of records) this.records.set(keyOf(dataset, character), strokes);
   }
 }
 
@@ -126,7 +134,7 @@ export function createShelf(): StrokeShelf {
   return typeof indexedDB !== "undefined" ? new IndexedShelf() : new MemoryShelf();
 }
 
-export type Fetcher = (characters: string) => Promise<StrokeAnswer>;
+export type Fetcher = (characters: string, language: StrokeLanguage) => Promise<StrokeAnswer>;
 
 export interface Strokes {
   /** Each character's strokes; null for one the dataset does not have. */
@@ -136,44 +144,54 @@ export interface Strokes {
 }
 
 export class StrokeStore {
-  constructor(private shelf: StrokeShelf = createShelf(), private fetcher: Fetcher = (characters) => backendSession.strokes(characters)) {}
+  constructor(private shelf: StrokeShelf = createShelf(), private fetcher: Fetcher = (characters, language) => backendSession.strokes(characters, language)) {}
 
   /**
-   * The strokes of these characters, from this device where it has them and from the server for the
+   * The strokes of these characters as this language writes them, from this device where it has them and from the server for the
    * rest. A server that cannot be reached is not an error here: what was on the device is answered,
    * and the rest are named as unreachable, which the sheet says in one line.
    */
-  async strokesOf(characters: string[]): Promise<Strokes> {
+  async strokesOf(characters: string[], language: StrokeLanguage): Promise<Strokes> {
+    const dataset = STROKE_DATASETS[language];
     const wanted = [...new Set(characters)];
-    const found = await this.shelf.read(wanted).catch(() => new Map<string, CharacterStrokes | null>());
+    const found = await this.shelf.read(dataset, wanted).catch(() => new Map<string, CharacterStrokes | null>());
     const missing = wanted.filter((one) => !found.has(one));
     const unreachable: string[] = [];
     for (let start = 0; start < missing.length; start += BATCH) {
       const batch = missing.slice(start, start + BATCH);
       let answer: StrokeAnswer;
       try {
-        answer = await this.fetcher(batch.join(""));
+        answer = await this.fetcher(batch.join(""), language);
       } catch {
         unreachable.push(...missing.slice(start));
         break;
       }
-      if (answer.dataset !== STROKE_DATASET) {
+      if (answer.dataset !== dataset) {
         // The server and this interface ship together, so this is a page older than its server.
-        throw new Error(`The server's stroke data is ${answer.dataset}; this page expects ${STROKE_DATASET}. Reload to update it.`);
+        throw new Error(`The server's stroke data is ${answer.dataset}; this page expects ${dataset}. Reload to update it.`);
       }
       const fetched = new Map<string, CharacterStrokes | null>();
       for (const character of batch) fetched.set(character, answer.characters[character] ?? null);
-      await this.shelf.save(fetched).catch(() => undefined);
+      await this.shelf.save(dataset, fetched).catch(() => undefined);
       for (const [character, strokes] of fetched) found.set(character, strokes);
     }
     return { found, unreachable };
   }
 
-  /** Every Han character in these words, fetched once onto this device. Quiet: it is opportunistic. */
-  async keep(words: string[]): Promise<void> {
-    const characters = [...new Set(words.flatMap(hanCharacters))];
-    if (!characters.length) return;
-    try { await this.strokesOf(characters); } catch { /* the next pull tries again */ }
+  /** Every character of these words that can be written, fetched once onto this device. Quiet: it is opportunistic. */
+  async keep(words: { headword: string; language: string }[]): Promise<void> {
+    const wanted = new Map<StrokeLanguage, Set<string>>();
+    for (const { headword, language } of words) {
+      const written = strokeLanguage(language);
+      if (!written) continue;
+      const characters = wanted.get(written) ?? new Set();
+      writableCharacters(headword, language).forEach((one) => characters.add(one));
+      wanted.set(written, characters);
+    }
+    for (const [language, characters] of wanted) {
+      if (!characters.size) continue;
+      try { await this.strokesOf([...characters], language); } catch { /* the next pull tries again */ }
+    }
   }
 }
 

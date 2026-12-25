@@ -20,7 +20,7 @@
  */
 
 import { getStroke } from "perfect-freehand";
-import { useCallback, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { length } from "./match";
 import { BOX, FLIP, MARGIN, toCharacter, toPage, type Character, type Point, type Stroke } from "./strokeData";
 
@@ -55,10 +55,15 @@ function inkOutline(points: InkPoint[], simulated: boolean, last: boolean): stri
   return `M ${first[0].toFixed(1)} ${first[1].toFixed(1)} ${rest.map(([x, y]) => `L ${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")} Z`;
 }
 
-/** The median, its start pulled back by half a brush so the round start is covered too. */
+/**
+ * What reveals a stroke, clipped to its outline: its median. For a brush shape the line is wider than
+ * any brush, its start pulled back by half of one so the round start is covered too. A Japanese stroke
+ * is a line already and is revealed at that width, so a loop never uncovers the part it is about to cross.
+ */
 function animationPath(stroke: Stroke): { d: string; span: number } {
   const median = stroke.median;
   if (median.length < 2) return { d: "", span: 0 };
+  if (stroke.line) return { d: `M ${median.map((p) => `${p.x} ${p.y}`).join(" L ")}`, span: Math.ceil(length(median)) + 1 };
   const [a, b] = median;
   const span = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   const start = { x: a.x - ((b.x - a.x) / span) * 100, y: a.y - ((b.y - a.y) / span) * 100 };
@@ -67,6 +72,33 @@ function animationPath(stroke: Stroke): { d: string; span: number } {
     d: `M ${points.map((p) => `${p.x} ${p.y}`).join(" L ")}`,
     span: Math.ceil(length(points) + 100)
   };
+}
+
+/** How far apart two numbers stand to be read: a little over a disc. */
+const APART = 74;
+
+/**
+ * Where each stroke's number stands: at its start, or, where an earlier number is there already, further
+ * along its own stroke. Two strokes often start at one corner, as in 食.
+ */
+export function numberPlaces(strokes: Stroke[]): (Point | null)[] {
+  const placed: Point[] = [];
+  return strokes.map(({ median }) => {
+    if (!median.length) return null;
+    const clear = (point: Point) => placed.every((other) => Math.hypot(point.x - other.x, point.y - other.y) >= APART);
+    let place = median[0];
+    search: for (let index = 0; index < median.length && !clear(place); index += 1) {
+      const a = median[index];
+      const b = median[index + 1] ?? a;
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 12));
+      for (let step = 0; step < steps; step += 1) {
+        const at = { x: a.x + ((b.x - a.x) * step) / steps, y: a.y + ((b.y - a.y) * step) / steps };
+        if (clear(at)) { place = at; break search; }
+      }
+    }
+    placed.push(place);
+    return place;
+  });
 }
 
 interface Fading { id: number; d: string; accepted: boolean }
@@ -163,6 +195,7 @@ export function WritingPad({ character, outline, written, animate = null, number
   };
 
   const strokes = character.strokes;
+  const places = useMemo(() => numberPlaces(character.strokes), [character]);
   const animating = animate ? strokes[animate.stroke] : null;
   const solid = strokes.filter((stroke) => stroke.index < written
     && !(animate?.tone === "ink" && animate.stroke === stroke.index));
@@ -203,6 +236,7 @@ export function WritingPad({ character, outline, written, animate = null, number
       transform={FLIP} clipPath={`url(#${id}-clip)`} d={path.d}
       strokeDasharray={`${path.span} ${path.span}`} strokeDashoffset={path.span}
       style={{
+        strokeWidth: animating.line ? animating.line + 2 : undefined,
         animationDuration: animate!.tone === "hint"
           ? `${animationTime(animating)}ms, ${HINT_FADE}ms`
           : `${animationTime(animating)}ms`,
@@ -217,7 +251,8 @@ export function WritingPad({ character, outline, written, animate = null, number
       {live && <path d={inkOutline(live.points, live.simulated, false)} />}
     </g>
     {shownNumbers.map((stroke) => {
-      const at = stroke.median[0] ? toPage(stroke.median[0]) : null;
+      const place = places[stroke.index];
+      const at = place && toPage(place);
       return at && <g key={stroke.index} className="writing-number" transform={`translate(${at.x} ${at.y})`} aria-hidden="true">
         <circle r="34" /><text dy="12">{stroke.index + 1}</text>
       </g>;

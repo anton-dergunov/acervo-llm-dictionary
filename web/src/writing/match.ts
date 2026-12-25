@@ -19,6 +19,8 @@
  *   and scaled, tried at five small rotations;
  * - it is not much shorter.
  *
+ * A ring (ぱ), which has no ends to compare, is matched by a rule of its own (`isRing`).
+ *
  * Only the next stroke can be accepted, so the order is enforced by construction; a stroke drawn
  * backwards matches only when reversed, and is refused.
  */
@@ -161,6 +163,50 @@ function nearest(stroke: Stroke, point: Point): number {
   return Math.min(...stroke.median.map((one) => distance(one, point)));
 }
 
+/* ── a ring, the ゜ of ぱ ──────────────────────────────────────────────── */
+
+/** How much of the way round counts as a ring, in degrees: one left open, or closed with an overlap. */
+const RING_TURN = [240, 520];
+/** How much smaller or larger than the model it may be. */
+const RING_SIZE = [0.4, 2.5];
+
+/**
+ * Whether a stroke comes back to where it began. The rules above compare a stroke's ends and scale it
+ * by them, and a ring has none: a hand sets it down anywhere and rarely closes it exactly. So it is asked
+ * instead whether it goes round, about as large, the way it is written.
+ */
+export function isRing(median: Point[]): boolean {
+  return median.length > 2 && distance(median[0], median[median.length - 1]) < 0.1 * length(median);
+}
+
+function centreOf(points: Point[]): Point {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+
+/** How far a line turns about its own centre, in degrees, positive one way round and negative the other. */
+function turn(points: Point[], centre: Point): number {
+  let total = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    const a = subtract(points[index - 1], centre);
+    const b = subtract(points[index], centre);
+    total += Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
+  }
+  return (total * 180) / Math.PI;
+}
+
+function ringData(points: Point[], median: Point[], averageDistance: number): MatchData {
+  const drawnCentre = centreOf(points);
+  const centre = centreOf(median);
+  const drawn = turn(points, drawnCentre);
+  const size = average(points.map((p) => distance(p, drawnCentre))) / average(median.map((p) => distance(p, centre)));
+  const round = Math.abs(drawn) >= RING_TURN[0] && Math.abs(drawn) <= RING_TURN[1]
+    && size >= RING_SIZE[0] && size <= RING_SIZE[1];
+  const sameWay = Math.sign(drawn) === Math.sign(turn(median, centre));
+  return { isMatch: round && sameWay, averageDistance, backwards: round && !sameWay };
+}
+
 /* ── one stroke against one stroke ────────────────────────────────────── */
 
 interface MatchData { isMatch: boolean; averageDistance: number; backwards: boolean }
@@ -173,6 +219,7 @@ function matchData(points: Point[], stroke: Stroke, options: Required<MatchOptio
     return { isMatch: false, averageDistance, backwards: false };
   }
   const median = stroke.median;
+  if (isRing(median)) return ringData(points, median, averageDistance);
   const startAndEnd = distance(median[0], points[0]) <= START_AND_END_DIST_THRESHOLD * leniency
     && distance(median[median.length - 1], points[points.length - 1]) <= START_AND_END_DIST_THRESHOLD * leniency;
   const medianVectors = vectors(median);

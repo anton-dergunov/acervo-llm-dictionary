@@ -322,10 +322,10 @@ build repopulates; they are never committed.
 
 - **`acervo-server`** packages `src/acervo/`, the prompts and the built interface, and serves `/` and
   the whole API on one port. It also carries the **stroke data** the Write sheet checks characters
-  against — about 32 MB of small files — fetched while the image is built from the version and digest
+  against, Chinese and Japanese — about 50 MB of small files — fetched while the image is built from the versions and digests
   in `deploy/acervo/strokes/pin.json`, in a layer above Acervo's code, so a deploy fetches it again
   only when the pin changes and the release archive never carries it. The build needs the npm registry
-  for that one step, as it needs Hugging Face for the encoder. A laptop running the server locally
+  and GitHub for that one step, as it needs Hugging Face for the encoder. A laptop running the server locally
   fetches the same files with `python3 deploy/acervo/strokes/fetch.py` into `vendor/strokes/` and
   points `ACERVO_STROKES_PATH` at it. The **Japanese pitch accents** (12 MB) come the same way from GitHub:
   `deploy/acervo/accents/pin.json`, `fetch.py`, `vendor/accents/` and `ACERVO_ACCENTS_PATH`. **Its healthcheck asserts an HTTP 200**, not a TCP connect, and the command
