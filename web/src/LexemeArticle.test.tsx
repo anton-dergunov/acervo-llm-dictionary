@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import LexemeArticle, { hiddenGender, looseAttestations, quietTitle, type PictureSlot } from "./LexemeArticle";
 import measuresText from "./characters/measureWords.json?raw";
+import kanjiText from "./characters/kanji.json?raw";
 import partsText from "./characters/parts.json?raw";
 import { accentStore } from "./accentStore";
 import { backendSession } from "./api";
@@ -597,13 +598,12 @@ describe("a Mandarin word's reading", () => {
     expect(screen.getByRole("button", { name: "Write 图书馆" })).toBeInTheDocument();
   });
 
-  it("offers to write a Japanese word, in kana too, without the Chinese character card", async () => {
+  it("offers to write a Japanese word, in kana too", async () => {
     const japanese = (headword: string, reading: string | null) => {
       const article = chinese(headword, reading ?? "");
       return { ...article, lexeme: { ...article.lexeme, language: "ja-JP", reading } };
     };
-    const { container, unmount } = render(<LexemeArticle article={japanese("食べる", "たべる")} onNotify={() => undefined} />);
-    expect(container.querySelector(".char-open")).toBeNull();
+    const { unmount } = render(<LexemeArticle article={japanese("食べる", "たべる")} onNotify={() => undefined} />);
     fireEvent.click(screen.getByRole("button", { name: "Write 食べる" }));
     expect(await screen.findByRole("dialog", { name: "Write 食べる" })).toBeInTheDocument();
     unmount();
@@ -629,7 +629,7 @@ describe("a Mandarin word's reading", () => {
 describe("the character card and the measure word", () => {
   /* The tables are files in the build, so a test hands over the committed ones. */
   const withTables = () => vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
-    new Response(String(url).includes("measureWords") ? measuresText : partsText));
+    new Response(String(url).includes("measureWords") ? measuresText : String(url).includes("kanji") ? kanjiText : partsText));
   const chinese = (headword: string, reading: string, more: object = {}) => {
     const article = picar();
     return { ...article, lexeme: { ...article.lexeme, language: "zh-Hans", pos: "noun" as const, gender: null, headword, reading, ...more } };
@@ -700,7 +700,42 @@ describe("the character card and the measure word", () => {
     vi.resetModules();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 404 }));
     const { characterParts } = await import("./characters/tables");
-    await expect(characterParts("妈")).rejects.toThrow("The character table could not be read (404).");
+    await expect(characterParts("妈", "zh-Hans")).rejects.toThrow("The character table could not be read (404).");
+  });
+
+  it("opens on a kanji of a Japanese word, with the reading it has there, and writes that kanji", async () => {
+    withTables();
+    const { heading } = show(chinese("お茶", "おちゃ", { language: "ja-JP" }));
+    aimAt(heading, "茶", 1);
+    fireEvent.click(heading, TAP);
+    const card = await screen.findByRole("dialog", { name: "The character 茶" });
+    expect(card.querySelector(".char-reading")?.textContent).toBe("ちゃ");
+    fireEvent.click(within(card).getByRole("button", { name: "Write" }));
+    expect(await screen.findByRole("dialog", { name: "Write お茶" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Character 2, 茶" })).toHaveAttribute("aria-current", "true");
+  });
+
+  it("names a kanji's sound part only where it shares an on'yomi, and leaves a simplified form whole", async () => {
+    withTables();
+    const { unmount } = show(chinese("時計", "とけい", { language: "ja-JP" }));
+    fireEvent.click(screen.getByRole("button", { name: "Characters in 時計" }));
+    const card = await screen.findByRole("dialog", { name: "The character 時" });
+    expect((await within(card).findByRole("listitem", { name: "Part 寺" })).textContent).toContain("Sound");
+    expect(within(card).getByRole("listitem", { name: "Part 日" }).textContent).toContain("Meaning");
+    // 時計 is とけい as a whole: no reading of 時 alone can be cut from it.
+    expect(card.querySelector(".char-reading")?.textContent).toContain("ジ");
+    unmount();
+    show(chinese("売る", "うる", { language: "ja-JP" }));
+    fireEvent.click(screen.getByRole("button", { name: "Characters in 売る" }));
+    const sold = await screen.findByRole("dialog", { name: "The character 売" });
+    expect(await within(sold).findByText("賣")).toBeInTheDocument();
+    expect(within(sold).queryByRole("region", { name: "Parts" })).toBeNull();
+    expect(sold.querySelector(".char-reading")?.textContent).toBe("う");
+  });
+
+  it("is not there for a Japanese word without kanji", () => {
+    show(chinese("コーヒー", "こーひー", { language: "ja-JP" }));
+    expect(screen.queryByRole("button", { name: /^Characters in/ })).toBeNull();
   });
 
   it("is not there for a word that is not Mandarin", () => {

@@ -875,14 +875,21 @@ details.fold .fold-body { padding: 4px 0 18px; }
 .ipa-said-word { font-family: var(--mono); color: var(--ink-2); }
 
 /* ── the character card ──
-   A Mandarin word's characters open a panel in the IPA guide's place. A dotted underline, which moves
+   A Mandarin word's characters, and a Japanese word's kanji, open a panel in the IPA guide's place. A dotted underline, which moves
    nothing, says so: under each syllable on the page, where the characters fill their line, and under the word on a card. */
 .char-open { cursor: pointer; }
 .char-open .hz::after { text-decoration: underline dotted var(--rule); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .char-open:hover .hz::after { text-decoration-color: currentColor; }
-.cw-headword.char-open, .headword.char-open:not(:has(.hz)) {
+.cw-headword.char-open, .headword.char-open:not(:has(.hz, .kanji)) {
   text-decoration: underline dotted var(--rule); text-decoration-thickness: 1.5px; text-underline-offset: 7px;
 }
+/* A Japanese word's kanji runs stand in inline blocks, which a decoration of the word does not reach, and the kana
+   beside them open nothing: the line is under each run, out of the flow. */
+.char-open .kanji { position: relative; }
+.char-open .kanji::after {
+  content: ""; position: absolute; inset: auto 0 -3px; border-bottom: 1.5px dotted var(--rule); pointer-events: none;
+}
+.char-open:hover .kanji::after { border-bottom-color: currentColor; }
 .char-key { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .char-key:focus-visible {
   width: auto; height: auto; clip-path: none; z-index: 21; padding: 4px 10px; border-radius: 8px;

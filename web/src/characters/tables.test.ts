@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { MEASURE_NOTES } from "./measureNotes";
 import measuresText from "./measureWords.json?raw";
+import kanjiText from "./kanji.json?raw";
 import partsText from "./parts.json?raw";
-import { indexMeasures, measuresIn, partsIn, type MeasuresTable, type PartsTable } from "./tables";
+import { cardCharacters, indexMeasures, measuresIn, partsIn, type MeasuresTable, type PartsTable } from "./tables";
 
 const parts = JSON.parse(partsText) as PartsTable;
+const kanji = JSON.parse(kanjiText) as PartsTable;
 const measures = indexMeasures(JSON.parse(measuresText) as MeasuresTable);
 const noun = (headword: string, reading: string | null, language = "zh-Hans", pos = "noun") =>
   measuresIn(measures, { headword, reading, language, pos } as Parameters<typeof measuresIn>[1])
@@ -24,6 +26,29 @@ describe("a character's parts", () => {
   it("knows nothing of what is not in the table", () => {
     expect(partsIn(parts, "A")).toBeNull();
     expect(partsIn(parts, "constructor")).toBeNull();
+  });
+});
+
+describe("a kanji's parts", () => {
+  it("have Japanese readings, and the strokes of the Write sheet's KanjiVG", () => {
+    const found = partsIn(kanji, "休")!;
+    expect(found.reading).toContain("キュウ");
+    expect(found.parts).toEqual([
+      expect.objectContaining({ character: "人", role: null, meaning: "person", strokes: [0, 1] }),
+      expect.objectContaining({ character: "木", role: null, strokes: [2, 3, 4, 5] })
+    ]);
+  });
+
+  it("cover the Japanese-only forms the Chinese table lacks, a simplified one whole with its old form", () => {
+    expect(partsIn(parts, "気")).toBeNull();
+    expect(partsIn(kanji, "気")).toMatchObject({ parts: [], oldForm: "氣" });
+    expect(partsIn(kanji, "広")).toMatchObject({ parts: [], oldForm: "廣" });
+    expect(partsIn(kanji, "渇")!.parts.map((part) => part.character)).toEqual(["水", "曷"]);
+  });
+
+  it("leave 々 off the card, which only repeats the kanji before it", () => {
+    expect(cardCharacters("時々")).toEqual(["時"]);
+    expect(cardCharacters("食べる")).toEqual(["食"]);
   });
 });
 

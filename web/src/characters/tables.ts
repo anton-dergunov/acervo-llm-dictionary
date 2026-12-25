@@ -1,6 +1,6 @@
 /**
- * What a Chinese character is made of, and the measure word a noun takes (`docs/features/articles.md`,
- * "The character card" and "Measure words").
+ * What a Chinese character or a kanji is made of, and the measure word a noun takes
+ * (`docs/features/articles.md`, "The character card" and "Measure words").
  *
  * Both are looked up in tables that ship in the web build, each made by the script beside it, so they
  * work offline, reach every word already saved, and are never asked of a model. They are files fetched
@@ -8,8 +8,11 @@
  */
 
 import type { Lexeme } from "../domain";
+import { isJapanese } from "../furigana";
 import { isMandarin } from "../languages";
 import { accentedPinyin, pinyinSyllables, tonelessSyllable } from "../pinyin";
+import { hanCharacters } from "../writing/strokeData";
+import kanjiUrl from "./kanji.json?url";
 import measuresUrl from "./measureWords.json?url";
 import partsUrl from "./parts.json?url";
 
@@ -32,6 +35,8 @@ export interface CharacterParts {
   reading: string;
   meaning: string;
   parts: Part[];
+  /** The form a Japanese simplified kanji was made from (売 from 賣), or null. */
+  oldForm: string | null;
 }
 
 export interface MeasureWord {
@@ -41,8 +46,11 @@ export interface MeasureWord {
   key: string;
 }
 
-/** Pinyin, meaning, parts, a role letter for each part, and for each stroke the part it belongs to. */
-type PartsRow = [string, string, string, string, string];
+/**
+ * The reading (Pinyin, or a kanji's on and kun readings), meaning, parts, a role letter for each part, and
+ * for each stroke the part it belongs to; a Japanese simplified kanji has its old form after them.
+ */
+type PartsRow = [string, string, string, string, string, string?];
 export interface PartsTable { characters: Record<string, PartsRow> }
 /** Traditional, simplified, numbered Pinyin, and the measure words the same way. */
 export interface MeasuresTable { words: [string, string, string, [string, string, string][]][] }
@@ -52,7 +60,7 @@ const ROLES: Record<string, Role> = { s: "meaning", p: "sound", b: "both" };
 export function partsIn(table: PartsTable, character: string): CharacterParts | null {
   const row = Object.hasOwn(table.characters, character) ? table.characters[character] : null;
   if (!row) return null;
-  const [reading, meaning, letters, roles, strokes] = row;
+  const [reading, meaning, letters, roles, strokes, oldForm] = row;
   const parts: Part[] = [];
   Array.from(letters).forEach((letter, index) => {
     const mine = [...strokes].flatMap((digit, stroke) => (digit === String(index) ? [stroke] : []));
@@ -66,7 +74,7 @@ export function partsIn(table: PartsTable, character: string): CharacterParts | 
     const own = table.characters[letter];
     parts.push({ character: letter, role, times: 1, strokes: mine, reading: own?.[0] ?? "", meaning: own?.[1] ?? "" });
   });
-  return { character, reading, meaning, parts };
+  return { character, reading, meaning, parts, oldForm: oldForm ?? null };
 }
 
 type MeasureIndex = Map<string, MeasuresTable["words"]>;
@@ -112,11 +120,30 @@ async function read<T>(url: string): Promise<T> {
   return await answer.json() as T;
 }
 
-let parts: Promise<PartsTable> | null = null;
+/**
+ * The characters of a word that a card can be opened on, in order: its Han characters, without 々, which
+ * only repeats the one before it.
+ */
+export function cardCharacters(text: string): string[] {
+  return hanCharacters(text).filter((one) => one !== "々");
+}
 
-export function characterParts(character: string): Promise<CharacterParts | null> {
-  parts ??= read<PartsTable>(partsUrl).catch((error: unknown) => { parts = null; throw error; });
-  return parts.then((table) => partsIn(table, character));
+const partsTables = new Map<string, Promise<PartsTable>>();
+
+/** Whether a word's language has a table of its characters' parts: Mandarin's, or Japanese kanji's. */
+export function hasCharacterParts(language: string): boolean {
+  return isMandarin(language) || isJapanese(language);
+}
+
+/** A character as a word of the language reads it: the kanji table for Japanese, the Chinese one otherwise. */
+export function characterParts(character: string, language: string): Promise<CharacterParts | null> {
+  const url = isJapanese(language) ? kanjiUrl : partsUrl;
+  let table = partsTables.get(url);
+  if (!table) {
+    table = read<PartsTable>(url).catch((error: unknown) => { partsTables.delete(url); throw error; });
+    partsTables.set(url, table);
+  }
+  return table.then((found) => partsIn(found, character));
 }
 
 let loadingMeasures: Promise<void> | null = null;

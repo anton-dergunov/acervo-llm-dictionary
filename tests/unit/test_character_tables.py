@@ -80,3 +80,106 @@ def test_both_ways_cc_cedict_writes_a_measure_word():
 @pytest.mark.parametrize("word, first", [("书", "本"), ("腿", "条"), ("狗", "只"), ("山", "座")])
 def test_a_noun_has_its_measure_word(word, first):
     assert next(row for row in MEASURES if row[1] == word)[3][0][1] == first
+
+
+# ── kanji ──
+
+KANJI = json.loads((HERE / "kanji.json").read_text(encoding="utf-8"))["characters"]
+
+SAMPLE_KANJIVG = """<kanjivg xmlns:kvg="http://kanjivg.tagaini.net">
+<kanji id="kvg:kanji_06642"><g id="kvg:06642" kvg:element="時">
+  <g id="kvg:06642-g1" kvg:element="日"><path id="kvg:06642-s1"/><path id="kvg:06642-s2"/></g>
+  <g id="kvg:06642-g2" kvg:element="寺" kvg:phon="寺"><path id="kvg:06642-s3"/></g>
+</g></kanji>
+<kanji id="kvg:kanji_05f85"><g id="kvg:05f85" kvg:element="待">
+  <g id="kvg:05f85-g1" kvg:element="彳"><path id="kvg:05f85-s1"/></g>
+  <g id="kvg:05f85-g2" kvg:element="寺" kvg:phon="寺"><path id="kvg:05f85-s2"/></g>
+</g></kanji>
+<kanji id="kvg:kanji_088cf"><g id="kvg:088cf" kvg:element="裏">
+  <g id="kvg:088cf-g1" kvg:element="衣" kvg:part="1"><path id="kvg:088cf-s1"/></g>
+  <g id="kvg:088cf-g2"><g id="kvg:088cf-g3" kvg:element="里"><path id="kvg:088cf-s2"/></g>
+    <g id="kvg:088cf-g4" kvg:element="衣" kvg:part="2"><path id="kvg:088cf-s3"/></g></g>
+</g></kanji>
+<kanji id="kvg:kanji_04f11"><g id="kvg:04f11" kvg:element="休">
+  <g id="kvg:04f11-g1" kvg:element="亻" kvg:original="人"><path id="kvg:04f11-s1"/></g>
+  <g id="kvg:04f11-g2" kvg:element="木"><path id="kvg:04f11-s2"/></g>
+</g></kanji>
+<kanji id="kvg:kanji_058f2"><g id="kvg:058f2" kvg:element="売">
+  <g id="kvg:058f2-g1" kvg:element="士"><path id="kvg:058f2-s1"/></g>
+  <g id="kvg:058f2-g2" kvg:element="儿"><path id="kvg:058f2-s2"/></g>
+</g></kanji>
+<kanji id="kvg:kanji_06e07"><g id="kvg:06e07" kvg:element="渇">
+  <g id="kvg:06e07-g1" kvg:element="氵" kvg:original="水"><path id="kvg:06e07-s1"/></g>
+  <g id="kvg:06e07-g2" kvg:element="曷"><path id="kvg:06e07-s2"/></g>
+</g></kanji>
+</kanjivg>"""
+
+
+def kanjidic_entry(literal: str, on: str = "", kun: str = "", meanings: str = "", grade: int = 2) -> str:
+    readings = "".join(f'<reading r_type="ja_on">{one}</reading>' for one in on.split()) + \
+        "".join(f'<reading r_type="ja_kun">{one}</reading>' for one in kun.split())
+    senses = "".join(f"<meaning>{one}</meaning>" for one in meanings.split("|") if one)
+    return (f"<character><literal>{literal}</literal><misc><grade>{grade}</grade></misc>"
+            f"<reading_meaning><rmgroup>{readings}{senses}</rmgroup></reading_meaning></character>")
+
+
+SAMPLE_KANJIDIC = ("<kanjidic2><header><date_of_creation>2026-12-25</date_of_creation></header>"
+                   + kanjidic_entry("時", "ジ", "とき -どき", "time|hour")
+                   + kanjidic_entry("待", "タイ", "ま.つ", "wait")
+                   + kanjidic_entry("寺", "ジ", "てら", "Buddhist temple", grade=0)
+                   + kanjidic_entry("日", "ニチ ジツ", "ひ", "day|sun|Japan|counter for days", grade=0)
+                   + kanjidic_entry("裏", "リ", "うら", "back|reverse")
+                   + kanjidic_entry("休", "キュウ", "やす.む", "rest")
+                   + kanjidic_entry("人", "ジン", "ひと", "person", grade=0)
+                   + kanjidic_entry("売", "バイ", "う.る", "sell")
+                   + kanjidic_entry("渇", "カツ", "かわ.く", "thirst")
+                   + kanjidic_entry("广", "ゲン", "", "dotted cliff radical (no. 53)", grade=0)
+                   + "</kanjidic2>")
+
+
+def kanji_table() -> dict:
+    forms = {"売": {"old": "賣"}, "渇": {"old": "渴"}}
+    chinese = {"賣": ["mài", "sell", "士買", "..", ""], "渴": ["kě", "thirsty", "氵曷", "..", ""]}
+    return script("build_kanji").table(SAMPLE_KANJIVG.encode(), SAMPLE_KANJIDIC.encode(), forms, chinese)
+
+
+def test_a_kanji_sound_part_is_one_that_shares_an_on_reading():
+    rows = kanji_table()["characters"]
+    assert rows["時"] == ["ジ・とき・どき", "time; hour", "日寺", "sp", "001"]
+    assert rows["待"][2:4] == ["彳寺", ".."]  # 寺 ジ is not 待 タイ
+
+
+def test_a_kanji_part_split_around_another_is_one_part_and_a_variant_is_its_character():
+    rows = kanji_table()["characters"]
+    assert rows["裏"][2:] == ["衣里", "..", "010"]
+    assert rows["休"][2] == "人木"
+    assert rows["人"][1] == "person"  # a part has a row of its own, for its meaning
+
+
+def test_a_simplified_kanji_is_whole_unless_its_parts_are_the_old_forms():
+    rows = kanji_table()["characters"]
+    assert rows["売"] == ["バイ・うる", "sell", "", "", "", "賣"]
+    assert rows["渇"][2:] == ["水曷", "..", "01", "渴"]
+
+
+def test_a_kanji_meaning_leaves_out_radical_names_abbreviations_and_counters():
+    senses = script("build_kanji").senses
+    assert senses(["day", "sun", "Japan", "counter for days"]) == "day; sun"
+    assert senses(["dotted cliff radical (no. 53)"]) == "dotted cliff"
+    assert senses(["spirit", "steam radical (no. 84)"]) == "spirit"
+    assert senses(["axe", "1.32 lb", "catty"]) == "axe; catty"
+
+
+def test_the_kanji_table_has_the_japanese_forms_the_chinese_one_lacks():
+    for character in "気広売図駅":
+        assert character not in PARTS
+        assert KANJI[character][2] == "" and len(KANJI[character]) == 6
+    assert KANJI["時"][2:4] == ["日寺", "sp"]
+
+
+def test_every_kanji_row_is_whole():
+    for character, row in KANJI.items():
+        _, _, letters, roles, strokes, *old = row
+        assert len(roles) == len(letters), character
+        assert set(strokes) <= {".", *map(str, range(len(letters)))}, character
+        assert all(len(one) == 1 for one in old), character

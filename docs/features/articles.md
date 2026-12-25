@@ -107,8 +107,8 @@ are generated content: the heading's text is the word.
 
 #### The character card
 
-**A tap on a character of a Mandarin headword opens its card** (`web/src/characters/`): what it is made of, and the owner's own words
-with it. A dictionary explains any character; only Acervo can explain it through the words somebody chose. It opens where the
+**A tap on a character of a Mandarin headword, or on a kanji of a Japanese one, opens its card** (`web/src/characters/`): what it is
+made of, and the owner's own words with it. A dictionary explains any character; only Acervo can explain it through the words somebody chose. It opens where the
 IPA guide does (`WordPanel.tsx`): under the word, or as a sheet on a phone. A dotted underline says a character can be tapped, and a
 button that only the keyboard and a screen reader meet opens it without a pointer. On a phone's Cards the word is the toolbar's
 title, so the card is on Page there, as Write is.
@@ -125,7 +125,25 @@ title, so the card is on Page there, as Write is.
 - **Where the sources do not support a role, the part is shown without one**, and a picture such as 车 is not cut up: it would be a seven and a
   ten. Make Me a Hanzi's hints about origins are left out, because many are folk stories.
 - **The meanings are in English**, as the source is, whatever the vocabulary's glosses are.
-- **Not for Cantonese or Japanese**, whose readings the table does not have.
+- **Not for Cantonese**, whose readings the table does not have.
+
+**A kanji has a table of its own** (`kanji.json`), since the Chinese one has Pinyin, numbers the strokes in Chinese order and lacks
+Japanese forms such as 気, 広 and 売: 41 of the Japanese starter's 426 kanji. Read for twenty kanji and the starter's before it was built
+([`experiments/kanji-parts/`](../../experiments/kanji-parts/README.md)).
+
+- **The parts are KanjiVG's**, the release the Write sheet's strokes come from, so a part lights the strokes the sheet draws. A
+  variant is named as the character it stands for (亻 as 人).
+- **The readings and meanings are KANJIDIC2's**: two on'yomi and two kun'yomi, and English senses without radical names, country
+  abbreviations (米 "USA") or counters. Its licence asks for the credit in Settings ▸ About.
+- **A part is the sound only where it shares an on'yomi with the kanji**: 寺 ジ in 時 ジ, not in 待 タイ. KanjiVG marks the part that
+  gave the Chinese sound, and on'yomi came from Chinese, so where the two agree the part still says how the kanji is read; it holds
+  for 105 of the 234 starter kanji KanjiVG marks one in. In a kanji of two parts the other then has the meaning.
+- **A Japanese simplified form is shown whole, with the form it came from** (売, simplified from 賣): its parts are often shapes,
+  not meanings, and read as they look they teach something false (売's top would be "soil", 気's 乂 "mow"). Wiktionary names the
+  pair. It is cut where its own Japanese origin names its parts (臓 is 肉 with 蔵), or where every part is one of the old form's
+  (渇 is 氵 and 曷, as 渴 is). A kanji Wiktionary calls a picture (車) is not cut either.
+- **The reading it has in this word** is shown where the furigana gives it that kanji alone (食 た in 食べる); 学生 is がくせい as a
+  whole, so 学 shows its readings from the table. 々 has no card: it repeats the kanji before it.
 
 #### Measure words
 
@@ -143,8 +161,8 @@ to a Chinese noun what gender is to a Spanish one.
 - **Nothing moves when it appears.** The table is read before the first frame, and a word is drawn with it or without it until it is next
   opened.
 
-**Both tables ship in the web build**, precached and loaded when needed, so they need no route and no store on the device. Each is written by the
-script beside it. CC-CEDICT's address always serves its newest release, so what is committed is the extracted table, with its date.
+**The tables ship in the web build**, precached and loaded when needed, so they need no route and no store on the device. Each is written by the
+script beside it. CC-CEDICT's and KANJIDIC2's addresses always serve their newest release, so what is committed is the extracted table, with its date.
 
 ### Cantonese
 

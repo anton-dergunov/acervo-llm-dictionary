@@ -11,13 +11,9 @@ goes into the feature's own document and its file here is deleted.
 | **Rare** (word frequency) | All three ([`loops.md`](../../../features/loops.md)) | Nothing | |
 | **Tap a word while reading** | Works without spaces, and measured: the right word for 96% of Chinese taps and 90% of Japanese ([`look-up.md`](../../../features/look-up.md)) | Nothing | |
 | **Photos** | All three, printed across or down, and measured ([`photo-capture.md`](../../../features/photo-capture.md), "How well it reads") | Nothing | |
-| **Characters** | The Write sheet for Mandarin and Japanese, and what a character is made of, for Mandarin ([`writing.md`](../../../features/writing.md); [`articles.md`](../../../features/articles.md), "The character card") | What a kanji is made of | [5](5-japanese-character-card.md) |
+| **Characters** | The Write sheet for Mandarin and Japanese, and what a character or kanji is made of ([`writing.md`](../../../features/writing.md); [`articles.md`](../../../features/articles.md), "The character card") | Nothing | |
 | **Measure words** | Shown for every Mandarin noun CC-CEDICT has one for ([`articles.md`](../../../features/articles.md), "Measure words") | Nothing | |
 | **Clips** | Search finds words in all three | Nothing here: which channels are indexed is the corpus's side | |
-
-## Order
-
-Only session 5 is left. It is proposed, not yet agreed.
 
 ## Later
 

@@ -39,8 +39,8 @@ import { characterAtPoint, wordAtPoint, wordInSelection, type TappedWord } from 
 import { DeckEdges, Hedera, isTyping, useDeck } from "./deck";
 import { isMandarin } from "./languages";
 import { WritingDialog } from "./WritingDialog";
-import { hanCharacters, writableCharacters } from "./writing/strokeData";
-import { loadMeasureWords, measureWordsOf, type MeasureWord } from "./characters/tables";
+import { writableCharacters } from "./writing/strokeData";
+import { cardCharacters, hasCharacterParts, loadMeasureWords, measureWordsOf, type MeasureWord } from "./characters/tables";
 
 /* Loaded on the first tap, from the precache, as the IPA guide is. */
 const CharacterCard = lazy(() => import("./characters/CharacterCard"));
@@ -121,8 +121,15 @@ function characterTapped(event: React.MouseEvent, heading: Element): number | nu
     offset = 0;
     for (let before = column.previousElementSibling; before; before = before.previousElementSibling) offset += before.textContent?.length ?? 0;
   } else offset = characterAtPoint(event, heading);
-  if (offset === null || !hanCharacters(String.fromCodePoint(text.codePointAt(offset) ?? 0)).length) return null;
-  return hanCharacters(text.slice(0, offset)).length;
+  if (offset === null || !cardCharacters(String.fromCodePoint(text.codePointAt(offset) ?? 0)).length) return null;
+  return cardCharacters(text.slice(0, offset)).length;
+}
+
+/** Where the Write sheet, which counts every character it can draw (kana too), finds a card's character. */
+function writingIndex(headword: string, language: string, at: number): number {
+  const symbols = Array.from(headword.normalize("NFC"));
+  const place = symbols.findIndex((_, index) => cardCharacters(symbols.slice(0, index + 1).join("")).length === at + 1);
+  return place < 0 ? 0 : writableCharacters(symbols.slice(0, place).join(""), language).length;
 }
 
 /** The way to the character card without a pointer: seen only when the keyboard reaches it. */
@@ -1015,7 +1022,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
 
   const lookable = useCallback((block: Element) => !block.closest('[data-say^="lexeme:"]'), []);
   const writable = writableCharacters(lexeme.headword, lexeme.language).length > 0;
-  const hasCards = isMandarin(lexeme.language) && writable;
+  const hasCards = hasCharacterParts(lexeme.language) && writable && cardCharacters(lexeme.headword).length > 0;
   /* The character card, by which of the word's characters it is on. It belongs to the word it opened from. */
   const [character, setCharacter] = useState<{ lexeme: string; at: number } | null>(null);
   const [measuring, setMeasuring] = useState<string | null>(null);
@@ -1066,7 +1073,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
       reading: lexeme.reading ?? null, stored }}
     at={character.at}
     onChoose={openCharacter}
-    onWrite={(at) => { closeCharacter(); setWriting(at); }}
+    onWrite={(at) => { closeCharacter(); setWriting(writingIndex(lexeme.headword, lexeme.language, at)); }}
     onClose={closeCharacter}
   /></Suspense>;
   /* What the table says as the word opens, and not later: a measure word that arrived while the line
