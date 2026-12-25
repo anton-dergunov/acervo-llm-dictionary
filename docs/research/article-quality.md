@@ -1,7 +1,8 @@
 # Article quality · what good means, how to measure it, and what the literature says
 
-What is still to be done is in [`../plans/quality/`](../plans/quality/README.md). This page is the background those
-sessions rely on. The checks as built are in [`../features/capture.md`](../features/capture.md), "Compose's checks".
+This page is the background the work on quality relied on. What is still open is the choice of clips
+([`../plans/clip-prompt.md`](../plans/clip-prompt.md)), and what was considered and left out is in
+[`../plans/README.md`](../plans/README.md). The checks as built are in [`../features/capture.md`](../features/capture.md), "Compose's checks".
 
 ## What a good article is
 

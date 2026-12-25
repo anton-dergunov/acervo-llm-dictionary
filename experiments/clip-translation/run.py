@@ -45,7 +45,7 @@ RUNS = HERE / "runs"
 ARMS = HERE / "arms"
 
 # The shipped default. `selfContainedOnly` is the other experiment's knob
-# (`docs/plans/quality/5-clip-prompt.md`) and is deliberately not varied here.
+# (`docs/plans/clip-prompt.md`) and is deliberately not varied here.
 OPTIONS = {"selfContainedOnly": False}
 
 

@@ -24,9 +24,9 @@ intelligence on the server means a new transport is an afternoon and losing one 
 | **"Add to my words"** on a dictionary entry | `/capture` with the word and its language | a word met in an external dictionary ([`dictionaries.md`](dictionaries.md)) |
 | **A notes file**, `scripts/ingest_vocabulary_file.py` | `POST /captures`, a job | walking a messy vocabulary file into the Inbox |
 
-The share sheets, a browser extension, an iOS Shortcut and the rest are surveyed, with the experiments
-that decide between them, in [`../plans/capture-transports.md`](../plans/capture-transports.md). An iOS
-Shortcut cannot end in Acervo's review screen — iOS has no deep link into an installed home-screen web
+Share sheets, a browser extension and an iOS Shortcut are not built: copying a word and pasting it into Add
+is enough in daily use. A small API for coding agents is planned
+([`../plans/agent-api.md`](../plans/agent-api.md)). An iOS Shortcut cannot end in Acervo's review screen — iOS has no deep link into an installed home-screen web
 app, whose storage is separate from Safari's, and no share target for one — so on iOS a transport
 either posts and walks away into the Inbox or confirms inside Shortcuts first.
 

@@ -63,7 +63,7 @@ and the experiments behind them are in [`../experiments/`](../experiments/README
 - **Translating the whole passage**, demanded in the prompt, took severe truncation from 8 to 0
   (McNemar p = 0.004). Of 413 stored translations one was cut short, and it alone ends in an ellipsis its
   passage lacks: an exact rule for code to refuse, where a length threshold would need one per script.
-  ([`plans/quality/5-clip-prompt.md`](plans/quality/5-clip-prompt.md))
+  ([`plans/clip-prompt.md`](plans/clip-prompt.md))
 
 ## Voices
 

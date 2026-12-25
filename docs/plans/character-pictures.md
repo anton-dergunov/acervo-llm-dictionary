@@ -1,12 +1,12 @@
 # Pictures over pictographic characters · the full run
 
 **Status:** the experiment is done
-([`experiments/character-pictures/`](../../../experiments/character-pictures/README.md)): over three
+([`experiments/character-pictures/`](../../experiments/character-pictures/README.md)): over three
 rounds, the idea works and the way is settled. Round 3 gave every one of its 31 characters a picture
 the owner scored 5. **The full run is under way**: every other pictographic or ideographic character
 of the commonest 3,000 whose scholarly origin confirms it, drawn six times each and chosen on the
 tablet. What is left is at the end. Written down when the
-Write sheet was built ([`../../features/writing.md`](../../features/writing.md)), as the owner's next
+Write sheet was built ([`../features/writing.md`](../features/writing.md)), as the owner's next
 idea for the characters.
 
 ## The idea
@@ -21,7 +21,7 @@ the Write sheet, where it would be a distraction.
 Two limits come with it, and each would cost trust if ignored:
 
 - **Only characters that really are pictures.** Most characters are phono-semantic compounds
-  ([`articles.md`](../../features/articles.md), "The character card"). 花 is 艹 for meaning plus 化 for sound, not a drawing of a flower, and a
+  ([`articles.md`](../features/articles.md), "The character card"). 花 is 艹 for meaning plus 化 for sound, not a drawing of a flower, and a
   picture laid over it would teach a false etymology. A character gets a picture only if a source
   says it is pictographic or a simple ideogram, and never because a model thinks so.
 - **The historical form is the reference, not invention.** Where the modern form has drifted from the
@@ -31,7 +31,7 @@ Two limits come with it, and each would cost trust if ignored:
 ## The experiment
 
 Whether any image model can do this at all is the open question, and it is answered before anything
-is built. It lives in [`experiments/character-pictures/`](../../../experiments/character-pictures/README.md),
+is built. It lives in [`experiments/character-pictures/`](../../experiments/character-pictures/README.md),
 scored on its own page (as every labelling follow-up is).
 
 - **Characters.** Round 1 took 22 whose modern form still looks like the object: 人 大 从 休 山 水 木 林 森 口 日 月
@@ -141,7 +141,7 @@ than its cap.
    from the notes.
 3. **The feature**:
    - The picture and what it depicted go on the character card, which is built
-     ([`articles.md`](../../features/articles.md), "The character card"). Or show the word's characters as a row of
+     ([`articles.md`](../features/articles.md), "The character card"). Or show the word's characters as a row of
      thumbnails under the headword.
    - About 80% of characters are sound-plus-meaning compounds with no picture of their own. Their
      card shows their components' pictures (妈: 女's picture, "sounds like 马"), so nearly every

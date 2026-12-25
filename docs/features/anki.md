@@ -5,8 +5,8 @@ here, so the vocabulary goes out to Anki as cards and Anki's memory state comes 
 consumer is `src/acervo/consumers/anki/`, bound to the server by `services/anki.py`; setting it up is
 [`../operations/anki-sync.md`](../operations/anki-sync.md). `build.py` turns the vocabulary into
 notes, and the server pushes them after the vocabulary changes and reads the review state back every
-hour. What is still to do — reviewing the cards, showing how hard a word is, and making Anki
-optional — is [`../plans/anki.md`](../plans/anki.md).
+hour. What is still to do — changing the cards, strength bars on the word page, and none where there is
+no Anki — is [`../plans/anki.md`](../plans/anki.md).
 
 ---
 

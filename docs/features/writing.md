@@ -14,7 +14,7 @@ one Han character, and for a Japanese word, whose kana are written as well as it
 
 It is a sheet in the article rather than a tab beside Loops and Stories, on purpose. A tab earns its
 place when there is a queue to work through, which needs attempts recorded and a schedule read from
-them. That is a later step, in [`../plans/languages/cjk/README.md`](../plans/languages/cjk/README.md), once the sheet
+them. That is a later step, in [`../plans/writing-practice.md`](../plans/writing-practice.md), once the sheet
 has been used. **Nothing is stored.** A run is forgotten when the sheet closes.
 
 ## Three ways to practise

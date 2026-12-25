@@ -10,8 +10,7 @@ Japanese starters (`data/starter/<id>/heard.jsonl`, the first take's transcript)
 
 The faults the owner heard are added by hand, since the takes themselves were recorded again: «F you!»
 for the English *angry* of the Turkish starter's "How do you feel?" (a loop line), and «Я – мою
-половину.», «Ванкисти нужно указать половину.», «Работа-прайс.» for three Russian takes
-(`docs/plans/issues.md`). They count as known faults; whether a cell catches them is in the report.
+половину.», «Ванкисти нужно указать половину.», «Работа-прайс.» for three Russian takes. They count as known faults; whether a cell catches them is in the report.
 
 The report ends with the rules as they ship (`acervo.hearing.rule.unheard`, `changed`) against every label
 the owner gave (`results/labels.json`, `keep` counted as wrong: the word was not said).

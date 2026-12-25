@@ -33,7 +33,7 @@ TIMEOUT_SECONDS = 20.0
 REQUEST_ID_HEADER = "X-Request-ID"
 
 # The API caps at 50 and defaults to 20. Twenty is what `spoken-clips.md` §2.7 fixes as the bounded
-# candidate set, and `docs/plans/quality/5-clip-prompt.md` names the count as a knob to
+# candidate set, and `docs/plans/clip-prompt.md` names the count as a knob to
 # vary — so it is a default here rather than a constant buried in a call.
 CANDIDATE_LIMIT = 20
 

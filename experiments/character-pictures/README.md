@@ -3,7 +3,7 @@
 **Status: round 3 judged 14 Nov 2026; every one of its 31 characters got a picture scored 5. The
 full run is under way: every other character the source calls pictographic or ideographic and the
 scholarly origin confirms, in g1–g3, six takes each in Vertex batch jobs, chosen on the tablet in goldset.** The plan this serves is
-[`docs/plans/languages/character-pictures.md`](../../docs/plans/languages/character-pictures.md).
+[`docs/plans/character-pictures.md`](../../docs/plans/character-pictures.md).
 
 ## Question
 

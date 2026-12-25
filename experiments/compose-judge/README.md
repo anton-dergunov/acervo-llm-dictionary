@@ -35,7 +35,7 @@ check, not as a verdict on compose.
 - Dictionaries: the served set, plus `data/dictionaries/judge/`. The latter holds the kaikki extracts
   for the ten languages the served set lacks (tr, pl, el, nl, ko, th, ar, hi, vi, id), compiled for
   the judge only, because compose's dictionary checks have unmeasured false alarms there. Arabic is
-  looked up without its vowel marks, as Wiktionary files it (`docs/plans/issues.md`).
+  looked up without its vowel marks, as Wiktionary files it.
 - `gcp.py`: every call runs on the account pinned in the gitignored `.env` (`.env.example`), or
   nothing is sent. The ADC file's account and quota project, the gcloud configuration and the shell
   must all agree, and batch files live only in that project's bucket. `judge.py check` prints it.
@@ -119,7 +119,7 @@ composed, because which model composed a word depends on the vocabulary. The pro
 
 **Applied the same day** (`runs/full/applied.json`): 9,478 corrections replace their starter drafts,
 and 17 keep the original. Of those, 15 were refused by compose's check: real mixed-script slips such
-as 因为 inside a Thai example, and false alarms such as IPA inside a note (`docs/plans/issues.md`).
+as 因为 inside a Thai example, and false alarms such as IPA inside a note.
 The other 2 had definitions doubted for their language. 66 were accepted with a dictionary's doubt,
 as compose accepts them. The 1.5× growth limit was dropped before applying. It would have kept 334
 originals, and every one read by hand (seven in es, ru, pt, fr, it) was an improvement: an everyday

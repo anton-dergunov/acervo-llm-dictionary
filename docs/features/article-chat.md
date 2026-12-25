@@ -932,8 +932,7 @@ Chat is a **consumer of the core** ([`../README.md`](../README.md). Concretely, 
 - **Agency.** Nothing is applied without a press, nothing is written without a second press, and
   every write is undoable with a third.
 - **The whole vocabulary.** *"Which of my words are like this one"* across the entire store is a
-  different feature with a different shape — the set difference against what you actually hold
-  ([`../plans/word-discovery.md`](../plans/word-discovery.md)). Chat sends at most
+  different feature with a different shape — the set difference against what you actually hold. Chat sends at most
   twenty neighbours and says so.
 - **Offline anything.** A turn is a server round trip; reading the article never is. The dock is the
   only part of the article view that ever reports the server being down.

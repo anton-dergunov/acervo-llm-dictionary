@@ -2,7 +2,7 @@
 
 **Built.** How the tuning went is [`clip-selection-rounds.md`](../research/clip-selection-rounds.md) and
 [`experiments/clip-translation/`](../../experiments/clip-translation/README.md); what might come next
-is [`../plans/quality/5-clip-prompt.md`](../plans/quality/5-clip-prompt.md).
+is [`../plans/clip-prompt.md`](../plans/clip-prompt.md).
 
 A word's article can show what a word means, how it is used, and a picture of it. This is how it
 also shows a native speaker saying it. The corpus is
@@ -243,7 +243,7 @@ The prompt itself is a research question of its own. Five informal readings of i
 [`clip-selection-rounds.md`](../research/clip-selection-rounds.md), the translation rewrite is measured in
 [`experiments/clip-translation/`](../../experiments/clip-translation/README.md), and a labelled
 experiment is designed and not yet run
-([`../plans/quality/5-clip-prompt.md`](../plans/quality/5-clip-prompt.md)).
+([`../plans/clip-prompt.md`](../plans/clip-prompt.md)).
 
 ### 8 · A meaning is searched for once, and nothing records it
 

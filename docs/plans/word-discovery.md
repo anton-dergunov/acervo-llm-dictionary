@@ -1,141 +1,44 @@
-# Word discovery · finding the words worth knowing next
+# Word discovery · an auto-research project
 
-**Status:** a list of ideas. The meaning map is built
-([`../features/meaning-map.md`](../features/meaning-map.md)); none of the others is specified yet, and
-each needs defining before it is planned.
+**Later, and only if it is still interesting.** Words met while reading matter more to the owner than words a model suggests, so
+the feature has to earn its place. The project is also a way to practise auto-research: an agent that improves a method on its
+own, against a fixed score.
 
-**The point of all of it is to find words I do not have and should.** A view is worth building when it
-shows a gap — a missing rung, an empty cell, an unheld neighbour — and turns it into a word one tap
-from capture. Seeing the vocabulary a new way is the means; a word added is the result.
+## The question
 
-Three sources of candidates come before any view:
+Given the words a person has chosen so far, which method best predicts the words they would choose next?
 
-- **Synonyms, antonyms and related words.** Shown beside a sense they help it be understood; as
-  discovery they are the unheld neighbours of words already held. The compiled dictionaries carry
-  them and the converters currently drop them ([`dictionaries.md`](dictionaries.md) §2), and a model
-  can write them where a dictionary is silent.
-- **Suggested words.** One model call conditioned on the words already held — their topics, their
-  level, what was set aside — asked for the words that would be most useful next. Cheap to try, and
-  the thing every other source here is measured against.
-- **"Which words in this text are new to me?"** Asking a model for "the interesting words" in an
-  article fails: it estimates the *average* learner's gaps, and the missing information is not in the
-  article. Against a store of a couple of thousand words, plus what was set aside, plus Anki's
-  difficulty, the question becomes a set difference rather than a guess — the payoff that makes a
-  curated store worth keeping.
+The difficulty is interest, not ignorance. It is easy to list words somebody does not know. Most of them, such as the names of
+medical equipment, they will never want.
 
-Today the vocabulary is a list, sortable several ways and grouped into topics, and the meaning map.
-Both stay. What it cannot do is show how words relate — to each other, across languages,
-to what the learner knows well and badly, and to what is missing.
-## The unifying idea: every view with slots is a recommender
+## The experiment
 
-Most of the views below have a structure with places in it: a row per concept and a column per
-language, the rungs of an intensity scale, the members of a word family, the cells of a grid. Where a
-place is empty, the view can draw a **ghost** — a proposed word, dashed, one tap from being added
-through capture. So a view is both a way to explore and a source of candidates for discovery, and the
-candidate arrives already explained by where it sits.
+- **The data** is the owner's own vocabulary, where every word was chosen by hand and has a date. The starters are left out.
+- **The split is by date.** Older words are what a method may see. Newer ones are hidden, and are what it tries to propose. The
+  newest of all are a **final set**, opened once at the end.
+- **The score**: of the hidden words, how many are among the first N a method proposes. Report it by language, and count a
+  different form of the same word as a match.
+- **The loop.** The agent writes down an idea, builds it, runs it, reads the score, and keeps or drops it. Then it starts again,
+  until a fixed budget of runs and money is spent. It leaves a log of every idea and its result.
 
-That also makes the views comparable: which view's ghosts actually get added is a question the
-discovery experiment (`interest-aligned-vocabulary-recommendation`) can answer from the same
-accept / dismiss / ignore log it already plans to keep.
+**Rules that keep it honest**
 
-**Built from** below says what each view needs. *Graph* means records Acervo already holds;
-*deterministic* means no model call; *lexicon* means an open resource such as Wiktextract, `wordfreq`
-or published norms; *LLM* means a model call whose output needs checking.
-
-## Meaning space
-
-| View | What it shows | Built from | Ghosts |
-|---|---|---|---|
-| **The map's ghosts** | Proposed words drawn dashed where their meaning belongs — the map's discovery half, below | Embeddings, the discovery repository | Suggestions for a chosen region |
-| **Treemap / circle packing** | The cluster hierarchy as nested areas | Hierarchical clusters | — |
-| **Density holes** | Thin regions beside the learner's clusters | Embeddings | Words that would fill them |
-| **Near in your vocabulary** | On an article, the learner's nearest senses — which is where confusions live. Cheap: the drawn map already ships each sense's five nearest | Embeddings | — |
-
-## Across languages
-
-| View | What it shows | Built from | Ghosts |
-|---|---|---|---|
-| **Concept grid** | One row per concept, one column per language, with gaps visible: *picar* is known, 痒 is not | Graph (glosses), deterministic | Every empty cell. Anchored by a gloss, so a model rarely invents one |
-| **Cognate and etymology chains** | A Latin root branching into Spanish and English | Lexicon (Wiktextract etymologies) | Missing branches |
-| **False friends** | *embarazada* beside *embarrassed* | LLM, or lexicon | — |
-
-## Lexical relations
-
-| View | What it shows | Built from | Ghosts |
-|---|---|---|---|
-| **Word families** | comer → comida, comedor, comestible | Lexicon (derived terms), LLM | Missing members |
-| **Character network** (Chinese) | Words sharing a character — 电 → 电脑, 电话, 电影 — and each character's components | Deterministic | Common words on a character already held |
-| **Synonym, antonym, hypernym graph** | The thesaurus neighbourhood of a word | Lexicon (the compiled dictionaries) | Unheld neighbours |
-| **Clines** | Words ordered by intensity: tibio < caliente < hirviendo; like < love < adore | LLM | Missing rungs |
-| **Semantic-field grids** | A field against its distinguishing features: cooking verbs × heat, water, fat; motion verbs × manner, path | LLM | Empty cells |
-| **Collocation wheels** | tomar → decisión, café, el pelo | Clip corpus, or LLM checked against it | Unheld collocates |
-| **Frames** | A scene with roles — buyer, seller, goods, price — filled by the learner's words | LLM | Unfilled roles |
-| **Contrast cards** | Two near-synonyms and what separates them | Graph (usage notes), LLM | — |
-
-## Visual and situational
-
-| View | What it shows | Built from | Ghosts |
-|---|---|---|---|
-| **Picture wall** | Sense images tiled per topic, for a fast visual scan | Graph (the images exist) | — |
-| **Labelled scene** | One generated picture — a kitchen — with the learner's kitchen words as hotspots on it | Image pipeline, plus placing the labels | Unlabelled objects in the scene |
-| **Emotion wheel** | Words placed by the `emotion` a lexeme already carries | Graph | — |
-| **Affect and concreteness scatter** | Valence against arousal, or concrete against abstract | Lexicon (NRC VAD, concreteness norms) or LLM ratings | — |
-| **Day or script timeline** | A routine — a morning, a trip to the doctor — with its words in order | LLM | Missing steps |
-| **Regional map** | Spain, Mexico, Argentina: which variant a word belongs to | Graph (usage notes), LLM | Other regions' variants |
-
-## The learner
-
-| View | What it shows | Built from | Ghosts |
-|---|---|---|---|
-| **Strength map** | Any of the maps above coloured by recall strength, so weak regions show at a glance | Study states, plus exposure counts once they exist | — |
-| **Frequency ladder** | Per language, words by frequency band, with a coverage curve for ordinary text | Lexicon (`wordfreq`) | High-frequency words not yet held |
-| **Acquisition diary** | When words were added, as a calendar heatmap, grouped by where they were met | Graph (dates, attestations) | — |
-| **Frontier** | Shaky words beside solid ones in the same cluster | Study states, embeddings | — |
-
-## Form and sound
-
-| View | What it shows | Built from | Ghosts |
-|---|---|---|---|
-| **Tone-pair grid** (Chinese) | Two-syllable words by tone pair, 1-1 to 4-4 | Deterministic (pinyin) | Empty pairs |
-| **Syllable table** (Chinese) | The pinyin table, with the syllables the learner has words for | Deterministic | — |
-| **Gender and conjugation** (Spanish) | Nouns by gender; verbs by irregularity class | Graph, lexicon | — |
-| **Measure-word grid** (Chinese) | 张 → flat things, 条 → long things | LLM, lexicon | Nouns missing from a classifier |
-| **Rhymes and minimal pairs** | Words that sound alike — useful for loops too | Deterministic (phonetic forms) | — |
-| **Register scatter** | Formality against frequency | LLM, lexicon | — |
-
-## Generated artefacts
-
-| View | What it shows | Built from | Ghosts |
-|---|---|---|---|
-| **LLM outline** | A topic organised into a titled hierarchy in one call — a taxonomy rather than a map | LLM | Empty headings |
-| **Crossword / word search** | A topic as a puzzle | Deterministic | — |
-| **Topic dialogue** | A short exchange using a cluster's words, the small sibling of a story | LLM | New words met in it, captured by tapping |
+- The agent cannot change the scoring, the split or the budget, and cannot read the hidden words.
+- A gain smaller than the difference between two runs of the same method is not a gain.
+- **The score is unfair to good suggestions.** A word the owner would have liked but never happened to save counts as a miss. So
+  the owner also judges the best two or three methods and the baseline blind: want it, or not.
 
 ## Where to start
 
-- **Ghosts on the map**, because the map is built and the discovery repository is where the words
-  would come from — it links the two projects.
-- **Cheap and needing no model call:** the concept grid, the Chinese character network and the
-  picture wall.
-- **Showing the most language work:** clines and semantic-field grids.
+- **The baseline** is one model call: a topic, or an area typed in ("kitchen", "arguing politely"), with a sample of the words
+  held, asking for about 20 at the same level. Words already held are removed. Everything else has to beat this.
+- **More ideas** are in the project's own repository, `interest-aligned-vocabulary-recommendation`. It has no code yet, but
+  holds a survey of approaches and the design of a first prototype. Grouping words by meaning, and ranking by how common a word is, are
+  the obvious first two.
+- The work happens there, on an exported copy of the vocabulary. Nothing in it writes to Acervo.
 
-## Ghosts on the map
+## If a method wins
 
-The map's discovery half. It is built so that nothing blocks them
-([`../features/meaning-map.md`](../features/meaning-map.md)).
-
-- A ghost is a proposed word, drawn dashed.
-- Which words to propose is decided by the discovery repository's algorithm, which is built to be
-  interest-aligned rather than to find merely unknown words.
-- Each ghost is embedded with the same encoder and placed with the same UMAP model's `transform`,
-  so it lands where its meaning belongs.
-- Tapping a ghost opens capture. The map decides *which* word and never builds the entry itself,
-  so the article is reviewed before it is saved, like every other word.
-- A switch on the map shows or hides ghosts.
-- When they are computed, and what they cost, is part of that later task. The map opens instantly
-  and a model call does not, so ghosts cannot be made when the map is opened.
-
-**How to tell whether it works.** The map's own test is that its regions read as the learner's own
-topics and that it opens instantly on the tablet, moving like a map rather than a chart. The ghosts'
-test is whether words proposed from a region are added more often than suggestions made without one —
-a question the discovery repository's accept / dismiss / ignore log can answer.
+**Suggest words** in Acervo: choose a topic or type an area, get about 20 words with short meanings, and answer each with Add (to
+the Inbox) or Skip. If only the baseline does well, that is still a small screen to build. If the owner wants few of the
+words, stop there.

@@ -259,5 +259,5 @@ beyond `acervo.models`; `services/photo.py` is the binding layer, and `test_laye
 
 ## Not built
 
-An image share target is one of the capture transports
-([`../plans/capture-transports.md`](../plans/capture-transports.md), A2).
+An image share target, which would let Android share a screenshot straight to the Photo tab. It needs the
+service worker to take the file, and iOS offers a web app no such thing.

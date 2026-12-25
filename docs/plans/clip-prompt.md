@@ -1,4 +1,4 @@
-# Session 5 · Find and choose better clips
+# Find and choose better clips
 
 **Goal.** Better clips from Acervo's side: what it searches for, and the prompt that chooses. And a test that can be run again
 whenever the clip corpus improves.
@@ -33,14 +33,14 @@ corpus**, with fresh candidates, to see what the release changed.
   50), `src/acervo/clips/select.py` (`build_request`, `parse_reply`), `prompts/acervo_clip_select.md`.
 - **Reuse:** `experiments/clip-translation/run.py` already calls the shipped `build_request` and `parse_reply`. Labelling in goldset:
   `experiments/said-otherwise/goldset_task.py`.
-- **What earlier readings found** ([`clip-selection-rounds.md`](../../research/clip-selection-rounds.md), eight words):
+- **What earlier readings found** ([`clip-selection-rounds.md`](../research/clip-selection-rounds.md), eight words):
   - telling meanings apart works well;
   - the model prefers tidy, scripted channels, though most of the corpus is ordinary speech. Watch for this;
   - refusing is the right answer for most words. A poor clip is worse than none.
 - **Suspect the translations of a meaning.** In pictures, an English gloss pulled the model towards the English word. Test whether the definition alone is better.
 - **Cut-short translations, measured on the 413:** the typical translation is as long as its passage (ratio 1.02). One was cut, at 0.42, and
   it is the only one ending in "..." where the passage does not. So no length limit is needed; one would have to be set separately for each script.
-- **Fixed whatever the tests say** ([`../../features/spoken-clips.md`](../../features/spoken-clips.md) §2): the passage is stored word for word, one clip
+- **Fixed whatever the tests say** ([`../features/spoken-clips.md`](../features/spoken-clips.md) §2): the passage is stored word for word, one clip
   per meaning at most, and one call per word covering all its meanings.
 - **Searches the corpus refuses** (more than five words) are marked as done and never tried again.
 - **Trap: words already searched are not searched again.** Better clips reach the existing words only through a new search. A search

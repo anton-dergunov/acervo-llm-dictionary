@@ -80,7 +80,7 @@ def _candidate_payload(candidate: Candidate) -> dict[str, Any]:
     """What the model is told about one segment.
 
     Every field here is prompt weight, so every one has to earn its place —
-    `docs/plans/quality/5-clip-prompt.md` names this set as a thing to vary. The
+    `docs/plans/clip-prompt.md` names this set as a thing to vary. The
     provenance fields are here because a learner judging *naturalness* would want them: an
     automatic caption of streamed Rioplatense conversation is a different kind of evidence from an
     authored subtitle on a scripted lesson.

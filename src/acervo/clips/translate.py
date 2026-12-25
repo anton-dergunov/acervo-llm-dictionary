@@ -46,7 +46,7 @@ def checked_translation(translation: Any, matched: Any, candidate: Candidate, *,
     #
     # Exact rather than approximate, so it needs no threshold and no per-language table: that a
     # translation is *missing part* of its passage is not checked yet
-    # (`docs/plans/quality/5-clip-prompt.md`); that it is *not a translation at all* is decidable
+    # (`docs/plans/clip-prompt.md`); that it is *not a translation at all* is decidable
     # here and now. Guarded on the two languages actually differing, and on a length that a proper
     # noun standing alone cannot reach.
     source = candidate.sentence.strip()
