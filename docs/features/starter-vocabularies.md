@@ -69,7 +69,7 @@ glosses and notes in English, except English, which is for Spanish speakers.
 | Portuguese | Brazil (BR) | nasal vowels; close to Spanish, so Spanish must not leak in |
 | Russian | — | stress, aspect pairs, cases; the owner can check it |
 | Mandarin, simplified | mainland (CN) | tones and Pinyin; no spaces between words |
-| Japanese | Tokyo (JP) | furigana, segmentation, Rare refused until MeCab ([`../plans/languages/cjk.md`](../plans/languages/cjk.md)) |
+| Japanese | Tokyo (JP) | furigana, segmentation, Rare refused until MeCab ([`../plans/languages/cjk/1-rare-and-taps.md`](../plans/languages/cjk/1-rare-and-taps.md)) |
 | Korean | Seoul (KR) | pronunciation that differs from spelling; MeCab |
 | Arabic | Modern Standard (none) | right-to-left in every view; vowels unwritten; root morphology |
 | Hindi | standard (IN) | Devanagari conjuncts in fonts; gender, postpositions |

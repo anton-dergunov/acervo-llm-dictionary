@@ -21,7 +21,7 @@ the Write sheet, where it would be a distraction.
 Two limits come with it, and each would cost trust if ignored:
 
 - **Only characters that really are pictures.** Most characters are phono-semantic compounds
-  ([`cjk.md`](cjk.md)). 花 is 艹 for meaning plus 化 for sound, not a drawing of a flower, and a
+  ([`cjk/3-character-card.md`](cjk/3-character-card.md)). 花 is 艹 for meaning plus 化 for sound, not a drawing of a flower, and a
   picture laid over it would teach a false etymology. A character gets a picture only if a source
   says it is pictographic or a simple ideogram, and never because a model thinks so.
 - **The historical form is the reference, not invention.** Where the modern form has drifted from the
@@ -140,9 +140,9 @@ than its cap.
 2. **Choose**, on the tablet, and **redraw** the marked characters after revising their scripts
    from the notes.
 3. **The feature**:
-   - Tap a character in a Chinese headword for a card with its picture, what it depicted, its
-     components and a link to the Write sheet. Or show the word's characters as a row of thumbnails
-     under the headword.
+   - The picture and what it depicted go on the character card, which has its own plan and may be built first
+     ([`cjk/3-character-card.md`](cjk/3-character-card.md)). Or show the word's characters as a row of
+     thumbnails under the headword.
    - About 80% of characters are sound-plus-meaning compounds with no picture of their own. Their
      card shows their components' pictures (妈: 女's picture, "sounds like 马"), so nearly every
      character a learner meets gets some picture. Measure that coverage first.

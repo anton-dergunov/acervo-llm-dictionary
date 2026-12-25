@@ -14,7 +14,7 @@ one Han character, and nowhere else.
 
 It is a sheet in the article rather than a tab beside Loops and Stories, on purpose. A tab earns its
 place when there is a queue to work through, which needs attempts recorded and a schedule read from
-them. That is the next step, in [`../plans/languages/cjk.md`](../plans/languages/cjk.md), once the sheet
+them. That is a later step, in [`../plans/languages/cjk/README.md`](../plans/languages/cjk/README.md), once the sheet
 has been used. **Nothing is stored.** A run is forgotten when the sheet closes.
 
 ## Three ways to practise
@@ -125,6 +125,5 @@ allows redistribution; the licence travels with it into the image and the test f
 
 The dataset covers Traditional shapes, so a `zh-Hant` word works the same way. Its stroke order follows
 the mainland convention, which for some characters differs from the order taught in Taiwan (the
-Ministry of Education standard). Teaching that order would need a second dataset; it is a line in
-[`../plans/languages/cjk.md`](../plans/languages/cjk.md), worth doing only if Traditional is ever
-learned in earnest.
+Ministry of Education standard). Teaching that order would need a second dataset, worth adding only when
+someone learns Traditional in earnest.

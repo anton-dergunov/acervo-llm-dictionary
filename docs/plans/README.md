@@ -17,7 +17,11 @@ what it said.
 - [`dictionaries.md`](dictionaries.md) — better sources, what the converters strip, and dictionaries shipped with the app.
 - [`word-discovery.md`](word-discovery.md) — finding the words worth knowing next.
 - [`languages/language-support.md`](languages/language-support.md) — every feature in the languages people learn.
-- [`languages/cjk.md`](languages/cjk.md) — Chinese, Japanese and Korean: words without spaces (Rare, taps), the characters, the tones, and photos.
+- [`languages/cjk/README.md`](languages/cjk/README.md) — Chinese, Japanese and Korean: what is still missing, one file per session.
+  - [`1-rare-and-taps.md`](languages/cjk/1-rare-and-taps.md) — Rare for Japanese and Korean, and how well a tap finds a word.
+  - [`2-photos.md`](languages/cjk/2-photos.md) — photos of Chinese and Japanese.
+  - [`3-character-card.md`](languages/cjk/3-character-card.md) — what a character is made of, and measure words.
+  - [`4-japanese-writing.md`](languages/cjk/4-japanese-writing.md) — the Write sheet for Japanese; proposed.
 - [`languages/character-pictures.md`](languages/character-pictures.md) — a picture over a pictographic character, after an experiment on whether a model can draw one.
 
 **Quality** — whether what the models write is right. [`quality/README.md`](quality/README.md) says where each part

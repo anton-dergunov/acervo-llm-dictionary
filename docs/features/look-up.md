@@ -81,8 +81,8 @@ so the card stays a button.
   already carries for `selectionSpeech.ts`. It must be in the language being learned: a translation,
   a gloss or a note in the reader's own language is not looked up, nor is an article's headword.
 - **A language written without spaces** gets its unit from the segmenter's word boundaries around the
-  tapped character, and the quick prompt widens it as it does *New York*
-  ([`../plans/languages/cjk.md`](../plans/languages/cjk.md)).
+  tapped character, and the quick prompt widens it as it does *New York*. How often that finds the right
+  word is still to be measured ([`../plans/languages/cjk/1-rare-and-taps.md`](../plans/languages/cjk/1-rare-and-taps.md)).
 
 ## The sheet
 
