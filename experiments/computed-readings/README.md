@@ -86,12 +86,10 @@ the 200 came with its points.
 
 ## Starter words with an incomplete transcription
 
-These have no reading, or one short of a tone, because of their `ipa`; a later starter release can correct them.
-
-- **Thai, a syllable with no tone:** กระจก, กระต่าย, จมูก, จักรยาน, ชนบท, ชนะ, ถนน, น้ำผลไม้, พยาบาล, ภรรยา, มหาวิทยาลัย, มะเขือเทศ, สงบ,
-  อร่อย, แสงสว่าง, โทรศัพท์.
-- **Thai, malformed or missing:** ทำอาหาร, เมนู, สีฟ้า, หัวมุมถนน; พาสต้า, สีเขียว, สีเหลือง.
-- **Arabic:** لَكِنْ is spelled without the mark for its long ā (لٰكِنْ).
+23 Thai words and one Arabic one had no reading because of what they stored: a syllable with no tone (ถนน), a malformed or
+missing `ipa` (สีเขียว), and لَكِنْ spelled without the mark for its long ā. They were corrected in the starters' release
+2026.12.4, where every Thai and Arabic word has a reading
+([the values and their sources](../starter-wiktionary/results/fixes5.json)). The tables above are of the words before that.
 
 ## Files
 

@@ -80,6 +80,14 @@ def build() -> list[dict]:
     return [f for f in out.values() if f["from"] != f["to"]]
 
 
+def holder(draft: dict, field: str) -> tuple[dict, str]:
+    """The record a field is on, and its name there: `senses[0].examples[0].text` is on that example."""
+    *steps, name = re.findall(r"\w+", field)
+    for step in steps:
+        draft = draft[int(step) if step.isdigit() else step]
+    return draft, name
+
+
 def apply(path) -> None:
     """Apply a list of changes to `data/starter`, each checked against its old value first; nothing is written if
     one has changed."""
@@ -88,12 +96,14 @@ def apply(path) -> None:
     for f in fixes:
         file = STARTERS / f["vocabulary"] / "compose" / f"{f['key']}.json"
         documents.setdefault(file, json.loads(file.read_text(encoding="utf-8")))
-        now = documents[file]["draft"][f["field"]]
+        at_field, name = holder(documents[file]["draft"], f["field"])
+        now = at_field[name]
         if now != f["from"]:
             sys.exit(f"{f['vocabulary']} {f['headword']}: {f['field']} is {now!r}, not {f['from']!r}; nothing written")
     for f in fixes:
         document = documents[STARTERS / f["vocabulary"] / "compose" / f"{f['key']}.json"]
-        document["draft"][f["field"]] = f["to"]
+        at_field, name = holder(document["draft"], f["field"])
+        at_field[name] = f["to"]
         # The mark `build.py revet` leaves an article alone for.
         document.setdefault("handFixed", []).append({"field": f["field"], "from": f["from"], "to": f["to"], "why": f["why"], "at": at})
     for file, document in documents.items():

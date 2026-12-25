@@ -6,7 +6,7 @@ and what does compose's own check make of the languages it was never measured on
 
 **Status:** measured and applied 29 Nov 2026 (both halves of the starters' Wiktionary pass,
 [`docs/features/starter-vocabularies.md`](../../docs/features/starter-vocabularies.md)). The sections below
-are the first measurement; **"Rounds 2 and 3, and what was applied" is the outcome** and supersedes its numbers where they differ. Round 4 is the last section.
+are the first measurement; **"Rounds 2 and 3, and what was applied" is the outcome** and supersedes its numbers where they differ. Rounds 4 and 5 are the last sections.
 
 ## Method
 
@@ -242,3 +242,18 @@ applied**, 5 words still without an IPA, and eSpeak shown to be a weak detector 
 **Seven phrases are transcribed only in part** (found on the way, not applied, the owner's decision; the readers passed them because `labelling.md` lets a
 phrase show only its last word): de *im Ausland* `/ˈaʊ̯slant/`, el *στο εξωτερικό*, es-MX *al extranjero*, pt *no exterior*, vi *cơn đau*
 `/ɗaw/`, fr *se réveiller* (reflexive pronoun), it *a volte* (written as one word, `/avˈvɔlte/`, and probably right).
+
+## Round 5: the words with no reading
+
+The app works a Thai word's reading out from its `ipa`, and an Arabic word's from its vowelled spelling, and shows none where
+that is incomplete ([`computed-readings`](../computed-readings/README.md)). 23 Thai words and one Arabic one had none, so the
+unmarked weak syllables round 2 left as notation became errors: Wiktionary marks their tone, and the reading needs it.
+
+- **Applied** (`fixes5.py`, `results/fixes5.json`): 28 changes in 24 articles, each asserted on its old value.
+- **18 Thai words** take Wiktionary's transcription. Where it has two readings, พยาบาล takes the one with a tone on its first syllable and
+  ภรรยา the one with the three syllables its draft had.
+- **5 Thai words Wiktionary does not have** are put together from their parts there (สีฟ้า, สีเขียว, สีเหลือง, หัวมุมถนน), or taken from its
+  other spelling (พาสต้า from พาสตา). No second source or speaker has checked these. Two of them were among round 4's 41 unchecked
+  words, so 39 are left.
+- **لَكِنْ is now لٰكِنْ**, with the mark for its long ā, in its headword, lemma, notes and example. Both were recorded again.
+- Checked by running the app's own rule over both starters: every one of the 514 Thai and 507 Arabic words has a reading.
