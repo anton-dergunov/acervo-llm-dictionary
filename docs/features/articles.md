@@ -134,6 +134,11 @@ to a Chinese noun what gender is to a Spanish one.
 
 - **Looked up in CC-CEDICT, never asked of a model**, so it reached every word already saved and is not a field of the word. Up to three are
   shown, in the script of the headword; a noun it has none for shows nothing.
+- **A tap on them says what each one counts**, since they are not interchangeable: for 书, 本 is a copy, 册 a volume and 部 a whole work. The
+  panel opens where the character card does, one of the two at a time, and each row shows the word in use (一本书).
+- **The explanations are written by hand** (`measureNotes.ts`), one for each of the measure words in the table and the same whatever the noun,
+  in English. They were checked against CC-CEDICT's own definitions, not by a teacher. A test names any that a newer table adds.
+- **All are shown beside the noun, not a main one**: CC-CEDICT does not say that its first is the usual one.
 - **Matched on the reading too**, a neutral tone matching any, and for nouns only: 画 saved as a verb takes none.
 - **Nothing moves when it appears.** The table is read before the first frame, and a word is drawn with it or without it until it is next
   opened.

@@ -34,7 +34,12 @@ export interface CharacterParts {
   parts: Part[];
 }
 
-export interface MeasureWord { character: string; reading: string }
+export interface MeasureWord {
+  character: string;
+  reading: string;
+  /** What `measureNotes.ts` knows it by, whichever script it is shown in. */
+  key: string;
+}
 
 /** Pinyin, meaning, parts, a role letter for each part, and for each stroke the part it belongs to. */
 type PartsRow = [string, string, string, string, string];
@@ -94,7 +99,9 @@ export function measuresIn(index: MeasureIndex, lexeme: Pick<Lexeme, "language" 
   if (!entry) return [];
   // In the script the word is written in; a word that is the same in both follows its language's.
   const traditional = entry[0] === entry[1] ? TRADITIONAL.test(lexeme.language) : headword === entry[0];
-  return entry[3].map(([old, simple, reading]) => ({ character: traditional ? old : simple, reading: accentedPinyin(reading) }));
+  return entry[3].map(([old, simple, reading]) => ({
+    character: traditional ? old : simple, reading: accentedPinyin(reading), key: `${simple} ${reading}`
+  }));
 }
 
 /* ── loading ─────────────────────────────────────────────────────────── */

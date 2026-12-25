@@ -694,6 +694,29 @@ describe("the character card and the measure word", () => {
     expect(screen.queryByRole("button", { name: /^Characters in/ })).toBeNull();
   });
 
+  it("says what each measure word counts, one panel at a time", async () => {
+    withTables();
+    await loadMeasureWords();
+    for (const view of ["page", "cards"] as const) {
+      const onWordTap = vi.fn();
+      const { unmount } = show(chinese("书", "shū"), view, { onWordTap });
+      fireEvent.click(screen.getByRole("button", { name: "Characters in 书" }));
+      await screen.findByRole("dialog", { name: "The character 书" });
+      fireEvent.click(screen.getByRole("button", { name: /běn/ }));
+      const panel = await screen.findByRole("dialog", { name: "Counting 书" });
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      const rows = within(panel).getAllByRole("listitem").map((row) => row.textContent);
+      expect(rows).toHaveLength(3);
+      expect(rows[0]).toContain("一本书Bound copies");
+      expect(rows[1]).toContain("Volumes");
+      expect(rows[2]).toContain("Whole works");
+      expect(onWordTap).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: /běn/ }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      unmount();
+    }
+  });
+
   it("shows a noun's measure word on the page and on a card", async () => {
     withTables();
     await loadMeasureWords();
@@ -703,6 +726,7 @@ describe("the character card and the measure word", () => {
       unmount();
     }
     const { container } = show(chinese("带", "dài", { pos: "verb" }));
+    expect(screen.queryByRole("button", { name: /běn/ })).toBeNull();
     expect(container.querySelector(".measure")).toBeNull();
   });
 

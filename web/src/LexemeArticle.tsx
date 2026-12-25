@@ -44,6 +44,7 @@ import { loadMeasureWords, measureWordsOf, type MeasureWord } from "./characters
 
 /* Loaded on the first tap, from the precache, as the IPA guide is. */
 const CharacterCard = lazy(() => import("./characters/CharacterCard"));
+const MeasureCard = lazy(() => import("./characters/MeasureCard"));
 
 /* Plain words rather than a grammarian's abbreviations: "noun, feminine", not "n. · f.". */
 const POS_WORD: Record<string, string> = {
@@ -98,13 +99,14 @@ export function hiddenGender({ gender, headword }: Pick<Lexeme, "gender" | "head
   return /^l['’]/i.test(headword) || (/^el\s/i.test(headword) && gender === "feminine") ? gender : null;
 }
 
-/** The measure words a Chinese noun takes: 本 běn. */
-function MeasureWords({ words, language }: { words: MeasureWord[]; language: string }) {
+/** The measure words a Chinese noun takes, 本 běn; pressed, what each of them counts. */
+function MeasureWords({ words, language, open, onToggle }: { words: MeasureWord[]; language: string; open: boolean; onToggle(): void }) {
   if (!words.length) return null;
-  return <span className="measure" title={words.length > 1 ? "Measure words" : "Measure word"}>{words.map((word, index) =>
+  return <button type="button" className="measure" title={words.length > 1 ? "Measure words" : "Measure word"}
+    aria-haspopup="dialog" aria-expanded={open} onClick={onToggle}>{words.map((word, index) =>
     <Fragment key={word.character}>{index > 0 && <span className="sep"> / </span>}
       <span lang={language}>{word.character}</span> <ReadingText reading={word.reading} language={language} />
-    </Fragment>)}</span>;
+    </Fragment>)}</button>;
 }
 
 /**
@@ -631,15 +633,16 @@ interface Card {
  * fit scrolls on its own, as the exception, and nothing forbids it.
  */
 function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, focusSense = null, onMap = null, onWrite = null,
-                        measures = [], onCharacters = null, characterCard = null }: {
+                        measures = null, onCharacters = null, wordCard = null }: {
   article: Article; pictures: PictureSlot | null;
   onListen: Listen; onPlayClip(example: Example): void;
   /** Open the Write sheet; absent for a word that is not Mandarin. */
   onWrite?: (() => void) | null;
-  measures?: MeasureWord[];
+  measures?: ReactNode;
   /** Open the character card; absent for a word that is not Mandarin. */
   onCharacters?: (() => void) | null;
-  characterCard?: ReactNode;
+  /** The panel open under the word: a character's, or its measure words'. */
+  wordCard?: ReactNode;
   onReference?(entry: ExternalEntry | null): void;
   focusSense?: string | null;
   onMap?: ((senseId: string) => void) | null;
@@ -787,8 +790,8 @@ function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, fo
             is room the card needs more. A reading (pinyin) is part of the word, so it stays. */}
         {readingOf(lexeme) && <span className="reading"><ReadingText reading={readingOf(lexeme)!} language={lexeme.language} /></span>}
         {hiddenGender(lexeme) && <span className="gram">{hiddenGender(lexeme)}</span>}
-        <MeasureWords words={measures} language={lexeme.language} />
-        {characterCard}
+        {measures}
+        {wordCard}
       </div>
       <nav className="cards-nav" aria-label="Senses and sections" ref={nav}>
         {groups.map((group, index) => <Fragment key={group.group}>
@@ -1014,8 +1017,10 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
   const writable = isMandarin(lexeme.language) && hanCharacters(lexeme.headword).length > 0;
   /* The character card, by which of the word's characters it is on. It belongs to the word it opened from. */
   const [character, setCharacter] = useState<{ lexeme: string; at: number } | null>(null);
-  const openCharacter = (at: number) => setCharacter({ lexeme: lexeme.id, at });
+  const [measuring, setMeasuring] = useState<string | null>(null);
+  const openCharacter = (at: number) => { setMeasuring(null); setCharacter({ lexeme: lexeme.id, at }); };
   const closeCharacter = useCallback(() => setCharacter(null), []);
+  const closeMeasures = useCallback(() => setMeasuring(null), []);
   /* A tap on a control is the control's; one that ends a drag is a selection, which the pill answers. */
   const tap = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!root.current || window.getSelection()?.toString()) return;
@@ -1070,6 +1075,12 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
     if (isMandarin(language)) void loadMeasureWords();
     return measureWordsOf({ language, headword, reading: written, pos });
   }, [language, headword, written, pos]);
+  const measureOpen = measuring === lexeme.id && measures.length > 0;
+  const measureWords = <MeasureWords words={measures} language={language} open={measureOpen}
+    onToggle={() => { closeCharacter(); setMeasuring(measureOpen ? null : lexeme.id); }} />;
+  const wordCard = measureOpen
+    ? <Suspense fallback={null}><MeasureCard headword={headword} language={language} words={measures} onClose={closeMeasures} /></Suspense>
+    : characterCard;
   const writingDialog = writing !== null && writable && <WritingDialog
     start={writing}
     headword={lexeme.headword}
@@ -1118,7 +1129,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
     return <Photos.Provider value={photos}><div className="article-root cards-root" ref={root} onClick={tap}>
       <ArticleCards article={article} pictures={pictures} onListen={listen} onPlayClip={setPlaying} onReference={onReference}
         focusSense={focusSense} onMap={stored ? onMap : null} onWrite={openWriting}
-        measures={measures} onCharacters={openCharacters} characterCard={characterCard} />
+        measures={measureWords} onCharacters={openCharacters} wordCard={wordCard} />
       <SelectionPill root={root} onListen={listenToSelection} onLookUp={lookUpSelection} />
       {lookSheet}
       {dialog}
@@ -1163,9 +1174,9 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
             <span className={`gram${tint(head("pos") ?? head("gender") ?? head("register") ?? head("dialect"))}`}>
               {grammarWords(lexeme)}
             </span>
-            <MeasureWords words={measures} language={lexeme.language} />
+            {measureWords}
             {place && <span className={`place${tint(head("topics") ?? head("status"))}`}>{place}</span>}
-            {characterCard}
+            {wordCard}
           </div>
         </div>
       </div>

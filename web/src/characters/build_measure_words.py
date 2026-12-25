@@ -4,7 +4,8 @@
     python3 web/src/characters/build_measure_words.py FILE.gz    # from a file already here
 
 CC-CEDICT's address always serves the newest release, so there is no digest to pin: the table is
-committed with the release's own date, and running this again is how it is updated.
+committed with the release's own date, and running this again is how it is updated. A measure word that
+is new to it then needs its line in `measureNotes.ts`, which a test asks for by name.
 
 Only the standard library. CC-CEDICT is CC BY-SA 4.0 (credited in Settings ▸ About).
 """

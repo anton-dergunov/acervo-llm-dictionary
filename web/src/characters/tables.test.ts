@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MEASURE_NOTES } from "./measureNotes";
 import measuresText from "./measureWords.json?raw";
 import partsText from "./parts.json?raw";
 import { indexMeasures, measuresIn, partsIn, type MeasuresTable, type PartsTable } from "./tables";
@@ -43,6 +44,15 @@ describe("a noun's measure words", () => {
     expect(noun("狗", "gǒu", "zh-Hans")[0]).toBe("只 zhī");
     expect(noun("狗", "gǒu", "zh-Hant")[0]).toBe("隻 zhī");
     expect(noun("書", "shū", "zh-Hant")[1]).toBe("冊 cè");
+  });
+
+  it("each say what they count, in both scripts", () => {
+    const table = JSON.parse(measuresText) as MeasuresTable;
+    const keys = new Set(table.words.flatMap((word) => word[3].map(([, simple, reading]) => `${simple} ${reading}`)));
+    expect([...keys].filter((key) => !MEASURE_NOTES[key])).toEqual([]);
+    expect(Object.keys(MEASURE_NOTES).filter((key) => !keys.has(key))).toEqual([]);
+    const written = measuresIn(measures, { headword: "書", reading: "shū", language: "zh-Hant", pos: "noun" });
+    expect(written.map((word) => word.key)).toEqual(["本 ben3", "册 ce4", "部 bu4"]);
   });
 
   it("belong to Mandarin nouns alone", () => {
