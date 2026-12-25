@@ -120,6 +120,30 @@ describe("what is drawn and kept", () => {
     ]);
   });
 
+  it("draws a vertical column from its top edge to its bottom one", () => {
+    // Two columns of a square photo, read from the right: 入口は / 大きい。
+    const column: PhotoReading = {
+      ...READING, width: 1000, height: 1000, text: "入口は大きい。",
+      words: [
+        word("w0", "入口", 0, "l0", [box(0.8, 0.1, 0.05, 0.1)]),
+        word("w1", "は", 2, "l0", [box(0.8, 0.2, 0.05, 0.05)]),
+        word("w2", "大きい", 3, "l1", [box(0.7, 0.1, 0.05, 0.15)])
+      ],
+      lines: [
+        { id: "l0", polygon: [], wordIds: ["w0", "w1"] }, { id: "l1", polygon: [], wordIds: ["w2"] }
+      ],
+      sentences: [{ id: "s0", text: "入口は大きい。", wordIds: ["w0", "w1", "w2"], start: 0, end: 7, truncatedStart: false, truncatedEnd: false }]
+    };
+    const bands = sentenceOutlines(column, column.sentences[0])
+      .map((band) => band.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]));
+    expect(bands).toEqual([
+      [[0.8, 0.1], [0.85, 0.1], [0.85, 0.25], [0.8, 0.25]],
+      [[0.7, 0.1], [0.75, 0.1], [0.75, 0.25], [0.7, 0.25]]
+    ]);
+    expect(hitTest(column, [0.67, 0.2])).toBe("w2");
+    expect(hitTest(column, [0.64, 0.2]), "further off than the column is wide").toBeNull();
+  });
+
   it("keeps the region rounded and inside the photo", () => {
     const region = photoRegionFor(READING, ["w0"], READING.sentences[0]);
     expect(region.words).toEqual([[[0.1, 0.1], [0.2, 0.1], [0.2, 0.14], [0.1, 0.14]]]);

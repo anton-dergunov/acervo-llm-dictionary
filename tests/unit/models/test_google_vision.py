@@ -70,8 +70,8 @@ ANSWER = {
 
 
 def test_a_response_is_read_as_words_with_their_breaks_blocks_and_paragraphs():
-    words, width, height, language = google_vision.parse(ANSWER)
-    assert (width, height, language) == (200, 100, "es")
+    words, width, height, languages = google_vision.parse(ANSWER)
+    assert (width, height, languages) == (200, 100, ("es",))
     assert [(w.text, w.break_after, w.block, w.paragraph) for w in words] == [
         ("12:04", "eol", 0, 0),
         ("Hola", "space", 1, 1),
@@ -84,7 +84,15 @@ def test_a_response_is_read_as_words_with_their_breaks_blocks_and_paragraphs():
 
 
 def test_an_image_with_no_text_is_no_words_rather_than_an_error():
-    assert google_vision.parse({}) == ([], 0, 0, None)
+    assert google_vision.parse({}) == ([], 0, 0, ())
+
+
+def test_every_language_with_a_real_share_of_the_page_is_reported():
+    page = {**ANSWER["fullTextAnnotation"]["pages"][0], "property": {"detectedLanguages": [
+        {"languageCode": "en", "confidence": 0.6}, {"languageCode": "ko", "confidence": 0.34},
+        {"languageCode": "ja", "confidence": 0.01},
+    ]}}
+    assert google_vision.parse({"fullTextAnnotation": {"pages": [page]}})[3] == ("en", "ko")
 
 
 def test_the_request_asks_for_dense_text_with_the_owners_languages_as_hints(monkeypatch):

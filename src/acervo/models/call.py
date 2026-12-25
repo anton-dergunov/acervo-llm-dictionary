@@ -574,10 +574,10 @@ def ocr(
     """
     model = model or row.models_for("ocr")[0]
     started = time.monotonic()
-    words, width, height, language = _ocr_adapter(row.route("ocr").via)(
+    words, width, height, languages = _ocr_adapter(row.route("ocr").via)(
         row, model, data, language_hints=language_hints, timeout=row.timeout_for("ocr", timeout)
     )
     return OcrResult(
-        words=tuple(words), width=width, height=height, language=language,
+        words=tuple(words), width=width, height=height, languages=tuple(languages),
         answer=_answer(row, model, started, None, spent=Spent(photos=1)),
     )

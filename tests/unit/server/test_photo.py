@@ -58,7 +58,7 @@ def reader(server, monkeypatch):
 
     def read(row, model, data, *, language_hints=(), timeout=15.0):
         asked.append({"bytes": data, "hints": list(language_hints)})
-        return vision_words(SENTENCE), 400, 300, "es"
+        return vision_words(SENTENCE), 400, 300, ("es",)
 
     monkeypatch.setattr(google_vision, "read", read)
     segment.use(Splitter())
@@ -116,9 +116,15 @@ def test_what_is_not_a_picture_is_refused_before_any_call(reader):
 
 
 def test_a_language_the_owner_has_no_vocabulary_for_is_named(reader, monkeypatch):
-    monkeypatch.setattr(google_vision, "read", lambda *a, **k: (vision_words("Bonjour."), 400, 300, "fr"))
+    monkeypatch.setattr(google_vision, "read", lambda *a, **k: (vision_words("Bonjour."), 400, 300, ("fr",)))
     page = read_photo(reader, jpeg()).json()["data"]
     assert (page["language"], page["vocabulary"]) == ("fr", False)
+
+
+def test_a_page_half_in_a_language_the_owner_studies_is_in_that_language(reader, monkeypatch):
+    monkeypatch.setattr(google_vision, "read", lambda *a, **k: (vision_words(SENTENCE), 400, 300, ("en", "es")))
+    page = read_photo(reader, jpeg()).json()["data"]
+    assert (page["language"], page["vocabulary"]) == ("es", True), "English leads the page, and they learn Spanish"
 
 
 def test_with_no_reader_configured_the_photo_is_refused_in_the_readers_words(server):

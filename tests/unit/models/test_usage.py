@@ -165,5 +165,5 @@ def test_a_voice_counts_the_characters_it_was_sent(monkeypatch):
 
 
 def test_a_photo_read_is_one_photo(monkeypatch):
-    monkeypatch.setattr("acervo.models.google_vision.read", lambda *a, **k: ([], 10, 10, None))
+    monkeypatch.setattr("acervo.models.google_vision.read", lambda *a, **k: ([], 10, 10, ()))
     assert call.ocr(b"JPEG", row=provider(GOOGLE)).answer.spent == Spent(photos=1)

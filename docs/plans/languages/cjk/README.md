@@ -10,7 +10,7 @@ goes into the feature's own document and its file here is deleted.
 | **Readings** | Tones over characters, Jyutping, furigana with pitch accent, Korean as it is said; search by Pinyin; a new word's reading checked ([`articles.md`](../../../features/articles.md), "Readings"; [`capture.md`](../../../features/capture.md), "Compose's checks") | Nothing | |
 | **Rare** (word frequency) | All three ([`loops.md`](../../../features/loops.md)) | Nothing | |
 | **Tap a word while reading** | Works without spaces, and measured: the right word for 96% of Chinese taps and 90% of Japanese ([`look-up.md`](../../../features/look-up.md)) | Nothing | |
-| **Photos** | Languages with spaces | Chinese and Japanese; Korean is unchecked | [2](2-photos.md) |
+| **Photos** | All three, printed across or down, and measured ([`photo-capture.md`](../../../features/photo-capture.md), "How well it reads") | Nothing | |
 | **Characters** | The Write sheet, for Mandarin ([`writing.md`](../../../features/writing.md)) | What a character is made of | [3](3-character-card.md) |
 | **Measure words** | A mention in the notes of about half the Chinese starter's nouns | Shown for every noun a dictionary has one for | [3](3-character-card.md) |
 | **Writing Japanese** | Nothing | The Write sheet for kanji and kana | [4](4-japanese-writing.md) |
@@ -18,7 +18,7 @@ goes into the feature's own document and its file here is deleted.
 
 ## Order
 
-2, 3, then 4. None depends on another, apart from one line in session 4: the character card for Japanese comes after
+3, then 4. Neither depends on the other, apart from one line in session 4: the character card for Japanese comes after
 the card itself. Session 4 is proposed, not yet agreed.
 
 ## Later

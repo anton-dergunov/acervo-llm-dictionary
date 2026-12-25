@@ -15,17 +15,21 @@ line break is one word with two polygons, so tapping either half selects it, and
 reports as a word of its own is a word of its own. Offsets are characters, never spaces counted as
 words, so nothing in the shape assumes a script that separates words with spaces.
 
-Reading order is the engine's. Vision returns blocks in reading order, and on every fixture the spike
-photographed — a curled book page, a two-column web page — that order was right; rebuilding it would
-be a second opinion with nothing to measure it against.
+Reading order is the engine's. Vision returns blocks in reading order, and on a curled book page or a
+two-column web page that order is right; rebuilding it would be a second opinion. What it gets wrong is put
+right before the text is built, and only that: small readings printed over a line (`ruby.py`), a sentence
+another column interrupts, and vertical columns taken from the left (`columns.py`).
 """
 
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from typing import Any, Callable, Sequence
 
 from acervo.models.results import OcrWord
+from acervo.ocr.columns import downwards, rejoined, right_to_left
+from acervo.ocr.ruby import without_readings
 
 # What a hyphen at the end of a line can be written as. The soft hyphen is what a PDF puts there.
 HYPHENS = ("-", "‐", "‑", "¬", "­")
@@ -33,14 +37,27 @@ HYPHENS = ("-", "‐", "‑", "¬", "­")
 TERMINAL = re.compile(r"[.!?…。！？][\"'”»)\]」』]*$")
 # What may open a sentence before its first letter.
 OPENERS = "¿¡«“\"'(—–-「『 "
+# Chinese characters and kana, which are written without spaces, and the punctuation only they use.
+UNSPACED = re.compile(
+    r"[々〇\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f\U00020000-\U0003ffff]"
+)
+FULL_WIDTH = re.compile(r"[\u3001-\u3003\u3008-\u3011\u3014-\u301f\uff01-\uff0f\uff1a-\uff1f\uff3b-\uff3d\uff5b-\uff65]")
+# Where a Chinese or Japanese sentence ends, whatever is around it: `。` is never part of an abbreviation, as `.` is.
+FULL_STOP = re.compile(
+    r"(?:[。！？]|(?<=[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff])[!?])+[!?。！？]*[\"'”’»)）\]」』】]*"
+)
+HANGUL = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]")
 
 Splitter = Callable[[str], list[tuple[int, int]]]
 
 
 def page(words: Sequence[OcrWord], width: int, height: int, split: Splitter) -> dict[str, Any]:
     """The whole page, ready to be tapped. `split` is the sentence splitter: text in, spans out."""
-    text, tokens, lines = _running(words, width, height)
-    sentences = _sentences(text, tokens, split(text))
+    ordered = rejoined(
+        right_to_left(without_readings(words)), ends=lambda text: TERMINAL.search(text) is not None
+    )
+    text, tokens, lines, seams = _running(ordered, width, height)
+    sentences = _sentences(text, tokens, _split(text, seams, split))
     return {
         "text": text,
         "words": [
@@ -62,8 +79,8 @@ def page(words: Sequence[OcrWord], width: int, height: int, split: Splitter) -> 
 
 def _running(
     words: Sequence[OcrWord], width: int, height: int
-) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
-    """The running text, its tokens, and its lines.
+) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]], list[int]]:
+    """The running text, its tokens, its lines, and where two paragraphs meet with no space between them.
 
     A line ends where the engine says one does — a break at the end of a line, or a hyphen there —
     and wherever a paragraph ends, whether or not the engine said so.
@@ -75,6 +92,7 @@ def _running(
     line_tokens: list[list[str]] = [[]]
     cursor = 0
     pending: dict[str, Any] | None = None  # the first half of a hyphenated word
+    seams: list[int] = []
 
     for index, word in enumerate(words):
         following = words[index + 1] if index + 1 < len(words) else None
@@ -123,8 +141,11 @@ def _running(
                 continue
 
         if following is not None and (word.break_after is not None or at_line_end):
-            parts.append(" ")
-            cursor += 1
+            if not _glued(word.text, following.text, line_ends=at_line_end and not paragraph_ends):
+                parts.append(" ")
+                cursor += 1
+            elif paragraph_ends:
+                seams.append(cursor)
         if at_line_end and following is not None:
             line_pieces.append([])
             line_tokens.append([])
@@ -134,7 +155,47 @@ def _running(
         for number, (pieces, ids) in enumerate(zip(line_pieces, line_tokens))
         if pieces
     ]
-    return "".join(parts), tokens, lines
+    return "".join(parts), tokens, lines, seams
+
+
+def _glued(left: str, right: str, line_ends: bool) -> bool:
+    """Whether nothing belongs between two pieces of text the engine set apart.
+
+    Chinese and Japanese put no space between words, so a break there is a line's end, the blank half of a full-width
+    comma, or a page spaced out for learners, and none of them is part of the sentence. Inside a line, a space beside
+    a Latin word or a figure is kept as printed; at a line's end it is not one, as in `第` / `27孔`. Hangul keeps every
+    space, Chinese characters beside it included.
+    """
+    before, after = left[-1:], right[:1]
+    if HANGUL.match(before) or HANGUL.match(after):
+        return False
+    if FULL_WIDTH.match(before) or FULL_WIDTH.match(after):
+        return True
+    unspaced = bool(UNSPACED.match(before)), bool(UNSPACED.match(after))
+    if all(unspaced):
+        return True
+    return any(unspaced) and (line_ends or not (before.isalnum() and after.isalnum()))
+
+
+def _split(text: str, seams: list[int], split: Splitter) -> list[tuple[int, int]]:
+    """The splitter's spans, cut again at every full-width stop, and with a space shown to the splitter where two
+    paragraphs meet.
+
+    A heading in Chinese or Japanese ends in nothing and is followed by nothing, so without that the splitter reads it
+    into the first sentence under it. The space is not in the page's text, because a sentence also runs on from one
+    of the engine's paragraphs to the next.
+    """
+    shown = " ".join(text[start:end] for start, end in zip([0, *seams], [*seams, len(text)]))
+    added = [seam + earlier for earlier, seam in enumerate(seams)]
+    spans: list[tuple[int, int]] = []
+    for start, end in split(shown):
+        start, end = start - bisect_left(added, start), end - bisect_left(added, end)
+        for stop in FULL_STOP.finditer(text, start, end):
+            if text[stop.end():end].strip():
+                spans.append((start, stop.end()))
+                start = stop.end()
+        spans.append((start, end))
+    return spans
 
 
 def _sentences(
@@ -177,7 +238,8 @@ def _normalised(
 
 
 def _line_outline(pieces: Sequence[OcrWord], width: int, height: int) -> list[list[float]]:
-    """A line's outline: the first word's left edge and the last word's right edge.
+    """A line's outline: the first word's left edge and the last word's right edge, or, for a column read downwards,
+    the first word's top edge and the last word's bottom edge.
 
     Vision's vertices run clockwise from the top left *of the text*, so on a tilted or rotated page
     this is still the line's own quadrilateral rather than an upright box around it. A word with any
@@ -185,7 +247,9 @@ def _line_outline(pieces: Sequence[OcrWord], width: int, height: int) -> list[li
     """
     first, last = pieces[0].polygon, pieces[-1].polygon
     if len(first) == 4 and len(last) == 4:
-        outline = [first[0], last[1], last[2], first[3]]
+        outline = [first[0], first[1], last[2], last[3]] if downwards(first, last) else [
+            first[0], last[1], last[2], first[3]
+        ]
     else:
         xs = [x for piece in pieces for x, _ in piece.polygon] or [0.0]
         ys = [y for piece in pieces for _, y in piece.polygon] or [0.0]

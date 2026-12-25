@@ -122,7 +122,9 @@ def read(settings: Settings, owner: str, data: bytes) -> dict[str, Any]:
     segmented = time.monotonic() - started
 
     store(settings, owner, photo)
-    language = _vocabulary_language(reading.language, vocabularies)
+    detected = reading.languages[0] if reading.languages else None
+    # A textbook page is often mostly English, and what the owner came for is the other half of it.
+    language = next(filter(None, (_vocabulary_language(one, vocabularies) for one in reading.languages)), None)
     journal.outcome(
         "photo-read",
         provider=reading.answer.provider_id,
@@ -131,7 +133,7 @@ def read(settings: Settings, owner: str, data: bytes) -> dict[str, Any]:
         words=len(page["words"]),
         sentences=len(page["sentences"]),
         bytes=len(photo),
-        language=reading.language,
+        language=",".join(reading.languages) or None,
     )
     return {
         "photoRef": reference,
@@ -139,7 +141,7 @@ def read(settings: Settings, owner: str, data: bytes) -> dict[str, Any]:
         "height": height,
         # The owner's vocabulary for what Vision detected, when there is one — `zh-Hans` rather than
         # `zh` — else whatever it detected, so the interface can say which language is missing.
-        "language": language or reading.language,
+        "language": language or detected,
         "vocabulary": language is not None,
         "readBy": {"provider": reading.answer.provider_id, "model": reading.answer.model},
         **page,
@@ -170,10 +172,8 @@ def _hints(vocabularies: list[dict[str, Any]]) -> list[str]:
     return list(hints)
 
 
-def _vocabulary_language(detected: str | None, vocabularies: list[dict[str, Any]]) -> str | None:
+def _vocabulary_language(detected: str, vocabularies: list[dict[str, Any]]) -> str | None:
     """The owner's vocabulary for the language an engine detected: exactly, else by primary tag."""
-    if not detected:
-        return None
     languages = [str(vocabulary["language"]) for vocabulary in vocabularies]
     for language in languages:
         if language.lower() == detected.lower():

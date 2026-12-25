@@ -16,7 +16,7 @@
 import type { PhotoPoint, PhotoReading, PhotoSentence, PhotoWord } from "./api";
 import type { PhotoRegion } from "./domain";
 
-/** How far from a word a tap may land and still mean it, as a share of that word's height. */
+/** How far from a word a tap may land and still mean it, as a share of its line's height. */
 const REACH = 0.6;
 /** Below this, a word is shown as uncertain rather than hidden: it may be the very word meant. */
 export const UNCERTAIN = 0.6;
@@ -52,7 +52,8 @@ function box(polygon: PhotoPoint[], width: number, height: number): Box {
  * The word a tap means, or null. `point` is normalised to the photo.
  *
  * Inside a word's outline is that word. Otherwise the nearest word whose box is within `REACH` of
- * its own height — measured in the photo's pixels, so a tall narrow photo does not stretch it.
+ * its line's height — measured in the photo's pixels, so a tall narrow photo does not stretch it.
+ * A word printed downwards is as tall as it is long, and its column's width is what counts.
  */
 export function hitTest(reading: PhotoReading, point: PhotoPoint): string | null {
   const words = reading.words.filter(isWord);
@@ -68,7 +69,10 @@ export function hitTest(reading: PhotoReading, point: PhotoPoint): string | null
       const dx = Math.max(edges.left - x, 0, x - edges.right);
       const dy = Math.max(edges.top - y, 0, y - edges.bottom);
       const distance = Math.hypot(dx, dy);
-      if (distance <= REACH * (edges.bottom - edges.top) && (!best || distance < best.distance)) {
+      const across = edges.right - edges.left;
+      const down = edges.bottom - edges.top;
+      const line = word.text.length > 1 && down > 1.5 * across ? across : down;
+      if (distance <= REACH * line && (!best || distance < best.distance)) {
         best = { id: word.id, distance };
       }
     }
@@ -147,7 +151,8 @@ export function wordOutlines(reading: PhotoReading, selection: string[]): PhotoP
 
 /**
  * The sentence as one band per printed line: from the left edge of its first piece on that line to
- * the right edge of its last. A hyphenated word's second piece belongs to the line after its first.
+ * the right edge of its last, or down a vertical column from the top edge to the bottom one. A
+ * hyphenated word's second piece belongs to the line after its first.
  */
 export function sentenceOutlines(reading: PhotoReading, sentence: PhotoSentence): PhotoPoint[][] {
   const words = wordsById(reading);
@@ -168,8 +173,26 @@ export function sentenceOutlines(reading: PhotoReading, sentence: PhotoSentence)
     const first = pieces[0];
     const last = pieces[pieces.length - 1];
     if (first.length !== 4 || last.length !== 4) return pieces;
-    return [[first[0], last[1], last[2], first[3]]];
+    return [downwards(first, last, reading.width, reading.height)
+      ? [first[0], first[1], last[2], last[3]]
+      : [first[0], last[1], last[2], first[3]]];
   });
+}
+
+/**
+ * Whether a line runs down its page: its last word is further below its first than beside it, in the
+ * first word's own frame. The server decides the same for a whole line (`ocr/columns.py`).
+ */
+function downwards(first: PhotoPoint[], last: PhotoPoint[], width: number, height: number): boolean {
+  const middle = (polygon: PhotoPoint[], axis: 0 | 1) => polygon.reduce((sum, corner) => sum + corner[axis], 0) / 4;
+  const x = (middle(last, 0) - middle(first, 0)) * width;
+  const y = (middle(last, 1) - middle(first, 1)) * height;
+  const towards = (corner: PhotoPoint) => {
+    const dx = (corner[0] - first[0][0]) * width;
+    const dy = (corner[1] - first[0][1]) * height;
+    return Math.abs(x * dx + y * dy) / (Math.hypot(dx, dy) || 1);
+  };
+  return towards(first[3]) > towards(first[1]);
 }
 
 const round = (polygons: PhotoPoint[][]): [number, number][][] =>

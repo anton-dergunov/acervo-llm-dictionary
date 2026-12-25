@@ -1,10 +1,9 @@
 # Photo capture · tap a word in what you're reading
 
-**Built**, for languages that put spaces between words, with Google Cloud Vision as the only reader. Every number a
-choice below was made by is in [`experiments/photo-capture/`](../../experiments/photo-capture/README.md),
-scored against the fixtures in
-[`tests/fixtures/photo-capture/`](../../tests/fixtures/photo-capture/README.md). Chinese and Japanese
-are a separate spike, not yet run.
+**Built**, with Google Cloud Vision as the only reader. The numbers behind the choices below are in two experiments:
+[`photo-capture/`](../../experiments/photo-capture/README.md) for Spanish, and
+[`photo-capture-cjk/`](../../experiments/photo-capture-cjk/README.md) for Chinese, Japanese and Korean. "How well it
+reads" below sets them side by side.
 
 A word typed or pasted into Add works for text already on a screen. It is awkward for a word met in
 a printed book, and it throws away what a personal dictionary most wants: the sentence the word was
@@ -105,12 +104,24 @@ from 0.4% to 2.3%, so 1280 is for a poor uplink. A video frame is about 1080–1
 ### 2 · `POST /photo/read`
 
 An image in, a page layout out, with coordinates normalised to the stored image: the detected
-language (checked against the owner's vocabularies), words with polygons, confidence and line, lines,
+language, words with polygons, confidence and line, lines,
 sentences with their word ids and whether the frame cut them off, and the pending `photoRef`.
 
 The server does the cleanup a page needs, so the interface only ever hit-tests:
 
-- **Reading order**, including a two-page spread and a page curving toward the spine.
+- **The page's language is one the owner studies**, when a real share of the page is in one. A textbook page
+  is often mostly English, and Vision then names English first.
+- **Reading order** is Vision's, which is right for a two-page spread and a page curving toward the spine.
+  Two faults of it are repaired (`ocr/columns.py`), each only where the page leaves no doubt. Where labels or
+  a map beside the text were read between two lines of one sentence, the sentence is put back together. And
+  vertical columns read from left to right are turned round, which Vision does when its hints name several
+  languages.
+- **Small readings printed over a line are left out** (`ocr/ruby.py`): furigana over Japanese, Pinyin over
+  Chinese. Vision reads them as lines of their own, between the lines of the sentence. A tap on one selects
+  the word under it.
+- **No space is added between Chinese or Japanese characters**, at a line's end or inside it. Korean and
+  Latin text keep theirs. The width of a gap does not say whether it was meant, so on a sign that uses blank
+  space for punctuation, two phrases can run together.
 - **Hyphenation across a line break** (`pala-` / `bra`) joined into one word that keeps both
   polygons, so tapping either half selects it.
 - **Sentence segmentation by SaT** (Segment any Text, `sat-3l-sm` through `wtpsplit-lite`), pinned in
@@ -120,8 +131,12 @@ The server does the cleanup a page needs, so the interface only ever hit-tests:
   ends in punctuation, so rules and pySBD glued that noise onto the next sentence and were right for
   69% and 74% of taps where SaT was right for 98%. Splitting on Vision's paragraphs first, to spare
   the model, was measured too and loses — Vision starts paragraphs mid-sentence, and SaT falls to 87%.
+  Chinese and Japanese get two helps, because their text gives SaT no spaces to go by: it is shown a space
+  where two paragraphs meet, or a heading runs into the first sentence, and `。`, `！` and `？` always end a
+  sentence, since none is ever part of an abbreviation.
 - **Truncation flagged**, so the sheet can say "this sentence is cut off" rather than store a
-  fragment as if it were whole.
+  fragment as if it were whole. A cut start is known by its lower-case letter, so in Chinese, Japanese and
+  Korean, which have none, only a cut end is flagged.
 - **Low-confidence words kept** and visibly marked. Hiding a blurred word would hide exactly the word
   the owner meant to tap.
 
@@ -132,6 +147,11 @@ sentence; dragging across words, or tapping a neighbour, extends the selection i
 tolerance is relative to the line height, not the image**, and a tap near nothing selects nothing, so
 the owner sees that the word was not read rather than getting the meaning of the word on the line
 above.
+
+**In Chinese and Japanese the word is Vision's own cut**, since nothing on the page separates words. It is often a
+piece of an inflected Japanese word (`買い` of `買いました`), and the look-up answers with the whole one. A vertical column
+is highlighted from top to bottom. A finger moving down a column scrolls the photo, so a phrase there is chosen by
+tapping the next word rather than by dragging.
 
 Every tap fires **`POST /capture/resolve`** at once — cancelled when the selection moves, cached per
 sentence and selection, so tapping back is free. It is `pipeline.understand` — resolve, the
@@ -210,6 +230,23 @@ is unavailable, the camera says so and the owner tries later.
 `src/acervo/ocr/` is a standalone package — layout and segmentation — importing nothing of Acervo's
 beyond `acervo.models`; `services/photo.py` is the binding layer, and `test_layering.py` enforces both.
 
+## How well it reads
+
+| | Spanish | Chinese | Japanese | Korean |
+| --- | ---: | ---: | ---: | ---: |
+| Photos of print, signs and screenshots | 13 | 9 | 7 | 1 |
+| Taps | 59 | 134 | 119 | 23 |
+| Its sentence is right | 98% | 98% | 84% | 87% |
+| The look-up has the right word | 85% | 95% | 90% | 76% |
+
+- **Vertical print works** on a modern page. A novel printed in 1908 and brush writing do not: Vision misreads three
+  quarters of the characters or more.
+- **What is left in Japanese** is mostly outside the reading's reach: a line cut in half by the photo's edge, or a word
+  Vision left out. Most wrong look-ups are of an ending tapped alone.
+- **Korean was a check on one board**, not a measurement. Its spaces and sentences come out right.
+- **The Chinese and Japanese rules were written with these photos in view**, so a new kind of page may do worse. Handwriting
+  is not a target.
+
 ## Interface decisions
 
 - **The highlight is an SVG over the frozen image, in the image's own `viewBox`.** This is not the
@@ -223,5 +260,4 @@ beyond `acervo.models`; `services/photo.py` is the binding layer, and `test_laye
 ## Not built
 
 An image share target is one of the capture transports
-([`../plans/capture-transports.md`](../plans/capture-transports.md), A2); Chinese and Japanese are
-[`../plans/languages/cjk/2-photos.md`](../plans/languages/cjk/2-photos.md).
+([`../plans/capture-transports.md`](../plans/capture-transports.md), A2).

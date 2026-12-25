@@ -97,6 +97,6 @@ class OcrResult:
     words: tuple[OcrWord, ...]
     width: int
     height: int
-    # The language the engine detected for the page, as a BCP-47 tag, or None.
-    language: str | None
+    # The languages the engine found on the page, as BCP-47 tags, the most of it first.
+    languages: tuple[str, ...]
     answer: Answer

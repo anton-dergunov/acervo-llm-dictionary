@@ -42,8 +42,8 @@ def read(
     *,
     language_hints: Sequence[str] = (),
     timeout: float = 15.0,
-) -> tuple[list[OcrWord], int, int, str | None]:
-    """The words on one image, its size as Vision measured it, and the language it detected."""
+) -> tuple[list[OcrWord], int, int, tuple[str, ...]]:
+    """The words on one image, its size as Vision measured it, and the languages it found, the most of one first."""
     request: dict[str, Any] = {
         "image": {"content": base64.b64encode(data).decode()},
         "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
@@ -62,7 +62,12 @@ def read(
     return parse(answer)
 
 
-def parse(answer: dict[str, Any]) -> tuple[list[OcrWord], int, int, str | None]:
+# The share of a page a language needs to count as being on it. A textbook page is often half English, and Vision puts
+# whichever has more letters first; below this it is guessing at a few words.
+_PRESENT = 0.1
+
+
+def parse(answer: dict[str, Any]) -> tuple[list[OcrWord], int, int, tuple[str, ...]]:
     """One `images:annotate` response, as words. Pure, so a recorded response is a test fixture."""
     annotation = answer.get("fullTextAnnotation") or {}
     pages = annotation.get("pages") or []
@@ -94,8 +99,11 @@ def parse(answer: dict[str, Any]) -> tuple[list[OcrWord], int, int, str | None]:
                     ))
     first = pages[0] if pages else {}
     languages = (first.get("property") or {}).get("detectedLanguages") or []
-    language = languages[0].get("languageCode") if languages and isinstance(languages[0], dict) else None
-    return words, int(first.get("width") or 0), int(first.get("height") or 0), language or None
+    detected = [
+        str(one["languageCode"]) for place, one in enumerate(languages)
+        if one.get("languageCode") and (place == 0 or float(one.get("confidence") or 0) >= _PRESENT)
+    ]
+    return words, int(first.get("width") or 0), int(first.get("height") or 0), tuple(detected)
 
 
 # Vision answers 200 and puts a per-image failure in the body, with a gRPC code rather than an HTTP
