@@ -249,10 +249,19 @@ A vowel letter with `◌̯` is a glide and is not counted.
 
 ### Finding a word by how it is typed
 
-**Search leaves out what ordinary writing leaves out** (`searchKey` in `selectors.ts`), in the query and in the
-text alike: Arabic's vowel marks and tatweel, Hebrew's points, and a stress mark on a Cyrillic letter. `سماء` finds
-`سَمَاء`. The word list, the loop and story lists and the map's find all use it. Any other accent is spelling, and the lists
-compare it.
+One comparison, `finder` in `selectors.ts`, serves the word list, the loop and story lists and the map's find. It treats the
+query and the text alike.
+
+- **What ordinary writing leaves out is never compared**: Arabic's vowel marks and tatweel, Hebrew's points, and a stress
+  mark on a Cyrillic letter. `سماء` finds `سَمَاء`.
+- **Plain letters find the accented word**, since not every keyboard has the accents: `cafe` finds *café*, `duong` finds
+  *đường*, `istanbul` finds *İstanbul*. A short table covers what is a letter of its own and not a letter with a mark (*đ*,
+  *ł*, *ø*, *ß* and a few more), and Russian *ё*, which is ordinarily written *е*.
+- **What matches exactly as typed comes first**, or `año` would be lost among `ano`. The chosen order holds within each part.
+- **Marks come off Latin and Greek letters only.** Elsewhere a mark makes a different letter: Japanese が is not か, Cyrillic
+  й is not и, and a Hindi or Thai vowel sign is a vowel.
+
+A tapped word is matched to a word you have by the same rule: as it is spelled first, then in plain letters.
 
 ### Worked out from the word: Arabic, Persian, Hebrew, Korean, Thai and Hindi
 

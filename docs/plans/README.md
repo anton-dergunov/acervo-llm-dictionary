@@ -7,7 +7,7 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 
 | Plan | What it gives | Waits for |
 | --- | --- | --- |
-| [Small fixes](small-fixes.md) | Topics, clip channels and search, tidied in one session | Nothing: **next** |
+| [Small fixes](small-fixes.md) | Removing a clip channel | Version 0.8.0 of `spoken-usage-retrieval` |
 | [Standalone Mac app](standalone-mac-app.md) | Acervo without a server: download, open, use | Nothing: its first step is a trial |
 | [First-run guide](first-run-guide.md) | A new user gets from an empty app to a first word | The Mac app, which brings the first new users |
 | [Anki](anki.md) | Better cards, and an app that looks right without Anki | [The owner's review of the cards](for-me/anki-cards.md) |

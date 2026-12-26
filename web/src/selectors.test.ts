@@ -93,8 +93,34 @@ describe("vocabulary selectors", () => {
     }
     // A reading worked out from the word, with its marks or as somebody types it.
     for (const typed of ["kitāb", "kitab", "Kitab"]) expect(find("ar", "كِتَاب", null, typed)).toEqual(["كِتَاب"]);
-    // An accent that is spelling is still compared.
-    expect(find("es", "la canción", null, "cancion")).toEqual([]);
+  });
+
+  it("finds an accented word by plain letters, and never a letter that is another one", () => {
+    const graph = testGraph();
+    const balsa = graph.lexemes.find((lexeme) => lexeme.id === "lexemebalsa0001")!;
+    const finds = (headword: string, typed: string) => {
+      Object.assign(balsa, { headword, lemma: headword });
+      return visibleRows(graph, { ...query, query: typed }).rows.some((row) => row.id === balsa.id);
+    };
+    for (const [headword, typed] of [
+      ["café", "cafe"], ["la canción", "Cancion"], ["đường", "duong"], ["İstanbul", "istanbul"], ["ılık", "ilik"],
+      ["Straße", "strasse"], ["łódź", "lodz"], ["smørrebrød", "smorrebrod"], ["καφές", "καφες"], ["ёлка", "елка"],
+      // Typed with an accent it does not have, or with the marks apart from their letters.
+      ["cafe", "café"], ["café", "cafe\u0301"]
+    ]) expect(finds(headword, typed), `${typed} finds ${headword}`).toBe(true);
+    for (const [headword, typed] of [["が", "か"], ["й", "и"], ["їжак", "іжак"], ["कू", "कु"]]) {
+      expect(finds(headword, typed), `${typed} does not find ${headword}`).toBe(false);
+    }
+  });
+
+  it("puts what matches exactly as typed first, each part in the chosen order", () => {
+    const graph = testGraph();
+    const [balsa, picar] = ["lexemebalsa0001", "lexemepicar0001"].map((id) => graph.lexemes.find((lexeme) => lexeme.id === id)!);
+    Object.assign(balsa, { headword: "ano", lemma: "ano" });
+    Object.assign(picar, { headword: "año", lemma: "año" });
+    const typed = (text: string) => visibleRows(graph, { ...query, sort: "alpha", query: text }).rows.map((row) => row.headword);
+    expect(typed("año")).toEqual(["año", "ano"]);
+    expect(typed("ano")).toEqual(["ano", "año"]);
   });
 
   it("gives a row the reading its word is shown with", () => {
@@ -159,6 +185,16 @@ describe("vocabulary selectors", () => {
     expect(topics.map((topic) => topic.name)).toEqual(["Food", "Travel"]);
     // espolvorear is Food but still in the inbox, so it is not counted.
     expect(topics[0].count).toBe(1);
+  });
+
+  it("says which topics have nothing to show in a vocabulary: words set aside are something, the Inbox's are not", () => {
+    const graph = testGraph();
+    const food = () => topicOptions(graph, SPANISH).find((topic) => topic.name === "Food")!;
+    const picar = graph.lexemes.find((lexeme) => lexeme.id === "lexemepicar0001")!;
+    picar.status = "aside";
+    expect(food()).toMatchObject({ count: null, empty: false });
+    picar.status = "inbox";
+    expect(food()).toMatchObject({ count: null, empty: true });
   });
 
   it("offers only the vocabularies the replica actually holds", () => {
@@ -231,6 +267,17 @@ describe("a word you hold, found from a tapped form", () => {
     expect(heldWord(graph, SPANISH, "La Balsa")?.id).toBe("lexemebalsa0001");
     expect(heldWord(graph, SPANISH, "Espolvoreár")?.id).toBe("lexemeespolv001");
     expect(heldWord(graph, SPANISH, "picar")).toMatchObject({ headword: "picar", gloss: expect.any(String) });
+  });
+
+  it("prefers the word spelled as the form is, and keeps apart what a mark makes another letter", () => {
+    const graph = testGraph();
+    const [balsa, picar] = ["lexemebalsa0001", "lexemepicar0001"].map((id) => graph.lexemes.find((lexeme) => lexeme.id === id)!);
+    Object.assign(balsa, { headword: "si", lemma: "si" });
+    Object.assign(picar, { headword: "sí", lemma: "sí" });
+    expect(heldWord(graph, SPANISH, "Sí")?.id).toBe(picar.id);
+    expect(heldWord(graph, SPANISH, "si")?.id).toBe(balsa.id);
+    Object.assign(balsa, { headword: "か", lemma: "か" });
+    expect(heldWord(graph, SPANISH, "が")).toBeNull();
   });
 
   it("takes the word a mark names, and only in the language being read", () => {
@@ -656,6 +703,8 @@ describe("made lists", () => {
   it("finds a loop by another gloss of a word in it, but not by the word's definition", () => {
     expect(ids(madeLoops(testGraph(), { vocabularyId: SPANISH, query: "chop", sort: "recent" }).rows)).toEqual(["loopmorning0001"]);
     expect(madeLoops(testGraph(), { vocabularyId: SPANISH, query: "comezón", sort: "recent" }).rows).toEqual([]);
+    // Plain letters and accents find each other here too.
+    expect(ids(madeLoops(testGraph(), { vocabularyId: SPANISH, query: "stíng", sort: "recent" }).rows)).toEqual(["loopmorning0001"]);
   });
 
   it("searches the forms a story used and what they became", () => {

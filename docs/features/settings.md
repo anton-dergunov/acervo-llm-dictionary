@@ -131,6 +131,11 @@ a link to its zip, and *Import a downloaded starter…* opens Data, where the on
 ([`starter-vocabularies.md`](starter-vocabularies.md), "Reaching them from the app"). Someone after
 words to begin with looks here, not under Data.
 
+**Topics belong to the account and are shared by every vocabulary**, so a starter's topics arrive in all of them. The rail lists
+only those with a word in the open vocabulary; a word set aside counts, one still in the Inbox does not, since the topic's list
+would not show it. **Show empty topics** on the Topics page brings the rest back, on this device. That page itself lists every
+topic, or an empty one could not be edited or removed. When the open topic leaves the rail, the list goes back to All.
+
 ## 7 · On the Mac there is one Settings
 
 The application's own settings — opening at login, showing the window at login, checking for and

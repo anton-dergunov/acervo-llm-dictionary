@@ -257,6 +257,7 @@ const PAGES = {
   ],
 
   topics: () => [
+    group("", [toggle("Show empty topics", "Also list topics with no words in the open vocabulary", false)]),
     group("Spanish", ["📥 Inbox · 3", "💬 Emotions · 120", "🍳 Kitchen · 84", "⚖️ Law · 45", "🌿 Nature · 210"].map((topic) => {
       const [name, count] = topic.split(" · ");
       return `<div class="pref-row">${text(name, `${count} words`)}<span class="pref-reorder">
@@ -464,11 +465,11 @@ const SUBPAGES = {
   ] },
   channels: { parent: "clips", title: "Channels", render: () => [
     group("", [row("Update now", "Last updated 3 Nov, 03:00", button("Update"))]),
-    group("Spanish", [
-      toggle("Dot CSV", "Science", true), toggle("La Resistencia", "Talk shows", true),
-      toggle("Pantomima Full", "Comedy", false), toggle("El Orden Mundial", "News", true)
-    ], "", "3 of 4 on"),
-    group("Chinese", [toggle("小Lin说", "Economics", true), toggle("Mandarin Corner", "Learning", true)], "", "2 of 2 on"),
+    /* Every language is folded at first; one is drawn open here to show what it holds. */
+    group("", [more("Spanish", "3 of 4 on", true)]),
+    group("Talk and comedy", [toggle("La Resistencia", "Spain · conversation", true), toggle("Pantomima Full", "Spain · comedy", false)], "", "1 of 2 on"),
+    group("News and science", [toggle("Dot CSV", "Spain · monologue", true), toggle("El Orden Mundial", "Spain · news", true)], "", "2 of 2 on"),
+    group("", [more("Chinese", "2 of 2 on", false)]),
     group("", [action("Add a channel…")], "Changes take effect at the next update.")
   ] },
   addProvider: { parent: "providers", title: "Add a provider", render: () => [

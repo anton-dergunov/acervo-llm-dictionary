@@ -36,7 +36,7 @@ import {
   type ExternalEntry, type ExternalRow, type RawHit
 } from "./externalEntries";
 import { BackIcon, FileIcon, GearIcon, MoreIcon, PencilIcon, PlusIcon, SearchIcon, SelectIcon } from "./icons";
-import { useDefaultArticleView, type ArticleView } from "./editorPreferences";
+import { useDefaultArticleView, useEmptyTopics, type ArticleView } from "./editorPreferences";
 import LexemeArticle, {
   type AskSlot, type AskTarget, type ClipSlot, type MarkSlot, type PictureSlot, HeadwordListen
 } from "./LexemeArticle";
@@ -550,6 +550,13 @@ export default function App() {
     () => (snapshot && vocabularyId ? topicOptions(snapshot, vocabularyId) : []),
     [snapshot, vocabularyId]
   );
+  const showEmptyTopics = useEmptyTopics();
+  const railTopics = useMemo(() => (showEmptyTopics ? topics : topics.filter((option) => !option.empty)), [topics, showEmptyTopics]);
+  /* Standing on a topic the rail no longer lists would leave a list with no way back to itself: its last
+     word was moved, here or on another device, or the vocabulary was changed. */
+  const offRail = loaded && Boolean(vocabularyId) && topic !== "all" && topic !== "inbox"
+    && !railTopics.some((option) => option.id === topic);
+  useEffect(() => { if (offRail) setTopic("all"); }, [offRail]);
   /* The selection: this device's, per vocabulary, in the order chosen (`wordSelection.ts`). What each
      id is comes from the replica, so a word deleted since simply is not here. */
   const owner = snapshot?.ownerId ?? "";
@@ -1715,8 +1722,8 @@ export default function App() {
           <button className={`tab ${map ? "on" : ""}`} title="Map" aria-label="Map" onClick={openMap}>
             <span className="ic">🗺️</span><span className="nm">Map</span>
           </button>
-          <div className="rail-sep" />
-          {topics.map((option) => <button
+          {railTopics.length > 0 && <div className="rail-sep" />}
+          {railTopics.map((option) => <button
             key={option.id} className={`tab ${topic === option.id && !surfaced ? "on" : ""}`} title={option.name}
             onClick={() => chooseTopic(option.id)}
           >
@@ -2057,7 +2064,7 @@ export default function App() {
       // Directing the dialog at a section is a fresh open, not a prop change: the section and the
       // armed confirmation are where it starts, and it navigates itself from there.
       key={`${settings.page ?? ""}:${armed ?? ""}`}
-      update={update} email={session.email} status={syncStatus} snapshot={snapshot} language={language}
+      update={update} email={session.email} status={syncStatus} snapshot={snapshot} vocabularyId={vocabularyId}
       captureHealth={captureHealth}
       page={settings.page} arm={armed}
       onSignOut={() => void signOut()}

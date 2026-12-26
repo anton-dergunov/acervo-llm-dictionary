@@ -77,6 +77,9 @@ function channelPage() {
   render(<Harness opened={{ id: "channels", title: "Channels" }} />);
 }
 
+/** The page folds every language; this opens one. */
+const unfold = async (language = "Spanish") => fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${language}`) }));
+
 afterEach(() => { vi.clearAllMocks(); });
 
 describe("the page", () => {
@@ -101,22 +104,46 @@ describe("the page", () => {
     const open = await screen.findByRole("button", { name: /Channels/ });
     expect(channels).not.toHaveBeenCalled();
     fireEvent.click(open);
+    await unfold();
     expect(await screen.findByRole("switch", { name: "Easy Spanish" })).toBeChecked();
     expect(channels).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("the channel catalogue", () => {
-  it("groups by language and section, and does not repeat the language on every row", async () => {
+  it("folds every language at first, and opens and closes each on its own", async () => {
+    channels.mockResolvedValue([
+      channel(), channel({ id: "ruina", name: "La Ruina", section_name: "Live comedy", enabled: false }),
+      channel({ source_language: "en", id: "bbc", name: "BBC", section_name: "News", enabled: false })
+    ]);
+    channelPage();
+    const spanish = await screen.findByRole("button", { name: /^Spanish/ });
+    const english = screen.getByRole("button", { name: /^English/ });
+    expect([spanish, english].map((row) => row.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
+    expect(spanish).toHaveTextContent("1 of 2 on");
+    expect(english).toHaveTextContent("0 of 1 on");
+    expect(screen.queryAllByRole("switch")).toHaveLength(0);
+
+    fireEvent.click(spanish);
+    expect(screen.getAllByRole("switch").map((one) => one.getAttribute("aria-label"))).toEqual(["Easy Spanish", "La Ruina"]);
+    fireEvent.click(english);
+    expect(screen.getByRole("switch", { name: "BBC" })).toBeTruthy();
+    fireEvent.click(spanish);
+    expect(screen.getAllByRole("switch").map((one) => one.getAttribute("aria-label"))).toEqual(["BBC"]);
+  });
+
+  it("groups by section within a language, and does not repeat the language on every row", async () => {
     channels.mockResolvedValue([
       channel(),
       channel({ id: "linguriosa", name: "Linguriosa", enabled: false }),
       channel({ source_language: "en", id: "bbc", name: "BBC", section_name: "News", enabled: false })
     ]);
     channelPage();
+    await unfold();
+    await unfold("English");
 
-    const group = await screen.findByRole("region", { name: "Spanish · Language learning" });
-    expect(screen.getByRole("region", { name: "English · News" })).toBeTruthy();
+    const group = await screen.findByRole("region", { name: "Language learning" });
+    expect(screen.getByRole("region", { name: "News" })).toBeTruthy();
     expect(within(group).getByText("1 of 2 on")).toBeTruthy();
     // The row says the variety and the style, and nothing about the language.
     expect(within(group).getAllByText("Spain · Mexico · conversation")).toHaveLength(2);
@@ -128,7 +155,7 @@ describe("the channel catalogue", () => {
       channel(), channel({ id: "b", name: "B", enabled: false }), channel({ id: "c", name: "C", enabled: false })
     ]);
     channelPage();
-    expect(await screen.findByText("1 of 3 on")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Spanish 1 of 3 on" })).toBeTruthy();
   });
 
   it("names each of the corpus's own sections", async () => {
@@ -137,6 +164,7 @@ describe("the channel catalogue", () => {
       channel({ id: "ruina", name: "La Ruina", section_name: "Live comedy", enabled: false })
     ]);
     channelPage();
+    await unfold();
     expect(await screen.findByRole("region", { name: /Language learning/ })).toBeTruthy();
     expect(screen.getByRole("region", { name: /Live comedy/ })).toBeTruthy();
   });
@@ -144,6 +172,7 @@ describe("the channel catalogue", () => {
   it("opens the channel itself, to watch some of it", async () => {
     channels.mockResolvedValue([channel()]);
     channelPage();
+    await unfold();
     const link = await screen.findByRole("link", { name: "Watch Easy Spanish" }) as HTMLAnchorElement;
     expect(link.href).toBe("https://www.youtube.com/@EasySpanish/videos");
     expect(link.target).toBe("_blank");
@@ -153,6 +182,7 @@ describe("the channel catalogue", () => {
   it("switches a channel through the corpus service rather than storing anything", async () => {
     channels.mockResolvedValue([channel()]);
     channelPage();
+    await unfold();
     fireEvent.click(await screen.findByRole("switch", { name: "Easy Spanish" }));
     await waitFor(() => expect(setChannelEnabled).toHaveBeenCalledWith("es", "easy-spanish", false));
   });
@@ -202,6 +232,7 @@ describe("the channel catalogue", () => {
       source_language: "es", section_id: "learning", id: "linguriosa", name: "Linguriosa",
       url: "https://www.youtube.com/@Linguriosa/videos", enabled: true
     }));
+    // Its language opens, so what was added is on screen.
     expect(await screen.findByRole("link", { name: "Watch Linguriosa" })).toBeTruthy();
   });
 });

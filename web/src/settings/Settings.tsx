@@ -131,7 +131,7 @@ function useRememberedSize(window: RefObject<HTMLElement | null>) {
   }, [window]);
 }
 
-export default function Settings({ update, email, status, snapshot, language, captureHealth, page: opensOn, arm, onSignOut, onClose, onNotify, onChanged }: {
+export default function Settings({ update, email, status, snapshot, vocabularyId, captureHealth, page: opensOn, arm, onSignOut, onClose, onNotify, onChanged }: {
   update?: UpdateStage;
   email: string;
   /** What this server builds entries with, or `undefined` while that is unknown. */
@@ -139,7 +139,8 @@ export default function Settings({ update, email, status, snapshot, language, ca
   status: SyncStatus;
   snapshot: ReplicaSnapshot | null;
   /** Which vocabulary the topic counts are shown for — the one the list is currently filtered to. */
-  language: string;
+  /** The vocabulary in view, whose words the Topics page counts. */
+  vocabularyId: string;
   /**
    * Which page to open on, when something asked for one: the Mac menu, Delete All Words…, the sync
    * chip. Without one a wide window reopens the last page and a narrow one opens on the list.
@@ -206,7 +207,7 @@ export default function Settings({ update, email, status, snapshot, language, ca
         ? <VocabularyEditor snapshot={snapshot} onNotify={onNotify} onChanged={onChanged} onImport={() => choose("data")} />
         : <Placeholder />;
       case "topics": return snapshot
-        ? <TopicEditor snapshot={snapshot} language={language} onNotify={onNotify} onChanged={onChanged} />
+        ? <TopicEditor snapshot={snapshot} vocabularyId={vocabularyId} onNotify={onNotify} onChanged={onChanged} />
         : <Placeholder />;
       case "rules": return <RulesPanel onNotify={onNotify} />;
       case "pictures": return <ImagePanel onNotify={onNotify} />;

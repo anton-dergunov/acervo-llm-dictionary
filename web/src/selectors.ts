@@ -83,6 +83,8 @@ export interface TopicOption {
   name: string;
   icon: string;
   count: number | null;
+  /** Its list would show nothing: no word of this vocabulary is in it, being learned or set aside. */
+  empty: boolean;
 }
 
 const live = <T extends SyncFields>(records: T[]): T[] => records.filter((record) => !record.deleted);
@@ -110,21 +112,21 @@ export interface HeldWord {
   gloss: string;
 }
 
-const bare = (form: string) => form.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase().trim();
-
 /**
  * The word the owner holds that a tapped form names, read from the replica — so a word you have is
  * answered at once and offline (`docs/features/look-up.md`). A story's mark says which word it is;
- * otherwise the form is compared with each headword, with and without its article, and each lemma.
+ * otherwise the form is compared with each headword, with and without its article, and each lemma,
+ * as it is spelled first and then in plain letters, so `sí` is not answered with `si`.
  * An inflected form this misses is found by the server's look-up, which answers with the word held.
  */
 export function heldWord(graph: VocabularyGraph, vocabularyId: string, form: string,
                          lexemeId: string | null = null): HeldWord | null {
   const words = lexemesIn(graph, vocabularyId);
-  const want = bare(form);
+  const named = (key: (text: string) => string) => words.find((lexeme) =>
+    [lexeme.headword, lexeme.lemma, lexeme.headword.replace(LEADING_ARTICLE, "")]
+      .some((candidate) => key(candidate.trim()) === key(form.trim())));
   const found = (lexemeId ? words.find((lexeme) => lexeme.id === lexemeId) : undefined)
-    ?? words.find((lexeme) => [lexeme.headword, lexeme.lemma, lexeme.headword.replace(LEADING_ARTICLE, "")]
-      .some((candidate) => bare(candidate) === want));
+    ?? named(searchKey) ?? named(plainKey);
   return found ? { id: found.id, headword: found.headword, gloss: shortGlossOf(graph, found) } : null;
 }
 
@@ -193,18 +195,27 @@ export function inboxCount(graph: VocabularyGraph, vocabularyId: string): number
   return lexemesIn(graph, vocabularyId).filter((lexeme) => lexeme.status === "inbox").length;
 }
 
-/** A topic counts the words being learned in it: not the Inbox's, and not those set aside. */
+/**
+ * Every topic, those with no words in this vocabulary among them: topics are the account's, so a
+ * starter's are in every vocabulary, and the rail is what leaves the empty ones out. A topic counts
+ * the words being learned in it: not the Inbox's, and not those set aside — which are still in its
+ * list, so a topic holding only those has no count and is not empty.
+ */
 export function topicOptions(graph: VocabularyGraph, vocabularyId: string): TopicOption[] {
-  const filed = lexemesIn(graph, vocabularyId).filter((lexeme) => lexeme.status === "active");
+  const filed = lexemesIn(graph, vocabularyId).filter((lexeme) => lexeme.status !== "inbox");
   return live(graph.topics)
     .slice()
     .sort((left, right) => left.order - right.order || left.name.localeCompare(right.name))
-    .map((topic) => ({
-      id: topic.id,
-      name: topic.name,
-      icon: topic.icon ?? "📌",
-      count: filed.filter((lexeme) => lexeme.topicIds.includes(topic.id)).length || null
-    }));
+    .map((topic) => {
+      const words = filed.filter((lexeme) => lexeme.topicIds.includes(topic.id));
+      return {
+        id: topic.id,
+        name: topic.name,
+        icon: topic.icon ?? "📌",
+        count: words.filter((lexeme) => lexeme.status === "active").length || null,
+        empty: words.length === 0
+      };
+    });
 }
 
 const bySenseOrder = (left: Sense, right: Sense) => left.order - right.order || left.id.localeCompare(right.id);
@@ -238,13 +249,50 @@ const OPTIONAL_MARKS = /\u0640|(?=\p{Mn})[\u0591-\u05C7\u0610-\u061A\u064B-\u065
 const OPTIONAL_MARK = new RegExp(`^(?:${OPTIONAL_MARKS.source})$`, "u");
 
 /**
- * Text as every search compares it, the typed query and what it is looked for in alike: lowercased,
- * and without the marks a language leaves out of ordinary writing. An Arabic headword is stored
- * vowelled and typed bare (`سَمَاء`, `سماء`), Hebrew's points are the same, and a Russian stress mark is
- * drawn on a word and never stored in it. Every other accent is spelling, and is compared.
+ * Text as it is typed: lowercased, and without the marks a language leaves out of ordinary writing.
+ * An Arabic headword is stored vowelled and typed bare (`سَمَاء`, `سماء`), Hebrew's points are the same,
+ * and a Russian stress mark is drawn on a word and never stored in it.
  */
-export function searchKey(text: string): string {
+function searchKey(text: string): string {
   return text.normalize("NFC").toLowerCase().replace(OPTIONAL_MARKS, "").replace(/(\p{Script=Cyrillic})\u0301/gu, "$1");
+}
+
+// Letters of their own rather than a letter and a mark, so taking marks off does not reach them; and
+// ё, which Russian ordinarily writes without its dots.
+const PLAIN_LETTERS: Readonly<Record<string, string>> = {
+  đ: "d", ð: "d", ħ: "h", ı: "i", ł: "l", ø: "o", æ: "ae", œ: "oe", ß: "ss", ё: "е"
+};
+const PLAIN_LETTER = new RegExp(`[${Object.keys(PLAIN_LETTERS).join("")}]`, "gu");
+
+/**
+ * `searchKey` in plain letters, as somebody without the accents on their keyboard types it: `café` is
+ * `cafe`, `đường` is `duong`, `İstanbul` is `istanbul`. Marks come off Latin and Greek letters only.
+ * Elsewhere a mark makes a different letter: が is not か, й is not и, and a Hindi vowel is one.
+ */
+function plainKey(text: string): string {
+  return searchKey(text).normalize("NFD").replace(/([\p{Script=Latin}\p{Script=Greek}])\p{Mn}+/gu, "$1")
+    .normalize("NFC").replace(PLAIN_LETTER, (letter) => PLAIN_LETTERS[letter]);
+}
+
+/** Where a search was found in a text, and whether the text has it exactly as typed. */
+export interface Found { at: number; typed: boolean }
+
+/**
+ * A search ready to be tried on many texts, or null when nothing is typed. The one comparison every
+ * find box uses: plain letters find the accented word, and a match exactly as typed is told apart, so
+ * a list can put `año` before `ano`.
+ */
+export function finder(query: string): ((text: string) => Found | null) | null {
+  const typed = searchKey(query.trim());
+  if (!typed) return null;
+  const plain = plainKey(typed);
+  return (text) => {
+    const key = searchKey(text);
+    const exact = key.indexOf(typed);
+    if (exact >= 0) return { at: exact, typed: true };
+    const at = plainKey(key).indexOf(plain);
+    return at >= 0 ? { at, typed: false } : null;
+  };
 }
 
 /**
@@ -264,11 +312,11 @@ function searchableReading(lexeme: Lexeme): string {
 
 function searchHaystack(graph: VocabularyGraph, lexeme: Lexeme): string {
   const senses = sensesOf(graph, lexeme.id);
-  return searchKey([
+  return [
     lexeme.headword, lexeme.lemma, searchableReading(lexeme), lexeme.shortGloss ?? "",
     ...senses.map((sense) => sense.definition),
     ...senses.flatMap((sense) => sense.glosses.flatMap((gloss) => gloss.terms))
-  ].join(" "));
+  ].join(" ");
 }
 
 export interface ListQuery {
@@ -280,7 +328,8 @@ export interface ListQuery {
 
 /**
  * What a list shows, as two lists: the words being learned, and below them the words set aside —
- * still in their topic, still found by a search, but out of the way. Both are sorted the same.
+ * still in their topic, still found by a search, but out of the way. Both are sorted the same, and
+ * in a search the words that match exactly as typed come before those that match in plain letters.
  */
 export interface ListView {
   rows: ListRow[];
@@ -288,11 +337,16 @@ export interface ListView {
 }
 
 export function visibleRows(graph: VocabularyGraph, { vocabularyId, topic, query, sort }: ListQuery): ListView {
-  const search = searchKey(query.trim());
+  const find = finder(query);
+  const exact = new Set<string>();
   const language = vocabularyFor(graph, vocabularyId)?.language;
   let rows = lexemesIn(graph, vocabularyId);
-  if (search) {
-    rows = rows.filter((lexeme) => searchHaystack(graph, lexeme).includes(search));
+  if (find) {
+    rows = rows.filter((lexeme) => {
+      const found = find(searchHaystack(graph, lexeme));
+      if (found?.typed) exact.add(lexeme.id);
+      return found !== null;
+    });
   } else if (topic === "inbox") {
     rows = rows.filter((lexeme) => lexeme.status === "inbox");
   } else {
@@ -305,7 +359,8 @@ export function visibleRows(graph: VocabularyGraph, { vocabularyId, topic, query
     alpha: (left, right) => sortKeyOf(left).localeCompare(sortKeyOf(right), language),
     hard: (left, right) => (studyOf(right)?.difficulty ?? -1) - (studyOf(left)?.difficulty ?? -1)
   };
-  const sorted = rows.slice().sort(sorters[sort]).map((lexeme): ListRow => {
+  const typedFirst = (left: Lexeme, right: Lexeme) => Number(exact.has(right.id)) - Number(exact.has(left.id));
+  const sorted = rows.slice().sort((left, right) => typedFirst(left, right) || sorters[sort](left, right)).map((lexeme): ListRow => {
     const study = studyOf(lexeme);
     return {
       id: lexeme.id,
@@ -1067,7 +1122,8 @@ export interface MadeQuery {
 }
 
 /**
- * **Starred lead, archived fold**: in every order the starred rows come first, then the rest, and the
+ * **Starred lead, archived fold**: in every order the starred rows come first, then the rest (in a
+ * search, each with the rows that match exactly as typed before those that match in plain letters), and the
  * archived ones are a list of their own, sorted the same, that the surface folds away at its foot.
  */
 export interface MadeList<T> {
@@ -1105,14 +1161,18 @@ export function madeStories(graph: VocabularyGraph, query: MadeQuery): MadeList<
 function madeRows<T extends { id: string; createdAt: string; starred: boolean; archived: boolean }>(
   graph: VocabularyGraph, all: T[], words: Map<string, Searchable[]>, { query, sort, rarity, plays }: MadeQuery
 ): MadeList<T> {
-  const search = searchKey(query.trim());
+  const find = finder(query);
+  const exact = new Set<string>();
   const matches = new Map<string, MadeWord[]>();
   let rows = all;
-  if (search) {
+  if (find) {
     const held = heldWordText(graph);
     rows = all.filter((one) => {
-      const hits = (words.get(one.id) ?? []).filter((word) =>
-        searchKey([word.source, word.target, ...word.also, held.get(word.lexemeId) ?? ""].join(" ")).includes(search));
+      const hits = (words.get(one.id) ?? []).filter((word) => {
+        const found = find([word.source, word.target, ...word.also, held.get(word.lexemeId) ?? ""].join(" "));
+        if (found?.typed) exact.add(one.id);
+        return found !== null;
+      });
       if (hits.length) matches.set(one.id, hits.map(({ lexemeId, source, target }) => ({ lexemeId, source, target })));
       return hits.length > 0;
     });
@@ -1141,7 +1201,7 @@ function madeRows<T extends { id: string; createdAt: string; starred: boolean; a
     const played = (one: T) => plays?.get(one.id) ?? 0;
     order = (left, right) => played(left) - played(right) || recent(left, right);
   }
-  const sorted = rows.slice().sort(order);
+  const sorted = rows.slice().sort((left, right) => Number(exact.has(right.id)) - Number(exact.has(left.id)) || order(left, right));
   const kept = sorted.filter((one) => !one.archived);
   return {
     rows: [...kept.filter((one) => one.starred), ...kept.filter((one) => !one.starred)],

@@ -172,6 +172,17 @@ export function useLoopAutoplay(): boolean { return usePreference(loopAutoplayEn
 export function useStoryRepeat(): boolean { return usePreference(storyRepeatEnabled); }
 export function useStoryAutoplay(): boolean { return usePreference(storyAutoplayEnabled); }
 
+/* ── the topic rail ──
+   Whether it also lists the topics with no words in the open vocabulary. A device fact because it is
+   about how long a rail this screen has room for, and off because a starter's topics would otherwise
+   stand empty in every other vocabulary. */
+
+const EMPTY_TOPICS_KEY = "acervo-empty-topics";
+
+export function emptyTopicsShown(): boolean { return readPreference(EMPTY_TOPICS_KEY, false); }
+export function setEmptyTopicsShown(value: boolean): void { writePreference(EMPTY_TOPICS_KEY, value); }
+export function useEmptyTopics(): boolean { return usePreference(emptyTopicsShown); }
+
 /* ── the make dialog ──
    The format last made on this device, and each format's switches as they were last set. A device
    fact for the loop player's reason: which kind of loop suits a morning walk is not the account's

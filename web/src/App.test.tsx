@@ -5,6 +5,7 @@ import App from "./App";
 import { AcervoApiError, backendSession, SCHEMA_VERSION, type CaptureHealth, type Job } from "./api";
 import { hydrateGlosses, lookup as lookupDictionaries, searchDictionaries } from "./dictionaries";
 import { jobStream } from "./jobs";
+import { setEmptyTopicsShown } from "./editorPreferences";
 import { INSTALLED_EVENT, UPDATE_EVENT } from "./pwa";
 import { LocalAcervoRepository, repository } from "./repository";
 import { SETTINGS, store } from "./settings/cache";
@@ -718,6 +719,8 @@ describe("Acervo application", () => {
 
     const settings = within(await screen.findByRole("dialog", { name: /Settings/ }));
     openPage(settings, "Topics");
+    // Each says how many words of the open vocabulary it holds.
+    expect(settings.getByText(/Food/).parentElement).toHaveTextContent("1 word");
     fireEvent.click(settings.getByRole("button", { name: "Add a topic…" }));
     fireEvent.change(settings.getByLabelText("Name"), { target: { value: "Slang" } });
     fireEvent.change(settings.getByLabelText("Icon"), { target: { value: "💬" } });
@@ -726,8 +729,18 @@ describe("Acervo application", () => {
     // Generated entries can only be filed under topics that exist, so this is what unblocks capture
     // on an account that was not seeded.
     expect(await settings.findByText(/Slang/)).toBeInTheDocument();
+    // The rail leaves out a topic with no words here, unless it is asked for them all.
+    const rail = within(screen.getByRole("navigation", { name: "Topics", hidden: true }));
+    expect(rail.queryByTitle("Slang")).toBeNull();
+    fireEvent.click(settings.getByRole("switch", { name: "Show empty topics" }));
     fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
-    expect(await screen.findByRole("button", { name: /Slang/ })).toBeInTheDocument();
+    fireEvent.click(await rail.findByTitle("Slang"));
+    expect(rail.getByTitle("Slang")).toHaveClass("on");
+
+    // Left out again while it is the one open, it gives way to All.
+    act(() => setEmptyTopicsShown(false));
+    expect(rail.queryByTitle("Slang")).toBeNull();
+    expect(rail.getByTitle("All words")).toHaveClass("on");
   });
 
   it("refuses to remove a vocabulary that still holds words", async () => {

@@ -13,35 +13,41 @@
  * language I am learning — and stops there.
  */
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { AcervoApiError, backendSession, type ClipSettings, type CorpusReadout } from "../api";
 import { addChannel, channels, setChannelEnabled, SpeechRetrievalApiError } from "../clips";
 import { OpenIcon } from "../icons";
 import { isOpen, jobFor, jobStream } from "../jobs";
 import { languageOf } from "../languages";
 import { SETTINGS, useServerSetting } from "./cache";
-import { Action, Group, Link, Notice, Placeholder, Row, Toggle, Value, useSubPage } from "./kit";
+import { Action, Group, Link, More, Notice, Placeholder, Row, Toggle, Value, useSubPage } from "./kit";
 
 type Channel = Awaited<ReturnType<typeof channels>>[number];
 
+interface Section { name: string; rows: Channel[] }
+
 /**
- * By language, then by the catalogue's own sections.
+ * By language, which the page folds, then by the catalogue's own sections.
  *
  * The sections are the retrieval repository's curation — "Long-form conversation and contemporary
  * informal speech" is a judgement somebody made about what a learner gets from those channels, and
  * it is more use here than any grouping Acervo could invent.
  */
-function grouped(rows: Channel[]): { language: string; name: string; rows: Channel[] }[] {
-  const sections = new Map<string, { language: string; name: string; rows: Channel[] }>();
+function grouped(rows: Channel[]): { language: string; rows: Channel[]; sections: Section[] }[] {
+  const languages = new Map<string, { language: string; rows: Channel[]; sections: Section[] }>();
   for (const row of rows) {
+    const group = languages.get(row.source_language) ?? { language: row.source_language, rows: [], sections: [] };
+    languages.set(row.source_language, group);
+    group.rows.push(row);
     const name = row.section_name || "Other";
-    const key = `${row.source_language}\u0000${name}`;
-    const section = sections.get(key) ?? { language: row.source_language, name, rows: [] };
-    section.rows.push(row);
-    sections.set(key, section);
+    const section = group.sections.find((one) => one.name === name);
+    if (section) section.rows.push(row);
+    else group.sections.push({ name, rows: [row] });
   }
-  return [...sections.values()];
+  return [...languages.values()];
 }
+
+const tally = (rows: Channel[]) => `${rows.filter((row) => row.enabled).length} of ${rows.length} on`;
 
 function reason(error: unknown, fallback: string): string {
   if (error instanceof AcervoApiError) return error.message;
@@ -123,6 +129,8 @@ const BLANK = { source_language: "", section_id: "", id: "", name: "", url: "" }
 function Channels({ onNotify }: { onNotify(message: string): void }) {
   const [rows, setRows] = useState<Channel[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  /* The languages unfolded. None at first: the list is long, and is opened for one language. */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState({ ...BLANK });
   const [saving, setSaving] = useState(false);
@@ -152,6 +160,7 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
     try {
       const created = await addChannel({ ...draft, enabled: true });
       setRows([...(rows ?? []), created as Channel]);
+      setUnfolded(new Set([...unfolded, created.source_language]));
       setDraft({ ...BLANK });
       setAdding(false);
       onNotify(`Added ${created.name}. Its videos arrive with the next update.`);
@@ -173,6 +182,12 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
     }
   };
 
+  const fold = (language: string) => {
+    const next = new Set(unfolded);
+    if (!next.delete(language)) next.add(language);
+    setUnfolded(next);
+  };
+
   return <>
     <Group>
       <Row label="Update now" hint="Fetch new videos and rebuild the index">
@@ -184,22 +199,26 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
 
     {failed && <Notice>{failed}</Notice>}
     {!failed && !rows && <Placeholder rows={4} />}
-    {rows && grouped(rows).map((section) => <Group
-      key={`${section.language}/${section.name}`}
-      title={`${languageOf(section.language).name} · ${section.name}`}
-      count={`${section.rows.filter((row) => row.enabled).length} of ${section.rows.length} on`}
-    >
-      {section.rows.map((channel) => <Toggle
-        key={channel.id} label={channel.name} checked={channel.enabled}
-        hint={[...(channel.varieties ?? []), ...(channel.speech_style ?? [])].join(" · ") || undefined}
-        onChange={(on) => void toggle(channel, on)}
-      >
-        {/* The useful thing to do with a channel you are deciding about is watch some of it. */}
-        <a className="icon-btn" href={channel.url} target="_blank" rel="noreferrer noopener" aria-label={`Watch ${channel.name}`}>
-          <OpenIcon />
-        </a>
-      </Toggle>)}
-    </Group>)}
+    {rows && grouped(rows).map(({ language, rows: all, sections }) => <Fragment key={language}>
+      <Group>
+        <More
+          label={languageOf(language).name} value={tally(all)}
+          open={unfolded.has(language)} onToggle={() => fold(language)}
+        />
+      </Group>
+      {unfolded.has(language) && sections.map((section) => <Group key={section.name} title={section.name} count={tally(section.rows)}>
+        {section.rows.map((channel) => <Toggle
+          key={channel.id} label={channel.name} checked={channel.enabled}
+          hint={[...(channel.varieties ?? []), ...(channel.speech_style ?? [])].join(" · ") || undefined}
+          onChange={(on) => void toggle(channel, on)}
+        >
+          {/* The useful thing to do with a channel you are deciding about is watch some of it. */}
+          <a className="icon-btn" href={channel.url} target="_blank" rel="noreferrer noopener" aria-label={`Watch ${channel.name}`}>
+            <OpenIcon />
+          </a>
+        </Toggle>)}
+      </Group>)}
+    </Fragment>)}
 
     {adding ? <form onSubmit={(event) => void add(event)}>
       <Group title="Add a channel" foot="The section is one the language already has. Its videos arrive with the next update.">

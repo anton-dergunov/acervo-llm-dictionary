@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { LanguageEntry } from "../api";
-import { Action, Group, Link, Notice, Reorder, Row, Select, TextArea, TextField, Value, useSubPage, type SubPage } from "./kit";
+import { Action, Group, Link, Notice, Reorder, Row, Select, TextArea, TextField, Toggle, Value, useSubPage, type SubPage } from "./kit";
 import { CEFR_LEVELS, LEARNER_NOTE_LIMIT, type CefrLevel, type Topic, type Vocabulary, type VocabularyInput } from "../domain";
+import { setEmptyTopicsShown, useEmptyTopics } from "../editorPreferences";
 import { automaticFlag, flagFor, flagOf, languageName, mainRegion, newGlossLanguage, regionName, varietyOptions, withoutRegion } from "../languages";
 import { CloseIcon } from "../icons";
 import { SETTINGS, useServerSetting } from "./cache";
@@ -366,17 +367,18 @@ function TopicForm({ topic, onSave, onRemove, onDone }: {
   </>;
 }
 
-export function TopicEditor({ snapshot, language, onNotify, onChanged }: {
+export function TopicEditor({ snapshot, vocabularyId, onNotify, onChanged }: {
   snapshot: ReplicaSnapshot;
-  language: string;
+  vocabularyId: string;
   onNotify(message: string): void;
   onChanged(): void;
 }) {
   const topics = snapshot.topics.filter((topic) => !topic.deleted)
     .slice()
     .sort((left, right) => left.order - right.order || left.name.localeCompare(right.name));
-  const counts = new Map(topicOptions(snapshot, language).map((option) => [option.id, option.count ?? 0]));
+  const counts = new Map(topicOptions(snapshot, vocabularyId).map((option) => [option.id, option.count ?? 0]));
   const { sub, open, close } = useSubPage();
+  const showEmpty = useEmptyTopics();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("");
@@ -441,6 +443,13 @@ export function TopicEditor({ snapshot, language, onNotify, onChanged }: {
   />;
 
   return <>
+    {topics.length > 0 && <Group>
+      <Toggle
+        label="Show empty topics" hint="Also list topics with no words in the open vocabulary"
+        checked={showEmpty} onChange={setEmptyTopicsShown}
+      />
+    </Group>}
+
     {topics.length ? <Group foot="New entries are filed under these and nothing else.">
       {topics.map((topic, index) => {
         const count = counts.get(topic.id) ?? 0;

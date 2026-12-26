@@ -6,6 +6,7 @@ import { backendSession } from "../api";
 import { repository } from "../repository";
 import type { SyncStatus } from "../sync";
 import Settings, { type Page } from "./Settings";
+import { SPANISH } from "../testGraph";
 
 const status: SyncStatus = {
   state: "idle", lastPulledAt: null, lastWroteAt: null, cursor: 0, persistent: true, message: null
@@ -18,7 +19,7 @@ function open(page?: Page, onClose = vi.fn()) {
     vi.spyOn(backendSession, method).mockImplementation((() => new Promise(() => undefined)) as never);
   }
   render(<Settings
-    email="learner@account.example.com" status={status} snapshot={repository.snapshot()} language="es"
+    email="learner@account.example.com" status={status} snapshot={repository.snapshot()} vocabularyId={SPANISH}
     page={page} onSignOut={vi.fn()} onClose={onClose} onNotify={vi.fn()} onChanged={vi.fn()}
   />);
   return screen.getByRole("dialog", { name: "Settings" });

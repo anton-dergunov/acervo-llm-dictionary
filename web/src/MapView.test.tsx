@@ -145,6 +145,20 @@ describe("the map surface", () => {
     expect(props.onSelect).toHaveBeenCalledWith("sensepicaritch0");
   });
 
+  it("finds an accented word by plain letters, after one spelled as typed", async () => {
+    vi.spyOn(backendSession, "readMap").mockResolvedValue(serverMap());
+    const graph = testGraph();
+    for (const [id, headword] of [["lexemepicar0001", "año"], ["lexemebalsa0001", "ano"]]) {
+      Object.assign(graph.lexemes.find((lexeme) => lexeme.id === id)!, { headword, lemma: headword });
+    }
+    const { props } = view({ graph });
+    await screen.findByRole("button", { name: /point ano/ });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find a word on the map" }), { target: { value: "ano" } });
+    expect(drawn?.highlighted).toEqual(new Set([0, 1, 2]));
+    fireEvent.keyDown(screen.getByRole("searchbox", { name: "Find a word on the map" }), { key: "Enter" });
+    expect(props.onSelect).toHaveBeenCalledWith("sensebalsaraft0");
+  });
+
   it("switches vocabulary from its own row, the top bar being hidden", async () => {
     vi.spyOn(backendSession, "readMap").mockResolvedValue(serverMap());
     const { props } = view();

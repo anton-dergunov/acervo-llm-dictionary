@@ -309,7 +309,8 @@ own — the owner's list is the owner's. And a language the seed does not cover 
 Settings; that is a limitation to fix in the retrieval repository rather than to work around here.
 
 **Settings ▸ Clips** shows whether the service answers and what its corpus holds, lists the channels with
-enable, disable and add on a Channels sub-page, offers Update now there, and has two switches: `searchEnabled`, which stops the search
+enable, disable and add on a Channels sub-page (a group per language, folded until it is opened, saying how many of its
+channels are on), offers Update now there, and has two switches: `searchEnabled`, which stops the search
 a save queues while a person's own request still searches, and `selfContainedOnly`, a matter of taste —
 speech tidy enough to follow cold, or as messy as a real room. **Disabling a channel stops new downloads
 and removes its clips from search at the next update**; clips already stored in articles stay, being

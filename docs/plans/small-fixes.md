@@ -1,61 +1,33 @@
 # Small fixes
 
-Four things to tidy, in one session. A small defect found later is added here, and each is deleted once fixed.
+A small defect found later is added here, and each is deleted once fixed.
 
-## 1 · Topics with no words in this vocabulary
-
-**Now.** Topics belong to the account, not to a vocabulary. Importing a starter adds its topics, and the rail then lists
-them in every other vocabulary too, empty.
-
-**Wanted.** The rail lists only the topics that have words in the open vocabulary. A switch in Settings ▸ Topics, **Show
-empty topics**, brings the rest back; it is off at first. The Topics page itself always lists every topic, or an empty one could
-not be edited or removed.
-
-**Where.** `topicOptions` in `web/src/selectors.ts` already counts the words per vocabulary. The Topics page
-(`TopicEditor` in `web/src/settings/Configuration.tsx`) uses the same function, so filter in the rail
-(`web/src/App.tsx`) and not in the function.
-
-**Watch for**
-
-- The open topic can become empty, when its last word is moved or the vocabulary is changed. Go back to All.
-- A topic's count leaves out words set aside. A topic whose words are all set aside still has words to show, so it stays.
-
-## 2 · Clip channels, grouped by language
-
-**Now.** Settings ▸ Clips ▸ Channels is one long page of sections, "Spanish · News", "Spanish · Comedy", and so on for
-every language.
-
-**Wanted.** One group per language, which opens and closes, with today's sections inside it. Each language says how many of
-its channels are on ("3 of 30 on"). All are closed at first.
-
-**Where.** `grouped` and `Channels` in `web/src/settings/ClipPanel.tsx`.
-
-## 3 · Remove a clip channel
+## Remove a clip channel
 
 **Now.** A channel can be added and switched off, but not removed.
 
-**Wanted.** Remove, on each channel, after a confirmation. Clips already saved on words stay.
+**Wanted.** Remove, on each channel, after a confirmation. It deletes the channel's downloaded captions from the server, because
+it was asked for by hand. Clips already saved on words stay. A channel that is only missing from a list keeps its downloads.
 
-**This one starts in the other repository.** The corpus service has routes to list, add, change and switch a channel, and
-none to delete one. So: a delete route in `spoken-usage-retrieval`, a release, the new pin here, then the route in
-Acervo's allow-list (`src/acervo/api/routes/speech.py`) and the button. Take it with that repository's next release. The
-other three do not wait for it.
+**Waits for version 0.8.0 of `spoken-usage-retrieval`.** The route is written there: `DELETE /channels/{language}/{id}`, and
+`removeChannel` in its client. The pin needs the checksums of the published release.
 
-## 4 · Search without typing accents
+**What is left, here**
 
-**Now.** Search treats an accent as spelling. `cafe` does not find *café*, `duong` does not find *đường*, and `istanbul`
-does not find *İstanbul*.
+1. Pin 0.8.0 in `deploy/acervo/speech/pin.json` and `web/package.json` with its lock file, from the release's `SHA256SUMS`, then run
+   `./scripts/fetch_speech.sh`.
+2. Add the `DELETE` route to the allow-list in `src/acervo/api/routes/speech.py`, with the operator token, and its tests in
+   `tests/unit/server/test_speech_proxy.py`. Add `removeChannel` to `web/src/clips.ts`.
+3. Add a Remove button to each channel in `web/src/settings/ClipPanel.tsx`. It asks in place: "Remove Easy Spanish? Its downloaded
+   captions are deleted. Clips saved on your words stay."
+4. While an update runs, the corpus refuses with 409 `corpus_busy` and a sentence. Cause it, and check that the page and
+   `admin log --failed` both show that sentence.
+5. Change [`spoken-clips.md`](../features/spoken-clips.md) §10, and the line in [`deployment.md`](../operations/deployment.md) that says
+   `data/speech-cache` is never deleted.
 
-**Wanted.** Plain letters find the accented word, and a word that matches exactly as typed comes first, so that `año` is
-not lost among `ano`.
+**Deploying it.** Coming from 0.6.1, the server also needs the steps of 0.7.0: rebuild the index at once, since clip search is
+unavailable until that ends, then press Update now in Settings ▸ Clips.
 
-**Where.** `searchKey` in `web/src/selectors.ts`, which the word list, the loop and story lists and the map all use.
-
-**Watch for**
-
-- *đ*, *ł* and *ø* are letters of their own, so removing combining marks does not reach them. They need a short table.
-- Turkish İ and ı change unexpectedly when lowercased.
-- Marks that make a different letter in other scripts must stay: Japanese が is not か, and Cyrillic й is not и.
-
-This changes a rule in [`articles.md`](../features/articles.md), "Finding a word by how it is typed", which says any other
-accent is spelling.
+```bash
+docker exec acervo-speech-retrieval-1 speech-retrieval reindex
+```

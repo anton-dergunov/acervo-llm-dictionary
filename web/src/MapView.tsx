@@ -21,7 +21,7 @@ import { languageOf } from "./languages";
 import { createMapStore, type MapStore } from "./mapStore";
 import { MeaningMap, type MapCamera, type MeaningMapHandle } from "./meaningMap";
 import { usePicture } from "./picture";
-import { mapDataFor, mapPeekFor, searchKey, type VocabularyOption } from "./selectors";
+import { finder, mapDataFor, mapPeekFor, type VocabularyOption } from "./selectors";
 
 let store: MapStore = createMapStore();
 export function replaceMapStoreForTests(replacement: MapStore): void { store = replacement; }
@@ -29,7 +29,6 @@ export function replaceMapStoreForTests(replacement: MapStore): void { store = r
 /* Regions churn below this many senses, so a young language is shown as words with no regions. */
 const REGIONS_FROM = 150;
 const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl+";
-const fold = (text: string) => searchKey(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
 type Phase = "reading" | "drawing" | "ready" | "offline" | "failed";
@@ -151,14 +150,15 @@ export function MapView(props: MapViewProps) {
   const view = useMemo(() => (index >= 0 ? mapPeekFor(graph, selected as string) : null), [graph, selected, index]);
 
   const matches = useMemo(() => {
-    const query = fold(find.trim());
-    if (!query || !data) return [];
+    const search = finder(find);
+    if (!search || !data) return [];
     const scored: { i: number; score: number }[] = [];
     data.points.forEach((p, i) => {
-      const at = fold(p.headword).indexOf(query);
-      const inGloss = fold(p.gloss).includes(query);
-      if (at < 0 && !inGloss) return;
-      scored.push({ i, score: (at === 0 ? 0 : at > 0 ? 1 : 2) - p.rank * 0.1 });
+      const inWord = search(p.headword);
+      const found = inWord ?? search(p.gloss);
+      if (!found) return;
+      /* Where it was found decides, then whether it is there exactly as typed, then the word's rank. */
+      scored.push({ i, score: (!inWord ? 2 : inWord.at === 0 ? 0 : 1) + (found.typed ? 0 : 0.5) - p.rank * 0.1 });
     });
     return scored.sort((a, b) => a.score - b.score).map((entry) => entry.i);
   }, [data, find]);
