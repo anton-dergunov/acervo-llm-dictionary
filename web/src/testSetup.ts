@@ -14,6 +14,9 @@ beforeEach(async () => {
      reached, not one bound to the real API before they were in place. */
   const { forgetServerSettings } = await import("./settings/cache");
   forgetServerSettings();
+  // What the server has is kept in memory too, and the next test's server has everything again.
+  const { forgetFeatures } = await import("./features");
+  forgetFeatures();
 });
 
 /**

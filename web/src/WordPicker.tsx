@@ -12,7 +12,8 @@
  * **Words not used yet come first** (`drawOrder` in `selectors.ts`), and the order chosen here
  * decides among them: at random, the hardest by Anki, the rarest in the language, or the newest.
  * The selection, when there is one, is a fifth choice, sent as chosen less what the kind cannot use.
- * Hard needs Anki's review history and says so until there is some; Rare asks the server once a
+ * Hard needs Anki's review history and says so until there is some, and is not offered on a server
+ * without Anki; Rare asks the server once a
  * session, and a language with no frequency list is said by name.
  *
  * The order and the count are remembered per kind on this device (`editorPreferences.ts`); the
@@ -22,6 +23,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { Lexeme, VocabularyGraph } from "./domain";
 import { lastDraw, rememberDraw } from "./editorPreferences";
+import { features, useFeatures } from "./features";
 import { CloseIcon, GemIcon, PeakIcon, SelectIcon, ShuffleIcon, SparkleIcon, SyncIcon } from "./icons";
 import { languageOf } from "./languages";
 import { useRarity, type Rarity } from "./rarity";
@@ -39,6 +41,11 @@ const ORDERS: { id: DrawOrder; label: string; icon: () => ReactNode }[] = [
   { id: "rare", label: "Rare", icon: GemIcon },
   { id: "newest", label: "Newest", icon: SparkleIcon }
 ];
+
+/** The orders this server can answer: which words are hard is Anki's to say. */
+function offered(anki: boolean) {
+  return ORDERS.filter((one) => anki || one.id !== "hard");
+}
 
 /** How many chips are drawn before the rest fold into "+N". */
 const SHOWN = 12;
@@ -90,7 +97,7 @@ export function useWordDraw({ graph, query, kind, candidatesOf, eligible, why, m
   const remembered = useMemo(() => lastDraw(kind), [kind]);
   const [source, setSource] = useState<WordSource>(selection.length && from === "selection" ? "selection" : "scope");
   const [order, setOrder] = useState<DrawOrder>(
-    ORDERS.some((one) => one.id === remembered.order) ? remembered.order as DrawOrder : "random");
+    offered(features().anki).some((one) => one.id === remembered.order) ? remembered.order as DrawOrder : "random");
   const [wanted, setWanted] = useState(remembered.count ?? initial);
   const [seed] = useState(() => Date.now());
   const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
@@ -158,6 +165,7 @@ export function WordPicker({ draw, kind, language, counter, secondsPerWord }: {
   /** Seconds a word takes in this kind of loop, when there is anything to go on. */
   secondsPerWord?: number | null;
 }) {
+  const { anki } = useFeatures();
   const [open, setOpen] = useState(false);
   const fromSelection = draw.source === "selection";
   const caption = draw.choice === "hard"
@@ -173,7 +181,7 @@ export function WordPicker({ draw, kind, language, counter, secondsPerWord }: {
 
   return <div className="word-picker">
     <div className="word-orders" role="radiogroup" aria-label="Which words">
-      {ORDERS.map(({ id, label, icon: Icon }) => <button
+      {offered(anki).map(({ id, label, icon: Icon }) => <button
         key={id} type="button" role="radio" aria-checked={draw.choice === id}
         className={`word-order${draw.choice === id ? " on" : ""}`} onClick={() => draw.choose(id)}
       ><Icon />{label}</button>)}

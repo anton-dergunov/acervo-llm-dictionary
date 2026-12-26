@@ -99,8 +99,8 @@ Acceptable for one owner; a ceiling on its value as a public project.
 
 **Planned.**
 
-- **A standalone macOS application**: download, open, use, with the data kept on the machine and no
-  server to set up. The app carries the server inside it and runs it only while it is open. Its plan is
+- **Acervo Desktop, finished.** An early version is there: one Mac app that carries the server inside it, with
+  nothing to set up ([`../desktop.md`](../desktop.md)). What it lacks is in
   [`../plans/standalone-mac-app.md`](../plans/standalone-mac-app.md).
 - **A simpler self-hosted path** for anyone who wants sync across devices.
 - **A hosted service** with downloadable desktop and mobile applications is a possibility if the

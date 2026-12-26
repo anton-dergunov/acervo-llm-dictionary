@@ -116,7 +116,9 @@ every save uses, so there is no second copy of that in TypeScript to keep in ste
 
 1. **Upload, once.** `PUT /imports` with the zip itself as the body — the file the person picked, never
    re-zipped — streamed to a file beside the media; the panel shows *Uploading n%*, and Stop abandons
-   it. A plan that names no file, such as a lone word file, skips this.
+   it. A plan that names no file, such as a lone word file, skips this. A file name that is
+   valid UTF-8 is read as UTF-8 on both sides even when the zip does not say it is, as a Mac's own archiver does
+   not: Safari unpacks a downloaded bundle, and its folder has to be compressed again.
 2. **Apply, in one step.** `POST /imports/{id}` with the plan; the panel says *Adding the words…*. The
    server builds each word's records with `articles.article_changes`, checks every file the plan names
    (a picture is decoded before it is believed, audio must read as audio, a narration's passages must

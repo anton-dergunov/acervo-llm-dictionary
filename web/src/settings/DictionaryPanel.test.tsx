@@ -1,3 +1,4 @@
+import { features, learnFeatures } from "../features";
 import { IDBFactory } from "fake-indexeddb";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -97,6 +98,16 @@ describe("the Dictionaries pane", () => {
     const button = within(row).getByRole("button", { name: /^store$/i });
     expect(button).toBeDisabled();
     expect(await screen.findByText(/has not compiled any dictionaries/i)).toBeInTheDocument();
+  });
+
+  it("offers only those looked up on the web when the server has no place for the rest", async () => {
+    learnFeatures({ ...features(), dictionaries: false });
+    panel();
+    await screen.findByRole("heading", { name: /Spanish/i });
+    expect(screen.queryByText("CC-CEDICT")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^store$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/has not compiled any|stored on this device|clear its storage/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("switch").length).toBeGreaterThan(0);
   });
 
   it("offers to store one the server does have", async () => {

@@ -20,9 +20,10 @@ import threading
 from dataclasses import dataclass
 from math import gcd
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
-import numpy as np
+if TYPE_CHECKING:
+    import numpy as np
 
 PIN_PATH = Path(__file__).resolve().parents[3] / "models" / "hearing.json"
 SAMPLE_RATE = 16_000
@@ -84,6 +85,7 @@ def decode(audio: bytes) -> np.ndarray:
     scipy, which is how the check was timed on the NAS. Not faster-whisper's own decoder: it passes
     PyAV an argument PyAV 19 no longer takes.
     """
+    import numpy as np
     import soundfile
     from scipy.signal import resample_poly
 

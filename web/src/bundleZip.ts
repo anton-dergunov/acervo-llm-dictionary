@@ -30,6 +30,18 @@ export interface BundleArchive {
 }
 
 /**
+ * A file's name in the zip. A zip says whether a name is UTF-8, and a Mac's own archiver writes UTF-8
+ * without saying so (Safari unpacks a download, and its folder is then compressed again), which `fflate`
+ * reads a byte to a letter. The server reads the same names the same way (`services/bundle_import.py`).
+ */
+function nameOf(path: string): string {
+  if (!/[\u0080-\u00ff]/.test(path) || /[^\u0000-\u00ff]/.test(path)) return path;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(path, (letter) => letter.charCodeAt(0)));
+  } catch { return path; }
+}
+
+/**
  * The bundle's text files, and its pictures and clips kept as bytes.
  *
  * Split because `strFromU8` on a WebP or an MP3 produces mojibake — everything under `media/`, and
@@ -47,6 +59,7 @@ export function bundleArchive(name: string, bytes: Uint8Array): BundleArchive {
   const storyMedia = new Map<string, Uint8Array>();
   const loopTracks = new Map<string, Uint8Array>();
   Object.entries(unzipSync(bytes))
+    .map(([path, content]) => [nameOf(path), content] as const)
     .filter(([path, content]) => !path.endsWith("/") && !NOISE.test(path) && content.length > 0)
     .forEach(([path, content]) => {
       if (MEDIA.test(path)) pictures.set(path, content);

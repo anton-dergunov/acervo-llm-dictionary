@@ -23,6 +23,7 @@
  */
 
 import type { VocabularyGraph } from "./domain";
+import { useFeatures } from "./features";
 import { CloseIcon, MapIcon, NextIcon, NoteIcon, PauseIcon, PlayIcon } from "./icons";
 import { useListening } from "./listening";
 import * as player from "./loops";
@@ -65,6 +66,7 @@ export default function MadeBar({ graph, vocabularyId, skin, playerOnly = false,
   /** Open the story being read, at the part being read. */
   onOpenStory(storyId: string, page: number): void;
 }) {
+  const has = useFeatures();
   const listening = useListening();
   const playback = player.usePlayback();
   const heard = reader.useStoryAudio();
@@ -143,11 +145,11 @@ export default function MadeBar({ graph, vocabularyId, skin, playerOnly = false,
 
   if (!now && playerOnly) return null;
   if (!now) return <div className="loopbar madebar">
-    <button className="madebar-half" onClick={onLoops}>
+    {(has.loops || loopsIn(graph, vocabularyId).length > 0) && <button className="madebar-half" onClick={onLoops}>
       <span className="madebar-ic"><NoteIcon /></span>
       <span className="loopbar-title">Loops</span>
       <span className="loopbar-sub">{loopsIn(graph, vocabularyId).filter((one) => !one.archived).length}</span>
-    </button>
+    </button>}
     <button className="madebar-half" onClick={onStories}>
       <span className="madebar-ic">📖</span>
       <span className="loopbar-title">Stories</span>

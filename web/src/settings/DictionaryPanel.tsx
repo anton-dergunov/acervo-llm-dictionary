@@ -15,6 +15,7 @@ import {
   type InstallProgress
 } from "../dictionaries";
 import { storageReport, type InstalledDictionary, type StorageReport } from "../dictionaryStore";
+import { useFeatures } from "../features";
 import { languageOf } from "../languages";
 import type { RemoteDictionary } from "../api";
 
@@ -134,10 +135,12 @@ export default function DictionaryPanel({ onNotify }: { onNotify(message: string
 
   // The catalogue plus anything already stored here, because a server can compile a dictionary the
   // shipped list does not name and it would be strange for the pane to deny it exists.
+  // With nowhere for a server to keep one, only those looked up on the web can be offered.
+  const has = useFeatures().dictionaries;
   const groups = useMemo(
-    () => groupedByLanguage([...knownDictionaries(local),
+    () => groupedByLanguage([...knownDictionaries(local).filter((entry) => has || entry.kind !== "offline"),
                              ...catalogue.filter((entry) => entry.kind === "link")]),
-    [local]);
+    [local, has]);
 
   async function storeLocally(entry: CatalogueEntry) {
     try {
@@ -161,23 +164,23 @@ export default function DictionaryPanel({ onNotify }: { onNotify(message: string
   const storedBytes = local.reduce((total, record) => total + record.bytes, 0);
 
   return <>
-    <Group foot={storage?.persisted ? "Storage here is protected from being cleared."
+    {has && <Group foot={storage?.persisted ? "Storage here is protected from being cleared."
       : "This device may clear its storage if Acervo goes unused for a while."}>
       <Row
         label={storedCount === 0 ? "Nothing stored on this device"
           : `${storedCount} ${storedCount === 1 ? "dictionary" : "dictionaries"} on this device`}
         hint={storageLine(storage, storedBytes)}
       >{storedCount > 0 && <Value>{formatBytes(storedBytes)}</Value>}</Row>
-    </Group>
+    </Group>}
 
-    {(remote?.length === 0 || remoteError) && <Notice>
+    {has && (remote?.length === 0 || remoteError) && <Notice>
       Your server has not compiled any dictionaries, so none can be stored here.
       Build one with <code>acervo-worker dictionary build --id &lt;name&gt;</code>.
     </Notice>}
 
     {groups.map(([code, entries], index) => <Group
       key={code} title={`${languageFlag(code)} ${languageName(code)}`}
-      foot={index === groups.length - 1 ? "Each dictionary downloads from its publisher. Switched on applies to this device only." : undefined}
+      foot={index === groups.length - 1 ? `${has ? "Each dictionary downloads from its publisher. " : ""}Switched on applies to this device only.` : undefined}
     >
       {entries.map((entry) => <DictionaryRow
         key={entry.id}

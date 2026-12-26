@@ -112,21 +112,31 @@ def _paths(plan: Mapping[str, Any]) -> list[Any]:
     return named
 
 
+def _name(entry: zipfile.ZipInfo) -> str:
+    """A file's name in the zip, as the interface reads it (`web/src/bundleZip.ts`). A zip says whether a
+    name is UTF-8, and a Mac's own archiver writes UTF-8 without saying so, which Python then reads as
+    the character set of an old PC."""
+    if entry.flag_bits & 0x800:
+        return entry.filename
+    try:
+        return entry.filename.encode("cp437").decode("utf-8")
+    except UnicodeError:
+        return entry.filename
+
+
 class _Bundle:
     """The uploaded zip, read only at the paths the plan names, and the files placed from it."""
 
     def __init__(self, settings: Settings, archive: zipfile.ZipFile | None) -> None:
         self.media = Path(settings.media_path)
         self.archive = archive
+        self.entries = {_name(entry): entry for entry in archive.infolist()} if archive else {}
         self.placed: list[str] = []
 
     def read(self, path: Any, what: str) -> bytes:
         if not isinstance(path, str) or not path:
             raise ApiError(400, "invalid_input", f"{what} names no file.")
-        try:
-            entry = self.archive.getinfo(path) if self.archive else None
-        except KeyError:
-            entry = None
+        entry = self.entries.get(path)
         if entry is None:
             raise ApiError(400, "invalid_input", f"{what} is not in the bundle ({path}).",
                            noted={"file": path})

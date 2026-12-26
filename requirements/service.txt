@@ -1,0 +1,41 @@
+# The HTTP service itself, without the two parts that need a large library of their own: what the server
+# image (`server.txt`) and Acervo Desktop (`desktop.txt`) both install.
+#
+# `httpx` is inherited from core.txt, which is where it belongs now that `client.py` needs it too.
+-r core.txt
+
+# `soundfile` is how a pronunciation is stored: the providers answer with an uncompressed master and
+# `acervo/pronunciation/encode.py` writes Ogg Opus, which libsndfile does and which the wheel carries,
+# so the image needs no ffmpeg and no apt package. Server-only, because the server is what records.
+alembic
+argon2-cffi
+fastapi
+pyjwt
+pydantic-settings
+soundfile
+sqlalchemy>=2
+uvicorn[standard]
+
+# How common a word is (`acervo/frequency/`), for the make dialogs' "Rare" order. wordfreq's code is
+# Apache-2.0 and its word lists CC BY-SA 4.0; its lists for ~40 languages are about 60 MB in the
+# image. It cuts Chinese into words with `jieba` (MIT), and Japanese and Korean with MeCab
+# (`mecab-python3`, BSD) and a dictionary each: `ipadic` (NAIST's permissive licence, 51 MB) and
+# `mecab-ko-dic` (Apache-2.0, 106 MB). wordfreq reads neither language without them.
+wordfreq
+jieba
+mecab-python3
+ipadic
+mecab-ko-dic
+
+# Listening to a loop take before it is kept (`acervo/hearing/`): Whisper base on CTranslate2, int8,
+# which transcribes a take in 2.0 s on the NAS against 4.1 s for transformers'
+# (experiments/take-verification/). The take is decoded with soundfile and
+# resampled with scipy.
+# OpenCC folds Chinese to simplified characters, since Whisper writes traditional ones. The weights
+# are pinned in models/hearing.json and baked into the image. Licences: faster-whisper and
+# CTranslate2 MIT, the Whisper weights MIT, OpenCC Apache-2.0.
+faster-whisper>=1.2
+ctranslate2>=4.6
+opencc-python-reimplemented
+numpy>=2.0
+scipy>=1.12

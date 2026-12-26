@@ -34,6 +34,14 @@ export interface HostState {
   update: HostUpdate;
 }
 
+/** What Acervo Desktop answers instead. It carries its own server, so there is no account to show, no
+    server to choose and nothing to open at login; what it has is a folder. */
+export interface DesktopState {
+  version: string;
+  /** Where every word, picture and recording is, as a person reads it: `~/Library/…`. */
+  dataFolder: string;
+}
+
 export type HostSetting = "openAtLogin" | "showWindowAtLogin" | "automaticChecks" | "automaticInstall";
 
 const EVENT = "acervo-host-state";
@@ -44,7 +52,8 @@ export function receiveHostState(state: HostState) {
 }
 
 export const hostBridge = {
-  state: () => nativeCall<HostState>("hostSettings"),
+  state: () => nativeCall<HostState | DesktopState>("hostSettings"),
+  showDataFolder: () => nativeCall("showDataFolder"),
   set: (name: HostSetting, value: boolean) => nativeCall<HostState>("setHostSetting", { name, value }),
   checkForUpdates: () => nativeCall<HostState>("checkForUpdates"),
   installUpdate: () => nativeCall<HostState>("installUpdate"),
@@ -52,8 +61,8 @@ export const hostBridge = {
 };
 
 /** The application's settings, kept current; null until the first answer. */
-export function useHostState(onFailure: (message: string) => void): [HostState | null, (state: HostState) => void] {
-  const [state, setState] = useState<HostState | null>(null);
+export function useHostState(onFailure: (message: string) => void): [HostState | DesktopState | null, (state: HostState) => void] {
+  const [state, setState] = useState<HostState | DesktopState | null>(null);
   useEffect(() => {
     let live = true;
     void hostBridge.state()

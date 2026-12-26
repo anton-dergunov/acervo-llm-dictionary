@@ -10,7 +10,7 @@ an article is too common to move the figure: "el muro" and "muro" both answer 4.
 article stripping here to keep in step with anything.
 
 **A language with no list is not covered, and says so.** Chinese is cut into words by `jieba`, Japanese
-and Korean by MeCab with a dictionary each; all are in `requirements/server.txt`.
+and Korean by MeCab with a dictionary each; all are in `requirements/service.txt`.
 
 **Not on the list is not always the rarest.** A long list goes down to Zipf 1, so a word it lacks is
 rarer than anything on it, and answers 0. A short list stops at Zipf 3, and lacks everyday words too:
@@ -32,7 +32,8 @@ from __future__ import annotations
 import unicodedata
 from functools import cache
 
-from wordfreq import available_languages, freq_to_zipf, get_frequency_dict, zipf_frequency
+# wordfreq is imported by the functions that ask it something: it takes a fifth of a second to load, which
+# every start of the server would pay for a question few of them get.
 
 # A word to ask whether the language has a list at all. Only a missing list is an answer: a tokeniser
 # that is not installed is a broken image, and raises rather than passing for a language with no list.
@@ -42,6 +43,8 @@ _PROBE = "a"
 @cache
 def covers(language: str) -> bool:
     """Whether this language's words can be given a frequency."""
+    from wordfreq import zipf_frequency
+
     try:
         zipf_frequency(_PROBE, _base(language))
     except LookupError:
@@ -52,6 +55,8 @@ def covers(language: str) -> bool:
 def zipf(text: str, language: str) -> float | None:
     """How common `text` is, from 0 (rarer than a long list goes) to about 8, or None for a word a
     short list does not hold. Call `covers` first: an uncovered language raises."""
+    from wordfreq import zipf_frequency
+
     base = _base(language)
     figure = float(zipf_frequency(text, base))
     if base == "ko":
@@ -61,6 +66,8 @@ def zipf(text: str, language: str) -> float | None:
 
 def _korean_stem(text: str) -> float:
     """The figure of a dictionary form's stem, or 0: 가 for 가다."""
+    from wordfreq import freq_to_zipf, get_frequency_dict
+
     word = unicodedata.normalize("NFC", text).strip()
     if not word.endswith("다") or " " in word:
         return 0.0
@@ -70,6 +77,8 @@ def _korean_stem(text: str) -> float:
 
 @cache
 def _long_list(base: str) -> bool:
+    from wordfreq import available_languages
+
     return base in available_languages("large")
 
 

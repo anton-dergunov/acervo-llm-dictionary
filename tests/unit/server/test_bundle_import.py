@@ -8,6 +8,8 @@ One upload and one plan, written in one transaction, whole or not at all, and no
 from __future__ import annotations
 
 import asyncio
+import io
+import zipfile
 
 import pytest
 from bundle_plans import brief, media_files, sense_draft, waiting, webp, word
@@ -124,6 +126,27 @@ def test_a_bundle_that_does_not_match_its_plan_is_refused_whole(server, change, 
     answer = server.import_bundle(plan, files)
     assert answer.status_code == 400 and said in answer.json()["error"]["message"], answer.json()
     assert media_files(server) == [] and waiting(server) == [] and held(server, "lexemes") == []
+
+
+@pytest.mark.parametrize("says_so", [True, False])
+def test_a_name_in_utf8_is_read_as_one_whether_or_not_the_zip_says_so(server, says_so):
+    """A Mac's own archiver does not say so, and Safari unpacks a download, so a starter vocabulary is
+    often compressed again before it is imported."""
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as archive:
+        for name in ("media/ja/兄-1.webp", "media/es/picar-1.webp"):
+            archive.writestr(name, name.encode())
+    data = bytearray(packed.getvalue())
+    if not says_so:
+        for mark, field in ((b"PK\x03\x04", 7), (b"PK\x01\x02", 9)):
+            at = data.find(mark)
+            while at != -1:
+                data[at + field] &= ~0x08
+                at = data.find(mark, at + 4)
+    with zipfile.ZipFile(io.BytesIO(bytes(data))) as archive:
+        bundle = bundle_import._Bundle(server.settings, archive)
+        for name in ("media/ja/兄-1.webp", "media/es/picar-1.webp"):
+            assert bundle.read(name, "The picture") == name.encode()
 
 
 def test_a_plan_naming_files_needs_its_upload(server):

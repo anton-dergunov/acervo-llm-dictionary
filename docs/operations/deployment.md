@@ -288,6 +288,55 @@ opens a window or puts an alert up, and it never restarts without being asked.
 The browser PWA updates the same way in spirit: when a new build has downloaded a dot appears on the
 gear, and the new worker activates only when **Update Acervo** is chosen.
 
+## Acervo Desktop
+
+The Mac app that carries the server ([`../desktop.md`](../desktop.md) is its reader's page). It is a second
+application beside the one above, with its own bundle id, icon and data, so both can be installed and open at
+once. Building it needs an Apple silicon Mac, Xcode, xcodegen, npm and uv:
+
+```bash
+scripts/build_desktop.sh              # build/desktop/Acervo Desktop.app
+scripts/package_desktop_release.sh    # the same, zipped, checked, and the command that publishes it
+```
+
+`--fresh` on either installs Python's packages again instead of reusing the last build's. Run the packaging
+with it before a release, so that what is given away is current.
+
+**What is inside.** `Contents/Resources/server/python` is python-build-standalone's CPython, which runs from
+wherever it is put, with `requirements/desktop.txt` installed: the server image's packages without the meaning
+map's and the photo splitter's. `server/app` is the same tree as the image's `/app`, because the code finds its
+files relative to `src/`, with the strokes, pitch accents and speech recogniser at their pinned versions. It is
+1.5 GB, and 700 MB to download: the language detector, the model library, the Korean and Japanese
+dictionaries and the speech recogniser are most of it.
+
+- **Nothing in the app is ever written to.** A changed file breaks its signature, and macOS then refuses to open
+  it. So Python is compiled ahead with files it never checks against the source, and everything written goes to
+  `~/Library/Application Support/Acervo Desktop`: `server/` with the database, its keys and logs, `media/`,
+  `snapshots/`, and `server-output.log`, which says why a server did not start at all.
+- **Nothing of the Mac's own is found.** The server gets a minimal environment with only its own Python on the
+  path. macOS's stand-in for `git`, for one, answers by offering to install Xcode's tools.
+- **PyAV is left out**, with an empty module in its place. faster-whisper imports it for a decoder Acervo does not
+  use, and it carries x264 and x265, which are under the GPL.
+- **It lists its licences** (`scripts/desktop_licences.py`), and the build stops if any file names the home folder
+  of whoever built it.
+
+**Signing.** Without a paid Apple developer account it is signed for nobody (ad hoc), and each reader chooses
+**Open Anyway** once. `ACERVO_SIGNING_IDENTITY="Developer ID Application: …"` signs it with an account's
+certificate instead; Apple's notarisation, which removes the step, is not built.
+
+**Checking.** `scripts/check_desktop.py` opens the built app on an empty folder of its own and asks what only a
+complete copy can answer: word frequencies in Spanish, Chinese, Japanese and Korean, a sentence spoken by the Mac and
+heard back, strokes, pitch accents, and a provider's refusal of a wrong key. It also takes the app's port, kills
+the app, and checks that no server is left and that the signature still holds. The packaging runs it on the
+unpacked zip.
+
+**Opening** takes about 2 seconds on a quiet M-series Mac, nearly all of it Python loading its modules, and
+two or three times that on a busy one. `server.md` ("Standalone") has how the app and the server start and stop
+together. **Closing the window quits**, and asks first while something is being made: a job that is running
+stops and is offered again in Settings ▸ Activity, and one still waiting continues at the next opening.
+
+`-DataFolder <path>` on the program inside the app opens it on other data, for a trial.
+
 ## What lives on the server
 
 Everything is under the deployment root, and a deploy replaces only the release it installs:

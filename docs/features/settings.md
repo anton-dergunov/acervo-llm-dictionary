@@ -28,6 +28,10 @@ author, licence and source (a sub-page; CC BY and BY-SA ask for it on every chan
 Mandarin stroke data, the fonts, and the dictionaries in the catalogue. It is static and loaded when
 opened, since the recordings' credits live in the IPA guide's table.
 
+**Clips, Loops and Anki are listed only on a server that has them**
+([`../architecture/server.md`](../architecture/server.md), "What a server has"), and so is each step of
+the nightly run on Activity.
+
 A page may open **sub-pages**: Clips ▸ Channels, a provider's own page, a vocabulary or a topic being
 edited. They share the window's back button and title (`useSubPage` in `kit.tsx`), so a page that grows
 a detail view does not grow a dialog. A sub-page may name the one it was opened from as its `parent`,
@@ -143,6 +147,10 @@ installing updates, the server — are on General, read and changed through the 
 (`macos/Sources/HostSettings.swift`), which tells the page when they change. Acervo ▸ Settings… (⌘,)
 opens this window. There used to be a second, native Settings window for them; two windows called
 Settings was the confusion.
+
+Acervo Desktop, which carries its own server ([`../desktop.md`](../desktop.md)), answers the same question with
+its version and the folder the words are in. General then says that, with **Show in Finder**, and has no
+account, no server to change and no updates (`macos/Desktop/DesktopBridge.swift`).
 
 The application still owns them: the page stores none of them, a login item reads the system's own
 answer, and a refusal comes back as a sentence. The server is shown and not edited, because changing it

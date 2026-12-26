@@ -1,4 +1,4 @@
-# Anki · better cards, and an app that looks right without it
+# Anki · better cards
 
 Cards go out by themselves a minute after the vocabulary changes, and review state comes back every hour
 ([`../features/anki.md`](../features/anki.md)). Two things are left.
@@ -15,14 +15,10 @@ exist.
   it.
 - Render the changed cards with `scripts/preview_anki_cards.py`, for a phone and a tablet, before the owner sees them.
 
-## 2 · Strength bars on the word page, and none without Anki
+## 2 · Strength bars on the word page
 
 - **The word page shows the same four bars as the word list**, with today's figures (stability, difficulty and the rest) one tap away. The
   bars keep their meaning, which is stability (`strengthOf` in `web/src/selectors.ts`). "Hardest" keeps using Anki's own
   difficulty, then lapses. A blended score of our own is not needed.
-- **With no Anki on the server**, hide the bars, the "Hardest" sort and the "Hard" choice for loops and stories. Today every word is
-  drawn as never reviewed. The server already says whether Anki is set up (`configured`, which Settings ▸ Anki reads), and the
-  interface needs to know it offline too.
 - **With Anki but no reviews yet**, a word shows empty bars, as now.
-
-The [standalone Mac app](standalone-mac-app.md) has no Anki, so it needs the second part.
+- **On a server without Anki** the word page shows none, as the word list does (`useFeatures`).

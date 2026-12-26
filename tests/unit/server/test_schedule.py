@@ -87,6 +87,14 @@ def madrid(server, monkeypatch):
     return server.settings
 
 
+@pytest.fixture()
+def nights(madrid, monkeypatch):
+    """A server whose nights have something to do: a corpus, which answers every update at once."""
+    monkeypatch.setattr(madrid, "speech_url", "http://corpus.test/api/v1")
+    monkeypatch.setattr(nightly.corpus, "follow", lambda context, step: None)
+    return madrid
+
+
 # ── when ────────────────────────────────────────────────────────────────────
 
 
@@ -103,22 +111,28 @@ def test_the_hour_is_read_in_the_deployments_zone(madrid):
     )
 
 
-def test_a_run_is_due_once_after_the_hour_and_not_again_that_night(server, madrid):
+def test_a_run_is_due_once_after_the_hour_and_not_again_that_night(server, nights):
     before = at("2026-09-17T01:59:00+02:00")
     after = at("2026-09-17T02:01:00+02:00")
-    assert nightly.due(madrid, server.owner, before) is True  # never run: the missed night runs once
+    assert nightly.due(nights, server.owner, before) is True  # never run: the missed night runs once
 
     queued = jobs.enqueue(server.owner, "nightly", trigger="schedule",
                           subject_kind="schedule", subject_id="nightly")
-    assert nightly.due(madrid, server.owner, after) is False  # one is open
+    assert nightly.due(nights, server.owner, after) is False  # one is open
     jobs.request_cancel(server.owner, queued["id"])
     # It was created now, which is after last night's hour — so tonight's is still due only once
     # tonight's hour has struck.
-    assert nightly.due(madrid, server.owner, at("2026-09-17T01:00:00+02:00")) is False
+    assert nightly.due(nights, server.owner, at("2026-09-17T01:00:00+02:00")) is False
 
 
-def test_nothing_is_due_when_every_step_is_off(server, madrid):
+def test_nothing_is_due_when_every_step_is_off(server, nights):
     schedule_settings.save(server.owner, steps={"corpus.update": False})
+    assert nightly.due(nights, server.owner, at("2026-09-17T03:00:00+02:00")) is False
+
+
+def test_no_night_is_due_on_a_server_with_nothing_to_do_at_night(server, madrid):
+    """The corpus step is on until the owner says otherwise, so a server without a corpus queued a
+    run every night that only skipped."""
     assert nightly.due(madrid, server.owner, at("2026-09-17T03:00:00+02:00")) is False
 
 
@@ -131,12 +145,12 @@ def test_the_backup_makes_a_night_due_only_once_a_repository_is_set(server, madr
     assert nightly.due(madrid, server.owner, at("2026-09-17T03:00:00+02:00")) is True
 
 
-def test_the_timer_queues_one_run_and_looks_at_most_once_a_minute(server, madrid, monkeypatch):
+def test_the_timer_queues_one_run_and_looks_at_most_once_a_minute(server, nights, monkeypatch):
     clock = Clock("2026-09-17T02:00:30+02:00")
     looks = []
     real = nightly.due
     monkeypatch.setattr(nightly, "due", lambda *args: looks.append(1) or real(*args))
-    tick = nightly.timer(madrid, clock)
+    tick = nightly.timer(nights, clock)
 
     tick()
     tick()  # within the minute: not even asked
@@ -149,7 +163,7 @@ def test_the_timer_queues_one_run_and_looks_at_most_once_a_minute(server, madrid
     assert len(jobs.open_jobs(server.owner)) == 1, "an open run is not queued twice"
 
 
-def test_missed_nights_do_not_pile_up(server, madrid):
+def test_missed_nights_do_not_pile_up(server, nights):
     clock = Clock()  # nothing has ever run: every night so far was missed
     # **The hour is pinned two hours behind now, and it has to be.** A job is stamped with the real
     # time while the timer reads this clock, so advancing an hour past the scheduled hour makes a
@@ -158,12 +172,12 @@ def test_missed_nights_do_not_pile_up(server, madrid):
     # a time bomb rather than a test. Two hours back keeps `last_scheduled` on the same instant
     # before and after the advance, so what is measured is repeat queueing *within* one window.
     local_hour = datetime.fromtimestamp(clock.now, timezone.utc).astimezone(
-        schedule.zone(madrid)
+        schedule.zone(nights)
     ).hour
     schedule_settings.save(server.owner, hour=(local_hour - 2) % 24)
 
-    runner = Runner(madrid, clock=clock)
-    runner.ticks.append(nightly.timer(madrid, clock))
+    runner = Runner(nights, clock=clock)
+    runner.ticks.append(nightly.timer(nights, clock))
     runner.run_until_idle()
     runs = [job for job in jobs.recent(server.owner) if job["kind"] == "nightly"]
     assert len(runs) == 1
@@ -172,19 +186,19 @@ def test_missed_nights_do_not_pile_up(server, madrid):
     assert len([job for job in jobs.recent(server.owner) if job["kind"] == "nightly"]) == 1
 
 
-def test_the_next_night_is_due_once_its_hour_has_struck(server, madrid):
+def test_the_next_night_is_due_once_its_hour_has_struck(server, nights):
     """The other half, and the behaviour the test above used to trip over by accident.
 
     Not piling up must not mean never running again: once the scheduled hour passes, the next
     night's run is due even though the previous one was queued only an hour earlier.
     """
     clock = Clock()
-    local = datetime.fromtimestamp(clock.now, timezone.utc).astimezone(schedule.zone(madrid))
+    local = datetime.fromtimestamp(clock.now, timezone.utc).astimezone(schedule.zone(nights))
     # The hour strikes one hour from now, so the advance below crosses it.
     schedule_settings.save(server.owner, hour=(local.hour + 1) % 24)
 
-    runner = Runner(madrid, clock=clock)
-    runner.ticks.append(nightly.timer(madrid, clock))
+    runner = Runner(nights, clock=clock)
+    runner.ticks.append(nightly.timer(nights, clock))
     runner.run_until_idle()
     assert len([job for job in jobs.recent(server.owner) if job["kind"] == "nightly"]) == 1
 

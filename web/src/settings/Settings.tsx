@@ -21,6 +21,7 @@ import {
   OpenBookIcon, PencilIcon, PictureIcon, PulseIcon, RepeatIcon, SpeakerIcon, SunIcon, SyncIcon, TagIcon,
   VideoIcon
 } from "../icons";
+import { useFeatures, type Features } from "../features";
 import type { UpdateStage } from "../pwa";
 import type { ReplicaSnapshot } from "../repository";
 import { syncEngine, type SyncStatus } from "../sync";
@@ -53,7 +54,8 @@ export type Page =
   | "sync" | "data"
   | "about";
 
-const GROUPS: { title: string; pages: { id: Page; label: string; icon: ComponentType }[] }[] = [
+/* `needs` names the part of a server a page is for: without it there is no page (`features.ts`). */
+const GROUPS: { title: string; pages: { id: Page; label: string; icon: ComponentType; needs?: keyof Features }[] }[] = [
   { title: "General", pages: [
     { id: "general", label: "General", icon: SunIcon },
     { id: "reading", label: "Reading", icon: BookIcon },
@@ -67,14 +69,14 @@ const GROUPS: { title: string; pages: { id: Page; label: string; icon: Component
   { title: "Media", pages: [
     { id: "pictures", label: "Pictures", icon: PictureIcon },
     { id: "pronunciation", label: "Pronunciation", icon: SpeakerIcon },
-    { id: "clips", label: "Clips", icon: VideoIcon },
-    { id: "loops", label: "Loops", icon: RepeatIcon },
+    { id: "clips", label: "Clips", icon: VideoIcon, needs: "clips" },
+    { id: "loops", label: "Loops", icon: RepeatIcon, needs: "loops" },
     { id: "stories", label: "Stories", icon: OpenBookIcon }
   ] },
   { title: "Server", pages: [
     { id: "providers", label: "Providers", icon: ChipIcon },
     { id: "activity", label: "Activity", icon: PulseIcon },
-    { id: "anki", label: "Anki", icon: CardsIcon }
+    { id: "anki", label: "Anki", icon: CardsIcon, needs: "anki" }
   ] },
   { title: "Data", pages: [
     { id: "sync", label: "Sync", icon: SyncIcon },
@@ -86,6 +88,12 @@ const GROUPS: { title: string; pages: { id: Page; label: string; icon: Component
 ];
 
 const LABELS = Object.fromEntries(GROUPS.flatMap((group) => group.pages.map((entry) => [entry.id, entry.label]))) as Record<Page, string>;
+
+/** Whether a remembered page is one, and one this server has. */
+function isPage(id: string, has: Features): boolean {
+  const entry = GROUPS.flatMap((group) => group.pages).find((page) => page.id === id);
+  return Boolean(entry) && (!entry?.needs || has[entry.needs]);
+}
 
 /* Per-device conveniences, so every read and write is allowed to fail: a private window may refuse
    storage, and Settings must open regardless. */
@@ -153,8 +161,9 @@ export default function Settings({ update, email, status, snapshot, vocabularyId
   onNotify(message: string): void;
   onChanged(): void;
 }) {
+  const has = useFeatures();
   const [page, setPage] = useState<Page>(() =>
-    opensOn ?? remembered(PAGE_KEY, (raw) => raw in LABELS ? raw as Page : null) ?? "general");
+    opensOn ?? remembered(PAGE_KEY, (raw) => isPage(raw, has) ? raw as Page : null) ?? "general");
   const [level, setLevel] = useState<"list" | "page">(opensOn ? "page" : "list");
   const [sub, setSub] = useState<SubPage | null>(null);
   const windowRef = useRef<HTMLElement>(null);
@@ -242,7 +251,7 @@ export default function Settings({ update, email, status, snapshot, vocabularyId
               {GROUPS.map((group) => <div key={group.title}>
                 <h4>{group.title}</h4>
                 <ul>
-                  {group.pages.map(({ id, label, icon: Icon }) => <li key={id}>
+                  {group.pages.filter(({ needs }) => !needs || has[needs]).map(({ id, label, icon: Icon }) => <li key={id}>
                     <button type="button" aria-current={id === page ? "page" : undefined} onClick={() => choose(id)}>
                       <span className="prefs-icon"><Icon /></span>
                       <span>{label}</span>

@@ -59,6 +59,7 @@ import Settings, { type Page as SettingsPage } from "./settings/Settings";
 import { forgetServerSettings, onSaved, SETTINGS } from "./settings/cache";
 import { receiveHostState } from "./host";
 import { Launch } from "./Launch";
+import { forgetFeatures, learnFeatures, useFeatures } from "./features";
 import { forgetPlace, lastPlace, placeIn, rememberPlace } from "./lastPlace";
 import { markSession, markStartup } from "./startup";
 import SignIn from "./SignIn";
@@ -386,6 +387,8 @@ export default function App() {
      write that fails loudly is the behaviour everywhere else. Only a definite `available: false`
      turns Capture off, and then it says why. */
   const [captureHealth, setCaptureHealth] = useState<CaptureHealth | undefined>(undefined);
+  /* What this server has of the parts a server may lack. The rest is not drawn (`features.ts`). */
+  const has = useFeatures();
 
   const search = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -1319,7 +1322,11 @@ export default function App() {
     if (!session) return;
     let live = true;
     void backendSession.health()
-      .then((health) => { if (live) setCaptureHealth(health?.capture); })
+      .then((health) => {
+        if (!live) return;
+        setCaptureHealth(health?.capture);
+        if (health?.features) learnFeatures(health.features);
+      })
       .catch(() => { /* unknown, which is not the same as unavailable */ });
     return () => { live = false; };
   }, [session, providersSaved]);
@@ -1562,6 +1569,7 @@ export default function App() {
     await forgetMusic();
     await backendSession.logout();
     await repository.clear();
+    forgetFeatures();
     forgetPlace();
     setSnapshot(null);
     setSettings(null);
@@ -1590,6 +1598,10 @@ export default function App() {
   const composing = Boolean(addTab) || Boolean(article && mode === "edit") || asking || loops || stories || map;
   const inbox = snapshot && vocabularyId ? inboxCount(snapshot, vocabularyId) : 0;
   const surfaced = map || loops || stories;
+  /* A server that makes no loops still plays the ones a vocabulary came with. With neither there is
+     nothing to open, unless the list is what is on screen: a tab never goes from under the owner. */
+  const madeLoops = vocabularyId ? loopsIn(snapshot, vocabularyId) : [];
+  const showLoops = has.loops || loops || madeLoops.length > 0;
   /* The selection bar: over the list, the map and an article, never over Add, the loops or the
      stories, whose own Make buttons offer the selection. Over an article `styles.css` keeps it to a
      wide window, and `asking-open` puts it away while a conversation has the column's foot. */
@@ -1660,15 +1672,15 @@ export default function App() {
               reading the article it produced and process it again. */}
           {/* On Loops and Stories, Add makes what the surface holds, as the box beside it searches it. */}
           <button
-            className="tb-btn primary" aria-label={loops ? "Make a loop" : stories ? "Make a story" : undefined}
+            className="tb-btn primary" aria-label={loops && has.loops ? "Make a loop" : stories ? "Make a story" : undefined}
             onClick={() => {
-              if (loops) setMakingLoop("scope");
+              if (loops && has.loops) setMakingLoop("scope");
               else if (stories) setMakingStory("scope");
               else if (addTab) setAddTab("capture");
               else openCapture(null);
             }}
           >
-            <PlusIcon /><span className="wide-only">{loops ? "Make a loop" : stories ? "Make a story" : "Add"}</span>
+            <PlusIcon /><span className="wide-only">{loops && has.loops ? "Make a loop" : stories ? "Make a story" : "Add"}</span>
           </button>
 
           {/* What is playing, here only on a tablet-sized window whose rail an article has hidden: a
@@ -1719,9 +1731,9 @@ export default function App() {
             <span className="ic">📥</span><span className="nm">Inbox</span><span className="cnt">{inbox}</span>
           </button>}
           {/* A view of every word rather than a topic, so it sits with All and not among the topics. */}
-          <button className={`tab ${map ? "on" : ""}`} title="Map" aria-label="Map" onClick={openMap}>
+          {has.map && <button className={`tab ${map ? "on" : ""}`} title="Map" aria-label="Map" onClick={openMap}>
             <span className="ic">🗺️</span><span className="nm">Map</span>
-          </button>
+          </button>}
           {railTopics.length > 0 && <div className="rail-sep" />}
           {railTopics.map((option) => <button
             key={option.id} className={`tab ${topic === option.id && !surfaced ? "on" : ""}`} title={option.name}
@@ -1737,13 +1749,13 @@ export default function App() {
               learning method later is one more row here rather than another button in the top bar,
               which was already carrying as much as it can. */}
           <div className="rail-sep" />
-          <button
+          {showLoops && <button
             className={`tab ${loops ? "on" : ""}`} title="Loops" aria-label="Loops"
             onClick={openLoops}
           >
             <span className="ic">♪</span><span className="nm">Loops</span>
-            <span className="cnt">{snapshot && vocabularyId ? loopsIn(snapshot, vocabularyId).filter((one) => !one.archived).length : 0}</span>
-          </button>
+            <span className="cnt">{madeLoops.filter((one) => !one.archived).length}</span>
+          </button>}
           <button
             className={`tab ${stories ? "on" : ""}`} title="Stories" aria-label="Stories"
             onClick={openStories}
@@ -1809,7 +1821,7 @@ export default function App() {
             onFoldIn={foldIn}
             onChat={captureHealth?.available === false ? undefined : askAboutDraft}
             onChatRefused={reportProposal}
-            onReadPhoto={readPhoto}
+            onReadPhoto={has.photo ? readPhoto : undefined}
             onStorePhoto={storePhoto}
             onLookUp={lookUp}
             onWarmPhoto={warmPhoto}
@@ -1954,7 +1966,7 @@ export default function App() {
                   onTapAway={closeArticleLook}
                   lookSheet={docked ? null
                     : <LookUpSheet state={articleLook} placement={view === "cards" ? "over" : "stuck"} />}
-                  onMap={proposal || article.lexeme.status === "aside" ? null : (senseId) => {
+                  onMap={!has.map || proposal || article.lexeme.status === "aside" ? null : (senseId) => {
                     if (article.lexeme.vocabularyId !== vocabularyId) setVocabularyId(article.lexeme.vocabularyId);
                     setMapSense(senseId);
                     setMapFly(senseId);
@@ -2013,7 +2025,7 @@ export default function App() {
             }}
             onRemove={(id) => toggleSelection(id)}
             onClear={clearSelection}
-            onLoop={() => setMakingLoop("selection")}
+            onLoop={has.loops ? () => setMakingLoop("selection") : undefined}
             onStory={() => setMakingStory("selection")}
           />}
           {/* The Made bar is drawn over the list, and over the Loops and Stories lists while
@@ -2024,7 +2036,7 @@ export default function App() {
               it gives the selection bar its place and draws only what is playing. */}
           {!article && !external && !addTab && !map && <MadeBar
             graph={snapshot} vocabularyId={vocabularyId} skin="bar" playerOnly={showSelection || made}
-            onLoops={openLoops} onStories={openStories} onMap={openMap} onOpenStory={openPlayingStory}
+            onLoops={openLoops} onStories={openStories} onMap={has.map ? openMap : undefined} onOpenStory={openPlayingStory}
           />}
         </div>}
       </div>

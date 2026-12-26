@@ -44,6 +44,7 @@ src/acervo/
   logfiles.py        opening a log file, the one way it is done
   client.py          the one HTTP client against the service
   admin.py           the management CLI
+  standalone.py      the server the Mac app carries: its own port, session and lifetime
 experiments/         experiments and benchmark tooling; never imported by the service
 ```
 
@@ -243,7 +244,8 @@ What is load-bearing and easy to unify by accident:
 
 - **`/health` is owner-independent.** It is the liveness probe and the pre-sign-in readout, so a body
   that varied by caller would be wrong behind a cache; `GET /models` is where an owner sees their own
-  choices. Its `capture.reason` names an environment variable and never a value.
+  choices. Its `capture.reason` names an environment variable and never a value. Its `features` is the
+  next section.
 - **The static mounts have different auth on purpose.** Downloads are open because the macOS updater
   fetches them with no credentials; dictionaries and media are closed. A photo is served to its owner
   only, and a pending one never.
@@ -257,6 +259,57 @@ What is load-bearing and easy to unify by accident:
   cross-origin with headers that trigger a preflight. Without CORS every call fails inside the browser
   with no server-side log, and the client reports *"The Acervo server could not be reached"* — the
   wrong diagnosis, with nothing pointing at the truth.
+
+### What a server has
+
+A server may run without the clip corpus, the loop generator, Anki, the map's encoder, the photo's sentence
+splitter, a place for dictionaries or `git`. **The interface does not show what the server lacks**: no button, no tab, no
+Settings page, rather than a control that answers that it is not configured. `/health` says what is there
+(`services/features.py`), and `web/src/features.ts` is the one place the interface asks.
+
+| `features` | True when | Without it |
+|---|---|---|
+| `clips` | `ACERVO_SPEECH_URL` is set | No clip search, no Settings ▸ Clips. A stored clip is its sentence and a link to the video |
+| `loops` | `ACERVO_LEXIBEAT_URL` is set | No loop is made and no music changed. Loops an import brought still play, and Loops is not listed when there are none |
+| `anki` | the sync address and credentials are set | No strength bars, no Hardest or Hard, no Settings ▸ Anki |
+| `map` | `sentence_transformers` is installed | No map |
+| `photo` | `wtpsplit_lite` is installed | No Photo tab, and no order of models for reading photos |
+| `dictionaries` | the dictionaries folder exists, as it does in the image | Settings ▸ Dictionaries offers only those looked up on the web |
+| `backup` | `git` is on the path | No git backup |
+
+- **It says what is there, not whether it is well.** A corpus that is down keeps its buttons, which say
+  that it could not be reached.
+- **Looking for a library never loads it**: `/health` is asked every minute, and the map's encoder is
+  half a gigabyte of memory.
+- **The answer is kept on the device**, so the interface opens as it was with the server out of reach.
+  Before any answer everything is shown, since unknown must not hide a feature the owner has.
+- **It is one rule, not a mode.** The Mac application that carries its own server, and a self-hosted
+  server without Anki, hide by the same answer.
+
+### Standalone
+
+`python -m acervo.standalone` is the same application for one person on one computer, started by the
+Mac app it is shipped in ([`../operations/deployment.md`](../operations/deployment.md), "Acervo
+Desktop"). It differs from `admin serve` in four things:
+
+- **It chooses its port and says which.** It tries the port it used last time, then 27704 to 27723, then
+  any the system has, always on `127.0.0.1`. The web view keeps what it stores per address, so a move
+  empties it: the words come back from the server beside it, and the sort order and the like go back to
+  their defaults. That is why the last port comes first, and why the self-hosted Mac app, whose server
+  may be out of reach, never moves. A port is asked before it is taken, because one held by a program on
+  every address can still be bound on this one, which would take that program's visitors.
+- **It signs its one owner in.** The first start makes the account with a password nobody is told, and
+  every start hands the application a fresh session.
+- **It lives as long as the application**, which holds the other end of its standard input. That closes
+  however the application ends, so a crash leaves no server behind. Requests in flight get two seconds,
+  since the interface holds `/events` open for as long as it is there.
+- **One per data directory**, held by a lock the system releases with the process. A second would run
+  the same jobs over the same database.
+
+It answers with one JSON line on standard output, `{"ready": {"url", "session"}}` or
+`{"refused": {"code", "message"}}`, the message being a sentence for the person at the screen. A
+refusal is also a `standalone start refused` line in the activity log, with the technical reason; only
+`already_open` is not, because that log belongs to the server that is running.
 
 ### Invariants every writer keeps
 

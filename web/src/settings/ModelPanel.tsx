@@ -8,6 +8,7 @@ import {
   type ProviderChange,
   type UsageReadout
 } from "../api";
+import { useFeatures } from "../features";
 import { refresh, SETTINGS, useServerSetting } from "./cache";
 import { Action, Group, Link, Notice, Placeholder, Reorder, Row, StateMark, Toggle, useSubPage } from "./kit";
 import {
@@ -43,7 +44,7 @@ const KINDS: { id: string; offers: string; label: string; hint: string }[] = [
   { id: "text", offers: "text", label: "Text", hint: "Writes entries and picture briefs." },
   /* The same models as Text in a second order, because the two questions want different answers:
      an entry wants the best writer, and a tap on a photo wants an answer before the finger lifts. */
-  { id: "quick", offers: "text", label: "Quick look-up", hint: "Answers a word tapped on a photo. Put the fastest first." },
+  { id: "quick", offers: "text", label: "Quick look-up", hint: "Answers a word you tap. Put the fastest first." },
   { id: "image", offers: "image", label: "Pictures", hint: "Draws the sense pictures." },
   { id: "audioPlain", offers: "audio", label: "Clear voice", hint: "For what should sound the same every time." },
   { id: "audioExpressive", offers: "audio", label: "Expressive voice", hint: "Reads with emotion. Only voices that take a direction are listed." },
@@ -217,6 +218,7 @@ const failure = (error: unknown, fallback: string) =>
   error instanceof AcervoApiError || error instanceof Error ? error.message : fallback;
 
 export default function ModelPanel({ onNotify }: { onNotify(message: string): void }) {
+  const { photo } = useFeatures();
   const { sub, open, close } = useSubPage();
   const { value: catalogue, error, set } = useServerSetting(SETTINGS.models);
   const { value: usage } = useServerSetting(SETTINGS.usage);
@@ -276,7 +278,7 @@ export default function ModelPanel({ onNotify }: { onNotify(message: string): vo
     {catalogue.providers.length > 0 && <Group>
       <Link label="Usage" hint={todayWords(usage?.totals.today)} onOpen={() => open(usagePage())} />
     </Group>}
-    {KINDS.map((entry) => [
+    {KINDS.filter((entry) => entry.offers !== "ocr" || photo).map((entry) => [
       <KindSection
         key={entry.id} {...entry} kind={entry.id} catalogue={catalogue} usage={usage}
         onChange={(kind, pairs) => void save(kind, pairs)}

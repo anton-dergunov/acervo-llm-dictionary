@@ -22,6 +22,7 @@ import type { Bed, Loop, VocabularyGraph } from "./domain";
 import { Art } from "./art";
 import { AllChoices, ChoiceCarousel, ChoiceGrid, centred, type CatalogueChoice } from "./ChoiceCarousel";
 import { MakeSection } from "./MakeDialog";
+import { useFeatures } from "./features";
 import { CloseIcon, DiceIcon, KeepIcon } from "./icons";
 import * as player from "./loops";
 import { bedMusic, prefetch, sampleMusic } from "./music";
@@ -41,11 +42,16 @@ let known: LoopSchema | null = null;
  * went on refusing until a reload would be reporting a state that is no longer true. It still starts
  * from the last answer while it asks, so the dialog opens at its full size instead of growing a
  * moment later, and the fresh answer replaces it when it comes.
+ *
+ * A server with no generator is not asked: a loop that came with a vocabulary plays there too, and each
+ * play would be a refusal in the server's log.
  */
 export function useLoopSchema(fresh = false): { schema: LoopSchema | null; trouble: string | null } {
   const [schema, setSchema] = useState<LoopSchema | null>(known);
   const [trouble, setTrouble] = useState<string | null>(null);
+  const { loops } = useFeatures();
   useEffect(() => {
+    if (!loops) return;
     let live = true;
     if (fresh) asked = null;
     asked ??= backendSession.loopSchema();
@@ -58,7 +64,7 @@ export function useLoopSchema(fresh = false): { schema: LoopSchema | null; troub
       if (live) setTrouble(error instanceof Error && error.message ? error.message : "The loop generator could not be reached.");
     });
     return () => { live = false; };
-  }, [fresh]);
+  }, [fresh, loops]);
   return { schema, trouble };
 }
 

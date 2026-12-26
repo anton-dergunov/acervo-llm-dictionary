@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate only Acervo's micro icon family; larger approved artwork is preserved."""
+"""Generate Acervo's micro icon family, and Acervo Desktop's icons; larger approved artwork is preserved."""
 
 from __future__ import annotations
 
@@ -25,6 +25,17 @@ def save(image: Image.Image, path: Path) -> None:
     image.save(path, format="PNG", optimize=True)
 
 
+def recolour(source: Path, destination: Path) -> None:
+    """The same artwork with its blue ground turned green; the book, the pages and the tiles keep
+    their colours. A quarter of Pillow's hue circle around the ground's own hue is what turns."""
+    image = Image.open(source).convert("RGBA")
+    hue, saturation, value = image.convert("RGB").convert("HSV").split()
+    hue = hue.point(lambda each: each - 30 if 135 <= each <= 180 else each)
+    turned = Image.merge("HSV", (hue, saturation, value)).convert("RGB")
+    turned.putalpha(image.getchannel("A"))
+    save(turned, destination)
+
+
 def main() -> None:
     DIST.mkdir(parents=True, exist_ok=True)
     micro = SOURCE / "favicon-micro.svg"
@@ -42,6 +53,10 @@ def main() -> None:
         append_images=[small_images[16], small_images[32]],
     )
     shutil.copyfile(micro, DIST / "favicon.svg")
+
+    (DIST / "desktop").mkdir(exist_ok=True)
+    for name in ("favicon-16", "favicon-32", "favicon-64", "icon-128", "icon-256", "icon-512", "icon-1024"):
+        recolour(DIST / f"{name}.png", DIST / "desktop" / f"{name}.png")
 
     print(f"Generated Acervo micro icons in {DIST.relative_to(ROOT)}; larger artwork unchanged")
 

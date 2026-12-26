@@ -4,6 +4,7 @@ import { EditorView } from "@codemirror/view";
 import App from "./App";
 import { AcervoApiError, backendSession, SCHEMA_VERSION, type CaptureHealth, type Job } from "./api";
 import { hydrateGlosses, lookup as lookupDictionaries, searchDictionaries } from "./dictionaries";
+import type { Features } from "./features";
 import { jobStream } from "./jobs";
 import { setEmptyTopicsShown } from "./editorPreferences";
 import { INSTALLED_EVENT, UPDATE_EVENT } from "./pwa";
@@ -81,10 +82,11 @@ function numberedGraph() {
 }
 
 /** A server that can build entries, which is the ordinary case every other test assumes. */
-function serverHealth(capture: Partial<CaptureHealth> = {}) {
+function serverHealth(capture: Partial<CaptureHealth> = {}, has: Partial<Features> = {}) {
   vi.spyOn(backendSession, "health").mockResolvedValue({
     name: "Acervo", version: "0.1.0", build: "1", schemaVersion: SCHEMA_VERSION,
     capture: { available: true, provider: "gemini", model: "gemini-3.1-flash-lite", reason: null, ...capture },
+    features: { clips: true, loops: true, anki: true, map: true, photo: true, dictionaries: true, backup: true, ...has },
   });
 }
 
@@ -669,7 +671,7 @@ describe("Acervo application", () => {
     fireEvent.click(screen.getByRole("button", { name: /Open settings/ }));
 
     const settings = within(await screen.findByRole("dialog", { name: /Settings/ }));
-    expect(settings.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(await settings.findByRole("button", { name: "Sign out" })).toBeInTheDocument();
     expect(settings.getByRole("button", { name: "Change server…" })).toBeInTheDocument();
     // The web app's own update and download controls would contradict the application's.
     expect(settings.queryByText(/Download Acervo for macOS/)).not.toBeInTheDocument();
@@ -685,6 +687,25 @@ describe("Acervo application", () => {
     expect(settings.getByRole("button", { name: "Sync now" })).toBeInTheDocument();
     openPage(settings, "Data");
     expect(settings.getByRole("button", { name: /Delete all words/ })).toBeInTheDocument();
+  });
+
+  it("says where the words are in Acervo Desktop, which has no account and no server to choose", async () => {
+    const folder = "~/Library/Application Support/Acervo Desktop";
+    const postMessage = vi.fn(async (message: { method: string }) =>
+      message.method === "hostSettings" ? { data: { version: "0.9.0 (7)", dataFolder: folder } } : { data: null });
+    window.webkit = { messageHandlers: { acervo: { postMessage } } };
+    signedIn();
+    await openList();
+    fireEvent.click(screen.getByRole("button", { name: /Open settings/ }));
+
+    const settings = within(await screen.findByRole("dialog", { name: /Settings/ }));
+    expect(await settings.findByText(folder)).toBeInTheDocument();
+    expect(settings.getByText("Version 0.9.0 (7)")).toBeInTheDocument();
+    for (const absent of [/Signed in/, "Sign out", "Change server…", /updates/i, /login/]) {
+      expect(settings.queryByText(absent)).not.toBeInTheDocument();
+    }
+    fireEvent.click(settings.getByRole("button", { name: "Show in Finder" }));
+    await waitFor(() => expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ method: "showDataFolder" })));
   });
 
   it("puts export, import and deletion together on the Data page", async () => {
@@ -1696,6 +1717,46 @@ describe("Acervo application", () => {
     fireEvent.change(await screen.findByLabelText(/Paste a word/), { target: { value: "el garfio" } });
     // Unknown is not unavailable: a write is allowed to try, and to fail loudly if it must.
     expect(screen.getByRole("button", { name: "Process" })).toBeEnabled();
+  });
+
+  describe("on a server with nothing beside it", () => {
+    const BARE = { clips: false, loops: false, anki: false, map: false, photo: false, backup: false };
+    const open = async (adjust?: Parameters<typeof signedIn>[0]) => {
+      signedIn(adjust);
+      serverHealth({}, BARE);
+      render(<App />);
+      await screen.findByRole("button", { name: "Stories" });
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Map" })).toBeNull());
+    };
+
+    it("plays the loops a vocabulary came with, and makes none", async () => {
+      await open();
+      fireEvent.click(await screen.findByRole("button", { name: "Loops" }));
+      expect(await screen.findByRole("heading", { name: /Loops/ })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Make a loop" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
+    });
+
+    it("has no Loops at all where there are none, and still has Stories", async () => {
+      await open((graph) => { graph.loops = []; });
+      expect(screen.queryByRole("button", { name: "Loops" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Stories" })).toBeInTheDocument();
+    });
+
+    it("adds a word from text and not from a photo", async () => {
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Add" }));
+      expect(await screen.findByRole("button", { name: "Text" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Photo" })).toBeNull();
+    });
+
+    it("draws an article with no way to a clip search or the map", async () => {
+      await open();
+      fireEvent.click(await screen.findByRole("button", { name: /picar/ }));
+      await screen.findAllByText(/picar/);
+      expect(screen.queryByRole("button", { name: "Find a clip" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Show on the map" })).toBeNull();
+    });
   });
 
   it("names the provider and model that build entries, in Settings \u25B8 Providers", async () => {

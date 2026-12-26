@@ -1,4 +1,5 @@
 import type { Bed, Loop, PartOfSpeech, PhotoRegion, Pronunciation, PronunciationTarget, SourceKind, Story, StoryPart, VocabularyGraph } from "./domain";
+import type { Features } from "./features";
 import { normalizeServerURL, sessionStore, type StoredSession } from "./session";
 import type { ImportPlan } from "./transfer";
 import type { ArticleDraft } from "./yaml";
@@ -354,6 +355,8 @@ export interface ServerHealth {
   build: string;
   schemaVersion: number;
   capture: CaptureHealth;
+  /** Which of the parts a server may lack this one has (`features.ts`). */
+  features: Features;
 }
 
 /** A Japanese word as its accent is asked for: its reading in kana, where that is not the word itself. */

@@ -1,7 +1,8 @@
 # A first-run guide
 
-**Status:** an idea, not designed. It matters once somebody other than the owner installs Acervo,
-and nobody does yet. Raised by the owner on 7 Nov 2026.
+**Status:** an idea, not designed. It matters once somebody other than the owner installs Acervo, which
+[Acervo Desktop](../desktop.md) now makes possible; its page stands in for this guide. Raised by the owner on
+7 Nov 2026.
 
 ## The idea
 

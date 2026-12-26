@@ -28,6 +28,8 @@ candidates, and pixel-test previews live under the ignored
 - `pwa-icon-192.png` and `pwa-icon-512.png`
 - `pwa-maskable-192.png` and `pwa-maskable-512.png`
 - general detailed exports from 128 through 1024 px
+- `desktop/`, the same artwork on a green ground, for Acervo Desktop: it is installed beside the
+  self-hosted Mac app and has to be told apart from it. The generator recolours it from the files above.
 
 ## Browser markup
 

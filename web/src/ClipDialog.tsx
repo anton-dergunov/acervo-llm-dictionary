@@ -27,6 +27,7 @@ import {
   clipFor, directLink, matchIn, searchClips, speechLabels, SpeechRetrievalApiError, translationFor,
   type ClipView, type FoundClip, type StoredClip, type TranslationJob
 } from "./clips";
+import { useFeatures } from "./features";
 import { formatClock } from "./format";
 import { PlayIcon } from "./icons";
 
@@ -66,6 +67,7 @@ export function ClipDialog({ stored, headword, query, language, variety, glossLa
   /** Use this passage as the meaning's clip. Absent where there is nothing stored to give one to. */
   onTake?(passage: StoredClip): void;
 }) {
+  const { clips } = useFeatures();
   const [searching, setSearching] = useState(stored === null);
   /** A passage from the search, being tried. It is not the meaning's until it is taken. */
   const [tried, setTried] = useState<StoredClip | null>(null);
@@ -101,8 +103,8 @@ export function ClipDialog({ stored, headword, query, language, variety, glossLa
           {stored && <button type="button" onClick={() => setTried(null)}>Back to the current clip</button>}
         </div>}
 
-        {!searching && (onTake || onRemove) && <p className="clip-dialog-actions">
-          {onTake && <button type="button" className="link-btn clip-another" onClick={() => setSearching(true)}>
+        {!searching && ((onTake && clips) || onRemove) && <p className="clip-dialog-actions">
+          {onTake && clips && <button type="button" className="link-btn clip-another" onClick={() => setSearching(true)}>
             Find another clip</button>}
           {onRemove && <button type="button" className="link-btn clip-remove" onClick={onRemove}>Remove this clip</button>}
         </p>}
@@ -220,6 +222,7 @@ function Playing({ stored, headword, glossLang, trying }: {
   glossLang: string | null;
   trying: boolean;
 }) {
+  const { clips } = useFeatures();
   const [view, setView] = useState<ClipView | null>(null);
   const [translation, setTranslation] = useState<TranslationJob | null>(null);
   /**
@@ -239,11 +242,13 @@ function Playing({ stored, headword, glossLang, trying }: {
   useEffect(() => () => retryCancel.current?.abort(), []);
 
   useEffect(() => {
+    // No corpus on this server: the citation is all there is, and there is nobody to ask.
+    if (!clips) { setView({ clip: null, stored, unreachable: false }); return; }
     const cancel = new AbortController();
     let live = true;
     clipFor(stored, cancel.signal).then((found) => { if (live) setView(found); });
     return () => { live = false; cancel.abort(); };
-  }, [stored.clipRef, stored.videoRef]);
+  }, [stored.clipRef, stored.videoRef, clips]);
 
   /* The sentence is Acervo's; the *alignment* of it is the service's.
 
@@ -345,7 +350,7 @@ function Playing({ stored, headword, glossLang, trying }: {
           onRetry={retry}
         />}
 
-        {view && !view.clip && <Stored stored={stored} unreachable={view.unreachable} />}
+        {view && !view.clip && <Stored stored={stored} corpus={clips} unreachable={view.unreachable} />}
   </>;
 }
 
@@ -395,16 +400,16 @@ function TranslationLine({ text, asking, job, onRetry }: {
  * Deliberately not an error screen. The record holds a real citation — a video, a title, a channel
  * and a start — and that was always the point of storing them rather than only the segment id.
  */
-function Stored({ stored, unreachable }: { stored: StoredClip; unreachable: boolean }) {
+function Stored({ stored, corpus, unreachable }: { stored: StoredClip; corpus: boolean; unreachable: boolean }) {
   return <div className="clip-stored">
     <p className="t">{stored.text}</p>
     {stored.translation && <p className="tr">{stored.translation}</p>}
-    <p className="hint">
+    {corpus && <p className="hint">
       {unreachable
         ? "The spoken-usage corpus could not be reached, so the player is unavailable."
         : "This segment is no longer in the corpus."}
       {" "}The clip itself is still where it was.
-    </p>
+    </p>}
     <div className="foot">
       {stored.videoChannel && <span className="prov">{stored.videoChannel}</span>}
       <span className="label">starts at {formatClock(stored.videoStart)}</span>

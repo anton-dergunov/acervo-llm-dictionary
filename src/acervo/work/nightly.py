@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from acervo.domain.ids import instant_of
 from acervo.repository import accounts, jobs, schedule_settings
 from acervo.services import backup as backup_service
+from acervo.services import corpus as corpus_service
 from acervo.services import schedule
 from acervo.settings import Settings
 from acervo.work import backup, corpus
@@ -31,9 +32,11 @@ CHECK_EVERY_SECONDS = 60.0
 
 
 def wanted(settings: Settings, owner: str) -> dict[str, bool]:
-    """Each step's switch, with the backup off until the owner has set a repository: a run that
-    would only skip everything is a row in Activity a night saying nothing."""
+    """Each step's switch, with the corpus update off on a server that has no corpus and the backup
+    off until the owner has set a repository: a run that would only skip everything is a row in
+    Activity a night saying nothing."""
     steps = dict(schedule_settings.settings(owner).steps)
+    steps["corpus.update"] = steps["corpus.update"] and corpus_service.configured(settings)
     steps["backup"] = steps["backup"] and backup_service.configured(settings, owner) is not None
     return steps
 

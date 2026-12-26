@@ -6,6 +6,7 @@
  */
 
 import { useState } from "react";
+import { useFeatures } from "../features";
 import type { ReplicaSnapshot } from "../repository";
 import { syncEngine } from "../sync";
 import BackupPanel from "./BackupPanel";
@@ -20,6 +21,7 @@ export default function DataPage({ snapshot, arm, onNotify, onChanged }: {
   onNotify(message: string): void;
   onChanged(): void;
 }) {
+  const { backup } = useFeatures();
   const [confirming, setConfirming] = useState(arm === "delete");
   const [typed, setTyped] = useState("");
   const [working, setWorking] = useState(false);
@@ -35,7 +37,7 @@ export default function DataPage({ snapshot, arm, onNotify, onChanged }: {
   return <>
     {snapshot && <ExportPanel snapshot={snapshot} />}
     <ImportPanel onChanged={onChanged} onNotify={onNotify} />
-    <BackupPanel onNotify={onNotify} />
+    {backup && <BackupPanel onNotify={onNotify} />}
 
     {!confirming && <Group foot="Removes every entry from the server and from all your devices.">
       <Action danger onClick={() => setConfirming(true)}>Delete all words…</Action>

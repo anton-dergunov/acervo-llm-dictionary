@@ -151,8 +151,9 @@ it.
 **One timed run.** Settings ▸ Activity holds one hour, read in `ACERVO_TIMEZONE`, and a switch per
 step; at that hour one
 `nightly` job runs its steps in order, so they can never compete for an allowance: the corpus update,
-then the git backup ([`../features/export.md`](../features/export.md), "Backup to git"), which counts
-as off until the owner has set a repository, so a night with nothing to do is not queued. A failed step does
+then the git backup ([`../features/export.md`](../features/export.md), "Backup to git"). The first counts
+as off on a server with no corpus and the second until the owner has set a repository, so a night with
+nothing to do is not queued. A failed step does
 not stop the next, a night the server missed runs once when it comes back, and missed nights do not
 accumulate. There is no cron and no host scheduler. Reading Anki back is not a nightly step: it is
 queued every hour, for an owner who has it on, by a tick of the runner the way the nightly run is.

@@ -60,6 +60,10 @@ The interface is one web app: open it in a browser, install it on Android and iO
 
 Twenty starter vocabularies let you try Acervo the day you install it: about 500 everyday words each, at level A2, in Spanish (Mexico and Spain), English, French, German, Italian, Portuguese, Russian, Mandarin, Japanese, Korean, Arabic, Hindi, Turkish, Vietnamese, Indonesian, Polish, Dutch, Greek and Thai, with almost every word pictured. Download one and import it in Settings ▸ Data. See [`vocabularies/`](vocabularies/README.md).
 
+## Without a server
+
+[Acervo Desktop](docs/desktop.md) is an early version that carries everything it needs inside one Mac app: download it, open it, and import a starter vocabulary. It keeps your words on that Mac, and leaves out what needs another service: clips, making loops, the map, photos, Anki and other devices.
+
 ## Models you choose
 
 Acervo calls models from the accounts you give it, or from models running on your own computer. Each one is added in Settings ▸ Providers with its key, checked on the spot, and asked in an order you set, falling through to the next when one is busy or out of its free allowance. One Google Cloud account does everything for a small bill. Four free accounts together (the Gemini API, Cloudflare, Google Cloud's free allowances and ElevenLabs) cost nothing. Ollama, Kokoro and Draw Things run on your own machines. See [the providers guide](docs/providers.md).
@@ -78,7 +82,7 @@ Two model calls write the text while you wait. A save then queues one job in the
 
 ## How it was measured
 
-Each prompt, model and pipeline step was tested on real words before it was kept. The write-ups, with their scripts and results, are in [`experiments/`](experiments/README.md); the two projects Acervo is built on carry their own, in [Spoken Usage Retrieval](https://github.com/anton-dergunov/spoken-usage-retrieval/blob/main/experiments/index.md) and [LexiBeat](https://github.com/anton-dergunov/lexibeat/tree/main/experiments). What is still open, including better clip selection and a standalone Mac app, is in [`docs/plans/`](docs/plans/README.md).
+Each prompt, model and pipeline step was tested on real words before it was kept. The write-ups, with their scripts and results, are in [`experiments/`](experiments/README.md); the two projects Acervo is built on carry their own, in [Spoken Usage Retrieval](https://github.com/anton-dergunov/spoken-usage-retrieval/blob/main/experiments/index.md) and [LexiBeat](https://github.com/anton-dergunov/lexibeat/tree/main/experiments). What is still open, including better clip selection and dictionaries installed from Settings, is in [`docs/plans/`](docs/plans/README.md).
 
 ![Design choices were measured. Eight experiments, each as question, measurement and decision. Which style does the model pick from a list: offered in file order it kept picking the first row, so the list is rotated for each word and every style says what it suits. Is the whole passage of a clip translated: with a rewritten prompt, cut-off translations fell from 8 to 0 and fully covered ones rose from 81% to 91% over 343 calls. Do earlier pictures as references keep a story character the same: preferred blind in 9 of 12, with 3 ties. Do two more fields in the prompt make the rest of the entry thinner: no, over 315 calls. Does the map stay put when a word is added: aligning to the previous layout cut the median move from 140 to 37 units. From Spoken Usage Retrieval: searching by dictionary form takes the verb "estar" from 24 found uses to 499; and aligning captions written by people to the audio cut word timing error from 333 ms to 59 ms, while automatic captions needed none. From LexiBeat: of 687 clips scored by ear, a hard word said syllable by syllable came out wrong half the time, and the whole word said slowly was right for 14 of 15.](assets/pictures/experiments.png)
 

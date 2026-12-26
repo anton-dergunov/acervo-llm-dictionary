@@ -23,6 +23,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { jobFor, jobStream, isOpen as jobIsOpen } from "./jobs";
 import { stripOf } from "./ProgressStrip";
 import type { Loop, VocabularyGraph, Vocabulary } from "./domain";
+import { useFeatures } from "./features";
 import { BackIcon, HourglassIcon, PauseIcon, PlayIcon, StarIcon } from "./icons";
 import { useListening } from "./listening";
 import { formatIcon } from "./LoopFormat";
@@ -59,6 +60,7 @@ export default function LoopView({ graph, vocabulary, languageName, query = "", 
   /** Keep this loop's music as a favourite, or stop keeping it. */
   onToggleKeep(loop: Loop): void;
 }) {
+  const { loops: makes } = useFeatures();
   const playback = player.usePlayback();
   const listening = useListening();
   const live = useSyncExternalStore(jobStream.subscribe, jobStream.getStatus);
@@ -172,7 +174,7 @@ export default function LoopView({ graph, vocabulary, languageName, query = "", 
       ? <p className="ext-status none-yours">No loop of yours uses “{query.trim()}”.</p>
       : <p className="empty">
         No loops yet. A loop takes a handful of your words and sets them to music, so they are learned
-        while you are doing something else. Make a loop, at the top, to start one.
+        while you are doing something else.{makes && " Make a loop, at the top, to start one."}
       </p>)}
 
     <div className="loops-list">

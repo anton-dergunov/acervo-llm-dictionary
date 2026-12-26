@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { asideOpen, setAsideOpen } from "./editorPreferences";
+import { useFeatures } from "./features";
 import { BookIcon, CaretIcon, CheckIcon, GlobeIcon } from "./icons";
 import SwipeRow, { type RowAction } from "./SwipeRow";
 import { ReadingText, StressedHeadword } from "./Reading";
@@ -124,6 +125,9 @@ export default function LexemeList({
   onSetAside?(id: string, aside: boolean): void;
   onDelete?(id: string): void;
 }) {
+  /* How well a word is known, and which are hardest, are Anki's to say: without it every word would
+     be drawn as never reviewed. */
+  const { anki } = useFeatures();
   const [open, setOpen] = useState(asideOpen);
   const trimmed = query.trim();
   let title = topicLabel;
@@ -170,7 +174,7 @@ export default function LexemeList({
       <span className="meta">
         {working?.(row.id) && <span className="working-mark" role="img" aria-label="Still filling in" title="Still filling in" />}
         {row.senseCount > 1 && <span className="senses">{row.senseCount} senses</span>}
-        {row.status === "inbox" ? <span className="prov">unreviewed</span> : <Strength row={row} />}
+        {row.status === "inbox" ? <span className="prov">unreviewed</span> : anki && <Strength row={row} />}
       </span>
     </button>;
     const actions: RowAction[] = [
@@ -201,7 +205,7 @@ export default function LexemeList({
           && <button className="sort-btn" onClick={() => onFileAll(fileable.map((row) => row.id))}>
             File all {fileable.length}
           </button>}
-        {SORTS.map(([key, text]) =>
+        {SORTS.filter(([key]) => anki || key !== "hard").map(([key, text]) =>
           <button key={key} className={`sort-btn ${sort === key ? "on" : ""}`} onClick={() => onSort(key)}>{text}</button>)}
       </div>
     </div>

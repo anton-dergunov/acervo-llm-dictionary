@@ -14,6 +14,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { Loop, Story, VocabularyGraph, Vocabulary } from "./domain";
 import { madeSortFor, rememberMadeSort } from "./editorPreferences";
+import { features, useFeatures } from "./features";
 import { CaretIcon } from "./icons";
 import { usePendingPlays } from "./plays";
 import { useRarity } from "./rarity";
@@ -26,7 +27,12 @@ const LABELS: Record<MadeSort, string> = { recent: "Recent", hard: "Hardest", ra
 
 function storedSort(kind: MadeKind): MadeSort {
   const stored = madeSortFor(kind);
-  return MADE_SORTS.find((sort) => sort === stored) ?? "recent";
+  return offeredSorts(features().anki).find((sort) => sort === stored) ?? "recent";
+}
+
+/** The orders this server can answer: which words are hardest is Anki's to say. */
+function offeredSorts(anki: boolean): MadeSort[] {
+  return MADE_SORTS.filter((sort) => anki || sort !== "hard");
 }
 
 export interface MadeOrder<T> {
@@ -112,6 +118,7 @@ export function MadeHead({ kind, icon, title, count, archived = 0, languageName,
   query: string;
   order: Pick<MadeOrder<unknown>, "sort" | "setSort" | "note">;
 }) {
+  const { anki } = useFeatures();
   const trimmed = query.trim();
   const noun = kind === "loop" ? (count === 1 ? "loop" : "loops") : (count === 1 ? "story" : "stories");
   const sub = trimmed ? `${count} ${noun} with “${trimmed}”`
@@ -123,7 +130,7 @@ export function MadeHead({ kind, icon, title, count, archived = 0, languageName,
         <p className="label sub">{sub}</p>
       </div>
       <div className="sortbar">
-        {MADE_SORTS.map((sort) =>
+        {offeredSorts(anki).map((sort) =>
           <button key={sort} className={`sort-btn ${order.sort === sort ? "on" : ""}`} onClick={() => order.setSort(sort)}>{LABELS[sort]}</button>)}
       </div>
     </div>

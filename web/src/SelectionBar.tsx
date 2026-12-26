@@ -32,7 +32,8 @@ export default function SelectionBar({ words, language, name, onOpen, onRemove, 
   onOpen(lexemeId: string): void;
   onRemove(lexemeId: string): void;
   onClear(): void;
-  onLoop(): void;
+  /** Absent on a server that makes no loops. */
+  onLoop?(): void;
   onStory(): void;
 }) {
   const [listing, setListing] = useState(false);
@@ -67,9 +68,9 @@ export default function SelectionBar({ words, language, name, onOpen, onRemove, 
         <FitWords className="selbar-words" words={words.map((word) => word.headword)} count lang={language} />
       </span>
     </button>
-    <button className="tb-btn selbar-make" aria-label="Make a loop from these words" onClick={() => { setListing(false); onLoop(); }}>
+    {onLoop && <button className="tb-btn selbar-make" aria-label="Make a loop from these words" onClick={() => { setListing(false); onLoop(); }}>
       <NoteIcon /><span>Loop</span>
-    </button>
+    </button>}
     <button className="tb-btn selbar-make" aria-label="Make a story from these words" onClick={() => { setListing(false); onStory(); }}>
       <span className="selbar-ic" aria-hidden="true">📖</span><span>Story</span>
     </button>

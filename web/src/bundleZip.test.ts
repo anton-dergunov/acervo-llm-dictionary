@@ -42,6 +42,18 @@ describe("reading a bundle's archive", () => {
     expect([...archive.recordings.keys()]).toEqual(["audio/es/picar/headword.ogg"]);
   });
 
+  it("reads names a Mac's archiver wrote as UTF-8 without saying so", () => {
+    const names = ["media/ja/兄-1.webp", "media/es/café-1.webp", "media/es/picar-1.webp"];
+    const zip = zipSync(Object.fromEntries(names.map((name) => [name, picture])));
+    const said = [...bundleArchive("a.zip", zip).pictures.keys()];
+    // The flag is bit 11 of a field that is 8 bytes into each entry of the zip's directory.
+    for (let at = 0; at < zip.length - 9; at += 1) {
+      if (zip[at] === 0x50 && zip[at + 1] === 0x4b && zip[at + 2] === 1 && zip[at + 3] === 2) zip[at + 9] &= ~0x08;
+    }
+    expect(said).toEqual(names);
+    expect([...bundleArchive("a.zip", zip).pictures.keys()]).toEqual(names);
+  });
+
   it("keeps the pictures of a bundle zipped again inside a folder", () => {
     const archive = bundleArchive("again.zip", zipSync({
       "acervo-es/acervo.yaml": strToU8("format: acervo-export/1\n"),

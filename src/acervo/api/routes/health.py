@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from acervo.api.errors import data
+from acervo.services.features import features
 from acervo.services.models import capture_health
 from acervo.domain import SCHEMA_VERSION
 
@@ -25,4 +26,6 @@ def health(request: Request) -> JSONResponse:
         # identifiers the owner chose and needs to see; the key, the endpoint and the Vertex project
         # are deployment details and stay on the server.
         "capture": capture_health(settings),
+        # Which of the parts a server may lack this one has. The interface hides the rest.
+        "features": features(settings),
     })

@@ -38,6 +38,7 @@
 import { useContext, useEffect, useRef, useSyncExternalStore, type MouseEvent } from "react";
 import type { VocabularyGraph } from "./domain";
 import { setLoopAutoplay, setLoopRepeat, useLoopAutoplay, useLoopRepeat } from "./editorPreferences";
+import { useFeatures } from "./features";
 import { ContinueIcon, DownIcon, KeepIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon, RepeatIcon } from "./icons";
 import { isOpen as jobIsOpen, jobFor, jobStream } from "./jobs";
 import { fallbackNote } from "./LoopFormat";
@@ -74,6 +75,8 @@ export default function LoopPlayer({ track, graph, onChooseMusic, onToggleKeep }
   onChooseMusic(): void;
   onToggleKeep(): void;
 }) {
+  /* Other music, and keeping this one for the next loop, are for a server that makes loops. */
+  const has = useFeatures();
   const playback = player.usePlayback();
   const repeat = useLoopRepeat();
   const autoplay = useLoopAutoplay();
@@ -236,19 +239,20 @@ export default function LoopPlayer({ track, graph, onChooseMusic, onToggleKeep }
           {/* The bed's own name, as the generator's catalogue writes it. Whether this deployment has
               the sample pack is a question about the server rather than about one loop, and it is
               answered where it can be acted on: Settings ▸ Loops, and the make dialog. */}
-          <button
+          {has.loops ? <button
             className="bed-name label" aria-haspopup="dialog"
             disabled={!loopIsReady(loop) || making}
             title="Choose other music for this loop"
             onClick={onChooseMusic}
           >{styleLabel(schema?.families, loop.styleId)}<DownIcon /></button>
-          <button
+            : <span className="label">{styleLabel(schema?.families, loop.styleId)}</span>}
+          {has.loops && <button
             className={`bed-star${kept ? " on" : ""}`} aria-pressed={kept}
             disabled={!loop.styleId}
             aria-label={kept ? "No longer keep this music" : "Keep this music as a favourite"}
             title={kept ? "Kept as a favourite" : "Keep this music as a favourite"}
             onClick={onToggleKeep}
-          ><KeepIcon filled={kept} /></button>
+          ><KeepIcon filled={kept} /></button>}
           <span className="label bed-about"><span className="bed-dot">· </span><span>{formatLabel(schema?.formats, loop.format)}</span><span className="bed-dot"> · </span><span>{items.length} words</span></span>
         </span>
       </div>

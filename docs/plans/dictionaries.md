@@ -29,7 +29,7 @@ A verb's conjugation or a noun's cases, in a fold on the word's article.
 ## 3 · Install a dictionary from Settings
 
 Today a dictionary is compiled by a command on the laptop and travels with a deploy. Someone without a shell cannot add
-one, and the [standalone Mac app](standalone-mac-app.md) needs a way. Without a dictionary, a language also loses the checks
+one, and [Acervo Desktop](standalone-mac-app.md) needs a way. Without a dictionary, a language also loses the checks
 on what a model wrote ([`capture.md`](../features/capture.md), "Compose's checks").
 
 The choice to make first:

@@ -20,6 +20,7 @@ import { ClipDialog } from "./ClipDialog";
 import { storedClipOf, type StoredClip } from "./clips";
 import type { Attestation, Example, Gloss, ImagePrompt, Lexeme, Sense } from "./domain";
 import type { ArticleView } from "./editorPreferences";
+import { useFeatures } from "./features";
 import { formatDay } from "./format";
 import { Transcription } from "./ipa/Transcription";
 import { DictionaryEntries } from "./ExternalArticle";
@@ -445,6 +446,7 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
   marks?: MarkSlot | null;
   ask?: AskSlot | null;
 }) {
+  const has = useFeatures();
   const { sense, examples, images } = entry;
   const taking = clips?.taking(sense.id) ?? null;
   const search = clips?.search(sense.id) ?? null;
@@ -485,7 +487,7 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
         title={record && imageStateOf(record) === "failed" ? "The picture could not be drawn" : "Add a picture"}
         onClick={() => pictures.open(sense.id, record)}
       ><PictureIcon /></button>}
-      {clips && !hasClip(examples) && !taking?.busy && search !== "searching" && mark !== "removed" && <button
+      {clips && has.clips && !hasClip(examples) && !taking?.busy && search !== "searching" && mark !== "removed" && <button
         type="button" className="ask-anchor clip-anchor" aria-label="Find a clip" title="Find a clip"
         onClick={() => onFindClip(sense.id)}
       ><FilmIcon /></button>}

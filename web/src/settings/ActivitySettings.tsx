@@ -12,15 +12,16 @@
 
 import { useSyncExternalStore } from "react";
 import { AcervoApiError, backendSession, type Job } from "../api";
+import { useFeatures, type Features } from "../features";
 import { isOpen, jobStream } from "../jobs";
 import type { ReplicaSnapshot } from "../repository";
 import { stripOf } from "../ProgressStrip";
 import { SETTINGS, useServerSetting } from "./cache";
 import { Divider, Group, Notice, Placeholder, Row, Select, Toggle, Value } from "./kit";
 
-const STEPS: Record<string, { title: string; hint: string }> = {
-  "corpus.update": { title: "Update recorded speech", hint: "New videos from your clip channels" },
-  backup: { title: "Back up to git", hint: "Your words and pictures, to your repository" }
+const STEPS: Record<string, { title: string; hint: string; needs?: keyof Features }> = {
+  "corpus.update": { title: "Update recorded speech", hint: "New videos from your clip channels", needs: "clips" },
+  backup: { title: "Back up to git", hint: "Your words and pictures, to your repository", needs: "backup" }
 };
 
 const KIND_LABELS: Record<string, string> = {
@@ -80,6 +81,7 @@ export default function ActivitySettings({ snapshot, onNotify }: {
   snapshot: ReplicaSnapshot | null;
   onNotify(message: string): void;
 }) {
+  const has = useFeatures();
   const live = useSyncExternalStore(jobStream.subscribe, jobStream.getStatus);
   const held = useServerSetting(SETTINGS.jobs);
   const schedule = useServerSetting(SETTINGS.schedule);
@@ -133,21 +135,22 @@ export default function ActivitySettings({ snapshot, onNotify }: {
 
   const nightly = schedule.value;
   const last = nightly?.lastRun;
+  /* A step this server cannot run is not offered, and with none left there is no night to plan. */
+  const steps = Object.entries(nightly?.steps ?? {})
+    .map(([name, on]) => ({ name, on, step: STEPS[name] ?? { title: name, hint: "" } }))
+    .filter(({ step }) => !step.needs || has[step.needs]);
   return <>
-    {nightly ? <Group title="Nightly run">
+    {nightly ? steps.length > 0 && <Group title="Nightly run">
       <Select
         label="Run at" hint={`${nightly.timezone} · next ${when(nightly.nextRunAt)}`}
         value={String(nightly.hour)}
         options={Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: `${String(hour).padStart(2, "0")}:00` }))}
         onChange={(hour) => void plan({ hour: Number(hour) })}
       />
-      {Object.entries(nightly.steps).map(([name, on]) => {
-        const step = STEPS[name] ?? { title: name, hint: "" };
-        return <Toggle
-          key={name} label={step.title} hint={step.hint} checked={on}
-          onChange={(next) => void plan({ steps: { [name]: next } })}
-        />;
-      })}
+      {steps.map(({ name, on, step }) => <Toggle
+        key={name} label={step.title} hint={step.hint} checked={on}
+        onChange={(next) => void plan({ steps: { [name]: next } })}
+      />)}
       {last
         ? <Row
             label="Last run"
@@ -157,7 +160,7 @@ export default function ActivitySettings({ snapshot, onNotify }: {
         : <Row label="Last run"><Value>Not yet</Value></Row>}
     </Group> : schedule.error ? <Notice>{schedule.error}</Notice> : <Placeholder rows={3} />}
 
-    <Divider>Recent activity</Divider>
+    {!(nightly && steps.length === 0) && <Divider>Recent activity</Divider>}
 
     {held.value === undefined && (held.error ? <Notice>{held.error}</Notice> : <Placeholder rows={2} />)}
     {held.value !== undefined && <>

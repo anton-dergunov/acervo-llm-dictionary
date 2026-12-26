@@ -7,9 +7,9 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 
 | Plan | What it gives | Waits for |
 | --- | --- | --- |
-| [Standalone Mac app](standalone-mac-app.md) | Acervo without a server: download, open, use | Nothing: its first step is a trial |
-| [First-run guide](first-run-guide.md) | A new user gets from an empty app to a first word | The Mac app, which brings the first new users |
-| [Anki](anki.md) | Better cards, and an app that looks right without Anki | [The owner's review of the cards](for-me/anki-cards.md) |
+| [Acervo Desktop](standalone-mac-app.md) | Updates that keep people's words, then the map | Nothing: updates come before any version that changes the database |
+| [First-run guide](first-run-guide.md) | A new user gets from an empty app to a first word | Nothing: Acervo Desktop brings the first new users |
+| [Anki](anki.md) | Better cards, and strength bars on the word page | [The owner's review of the cards](for-me/anki-cards.md) |
 | [Dictionaries](dictionaries.md) | Synonyms, word forms, and installing one from Settings | Nothing |
 | [Languages](languages.md) | Every script checked on real devices | Nothing |
 | [An API for agents](agent-api.md) | A coding agent can read and add words | Nothing: low priority |

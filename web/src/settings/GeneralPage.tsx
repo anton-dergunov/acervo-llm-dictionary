@@ -4,12 +4,13 @@
  *
  * In a browser the app updates as a web app does. On the Mac the application updates itself and
  * knows its server, so this page shows its settings and asks it to change them (`host.ts`); it keeps
- * none of them itself.
+ * none of them itself. Acervo Desktop carries its server, so there it says where the words are, and
+ * has no account to sign out of.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { CaptureHealth } from "../api";
-import { hostBridge, useHostState, type HostSetting, type HostState } from "../host";
+import { hostBridge, useHostState, type DesktopState, type HostSetting, type HostState } from "../host";
 import { fetchMacRelease, type MacRelease } from "../macRelease";
 import { installUpdate, isNativeHost, shouldOfferMacApplication, type UpdateStage } from "../pwa";
 import type { ReplicaSnapshot } from "../repository";
@@ -20,18 +21,43 @@ function count(n: number, one: string, many: string) {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`;
 }
 
-export default function GeneralPage({ update, email, snapshot, captureHealth, onSignOut, onNotify }: {
+interface PageProps {
   update?: UpdateStage;
   email: string;
   snapshot: ReplicaSnapshot | null;
   captureHealth?: CaptureHealth;
   onSignOut(): void;
   onNotify(message: string): void;
-}) {
-  const native = isNativeHost();
+}
+
+export default function GeneralPage(props: PageProps) {
+  return isNativeHost() ? <OnTheMac {...props} /> : <Signed {...props}>
+    <WebUpdates update={props.update} />
+  </Signed>;
+}
+
+function OnTheMac(props: PageProps) {
+  const [state, setState] = useHostState(props.onNotify);
+  if (!state) return <Placeholder rows={5} />;
+  if ("dataFolder" in state) return <Desktop state={state} {...props} />;
+  return <Signed {...props}><MacApplication state={state} setState={setState} onNotify={props.onNotify} /></Signed>;
+}
+
+function held(snapshot: ReplicaSnapshot | null) {
   const lexemes = snapshot?.lexemes.filter((lexeme) => !lexeme.deleted).length ?? 0;
   const topics = snapshot?.topics.filter((topic) => !topic.deleted).length ?? 0;
+  return `${count(lexemes, "entry", "entries")} across ${count(topics, "topic", "topics")}`;
+}
 
+function CannotBuild({ who, captureHealth }: { who: string; captureHealth?: CaptureHealth }) {
+  if (!captureHealth || captureHealth.available) return null;
+  return <Notice>
+    {who} cannot build entries: {captureHealth.reason}. Providers says what it can use.
+  </Notice>;
+}
+
+/** The page of a copy that signs in to a server somewhere. */
+function Signed({ email, snapshot, captureHealth, onSignOut, children }: PageProps & { children: ReactNode }) {
   return <>
     <section className="pref-group" aria-label="Account">
       <div className="pref-card">
@@ -39,25 +65,32 @@ export default function GeneralPage({ update, email, snapshot, captureHealth, on
           <span className="pref-avatar" aria-hidden="true">{email.charAt(0).toUpperCase()}</span>
           <span className="pref-text">
             <span className="pref-label">Signed in as {email}</span>
-            <span className="pref-hint">
-              {count(lexemes, "entry", "entries")} across {count(topics, "topic", "topics")} on this device
-            </span>
+            <span className="pref-hint">{held(snapshot)} on this device</span>
           </span>
         </div>
       </div>
     </section>
-
-    {captureHealth && !captureHealth.available && <Notice>
-      This server cannot build entries: {captureHealth.reason}. Providers says what it can use.
-    </Notice>}
-
-    {native ? <MacApplication onNotify={onNotify} /> : <WebUpdates update={update} />}
-
+    <CannotBuild who="This server" captureHealth={captureHealth} />
+    {children}
     <Group>
       {/* Changing server is signing in again: a token belongs to the server that issued it, and the
           sign-in screen is where the address is asked for. */}
-      {native && <Action onClick={onSignOut}>Change server…</Action>}
+      {isNativeHost() && <Action onClick={onSignOut}>Change server…</Action>}
       <Action danger onClick={onSignOut}>Sign out</Action>
+    </Group>
+  </>;
+}
+
+function Desktop({ state, snapshot, captureHealth, onNotify }: PageProps & { state: DesktopState }) {
+  const show = () => void hostBridge.showDataFolder().catch((error: unknown) =>
+    onNotify(error instanceof Error ? error.message : "The application did not answer."));
+  return <>
+    <CannotBuild who="Acervo" captureHealth={captureHealth} />
+    <Group title="This Mac" foot={`Version ${state.version}`}>
+      <Row label="Your words" hint={held(snapshot)} />
+      <Row label="Kept in" hint={state.dataFolder}>
+        <button type="button" className="tb-btn" onClick={show}>Show in Finder</button>
+      </Row>
     </Group>
   </>;
 }
@@ -93,10 +126,11 @@ function WebUpdates({ update }: { update?: UpdateStage }) {
   </Group>;
 }
 
-function MacApplication({ onNotify }: { onNotify(message: string): void }) {
-  const [state, setState] = useHostState(onNotify);
-  if (!state) return <Placeholder rows={5} />;
-
+function MacApplication({ state, setState, onNotify }: {
+  state: HostState;
+  setState(state: HostState): void;
+  onNotify(message: string): void;
+}) {
   /* Every change goes to the application and what it answers is what is shown: a login item can be
      refused by the system, and the switch must not claim otherwise. */
   const ask = (call: () => Promise<HostState>) => {

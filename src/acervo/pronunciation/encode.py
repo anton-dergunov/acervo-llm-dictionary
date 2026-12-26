@@ -78,7 +78,7 @@ def to_flac(wav: bytes) -> bytes:
     """One WAV in, one FLAC out, sample for sample."""
     try:
         import soundfile
-    except ImportError as missing:  # pragma: no cover — declared in requirements/server.txt
+    except ImportError as missing:  # pragma: no cover — declared in requirements/service.txt
         raise CannotEncode(f"soundfile is not installed, so audio cannot be stored: {missing}") from None
     try:
         samples, rate = soundfile.read(io.BytesIO(wav), dtype="int16", always_2d=True)
@@ -105,7 +105,7 @@ def to_opus(wav: bytes, compression: float = COMPRESSION) -> bytes:
 def _soundfile():
     try:
         import soundfile
-    except ImportError as missing:  # pragma: no cover — declared in requirements/server.txt
+    except ImportError as missing:  # pragma: no cover — declared in requirements/service.txt
         raise CannotEncode(f"soundfile is not installed, so audio cannot be stored: {missing}") from None
     return soundfile
 
