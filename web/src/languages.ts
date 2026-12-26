@@ -43,6 +43,11 @@ export function languageName(code: string): string {
   }
 }
 
+/** The order for a list of languages: by the name shown, since nobody sees the code. */
+export function byLanguageName(one: string, other: string): number {
+  return languageName(one).localeCompare(languageName(other), "en");
+}
+
 /** The region a language is most likely spoken in, from the platform's likely subtags: `es` → `ES`. */
 export function mainRegion(code: string): string | null {
   try {

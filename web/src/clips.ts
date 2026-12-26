@@ -139,6 +139,27 @@ async function indexedAs(language: string, signal?: AbortSignal): Promise<string
     ?? indexed.find((tag) => written(tag) === written(language)) ?? language;
 }
 
+/** A passage from a search: the clip it becomes if taken, and what its channel is like. */
+export interface FoundClip extends StoredClip, SpeechLabels {}
+
+/** The corpus's own words for a channel, free text in English. One added by hand may have none. */
+export interface SpeechLabels {
+  varieties?: string[] | null;
+  speech_style?: string[] | null;
+}
+
+/**
+ * What kind of speech a channel is, in one line: "Mainland China, Mandarin · slow speech, beginner".
+ * Empty where the corpus has no labels for it.
+ *
+ * `styles` is how many kinds of speech there is room for. Varieties are never cut: a channel that
+ * mixes speakers would then seem to have only the first country's.
+ */
+export function speechLabels({ varieties, speech_style }: SpeechLabels, styles?: number): string {
+  return [varieties ?? [], (speech_style ?? []).slice(0, styles)]
+    .map((labels) => labels.join(", ")).filter(Boolean).join(" · ");
+}
+
 /** The most passages one search shows: the corpus answers with no more than this. */
 const SEARCH_LIMIT = 50;
 
@@ -152,7 +173,7 @@ const SEARCH_LIMIT = 50;
  * `variety` (`es-MX`) puts that country's speakers first and hides nobody else's.
  */
 export async function searchClips(language: string, query: string, variety: string | null,
-                                  signal?: AbortSignal): Promise<StoredClip[]> {
+                                  signal?: AbortSignal): Promise<FoundClip[]> {
   const answer = await corpus().search({
     language: language.includes("-") ? await indexedAs(language, signal) : language, query, variety: variety ?? undefined, matchMode: "auto", order: "ranked", limit: SEARCH_LIMIT, signal
   });
@@ -167,7 +188,9 @@ export async function searchClips(language: string, query: string, variety: stri
     text: row.sentence,
     translation: null,
     translationLang: null,
-    matchedForm: row.sentence.includes(row.match.text) ? row.match.text : null
+    matchedForm: row.sentence.includes(row.match.text) ? row.match.text : null,
+    varieties: row.video.varieties,
+    speech_style: row.video.speech_style
   }));
 }
 

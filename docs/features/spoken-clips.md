@@ -309,8 +309,8 @@ own — the owner's list is the owner's. And a language the seed does not cover 
 Settings; that is a limitation to fix in the retrieval repository rather than to work around here.
 
 **Settings ▸ Clips** shows whether the service answers and what its corpus holds, lists the channels with
-enable, disable, remove and add on a Channels sub-page (a group per language, folded until it is opened, saying how many of its
-channels are on), offers Update now there, and has two switches: `searchEnabled`, which stops the search
+enable, disable, remove and add on a Channels sub-page (a group per language, in the order of their
+English names and with a flag, folded until it is opened, saying how many of its channels are on), offers Update now there, and has two switches: `searchEnabled`, which stops the search
 a save queues while a person's own request still searches, and `selfContainedOnly`, a matter of taste —
 speech tidy enough to follow cold, or as messy as a real room. **Disabling a channel stops new downloads
 and removes its clips from search at the next update**; clips already stored in articles stay, being
@@ -357,6 +357,15 @@ none, beside the one that asks for a picture.
   corpus accepts. It goes through the proxy's `GET /search`, with the same variety first (§2.7), and shows
   up to 50 passages; each is played before it is taken. It opens already searched where there is no clip,
   and on *Find another clip* where there is one. Closing the dialog changes nothing.
+- **Each passage says what kind of speech it is**, beside its channel: the variety, then the kind, such as
+  "Mainland China, Mandarin · slow speech, beginner". A learner cannot hear yet where a speaker is from, nor
+  tell a lesson from fast talk without playing it. These are the corpus's own free-text labels for the
+  channel, joined by `speechLabels` in `clips.ts` here, under the player and in Settings ▸ Clips ▸ Channels.
+  The list has room for two kinds of speech and the other two places show all. Varieties are never cut,
+  because a channel that mixes speakers would seem to have only the first country's.
+- **The labels are read from the corpus and never stored on the word**, so a clip already on a word shows
+  them under the player and follows a corrected label. A channel without labels, one added by hand for
+  example, shows nothing in their place, and neither does a clip the corpus no longer holds.
 - **Taking a passage is a job**, `clip.take` about the sense, because the passage has to be translated
   (§2.13) and the owner has gone back to reading. The passage is read from the corpus by its id, so the
   stored sentence is never the browser's copy. The form of the word in it comes from the search, which

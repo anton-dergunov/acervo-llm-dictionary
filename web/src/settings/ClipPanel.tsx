@@ -15,10 +15,10 @@
 
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { AcervoApiError, backendSession, type ClipSettings, type CorpusReadout } from "../api";
-import { addChannel, channels, removeChannel, setChannelEnabled, SpeechRetrievalApiError } from "../clips";
+import { addChannel, channels, removeChannel, setChannelEnabled, speechLabels, SpeechRetrievalApiError } from "../clips";
 import { OpenIcon, TrashIcon } from "../icons";
 import { isOpen, jobFor, jobStream } from "../jobs";
-import { languageOf } from "../languages";
+import { byLanguageName, languageName, languageOf } from "../languages";
 import { SETTINGS, useServerSetting } from "./cache";
 import { Action, Group, Link, More, Notice, Placeholder, Row, Toggle, Value, useSubPage } from "./kit";
 
@@ -27,7 +27,7 @@ type Channel = Awaited<ReturnType<typeof channels>>[number];
 interface Section { name: string; rows: Channel[] }
 
 /**
- * By language, which the page folds, then by the catalogue's own sections.
+ * By language, in the order of their names, which the page folds, then by the catalogue's own sections.
  *
  * The sections are the retrieval repository's curation — "Long-form conversation and contemporary
  * informal speech" is a judgement somebody made about what a learner gets from those channels, and
@@ -44,7 +44,7 @@ function grouped(rows: Channel[]): { language: string; rows: Channel[]; sections
     if (section) section.rows.push(row);
     else group.sections.push({ name, rows: [row] });
   }
-  return [...languages.values()];
+  return [...languages.values()].sort((one, other) => byLanguageName(one.language, other.language));
 }
 
 /** A channel's identifier is its own only within its language. */
@@ -106,14 +106,15 @@ function CorpusLine({ corpus, error }: { corpus: CorpusReadout | undefined; erro
     The clip corpus is not answering{corpus.error ? ` (${corpus.error})` : ""}. Clips already saved still play.
   </Notice>;
   if (!corpus.ready) return <Notice>The clip corpus has not built its index yet, so nothing can be searched.</Notice>;
-  const languages = corpus.indexedLanguages ?? [];
+  const languages = [...(corpus.indexedLanguages ?? [])].sort(byLanguageName);
   return <Group>
+    {/* Stacked, because the languages are too many to fit beside the label. */}
     <Row
-      label="Clip corpus"
+      stack label="Clip corpus"
       hint={corpus.builtAt ? `Indexed ${new Date(corpus.builtAt).toLocaleDateString()}` : undefined}
     >
       <Value>
-        {corpus.videos?.toLocaleString()} videos · {languages.map((code) => languageOf(code).name).join(", ") || "no language yet"}
+        {corpus.videos?.toLocaleString()} videos · {languages.map(languageName).join(", ") || "no language yet"}
       </Value>
     </Row>
     {/* The player's target text is the corpus's and not Acervo's (spoken-clips §2.13), and the one
@@ -224,7 +225,7 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
     {rows && grouped(rows).map(({ language, rows: all, sections }) => <Fragment key={language}>
       <Group>
         <More
-          label={languageOf(language).name} value={tally(all)}
+          label={`${languageOf(language).flag} ${languageOf(language).name}`} value={tally(all)}
           open={unfolded.has(language)} onToggle={() => fold(language)}
         />
       </Group>
@@ -239,7 +240,7 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
           </div>
         </Row> : <Toggle
           key={channel.id} label={channel.name} checked={channel.enabled}
-          hint={[...(channel.varieties ?? []), ...(channel.speech_style ?? [])].join(" · ") || undefined}
+          hint={speechLabels(channel) || undefined}
           onChange={(on) => void toggle(channel, on)}
         >
           {/* The useful thing to do with a channel you are deciding about is watch some of it. */}

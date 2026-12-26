@@ -474,12 +474,12 @@ const SUBPAGES = {
   ] },
   channels: { parent: "clips", title: "Channels", render: () => [
     group("", [row("Update now", "Last updated 3 Nov, 03:00", button("Update"))]),
-    /* Every language is folded at first; one is drawn open here to show what it holds,
+    /* By name. Every language is folded at first; one is drawn open here to show what it holds,
        with one channel asking whether to remove it. */
-    group("", [more("Spanish", "3 of 4 on", true)]),
+    group("", [more("🇨🇳 Chinese", "2 of 2 on", false)]),
+    group("", [more("🇪🇸 Spanish", "3 of 4 on", true)]),
     group("Talk and comedy", [channel("La Resistencia", "Spain · conversation", true), channelRemoval("Pantomima Full")], "", "1 of 2 on"),
     group("News and science", [channel("Dot CSV", "Spain · monologue", true), channel("El Orden Mundial", "Spain · news", true)], "", "2 of 2 on"),
-    group("", [more("Chinese", "2 of 2 on", false)]),
     group("", [action("Add a channel…")], "Changes take effect at the next update.")
   ] },
   addProvider: { parent: "providers", title: "Add a provider", render: () => [
@@ -772,7 +772,7 @@ function dictionary(name, state, on, act) {
 
 function corpusRow() {
   if (params.get("load") === "slow" && !corpusArrived) return skeletonRow();
-  return row("Clip corpus", "Updated 3 Nov", `<span class="pref-value">12,340 videos · 5 languages</span>`);
+  return `<div class="pref-row stack">${text("Clip corpus", "Indexed 3 Nov")}<span class="pref-value">12,340 videos · Arabic, Chinese, Dutch, German, Spanish</span></div>`;
 }
 let corpusArrived = false;
 

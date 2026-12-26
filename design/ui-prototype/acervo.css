@@ -2969,6 +2969,10 @@ body.tablet .viewport { width: 834px; height: 1000px; }
   --sur-player-shadow:        var(--shadow);
 }
 
+/* What kind of speech the clip is, close under the player because its last line is the channel:
+   nearer than the dialog's own gap. */
+.clip-speech { margin: -6px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-3); }
+
 /* Where the target text has got to, for the states the player leaves blank. Without it a clip
    showed the sentence and nothing under it, and "still working" and "this will never arrive" were
    the same empty space. */
@@ -3052,6 +3056,7 @@ body.tablet .viewport { width: 834px; height: 1000px; }
 .clip-result .t { display: block; font-family: var(--serif); font-size: 16.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .clip-result .t b { color: var(--corpus); font-weight: 600; }
 .clip-result .src { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--ink-3); }
+.clip-result .ch { color: var(--ink-2); }
 .clip-result .in-use { margin-left: 8px; color: var(--core); font-weight: 600; }
 
 /* Settings ▸ Clips. The corpus is a separate service, so this pane mostly *reports* rather than
@@ -3805,6 +3810,8 @@ button.pref-row:hover, label.pref-row:hover, a.pref-row:hover { background: colo
 .pref-hint { font-size: 13px; line-height: 1.4; color: var(--ink-3); }
 .pref-value { flex: none; max-width: 55%; font-size: 14px; color: var(--ink-3); text-align: right;
               overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* On a line of its own there is room to read a long one whole. */
+.pref-row.stack > .pref-value { max-width: none; text-align: left; white-space: normal; }
 .pref-value.mono { font-family: var(--mono); font-size: 12.5px; }
 .pref-row .chev { flex: none; width: 18px; height: 18px; color: var(--ink-3); }
 /* A chevron is drawn by the app inside a span and by the prototype as the svg itself: both fill the box. */

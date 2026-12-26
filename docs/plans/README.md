@@ -12,7 +12,6 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 | [Anki](anki.md) | Better cards, and an app that looks right without Anki | [The owner's review of the cards](for-me/anki-cards.md) |
 | [Dictionaries](dictionaries.md) | Synonyms, word forms, and installing one from Settings | Nothing |
 | [Languages](languages.md) | Every script checked on real devices | Nothing |
-| [Clip details](clip-details.md) | Variety and kind of speech on every clip, and channel languages sorted by name with flags | Nothing: small |
 | [An API for agents](agent-api.md) | A coding agent can read and add words | Nothing: low priority |
 
 ## Waiting

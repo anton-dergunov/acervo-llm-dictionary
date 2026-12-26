@@ -24,8 +24,8 @@
 
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  clipFor, directLink, matchIn, searchClips, SpeechRetrievalApiError, translationFor,
-  type ClipView, type StoredClip, type TranslationJob
+  clipFor, directLink, matchIn, searchClips, speechLabels, SpeechRetrievalApiError, translationFor,
+  type ClipView, type FoundClip, type StoredClip, type TranslationJob
 } from "./clips";
 import { formatClock } from "./format";
 import { PlayIcon } from "./icons";
@@ -119,6 +119,9 @@ export function ClipDialog({ stored, headword, query, language, variety, glossLa
   </div>;
 }
 
+/** How many kinds of speech a row of the search names. The player has room for them all. */
+const ROW_STYLES = 2;
+
 /**
  * The corpus, searched in the owner's own words.
  *
@@ -137,7 +140,7 @@ function ClipSearch({ start, language, variety, current, tried, onTry }: {
 }) {
   const [text, setText] = useState(start);
   const [asked, setAsked] = useState({ query: start });
-  const [found, setFound] = useState<StoredClip[] | null>(null);
+  const [found, setFound] = useState<FoundClip[] | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const section = useRef<HTMLElement | null>(null);
 
@@ -179,13 +182,22 @@ function ClipSearch({ start, language, variety, current, tried, onTry }: {
                   aria-pressed={passage.clipRef === tried} onClick={() => onTry(passage)}>
                   <span className="t" lang={language}><Matched passage={passage} /></span>
                   <span className="src">
-                    {[passage.videoChannel, passage.videoTitle].filter(Boolean).join(" · ")}
+                    <Source passage={passage} />
                     {passage.clipRef === current && <span className="in-use">In use</span>}
                   </span>
                 </button>
               </li>)}
             </ul>}
   </section>;
+}
+
+/** Whose passage it is, what their speech is like, and the video. A part the corpus lacks is left out. */
+function Source({ passage }: { passage: FoundClip }) {
+  const about = [speechLabels(passage, ROW_STYLES), passage.videoTitle].filter(Boolean).join(" · ");
+  return <>
+    {passage.videoChannel && <span className="ch">{passage.videoChannel}</span>}
+    {passage.videoChannel && about && " · "}{about}
+  </>;
 }
 
 function Matched({ passage }: { passage: StoredClip }) {
@@ -285,6 +297,8 @@ function Playing({ stored, headword, glossLang, trying }: {
     });
   }, [view?.clip?.segment_id, glossLang]);
 
+  const speech = view?.clip ? speechLabels(view.clip.video) : "";
+
   return <>
         {view === null && <p className="hint">Fetching the clip…</p>}
 
@@ -314,6 +328,8 @@ function Playing({ stored, headword, glossLang, trying }: {
             match={matchIn(stored)}
             onTranslationRetry={retry}
           />
+          {/* Under the channel's name, which is the player's last line. */}
+          {speech && <p className="clip-speech">{speech}</p>}
         </Suspense>}
 
         {/* The player draws its own line once it has a job to draw one from. Until then — and when

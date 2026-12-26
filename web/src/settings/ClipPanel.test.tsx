@@ -82,7 +82,7 @@ function channelPage() {
 }
 
 /** The page folds every language; this opens one. */
-const unfold = async (language = "Spanish") => fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${language}`) }));
+const unfold = async (language = "Spanish") => fireEvent.click(await screen.findByRole("button", { name: new RegExp(`${language} \\d`) }));
 
 afterEach(() => { vi.clearAllMocks(); });
 
@@ -100,6 +100,11 @@ describe("the page", () => {
     expect(await screen.findByText(/not answering \(timeout\)/)).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Look for clips" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Channels/ })).toBeNull();
+  });
+
+  it("lists the indexed languages by name rather than by code", async () => {
+    panel({ indexedLanguages: ["ar", "es", "nl", "zh"] });
+    expect(await screen.findByText(/Arabic, Chinese, Dutch, Spanish/)).toBeTruthy();
   });
 
   it("reads the channel list only when Channels is opened", async () => {
@@ -121,8 +126,8 @@ describe("the channel catalogue", () => {
       channel({ source_language: "en", id: "bbc", name: "BBC", section_name: "News", enabled: false })
     ]);
     channelPage();
-    const spanish = await screen.findByRole("button", { name: /^Spanish/ });
-    const english = screen.getByRole("button", { name: /^English/ });
+    const spanish = await screen.findByRole("button", { name: /Spanish/ });
+    const english = screen.getByRole("button", { name: /English/ });
     expect([spanish, english].map((row) => row.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
     expect(spanish).toHaveTextContent("1 of 2 on");
     expect(english).toHaveTextContent("0 of 1 on");
@@ -150,8 +155,23 @@ describe("the channel catalogue", () => {
     expect(screen.getByRole("region", { name: "News" })).toBeTruthy();
     expect(within(group).getByText("1 of 2 on")).toBeTruthy();
     // The row says the variety and the style, and nothing about the language.
-    expect(within(group).getAllByText("Spain · Mexico · conversation")).toHaveLength(2);
+    expect(within(group).getAllByText("Spain, Mexico · conversation")).toHaveLength(2);
     expect(within(group).queryByText(/\bes\b/)).toBeNull();
+  });
+
+  it("orders the languages by name rather than by code, each with its flag", async () => {
+    channels.mockResolvedValue(["nl", "es", "zh", "ar"].map((source_language) => channel({ source_language })));
+    channelPage();
+    await screen.findByRole("button", { name: /Spanish/ });
+    expect(screen.getAllByRole("button", { expanded: false }).map((row) => row.querySelector(".pref-label")!.textContent))
+      .toEqual(["🇪🇬 Arabic", "🇨🇳 Chinese", "🇳🇱 Dutch", "🇪🇸 Spanish"]);
+  });
+
+  it("leaves out the hint of a channel that has no labels", async () => {
+    channels.mockResolvedValue([channel({ varieties: null, speech_style: null })]);
+    channelPage();
+    await unfold();
+    expect((await screen.findByRole("switch", { name: "Easy Spanish" })).closest(".pref-row")!.querySelector(".pref-hint")).toBeNull();
   });
 
   it("counts what is on", async () => {
@@ -159,7 +179,7 @@ describe("the channel catalogue", () => {
       channel(), channel({ id: "b", name: "B", enabled: false }), channel({ id: "c", name: "C", enabled: false })
     ]);
     channelPage();
-    expect(await screen.findByRole("button", { name: "Spanish 1 of 3 on" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "🇪🇸 Spanish 1 of 3 on" })).toBeTruthy();
   });
 
   it("names each of the corpus's own sections", async () => {

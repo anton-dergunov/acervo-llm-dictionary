@@ -51,6 +51,9 @@ vi.mock("@spoken-usage-retrieval/react/styles.css", () => ({}));
 const { ClipDialog } = await import("./ClipDialog");
 const { storedClipOf, SpeechRetrievalApiError } = await import("./clips");
 
+/** The part of a clip's video this dialog reads, for a channel the corpus has no labels for. */
+const unlabelled = { varieties: [], speech_style: [] };
+
 const clipExample = (): Example =>
   testGraph().examples.find((example) => example.origin === "subtitle")!;
 
@@ -70,7 +73,7 @@ describe("opening a clip", () => {
     // The corpus is the authority on where a passage starts and ends and may have re-cut it since.
     const stored = storedClipOf(clipExample())!;
     clipFor.mockResolvedValue({
-      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es" },
+      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es", video: unlabelled },
       stored, unreachable: false
     });
     render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" variety={null} onClose={() => undefined} />);
@@ -102,7 +105,7 @@ describe("opening a clip", () => {
        — two provider calls to end up disagreeing with the page behind the dialog. */
     const stored = storedClipOf(clipExample())!;
     clipFor.mockResolvedValue({
-      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es" },
+      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es", video: unlabelled },
       stored, unreachable: false
     });
     render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" variety={null} onClose={() => undefined} />);
@@ -121,7 +124,7 @@ describe("opening a clip", () => {
        without this the translation was marked and the sentence it translates was not. */
     const stored = storedClipOf(clipExample())!;
     clipFor.mockResolvedValue({
-      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es" },
+      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es", video: unlabelled },
       stored, unreachable: false
     });
     render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" variety={null} onClose={() => undefined} />);
@@ -137,7 +140,7 @@ describe("opening a clip", () => {
   it("gives the player the target text the corpus produced", async () => {
     const stored = storedClipOf(clipExample())!;
     clipFor.mockResolvedValue({
-      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es" },
+      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es", video: unlabelled },
       stored, unreachable: false
     });
     translationFor.mockResolvedValue({
@@ -160,7 +163,7 @@ describe("opening a clip", () => {
        no way out of a cached failure at all. */
     const stored = storedClipOf(clipExample())!;
     clipFor.mockResolvedValue({
-      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es" },
+      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es", video: unlabelled },
       stored, unreachable: false
     });
     translationFor.mockResolvedValue({
@@ -177,6 +180,33 @@ describe("opening a clip", () => {
     await waitFor(() => expect(translationFor).toHaveBeenCalledTimes(2));
     expect(translationFor.mock.calls[1][1]).toBe("en");
     expect(translationFor.mock.calls[1][3]).toBe(true);
+  });
+
+  it("says under the player what kind of speech it is, with every label the corpus has", async () => {
+    const stored = storedClipOf(clipExample())!;
+    const video = { varieties: ["Mainland China", "Mandarin"], speech_style: ["slow speech", "beginner", "vlog"] };
+    clipFor.mockResolvedValue({
+      clip: { segment_id: stored.clipRef, source_language: "zh", video }, stored, unreachable: false
+    });
+    render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="zh" variety={null} onClose={() => undefined} />);
+    expect(await screen.findByText("Mainland China, Mandarin · slow speech, beginner, vlog")).toBeInTheDocument();
+  });
+
+  it("leaves no empty line for a channel without labels, nor for a clip the corpus no longer holds", async () => {
+    const stored = storedClipOf(clipExample())!;
+    const dialog = <ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" variety={null} onClose={() => undefined} />;
+    clipFor.mockResolvedValue({
+      clip: { segment_id: stored.clipRef, source_language: "es", video: unlabelled }, stored, unreachable: false
+    });
+    const { unmount } = render(dialog);
+    await screen.findByTestId("player");
+    expect(document.querySelector(".clip-speech")).toBeNull();
+    unmount();
+
+    clipFor.mockResolvedValue({ clip: null, stored, unreachable: false });
+    render(dialog);
+    await screen.findByText(/no longer in the corpus/);
+    expect(document.querySelector(".clip-speech")).toBeNull();
   });
 
   it("closes on Escape", async () => {
@@ -210,7 +240,7 @@ describe("where the word linking has got to", () => {
   const playing = () => {
     const stored = storedClipOf(clipExample())!;
     clipFor.mockResolvedValue({
-      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es" },
+      clip: { segment_id: "seg_7c3d18e5b04a92f6de27", source_language: "es", video: unlabelled },
       stored, unreachable: false
     });
     return stored;
@@ -288,7 +318,7 @@ describe("where the word linking has got to", () => {
       ...playing(), clipRef: "seg_untranslated", translation: null, translationLang: null
     };
     clipFor.mockResolvedValue({
-      clip: { segment_id: "seg_untranslated", source_language: "es" }, stored, unreachable: false
+      clip: { segment_id: "seg_untranslated", source_language: "es", video: unlabelled }, stored, unreachable: false
     });
     render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" variety={null} onClose={() => undefined} />);
 
@@ -310,7 +340,7 @@ describe("finding a clip", () => {
     const [onClose, onTake, onRemove] = [vi.fn(), vi.fn(), vi.fn()];
     searchClips.mockResolvedValue(found);
     clipFor.mockImplementation(async (clip: { clipRef: string }) => ({
-      clip: { segment_id: clip.clipRef, source_language: "es" }, stored: clip, unreachable: false
+      clip: { segment_id: clip.clipRef, source_language: "es", video: unlabelled }, stored: clip, unreachable: false
     }));
     render(<ClipDialog stored={stored} glossLang="en" headword="picar" query="picar" language="es" variety={null}
       onClose={onClose} onTake={onTake} onRemove={stored ? onRemove : undefined} />);
@@ -324,6 +354,20 @@ describe("finding a clip", () => {
     expect(searchClips.mock.calls[0].slice(0, 3)).toEqual(["es", "picar", null]);
     expect(clipFor).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Use this clip" })).toBeNull();
+  });
+
+  it("says beside the channel what kind of speech each passage is, and nothing where it has no labels", async () => {
+    open(null);
+    searchClips.mockResolvedValue([
+      { ...found[0], varieties: ["Spain", "Mexico", "Latin America"], speech_style: ["street interviews", "conversation", "language learning"] },
+      { ...found[1], ...unlabelled }
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText(/street interviews/)).toBeInTheDocument();
+    expect([...document.querySelectorAll(".clip-result .src")].map((line) => line.textContent)).toEqual([
+      "LUZU TV · Spain, Mexico, Latin America · street interviews, conversation · Un programa",
+      "LUZU TV · Un programa"
+    ]);
   });
 
   it("tries a passage first, and takes it only when told to", async () => {
@@ -369,7 +413,7 @@ describe("finding a clip", () => {
       expect(scrolled).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole("button", { name: "Find another clip" }));
       const row = await screen.findByRole("button", { name: /Quiero picar algo/ });
-      expect(scrolled.mock.contexts[0]).toBe(screen.getByRole("region", { name: "Find a clip" }));
+      await waitFor(() => expect(scrolled.mock.contexts[0]).toBe(screen.getByRole("region", { name: "Find a clip" })));
       const body = document.querySelector(".settings-body")!;
       body.scrollTop = 900;
       fireEvent.click(row);
