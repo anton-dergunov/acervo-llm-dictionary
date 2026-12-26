@@ -14,8 +14,6 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 | [Languages](languages.md) | Every script checked on real devices | Nothing |
 | [An API for agents](agent-api.md) | A coding agent can read and add words | Nothing: low priority |
 
-A small defect found on the way goes to [Small fixes](small-fixes.md), which is empty now.
-
 ## Waiting
 
 | Plan | What it gives | Waits for |

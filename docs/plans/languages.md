@@ -18,7 +18,7 @@ and the tablet:
 
 Hebrew and Persian have no starter, so add a word or two by hand.
 
-**The result** is a list of what is wrong. Small things go to [`small-fixes.md`](small-fixes.md). If a script needs a font of its own,
+**The result** is a list of what is wrong, kept in this plan until it is fixed. If a script needs a font of its own,
 measure what it adds first: a Chinese or Japanese font is several megabytes.
 
 ## 2 · Persian and Hebrew starters
