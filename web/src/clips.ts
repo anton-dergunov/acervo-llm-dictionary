@@ -256,6 +256,11 @@ export function addChannel(channel: Parameters<SpeechRetrievalClient["addChannel
   return corpus().addChannel(channel);
 }
 
+/** Also deletes the channel's downloaded captions. Refused with `corpus_busy` while the corpus updates. */
+export function removeChannel(language: string, channelId: string) {
+  return corpus().removeChannel(language, channelId);
+}
+
 /** A direct link, for when the service is unreachable and the player cannot be built. */
 export function directLink(stored: StoredClip): string {
   const start = Math.max(0, Math.floor(stored.videoStart));

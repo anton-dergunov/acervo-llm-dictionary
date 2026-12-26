@@ -35,6 +35,8 @@ const ICON = {
   alert: svg('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/>'),
   check: svg('<path d="M6 12.5l4 4 8-8.5"/>'),
   download: svg('<path d="M12 4v10.5"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>'),
+  open: svg('<path d="M7 17L17 7"/><path d="M9 7h8v8"/>'),
+  trash: svg('<path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/>'),
   play: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>`
 };
 
@@ -81,6 +83,13 @@ const select = (label, hint, options, chosen) => `<label class="pref-row">${text
 const segmented = (label, hint, options, chosen) => `<div class="pref-row stack">${label ? text(label, hint) : ""}
   <div class="seg" role="radiogroup" aria-label="${esc(label)}">${options.map((o) =>
     `<button role="radio" aria-checked="${o === chosen}" class="${o === chosen ? "on" : ""}">${esc(o)}</button>`).join("")}</div></div>`;
+/* A clip channel: watch it, remove it, switch it. Remove asks in the channel's own row. */
+const channel = (label, hint, on) => `<div class="pref-row">${text(label, hint)}
+  <a class="icon-btn" aria-label="Watch ${esc(label)}">${ICON.open}</a>
+  <button class="icon-btn" aria-label="Remove ${esc(label)}">${ICON.trash}</button>
+  <input type="checkbox" role="switch" class="toggle" aria-label="${esc(label)}" ${on ? "checked" : ""}></div>`;
+const channelRemoval = (label) => `<div class="pref-row stack">${text(`Remove ${label}?`, "Its downloaded captions are deleted. Clips saved on your words stay.")}
+  <div class="pref-buttons"><button class="tb-btn">Cancel</button><button class="tb-btn danger">Remove</button></div></div>`;
 const button = (label, primary = false, disabled = false) => `<button class="tb-btn ${primary ? "primary" : ""}" ${disabled ? "disabled" : ""}>${esc(label)}</button>`;
 /* One option of a radio group (`options`), with what belongs to it — fields, a warning — under its
    label, shown while it is chosen. */
@@ -465,10 +474,11 @@ const SUBPAGES = {
   ] },
   channels: { parent: "clips", title: "Channels", render: () => [
     group("", [row("Update now", "Last updated 3 Nov, 03:00", button("Update"))]),
-    /* Every language is folded at first; one is drawn open here to show what it holds. */
+    /* Every language is folded at first; one is drawn open here to show what it holds,
+       with one channel asking whether to remove it. */
     group("", [more("Spanish", "3 of 4 on", true)]),
-    group("Talk and comedy", [toggle("La Resistencia", "Spain · conversation", true), toggle("Pantomima Full", "Spain · comedy", false)], "", "1 of 2 on"),
-    group("News and science", [toggle("Dot CSV", "Spain · monologue", true), toggle("El Orden Mundial", "Spain · news", true)], "", "2 of 2 on"),
+    group("Talk and comedy", [channel("La Resistencia", "Spain · conversation", true), channelRemoval("Pantomima Full")], "", "1 of 2 on"),
+    group("News and science", [channel("Dot CSV", "Spain · monologue", true), channel("El Orden Mundial", "Spain · news", true)], "", "2 of 2 on"),
     group("", [more("Chinese", "2 of 2 on", false)]),
     group("", [action("Add a channel…")], "Changes take effect at the next update.")
   ] },

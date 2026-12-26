@@ -309,12 +309,18 @@ own — the owner's list is the owner's. And a language the seed does not cover 
 Settings; that is a limitation to fix in the retrieval repository rather than to work around here.
 
 **Settings ▸ Clips** shows whether the service answers and what its corpus holds, lists the channels with
-enable, disable and add on a Channels sub-page (a group per language, folded until it is opened, saying how many of its
+enable, disable, remove and add on a Channels sub-page (a group per language, folded until it is opened, saying how many of its
 channels are on), offers Update now there, and has two switches: `searchEnabled`, which stops the search
 a save queues while a person's own request still searches, and `selfContainedOnly`, a matter of taste —
 speech tidy enough to follow cold, or as messy as a real room. **Disabling a channel stops new downloads
 and removes its clips from search at the next update**; clips already stored in articles stay, being
 records the owner kept rather than a live query.
+
+**Removing a channel also deletes its downloaded captions from the server**, because the owner asked for it by
+hand, so the row asks first. Adding it again downloads everything from the start; a channel that may be wanted
+back is switched off instead. As with disabling, its clips leave search at the next update and clips on words stay.
+Nothing else deletes captions: a channel that is only missing from a list keeps its downloads. While an update or
+a reindex runs the corpus refuses with `corpus_busy`, and the page shows its sentence.
 
 The switches and the corpus reading are **two routes, not one**: `GET /clips/settings` is the owner's
 row and answers at once, and `GET /clips/corpus` asks the service for its status with a four-second

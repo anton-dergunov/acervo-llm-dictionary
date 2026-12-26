@@ -17,6 +17,9 @@ attaches it to the mutating channel calls, exactly as a provider key is held. Be
 forwarded rather than built here, that is enforced rather than merely intended: a forwarded body
 containing the token is refused instead of passed on, so the test can assert the whole value is
 absent from the whole response — the same assertion `GET /models` makes about a provider key.
+
+**A refusal the corpus worded is logged here.** Forwarded as it stands, it never passes through the
+handlers in `api/errors.py`, which write down every other one.
 """
 
 from __future__ import annotations
@@ -25,13 +28,17 @@ from typing import Any, Mapping
 
 import httpx
 
-from acervo import trace
+from acervo import activity, trace
 from acervo.errors import ApiError
 from acervo.settings import Settings
 
 # Longer than the corpus client's, because a search the browser is waiting on may be a cold query
 # against a large index, and shorter than a model call, which never comes through here.
 TIMEOUT_SECONDS = 30.0
+
+
+# A stored clip whose passage has left the corpus plays from its stored fields, so nobody was refused.
+NOT_A_REFUSAL = frozenset({"segment_not_found"})
 
 
 class Forwarded:
@@ -52,6 +59,18 @@ def _base(settings: Settings) -> str:
             "This Acervo server has no spoken-usage corpus configured.",
         )
     return settings.speech_url.rstrip("/")
+
+
+def _note_refusal(response: httpx.Response, method: str, path: str) -> None:
+    """The corpus's own code and sentence, in the activity log. A body in any other shape — a proxy's
+    page, an empty one — still leaves a line, because the owner was still told no."""
+    try:
+        error = response.json()["error"]
+        code, message = str(error["code"]), str(error["message"])
+    except (ValueError, KeyError, TypeError):
+        code, message = "corpus_error", response.text or "The corpus gave no reason."
+    if code not in NOT_A_REFUSAL:
+        activity.refused(response.status_code, code, message, method=method, path=f"/speech{path}")
 
 
 def forward(settings: Settings, method: str, path: str, *,
@@ -100,6 +119,9 @@ def forward(settings: Settings, method: str, path: str, *,
             "The spoken-usage corpus returned something that looks like its own operator token, "
             "so the response was not passed on.",
         )
+
+    if response.status_code >= 400:
+        _note_refusal(response, method, path)
 
     # Status and body as they stand, including the corpus's own error envelope: the packaged client
     # reads `{"error": {"code", "message"}, "request_id"}` and raises its own typed error from it.

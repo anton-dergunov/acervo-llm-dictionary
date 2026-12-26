@@ -655,3 +655,38 @@ def test_a_refused_restore_is_what_admin_log_failed_shows(logs, server):
     failed = [text for _, _, _, text in activity.select(activity.entries(logs), failed=True)]
     assert any(text.startswith("snapshot restore failed") and "There is no snapshot called" in text
                for text in failed), failed
+
+
+@pytest.mark.parametrize("status, answer, code, sentence", [
+    (409, {"json": {"error": {"code": "corpus_busy", "message": "The corpus is being updated."}}},
+     "corpus_busy", "The corpus is being updated."),
+    (502, {"text": "Bad gateway"}, "corpus_error", "Bad gateway"),
+])
+def test_what_the_corpus_itself_refused_is_what_admin_log_failed_shows(
+        logs, server, monkeypatch, status, answer, code, sentence):
+    """Its answer is forwarded as it stands, past the handlers that log every other refusal."""
+    import httpx
+
+    from acervo.services import speech
+
+    monkeypatch.setattr(server.settings, "speech_url", "http://speech-retrieval:8000/api/v1")
+    monkeypatch.setattr(server.settings, "speech_operator_token", "operator-token")
+    monkeypatch.setattr(speech.httpx, "request", lambda *_, **__: httpx.Response(status, **answer))
+    assert server.delete("/speech/channels/es/luzu-tv").status_code == status
+
+    (line,) = [text for _, _, _, text in activity.select(activity.entries(logs), failed=True)]
+    assert f"status={status} code={code} method=DELETE path=/speech/channels/es/luzu-tv" in line
+    assert sentence in line
+
+
+def test_a_stored_clip_that_left_the_corpus_is_not_a_failure(logs, server, monkeypatch):
+    """The player falls back to the stored passage, so nobody was refused anything."""
+    import httpx
+
+    from acervo.services import speech
+
+    gone = {"error": {"code": "segment_not_found", "message": "Segment was not found"}}
+    monkeypatch.setattr(server.settings, "speech_url", "http://speech-retrieval:8000/api/v1")
+    monkeypatch.setattr(speech.httpx, "request", lambda *_, **__: httpx.Response(404, json=gone))
+    assert server.get("/speech/clips/seg_gone").status_code == 404
+    assert refusals(logs) == []

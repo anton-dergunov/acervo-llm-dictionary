@@ -1863,6 +1863,8 @@ button.make-chip.other:hover { background: var(--core-soft); border-color: color
 .config-field select:focus, .config-field textarea:focus { border-color: var(--core); outline: none; }
 .config-help { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-3); }
 
+.tb-btn.danger { border-color: var(--warn); color: var(--warn); }
+.tb-btn.danger:hover:not(:disabled) { background: var(--warn); color: var(--surface); }
 .tb-btn:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ── narrow ──
@@ -3917,8 +3919,6 @@ button.pref-language:disabled .pref-label { color: var(--ink-3); }
 .pref-buttons > .pref-hint { flex: 1; }
 .pref-hint.warn { color: var(--warn); }
 .pref-stack { display: grid; gap: 22px; }
-.pref-row a.icon-btn { flex: none; width: 32px; height: 32px; }
-.pref-row a.icon-btn svg { width: 15px; height: 15px; }
 .pref-row .model-id { font-family: var(--mono); font-size: 12.5px; font-weight: 400; color: var(--ink-2); }
 .pref-row.unavailable .pref-label { color: var(--ink-3); }
 

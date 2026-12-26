@@ -301,7 +301,8 @@ data/media             pictures and recordings (ACERVO_MEDIA_PATH)
 data/snapshots         the database's own snapshots: daily and at each start, skipped when nothing
                        changed (ACERVO_SNAPSHOTS_PATH); --reset-database leaves them alone
 data/dictionaries      compiled dictionaries, merged in from each release
-data/speech-cache      the corpus's downloaded captions — not regenerable, never deleted
+data/speech-cache      the corpus's downloaded captions — not regenerable; deleted only with a
+                       channel the owner removes in Settings ▸ Clips
 data/speech-index      the corpus's index — rebuilt from the captions
 data/speech-catalogues the corpus's channel list, seeded once and then the owner's
 data/lexibeat-bundle   the loop generator's samples, installed once
@@ -555,6 +556,8 @@ An installed starter is like any other vocabulary: where Anki is on, its words a
   `./scripts/fetch_speech.sh` fetches and verifies the wheel and the npm tarball it names —
   `--check` verifies without the network — and the release carries them. Upgrading is: edit the pin,
   fetch, deploy. The corpus keeps itself fresh through the nightly run and Settings ▸ Clips.
+  **Before going back to a version older than 0.8.0**, look in `data/speech-catalogues` for a section without
+  channels, which removing its last channel leaves, and delete that section: an older version rejects the file.
 - **The loop generator** runs one pinned version (`deploy/acervo/lexibeat/pin.json`), whose wheel
   `./scripts/fetch_lexibeat.sh` fetches. **Its ~3.1 GB sample bundle is installed once, on the server,
   with `./deploy.sh --install-samples`**, which reads the URL and digest from the pin and puts the

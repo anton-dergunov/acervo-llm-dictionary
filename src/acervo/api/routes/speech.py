@@ -138,6 +138,19 @@ async def update_channel(language: str, channel_id: str, request: Request) -> Re
     )
 
 
+@router.delete(f"{PREFIX}/channels/{{language}}/{{channel_id}}")
+def remove_channel(language: str, channel_id: str, request: Request) -> Response:
+    """Off the list, and its downloaded captions off the disk. Refused by the corpus with
+    `corpus_busy` while it is being updated."""
+    owner_id(request)
+    return _answer(
+        forward(
+            request.app.state.settings, "DELETE", f"/channels/{language}/{channel_id}",
+            operator=True,
+        )
+    )
+
+
 @router.post(f"{PREFIX}/channels/{{language}}/{{channel_id}}/enable")
 def enable_channel(language: str, channel_id: str, request: Request) -> Response:
     owner_id(request)

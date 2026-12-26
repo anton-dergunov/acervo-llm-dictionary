@@ -15,8 +15,8 @@
 
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { AcervoApiError, backendSession, type ClipSettings, type CorpusReadout } from "../api";
-import { addChannel, channels, setChannelEnabled, SpeechRetrievalApiError } from "../clips";
-import { OpenIcon } from "../icons";
+import { addChannel, channels, removeChannel, setChannelEnabled, SpeechRetrievalApiError } from "../clips";
+import { OpenIcon, TrashIcon } from "../icons";
 import { isOpen, jobFor, jobStream } from "../jobs";
 import { languageOf } from "../languages";
 import { SETTINGS, useServerSetting } from "./cache";
@@ -46,6 +46,10 @@ function grouped(rows: Channel[]): { language: string; rows: Channel[]; sections
   }
   return [...languages.values()];
 }
+
+/** A channel's identifier is its own only within its language. */
+const same = (one: Channel, other: Channel | null) =>
+  one.id === other?.id && one.source_language === other.source_language;
 
 const tally = (rows: Channel[]) => `${rows.filter((row) => row.enabled).length} of ${rows.length} on`;
 
@@ -134,6 +138,9 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState({ ...BLANK });
   const [saving, setSaving] = useState(false);
+  /* The one channel whose row is asking whether to remove it. */
+  const [asking, setAsking] = useState<Channel | null>(null);
+  const [removing, setRemoving] = useState(false);
   const live = useSyncExternalStore(jobStream.subscribe, jobStream.getStatus);
   const updating = isOpen(jobFor(live, "corpus.update", "corpus"));
 
@@ -173,12 +180,27 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
 
   const toggle = async (channel: Channel, enabled: boolean) => {
     const before = rows ?? [];
-    setRows(before.map((row) => row.id === channel.id && row.source_language === channel.source_language ? { ...row, enabled } : row));
+    setRows(before.map((row) => same(row, channel) ? { ...row, enabled } : row));
     try {
       await setChannelEnabled(channel.source_language, channel.id, enabled);
     } catch (error) {
       setRows(before);
       onNotify(reason(error, "That channel could not be changed."));
+    }
+  };
+
+  /** The row goes only once the corpus has answered: it refuses while it is being updated. */
+  const remove = async (channel: Channel) => {
+    setRemoving(true);
+    try {
+      await removeChannel(channel.source_language, channel.id);
+      setRows((now) => now?.filter((row) => !same(row, channel)) ?? null);
+      setAsking(null);
+      onNotify(`Removed ${channel.name}.`);
+    } catch (error) {
+      onNotify(reason(error, "That channel could not be removed."));
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -207,7 +229,15 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
         />
       </Group>
       {unfolded.has(language) && sections.map((section) => <Group key={section.name} title={section.name} count={tally(section.rows)}>
-        {section.rows.map((channel) => <Toggle
+        {section.rows.map((channel) => same(channel, asking) ? <Row
+          key={channel.id} stack label={`Remove ${channel.name}?`}
+          hint="Its downloaded captions are deleted. Clips saved on your words stay."
+        >
+          <div className="pref-buttons">
+            <button type="button" className="tb-btn" disabled={removing} onClick={() => setAsking(null)}>Cancel</button>
+            <button type="button" className="tb-btn danger" disabled={removing} onClick={() => void remove(channel)}>Remove</button>
+          </div>
+        </Row> : <Toggle
           key={channel.id} label={channel.name} checked={channel.enabled}
           hint={[...(channel.varieties ?? []), ...(channel.speech_style ?? [])].join(" · ") || undefined}
           onChange={(on) => void toggle(channel, on)}
@@ -216,6 +246,10 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
           <a className="icon-btn" href={channel.url} target="_blank" rel="noreferrer noopener" aria-label={`Watch ${channel.name}`}>
             <OpenIcon />
           </a>
+          <button
+            type="button" className="icon-btn" aria-label={`Remove ${channel.name}`} disabled={removing}
+            onClick={() => setAsking(channel)}
+          ><TrashIcon /></button>
         </Toggle>)}
       </Group>)}
     </Fragment>)}

@@ -82,6 +82,11 @@ it is logged: status, code, method, path, and **the sentence the owner was shown
 raising `ApiError`; it does nothing else. A code that proves too frequent to be worth a line is added to
 `QUIET` there, from a real log rather than ahead of one.
 
+The corpus proxy is the one place that answers with a refusal it did not raise, because it forwards the corpus's
+body as it stands. `services/speech.py` writes the same line for it, with the corpus's own code and sentence and the
+path under `/speech`. A stored clip whose passage has left the corpus (`segment_not_found`) is not one: the player
+falls back to the stored passage.
+
 An error may also carry `noted` — facts for the log that never reach the wire:
 
 - **A stale write** says which record, the revision the device claimed and the one stored, and the

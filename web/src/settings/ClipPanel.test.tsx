@@ -15,6 +15,8 @@ import { SubPageContext, type SubPage } from "./kit";
 const channels = vi.fn();
 const setChannelEnabled = vi.fn(async (_language: string, _id: string, _on: boolean) => undefined);
 const addChannel = vi.fn();
+const removeChannel = vi.fn();
+const notify = vi.fn();
 const clipSettings = vi.fn();
 const clipCorpus = vi.fn();
 const saveClipSettings = vi.fn();
@@ -25,7 +27,8 @@ vi.mock("../clips", async () => {
   return {
     ...actual, channels: () => channels(),
     setChannelEnabled: (...a: [string, string, boolean]) => setChannelEnabled(...a),
-    addChannel: (channel: unknown) => addChannel(channel)
+    addChannel: (channel: unknown) => addChannel(channel),
+    removeChannel: (...a: [string, string]) => removeChannel(...a)
   };
 });
 vi.mock("../api", async () => {
@@ -43,6 +46,7 @@ vi.mock("../api", async () => {
 
 const { default: ClipPanel } = await import("./ClipPanel");
 const { jobStream } = await import("../jobs");
+const { SpeechRetrievalApiError } = await import("../clips");
 
 const channel = (over: Partial<Record<string, unknown>> = {}) => ({
   source_language: "es", section_id: "learning", section_name: "Language learning",
@@ -55,7 +59,7 @@ const channel = (over: Partial<Record<string, unknown>> = {}) => ({
 function Harness({ opened = null }: { opened?: SubPage | null }) {
   const [sub, setSub] = useState<SubPage | null>(opened);
   return <SubPageContext.Provider value={{ sub, open: setSub, close: () => setSub(null) }}>
-    <ClipPanel onNotify={() => undefined} />
+    <ClipPanel onNotify={notify} />
   </SubPageContext.Provider>;
 }
 
@@ -185,6 +189,47 @@ describe("the channel catalogue", () => {
     await unfold();
     fireEvent.click(await screen.findByRole("switch", { name: "Easy Spanish" }));
     await waitFor(() => expect(setChannelEnabled).toHaveBeenCalledWith("es", "easy-spanish", false));
+  });
+
+  it("asks in the channel's own row before removing it, and Cancel sends nothing", async () => {
+    channels.mockResolvedValue([channel(), channel({ id: "ruina", name: "La Ruina" })]);
+    channelPage();
+    await unfold();
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Easy Spanish" }));
+    expect(screen.getByText("Remove Easy Spanish?")).toBeTruthy();
+    expect(screen.getByText("Its downloaded captions are deleted. Clips saved on your words stay.")).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Easy Spanish" })).toBeNull();
+    expect(screen.getByRole("switch", { name: "La Ruina" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("switch", { name: "Easy Spanish" })).toBeTruthy();
+    expect(removeChannel).not.toHaveBeenCalled();
+  });
+
+  it("removes that channel, and not one with its identifier in another language", async () => {
+    channels.mockResolvedValue([channel(), channel({ source_language: "en", name: "Easy English" })]);
+    removeChannel.mockResolvedValue({ videos_deleted: 3 });
+    channelPage();
+    await unfold();
+    await unfold("English");
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Easy Spanish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(screen.queryByText(/Easy Spanish/)).toBeNull());
+    expect(removeChannel).toHaveBeenCalledWith("es", "easy-spanish");
+    expect(screen.getByRole("switch", { name: "Easy English" })).toBeTruthy();
+  });
+
+  it("keeps the channel and says why when the corpus refuses", async () => {
+    const sentence = "The corpus is being updated. Remove the channel when the update has finished.";
+    channels.mockResolvedValue([channel()]);
+    removeChannel.mockRejectedValue(new SpeechRetrievalApiError(
+      new Response(null, { status: 409 }), { error: { code: "corpus_busy", message: sentence } }));
+    channelPage();
+    await unfold();
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Easy Spanish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(sentence));
+    expect(screen.getByRole("button", { name: "Remove" })).toBeEnabled();
   });
 
   it("says that a change waits for the next update, and that saved clips stay", async () => {

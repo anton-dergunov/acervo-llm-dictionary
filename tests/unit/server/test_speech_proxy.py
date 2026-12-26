@@ -108,6 +108,24 @@ def test_changing_a_channel_carries_the_token_server_side(server, upstream):
     assert upstream.seen[0].headers["authorization"] == f"Bearer {OPERATOR_TOKEN}"
 
 
+def test_removing_a_channel_is_that_one_channel_and_carries_the_token(server, upstream):
+    upstream.answer = {"channel": {"id": "luzu-tv"}, "videos_deleted": 12}
+    answer = server.delete("/speech/channels/es/luzu-tv")
+
+    assert answer.json() == {"channel": {"id": "luzu-tv"}, "videos_deleted": 12}
+    (sent,) = upstream.seen
+    assert (sent.method, sent.url.path) == ("DELETE", "/api/v1/channels/es/luzu-tv")
+    assert sent.headers["authorization"] == f"Bearer {OPERATOR_TOKEN}"
+
+
+def test_a_corpus_that_is_being_updated_refuses_to_remove_a_channel_in_its_own_words(server, upstream):
+    upstream.status = 409
+    upstream.answer = {"error": {"code": "corpus_busy", "message": "The corpus is being updated."}}
+    answer = server.delete("/speech/channels/es/luzu-tv")
+    assert answer.status_code == 409
+    assert answer.json() == upstream.answer
+
+
 def test_it_never_returns_the_operator_token(server, upstream):
     """The token goes out in one header and comes back in nothing, in the shape of
     `test_it_never_returns_a_key_or_how_a_provider_is_reached`: the whole value is absent from the
@@ -120,13 +138,14 @@ def test_it_never_returns_the_operator_token(server, upstream):
         server.get("/speech/search?language=es&q=picar"),
         server.post("/speech/channels/es/luzu-tv/enable", {}),
         server.post("/speech/channels/es/luzu-tv/disable", {}),
+        server.delete("/speech/channels/es/luzu-tv"),
     ):
         assert OPERATOR_TOKEN not in answer.text
         assert SPEECH_URL not in answer.text      # nor where the corpus is, which is also not the client's
 
     # And it left this process exactly once per mutating call, as a header and never as a parameter.
     carried = [sent for sent in upstream.seen if "authorization" in {n.lower() for n in sent.headers}]
-    assert len(carried) == 2
+    assert len(carried) == 3
     for sent in upstream.seen:
         assert OPERATOR_TOKEN not in str(sent.url)
 
@@ -144,9 +163,10 @@ def test_a_corpus_that_echoes_the_token_is_refused_rather_than_forwarded(server,
 
 def test_a_deployment_with_no_token_refuses_to_change_the_catalogue(server, upstream, monkeypatch):
     monkeypatch.setattr(server.settings, "speech_operator_token", "")
-    answer = server.post("/speech/channels/es/luzu-tv/disable", {})
-    assert answer.status_code == 503
-    assert answer.json()["error"]["code"] == "corpus_unmanaged"
+    for answer in (server.post("/speech/channels/es/luzu-tv/disable", {}),
+                   server.delete("/speech/channels/es/luzu-tv")):
+        assert answer.status_code == 503
+        assert answer.json()["error"]["code"] == "corpus_unmanaged"
     assert upstream.seen == [], "nothing is sent when there is no credential to send"
 
 
