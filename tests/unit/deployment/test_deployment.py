@@ -102,6 +102,12 @@ def fake_docker_path(
         "#!/bin/sh\n"
         'known_containers="' + " ".join(existing) + '"\n'
         '[ -z "${ACERVO_TEST_DOCKER_LOG:-}" ] || echo "$*" >>"$ACERVO_TEST_DOCKER_LOG"\n'
+        # Every command that ran while DSM still held a profile of the server.
+        '[ ! -f "${ACERVO_DSM_PROFILES:-/nonexistent}/acervo-server-1.config" ] || '
+        'echo "$*" >>"$ACERVO_DSM_PROFILES/seen-by-docker"\n'
+        # A profile Container Manager writes while the images are building.
+        'case " $* " in *" build "*) [ -z "${ACERVO_TEST_DSM_REWRITES:-}" ] || '
+        'echo "{}" >"$ACERVO_DSM_PROFILES/acervo-server-1.config" ;; esac\n'
         'case " $* " in\n'
         "  *Healthcheck.Test*) printf '%s\\n' " + " ".join(f"'{arg}'" for arg in PROBE) + "; exit 0 ;;\n"
         # As many superseded images as `ACERVO_TEST_DOCKER_STALE_IMAGES` says, by id.
@@ -983,6 +989,68 @@ def test_a_transition_still_refuses_while_jobs_are_open(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert "Refusing to deploy" in result.stderr
     assert "deploy-acervo deploy" not in ssh_log.read_text(encoding="utf-8")
+
+
+ACERVO_CONTAINERS = ("server", "speech-retrieval", "lexibeat", "anki-sync-server")
+
+
+def dsm_profiles(tmp_path: Path, env: dict[str, str]) -> Path:
+    """Container Manager's directory, holding Acervo's profiles beside files that are not Acervo's."""
+    profiles = tmp_path / "dsm"
+    profiles.mkdir()
+    for service in ACERVO_CONTAINERS:
+        (profiles / f"acervo-{service}-1.config").write_text('{"enabled": true}', encoding="utf-8")
+    for other in ("info-triage.config", "acervo-other-1.config", "dockerd.json"):
+        (profiles / other).write_text("{}", encoding="utf-8")
+    env["ACERVO_DSM_PROFILES"] = str(profiles)
+    return profiles
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [(), ("--reset-database",), ("--transition",), ("--restore-snapshot", "acervo-20260101T000000Z.db")],
+    ids=["deploy", "reset", "transition", "restore"],
+)
+def test_dsm_holds_no_profile_of_the_server_when_the_installer_stops_it(
+    tmp_path: Path, extra: tuple[str, ...]
+) -> None:
+    """Container Manager emails that a container "stopped unexpectedly" when it stops while its
+    profile is enabled, whatever its exit code. So the profile has to be gone before every stop, and
+    a build beforehand is long enough for it to come back."""
+    env, root = deployment_env(tmp_path)
+    profiles = dsm_profiles(tmp_path, env)
+    env["ACERVO_TEST_DSM_REWRITES"] = "1"
+
+    result = run_installer(root, env, *extra)
+
+    assert result.returncode == 0, result.stderr
+    seen = _commands(profiles / "seen-by-docker")
+    assert seen, "the profile was there to begin with"
+    assert not [command for command in seen if " up -d" in command or " stop " in command]
+
+
+def test_a_deploy_removes_only_acervos_own_dsm_profiles(tmp_path: Path) -> None:
+    """The directory is DSM's and holds the profile of every application on the host."""
+    env, root = deployment_env(tmp_path)
+    profiles = dsm_profiles(tmp_path, env)
+
+    result = run_installer(root, env)
+
+    assert result.returncode == 0, result.stderr
+    assert {path.name for path in profiles.iterdir()} - {"seen-by-docker"} == {
+        "info-triage.config", "acervo-other-1.config", "dockerd.json",
+    }
+
+
+def test_a_host_without_container_manager_deploys_as_usual(tmp_path: Path) -> None:
+    env, root = deployment_env(tmp_path)
+    env["ACERVO_DSM_PROFILES"] = str(tmp_path / "absent")
+
+    result = run_installer(root, env)
+
+    assert result.returncode == 0, result.stderr
+    assert "profile" not in result.stderr
+    assert not (tmp_path / "absent").exists()
 
 
 def test_installer_retires_the_container_that_was_holding_the_app_port(tmp_path: Path) -> None:

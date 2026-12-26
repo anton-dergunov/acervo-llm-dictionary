@@ -424,28 +424,30 @@ with a different schema, by name, rather than half-working.
   the previous server. `--cancel-jobs --transition` is the pair when a schema change waits behind an
   open job. The converter is deleted from the repository once it has run.
 
-### DSM emails "Container acervo-server-1 stopped unexpectedly" after a deploy
+### DSM and "Container acervo-server-1 stopped unexpectedly"
 
-Harmless. A deploy stops the old server container itself from the command line (`up -d --build`
-recreates it; `--reset-database`, `--transition` and `--restore-snapshot` run `compose stop server`), and Container
-Manager's event watcher cannot tell that from a crash, so it raises its "Container stopped
-unexpectedly" notification. The new server starts and passes its healthcheck as usual.
+Container Manager keeps a profile of each container in
+`/var/packages/ContainerManager/etc/<container>.config`. Whenever a container stops, its event watcher
+reads that file, and emails "stopped unexpectedly" if the profile says the container is enabled. **The
+exit code plays no part**, so no cleaner shutdown avoids the email. A stop made in Container Manager
+itself switches the profile off first; Compose knows nothing of it, so to DSM every deploy looks like a
+crash.
 
-**Silence it:** DSM ▸ Control Panel ▸ Notification ▸ Rules ▸ Advanced ▸ Container Manager ▸
-"Container stopped unexpectedly", and untick Email (and Push/SMS if they also arrive). DSM has no
-per-container opt-out, so the cost is that a real crash of any container no longer emails;
-`restart: unless-stopped` still brings it back and `./deploy.sh --status` shows its health.
+Compose never writes a profile. Container Manager does, for every container it starts, which after a
+NAS restart or a Container Manager update is all that were running. That is why a container first
+deployed since the last restart stops silently and an older one does not.
 
-**If the emails continue, or a quiet crash alert matters,** make the deploy's stop a clean one. DSM
-only reports a non-zero exit code, so read it on the NAS right after a deploy:
-`sudo docker inspect -f '{{.State.ExitCode}}' acervo-server-1`.
+So the installer deletes the profiles of Acervo's own four containers just before it stops or replaces
+any (`forget_dsm_profiles` in `install.sh`), on every deploy because a restart writes them again. It
+touches no other application's profile.
 
-- **137**: Docker killed the server after its 10 s grace, because shutdown waits for the job runner to
-  stop between model calls (`runner.stop()` in `src/acervo/api/app.py`). Add `stop_grace_period: 60s`
-  to the `server` service in `deploy/acervo/compose.yaml`.
-- **143**: SIGTERM went unhandled. Make `serve` in `src/acervo/admin.py` exit 0 on it.
+**The cost** is that DSM does not email about a real crash either, from a deploy until the next NAS
+restart. `restart: unless-stopped` still brings the container back, and `./deploy.sh --status` shows its
+health.
 
-Either way the aim is exit code 0, so DSM sees a normal stop; then turn the notification back on.
+If the email does arrive after a deploy, look for a profile that is still there:
+`ls /var/packages/ContainerManager/etc`. `--install-samples` is the one operation that replaces a
+container (`lexibeat`) without deleting its profile, so after a NAS restart it can send one.
 
 ### Accounts
 

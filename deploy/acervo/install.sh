@@ -329,12 +329,31 @@ if [ "$rebuild" = true ]; then
     -f "$compose_file" build --no-cache --pull anki-sync-server speech-retrieval lexibeat server
 fi
 
+# Keeps DSM from emailing that a container "stopped unexpectedly" when it was this script that stopped
+# it. Container Manager holds a profile per container, and its event watcher reports any stop it did
+# not make itself for as long as the profile says the container is enabled; the exit code plays no
+# part. Compose never writes those profiles, but Container Manager does for every container it starts,
+# which is all of them after a NAS restart, so this runs before every stop. Without a profile nothing
+# is reported, and Container Manager writes it again when it next starts the container.
+#
+# Acervo's own containers by exact name, never a pattern: the directory is DSM's and holds the
+# profiles of everything else on the host. Elsewhere there is no such directory and this does nothing.
+dsm_profiles=${ACERVO_DSM_PROFILES:-/var/packages/ContainerManager/etc}
+forget_dsm_profiles() {
+  [ -d "$dsm_profiles" ] || return 0
+  for profiled_service in server speech-retrieval lexibeat anki-sync-server; do
+    rm -f -- "$dsm_profiles/$compose_project-$profiled_service-1.config" ||
+      echo "Could not remove DSM's profile of $profiled_service; DSM may email that it stopped" >&2
+  done
+}
+
 # There is one schema and no upgrade path: a schema change is deployed by rebuilding the database,
 # which is the doctrine AGENTS.md already records, and this is it. Accounts go with it and are
 # recreated afterwards with `--create-account`. Anki review history lives under --reset-anki
 # instead: it is irreplaceable, and a schema rebuild must not take it out.
 if [ "$reset_database" = true ]; then
   echo "Stopping the server to replace its database..."
+  forget_dsm_profiles
   compose -p "$compose_project" \
     --env-file "$acervo_root/deployment.env" \
     --env-file "$acervo_root/secrets.env" \
@@ -367,6 +386,7 @@ if [ "$transition" = true ]; then
     --env-file "$acervo_root/secrets.env" \
     -f "$compose_file" build server
   echo "Stopping the server to convert its database..."
+  forget_dsm_profiles
   compose -p "$compose_project" \
     --env-file "$acervo_root/deployment.env" \
     --env-file "$acervo_root/secrets.env" \
@@ -411,6 +431,7 @@ if [ -n "$restore_snapshot" ]; then
     --env-file "$acervo_root/secrets.env" \
     -f "$compose_file" build server
   echo "Stopping the server to restore $restore_snapshot..."
+  forget_dsm_profiles
   compose -p "$compose_project" \
     --env-file "$acervo_root/deployment.env" \
     --env-file "$acervo_root/secrets.env" \
@@ -465,10 +486,17 @@ if docker inspect "$compose_project-server-1" >/dev/null 2>&1 \
 fi
 
 echo "Building what changed and starting containers..."
-run_quietly "Building and starting containers" compose -p "$compose_project" \
+run_quietly "Building the images" compose -p "$compose_project" \
   --env-file "$acervo_root/deployment.env" \
   --env-file "$acervo_root/secrets.env" \
-  -f "$compose_file" up -d --build anki-sync-server speech-retrieval lexibeat server
+  -f "$compose_file" build anki-sync-server speech-retrieval lexibeat server
+# Between the two rather than before both: a build can take minutes, and Container Manager may write
+# a profile again meanwhile.
+forget_dsm_profiles
+run_quietly "Starting containers" compose -p "$compose_project" \
+  --env-file "$acervo_root/deployment.env" \
+  --env-file "$acervo_root/secrets.env" \
+  -f "$compose_file" up -d anki-sync-server speech-retrieval lexibeat server
 
 # Runs the container's own healthcheck now, rather than waiting for Docker to. Docker's first probe
 # comes a whole interval after start, and the interval is a minute on purpose (compose.yaml), so
