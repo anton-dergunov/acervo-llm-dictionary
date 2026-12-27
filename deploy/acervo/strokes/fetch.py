@@ -1,5 +1,5 @@
 """Fetch the pinned stroke data into a directory, a folder for each language it is written in (`zh`,
-`ja`): one `<character>.json` each, the licence, and `dataset.json` naming what it is.
+`ja`): one file per character, the licence, and `dataset.json` naming what it is.
 
 The same file runs in two places, so there is one implementation of it: the server image's build,
 which writes `/app/strokes` in a layer above Acervo's own code (a deploy never fetches it again),
@@ -9,6 +9,9 @@ and a laptop, which writes the ignored `vendor/strokes/` for a local server to r
     python3 deploy/acervo/strokes/fetch.py                 # into vendor/strokes/
     python3 deploy/acervo/strokes/fetch.py /app/strokes    # what the Dockerfile runs
     python3 deploy/acervo/strokes/fetch.py --check         # verify what is there; no network
+
+A character's file is named by its code point (`98df.json` for 食), never by the character: a Mac's own
+unzipper rewrites が as か and a mark, and a renamed file breaks the signature of the app that carries it.
 
 The Chinese files are copied as they come. KanjiVG draws each stroke as an SVG curve in one large XML
 file, which is turned here into the points the interface matches against. A device keeps what it was
@@ -54,6 +57,11 @@ def dataset_name(pin: dict) -> str:
     return f"{pin['package']}@{pin['version']}"
 
 
+def file_name(character: str) -> str:
+    """The same rule as `acervo.services.strokes.file_name`, which reads them; a test holds the two equal."""
+    return f"{ord(character):x}.json"
+
+
 def wanted(member: tarfile.TarInfo, licence: str) -> str | None:
     """The file name to write a tarball member under, or None to skip it.
 
@@ -71,7 +79,7 @@ def wanted(member: tarfile.TarInfo, licence: str) -> str | None:
         return name
     stem, dot, suffix = name.rpartition(".")
     if dot and suffix == "json" and len(stem) == 1 and ord(stem) >= FIRST_WRITTEN:
-        return name
+        return file_name(stem)
     return None
 
 
@@ -210,10 +218,10 @@ def write_kanjivg(payload: bytes, folder: Path, pin: dict) -> int:
     characters = 0
     for kanji in ElementTree.fromstring(gzip.decompress(payload)).iter("kanji"):
         character = chr(int(kanji.attrib["id"].rsplit("_", 1)[1], 16))
-        # A compatibility duplicate (U+F9A8 for 令) is the same file as the character on a Mac's disk.
+        # A compatibility duplicate (U+F9A8 for 令) is not a character of its own.
         if ord(character) < FIRST_WRITTEN or unicodedata.normalize("NFC", character) != character:
             continue
-        (folder / f"{character}.json").write_text(
+        (folder / file_name(character)).write_text(
             json.dumps(kanji_strokes(character, kanji), separators=(",", ":")), encoding="utf-8")
         characters += 1
     (folder / pin["licenceFile"]).write_text(pin["credit"] + "\n", encoding="utf-8")

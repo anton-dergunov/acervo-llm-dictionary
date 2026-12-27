@@ -36,6 +36,11 @@ def may_have_strokes(character: str) -> bool:
     return len(character) == 1 and ord(character) >= FIRST_WRITTEN
 
 
+def file_name(character: str) -> str:
+    """The same rule as `deploy/acervo/strokes/fetch.py`'s, which writes them."""
+    return f"{ord(character):x}.json"
+
+
 def read(directory: Path, characters: list[str]) -> tuple[dict[str, Any], list[str]]:
     """The stroke data for each character the dataset has, and the characters it has not.
 
@@ -47,7 +52,7 @@ def read(directory: Path, characters: list[str]) -> tuple[dict[str, Any], list[s
     missing: list[str] = []
     for character in characters:
         try:
-            raw = json.loads((directory / f"{character}.json").read_text(encoding="utf-8"))
+            raw = json.loads((directory / file_name(character)).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             missing.append(character)
             continue

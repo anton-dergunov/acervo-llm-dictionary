@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from acervo.services.strokes import file_name
+
 ROOT = Path(__file__).resolve().parents[3]
 PIN = ROOT / "deploy" / "acervo" / "strokes" / "pin.json"
 DATASET = "hanzi-writer-data@2.0.1"
@@ -20,13 +22,13 @@ def held(server, tmp_path, monkeypatch):
     directory = tmp_path / "strokes" / "zh"
     directory.mkdir(parents=True)
     (directory / "dataset.json").write_text(json.dumps({"dataset": DATASET}))
-    (directory / "人.json").write_text(json.dumps(REN), encoding="utf-8")
-    (directory / "女.json").write_text(json.dumps({**REN, "radStrokes": [0, 1], "extra": True}), encoding="utf-8")
+    (directory / file_name("人")).write_text(json.dumps(REN), encoding="utf-8")
+    (directory / file_name("女")).write_text(json.dumps({**REN, "radStrokes": [0, 1], "extra": True}), encoding="utf-8")
     japanese = tmp_path / "strokes" / "ja"
     japanese.mkdir()
     (japanese / "dataset.json").write_text(json.dumps({"dataset": JAPANESE}))
-    (japanese / "人.json").write_text(json.dumps({"medians": REN["medians"], "ends": "ss"}), encoding="utf-8")
-    (japanese / "あ.json").write_text(json.dumps({"medians": REN["medians"], "ends": ".s"}), encoding="utf-8")
+    (japanese / file_name("人")).write_text(json.dumps({"medians": REN["medians"], "ends": "ss"}), encoding="utf-8")
+    (japanese / file_name("あ")).write_text(json.dumps({"medians": REN["medians"], "ends": ".s"}), encoding="utf-8")
     monkeypatch.setattr(server.settings, "strokes_path", tmp_path / "strokes")
     return server
 
@@ -121,11 +123,17 @@ def test_the_fetcher_writes_only_single_characters_and_the_licence(tmp_path):
         info.type = tarfile.REGTYPE
         return info
 
-    assert module.wanted(member("package/人.json"), "ARPHICPL.TXT") == "人.json"
+    assert module.wanted(member("package/人.json"), "ARPHICPL.TXT") == "4eba.json"
     assert module.wanted(member("package/ARPHICPL.TXT"), "ARPHICPL.TXT") == "ARPHICPL.TXT"
     for name in ("package/package.json", "package/APL/gb/ARPHICPL.TXT", "package/../人.json", "other/人.json",
                  "package/a.json", "package/人人.json"):
         assert module.wanted(member(name), "ARPHICPL.TXT") is None, name
+
+
+def test_a_characters_file_is_named_alike_by_what_writes_it_and_what_reads_it():
+    for character in "人が𠮷":
+        assert fetcher().file_name(character) == file_name(character)
+        assert file_name(character).isascii()
 
 
 def test_the_fetcher_checks_each_folder_against_the_pin(tmp_path):
@@ -172,8 +180,8 @@ def test_kanjivg_is_written_as_centre_lines_with_how_each_stroke_ends(tmp_path):
     pin = json.loads(PIN.read_text())["datasets"]["ja"]
     assert module.write_kanjivg(gzip.compress(KANJI.encode()), tmp_path, pin) == 3
     # Neither a Latin letter nor a compatibility duplicate of 令.
-    assert sorted(path.name for path in tmp_path.iterdir()) == sorted(["人.json", "了.json", "が.json", "LICENSE.txt"])
-    read = lambda one: json.loads((tmp_path / f"{one}.json").read_text(encoding="utf-8"))  # noqa: E731
+    assert sorted(path.name for path in tmp_path.iterdir()) == sorted(["4eba.json", "4e86.json", "304c.json", "LICENSE.txt"])
+    read = lambda one: json.loads((tmp_path / file_name(one)).read_text(encoding="utf-8"))  # noqa: E731
     assert (read("人")["ends"], read("人")["radStrokes"]) == ("ss", [0, 1])
     assert (read("了")["ends"], read("了")["radStrokes"]) == ("sh", [1])
     # Kana follow the table, a voiced one the plain one's with its marks stopped.

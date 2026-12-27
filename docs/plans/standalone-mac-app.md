@@ -39,8 +39,6 @@ is far too large to ship here. A provider's embedding API can do the same.
 
 ## Perhaps
 
-- **A paid Apple developer account.** It removes the "Open Anyway" step. The build already accepts an identity; what is
-  missing is notarisation, and checking that Python runs under the hardened runtime it requires.
 - **A small catalogue of clips**, ready-made, in place of the corpus.
 - **Ready-made loops.** Those that come with a starter vocabulary already play.
 - **Anki**, by connecting to a server somewhere else.

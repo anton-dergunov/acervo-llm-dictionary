@@ -130,7 +130,7 @@ outline (`outlineOf` in `writing/strokeData.ts`), so the pad, the matching and t
 
 - **Pinned, not generated, and not in the database.** `deploy/acervo/strokes/pin.json` names each
   dataset's version and digest. `fetch.py` beside it verifies the downloads and writes one file per
-  character, in a folder for each language, into the server image while it is built, in a layer above Acervo's code
+  character, named by its code point, in a folder for each language, into the server image while it is built, in a layer above Acervo's code
   ([`../operations/deployment.md`](../operations/deployment.md)). It is the same for every owner and is
   rebuilt rather than backed up.
 - **`GET /strokes?language=&characters=`** (`zh` or `ja`) answers a batch of up to 200. A character the dataset lacks comes back

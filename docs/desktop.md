@@ -16,11 +16,11 @@ recordings stay on your Mac.
 
 1. Download the newest `Acervo-Desktop-….zip` from the
    [releases page](https://github.com/anton-dergunov/acervo-llm-dictionary/releases). It is about 700 MB.
-2. Double-click the zip, and move **Acervo Desktop** to your Applications folder.
-3. Open it. macOS says that it could not check the app, because this version is not registered with Apple.
-   Choose **Done**.
-4. Open **System Settings ▸ Privacy & Security**, scroll down to the line about Acervo Desktop, and choose
-   **Open Anyway**. macOS asks for your password, once.
+2. Unzip it, and move **Acervo Desktop** to your Applications folder.
+3. Open it. macOS says **“Acervo Desktop.app” Not Opened**, and that Apple could not verify it. It says this about
+   every app whose maker has no paid Apple developer account. Choose **Done**, not **Move to Bin**.
+4. Open **System Settings ▸ Privacy & Security**, scroll down to **Security**, and choose **Open Anyway** beside
+   the line about Acervo Desktop. macOS asks for your password, once.
 
 The first opening can take a minute or two while macOS checks the files. After that it opens in a few seconds.
 

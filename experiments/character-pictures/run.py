@@ -167,8 +167,12 @@ def _dictionary() -> dict[str, dict[str, Any]]:
     return found
 
 
+def _stroke_file(character: str) -> Path:
+    return STROKES / f"{ord(character):x}.json"
+
+
 def _strokes(character: str) -> dict[str, Any]:
-    return json.loads((STROKES / f"{character}.json").read_text(encoding="utf-8"))
+    return json.loads(_stroke_file(character).read_text(encoding="utf-8"))
 
 
 def svg(character: str, *, coloured: bool = True) -> str:
@@ -256,7 +260,7 @@ def select(_: argparse.Namespace) -> None:
         etymology = entry.get("etymology") or {}
         if etymology.get("type") not in KINDS or character in drawn:
             continue
-        if not (STROKES / f"{character}.json").exists():
+        if not _stroke_file(character).exists():
             continue
         simplified = simplify(character)
         ranks = {"zh": zh.get(character), "zhHant": zh.get(simplified) if simplified != character else None,
@@ -365,7 +369,7 @@ def problems(character: str, script: Any) -> list[str]:
                                               for line in lines):
         found.append(f"{character}: every stroke needs a `where` and a `part`")
         return found
-    if not (STROKES / f"{character}.json").exists():
+    if not _stroke_file(character).exists():
         return found + [f"{character}: not in the pinned stroke data"]
     count = len(_strokes(character)["strokes"])
     if len(lines) != count:

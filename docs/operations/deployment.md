@@ -320,15 +320,17 @@ dictionaries and the speech recogniser are most of it.
 - **It lists its licences** (`scripts/desktop_licences.py`), and the build stops if any file names the home folder
   of whoever built it.
 
-**Signing.** Without a paid Apple developer account it is signed for nobody (ad hoc), and each reader chooses
-**Open Anyway** once. `ACERVO_SIGNING_IDENTITY="Developer ID Application: …"` signs it with an account's
-certificate instead; Apple's notarisation, which removes the step, is not built.
+**Signing.** There is no paid Apple developer account, so it is signed for nobody (ad hoc), and each reader chooses
+**Open Anyway** once. macOS offers that only while the signature fits every file. When one differs, even in how
+its name is spelled, it says that the app **is damaged** and offers nothing. Finder's unzipper respells names (が
+becomes か and a mark), so every file name in the app is plain ASCII, and the build stops at one that is not.
+Homebrew would not remove the step: it marks what it installs as downloaded, as a browser does.
 
 **Checking.** `scripts/check_desktop.py` opens the built app on an empty folder of its own and asks what only a
 complete copy can answer: word frequencies in Spanish, Chinese, Japanese and Korean, a sentence spoken by the Mac and
 heard back, strokes, pitch accents, and a provider's refusal of a wrong key. It also takes the app's port, kills
 the app, and checks that no server is left and that the signature still holds. The packaging runs it on the
-unpacked zip.
+zip, unpacked by the program Finder uses.
 
 **Opening** takes about 2 seconds on a quiet M-series Mac, nearly all of it Python loading its modules, and
 two or three times that on a busy one. `server.md` ("Standalone") has how the app and the server start and stop

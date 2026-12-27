@@ -6,7 +6,8 @@
 It opens the application on an empty folder of its own, so nobody's words are touched, and asks the server
 inside for what only a complete copy can do: the data and models it carries, a certificate check, another
 port when its own is taken, and leaving nothing behind. One request goes out, to Gemini with a key that is
-not one, whose refusal proves that a model can be reached. `--zip` unpacks the release first and checks that copy.
+not one, whose refusal proves that a model can be reached. `--zip` first unpacks the release as a double-click in Finder
+does, and checks that copy: other tools leave file names alone that Finder's rewrites.
 """
 
 from __future__ import annotations
@@ -117,6 +118,17 @@ def listens(pid: int, port: int) -> bool:
                                capture_output=True, text=True).stdout)
 
 
+def unpacked(release: Path, into: Path) -> Path:
+    """The application in `release`, unpacked by the program Finder opens a zip with, beside a copy of it."""
+    into.mkdir()
+    subprocess.run(["cp", "-c", str(release), str(into)], check=True)
+    # An instance of its own (`-n`), so that waiting for it to finish (`-W`) waits for this zip alone.
+    subprocess.run(["open", "-n", "-W", "-g", "-a", "Archive Utility", str(into / release.name)], check=True, timeout=600)
+    app = into / "Acervo Desktop.app"
+    assert app.is_dir(), f"Archive Utility left {sorted(path.name for path in into.iterdir())}"
+    return app
+
+
 def signature(app: Path) -> None:
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True, capture_output=True)
 
@@ -158,12 +170,12 @@ def main() -> int:
             failures += 1
             print(f"  FAIL  {name}: {type(failure).__name__}: {failure}", flush=True)
 
-    with tempfile.TemporaryDirectory(prefix="acervo-desktop-check-") as held:
+    # Finder may write a `.DS_Store` into the folder while it is being emptied.
+    with tempfile.TemporaryDirectory(prefix="acervo-desktop-check-", ignore_cleanup_errors=True) as held:
         scratch = Path(held).resolve()
         app = given.app and given.app.resolve()
         if given.zip:
-            subprocess.run(["ditto", "-x", "-k", str(given.zip), str(scratch / "unpacked")], check=True)
-            app = scratch / "unpacked" / "Acervo Desktop.app"
+            app = unpacked(given.zip, scratch / "unpacked")
         data = scratch / "data"
         check("the signature is valid", lambda: signature(app))
         check("the libraries, word lists and models it carries work", lambda: carried(app, scratch))

@@ -4,9 +4,8 @@
 #   scripts/build_desktop.sh            # reuses the Python and packages of the last build
 #   scripts/build_desktop.sh --fresh    # installs them again, at their newest allowed versions
 #
-# Needs an Apple silicon Mac, Xcode, xcodegen, npm and uv. `ACERVO_SIGNING_IDENTITY` names a Developer ID
-# to sign with; without one the app is signed for nobody, and its reader has to choose "Open Anyway" once
-# (docs/desktop.md).
+# Needs an Apple silicon Mac, Xcode, xcodegen, npm and uv. The app is signed for nobody (ad hoc), so its reader
+# has to choose "Open Anyway" once (docs/desktop.md).
 set -euo pipefail
 
 project_root="${0:A:h:h}"
@@ -95,11 +94,17 @@ if leaks=$(grep -rlF "$HOME" "$app"); then
   exit 1
 fi
 
+# A Mac's own unzipper rewrites some letters in a file name (が becomes か and a mark). The signature then no
+# longer fits, and macOS calls the app damaged.
+if renamed=$(LC_ALL=C find "$app" -name "*[! -~]*" | grep .); then
+  print -u2 "These file names may not survive being unzipped; name them in plain ASCII:"
+  print -u2 "$renamed" | head -20
+  exit 1
+fi
+
 print "Signing..."
 xattr -cr "$app"
-identity="${ACERVO_SIGNING_IDENTITY:--}"
-signing=(--force --sign "$identity")
-if [[ "$identity" == - ]]; then signing+=(--timestamp=none); else signing+=(--options runtime --timestamp); fi
+signing=(--force --sign - --timestamp=none)
 # Every library is signed by itself first: signing the app covers its own program and seals the rest.
 find "$server/python" -type f \( -name "*.so" -o -name "*.dylib" -o -path "*/bin/*" \) -print0 >"$work/to-sign"
 run_quietly "Signing the libraries" xargs -0 -P 4 -n 40 codesign "${signing[@]}" <"$work/to-sign"
