@@ -20,7 +20,7 @@ How work that nobody is waiting on is run is [`jobs.md`](jobs.md); how models ar
 src/acervo/
   settings.py        the one place the environment is read
   domain/            pydantic models — the canonical server model and the wire projection
-  db/                SQLAlchemy tables, engine, session factory, alembic/
+  db/                SQLAlchemy tables, engine, session factory, alembic/, and steps/ between schemas
   repository/        the only code that touches the database
   api/               FastAPI: routers, the error envelope, auth, the static surfaces
   services/          request-path work, and the binding layer between the packages below and Acervo
@@ -171,16 +171,51 @@ emptied by hand: `admin takes show|prune` and `admin samples show|clear`, each w
 > **DECISION: Alembic defines and bootstraps the schema. It is one head, not an upgrade path.**
 
 **The head revision id is a digest of the schema** — tables, columns, indexes and foreign keys — so
-changing the schema changes the head with nobody remembering to. A database stamped with any other
-head is refused **by name, before the server serves a single request**, with the way out named in the
-refusal. A deployment that needs a rebuild therefore fails rather than half-working: without this, a
+changing the schema changes the head with nobody remembering to. A database stamped with a head this
+version does not know is refused **by name, before the server serves a single request**. Without this, a
 changed column answered every route that named it with an anonymous 500 while `/health` stayed green.
-`tests/unit/server/test_bootstrap.py` asserts the refusal.
 
-A schema change is deployed by rebuilding (`./deploy.sh --reset-database`) or, when the owner's data
-should survive it, by a one-off converter run by `./deploy.sh --transition`. The converter lives
-outside the application and is deleted once it has run; the server never learns an earlier schema
-existed.
+### Changing the schema
+
+**The server brings an older database up to date by itself, as it starts.** People who run Acervo Desktop
+cannot be asked to run a converter, and one way for both versions is less to keep right than two. An empty
+database is created, a current one is opened, an older one is converted, and an unknown one is refused.
+
+Each change to the schema is one **step**, a file in `src/acervo/db/steps/` (`0001_<what>.py`) with the
+revision it starts from, the one it ends at, and `convert(connection)`. `services/conversion.py` runs
+the ones a database still needs:
+
+1. The database is copied into a `before-update` snapshot. Without that copy nothing is converted.
+2. The steps run in one transaction, with foreign keys off so that a table can be rebuilt.
+3. Still inside it, the whole schema is compared with the code's (`db/schemacheck.py`), and the
+   references between rows are checked. Anything wrong undoes all of it.
+
+A failure leaves the database as it was and the server not started, with the reason in the activity log
+(`database conversion failed`) and, in Acervo Desktop, on the screen. A success is a `database converted`
+line. Only the served application converts: an admin command runs beside a server that has the
+database open.
+
+**Rules for a step:**
+
+- **A change to the schema is not finished without one**, and `tests/unit/server/test_steps.py` fails until
+  it is there, naming both revisions. The step gets a test of its own with rows in it, and is tried on a copy of a
+  real database before it is deployed.
+- **It imports nothing of Acervo's**, only SQL through the connection it is given. What it imported would go on
+  changing, and a step that built its tables from today's declarations would build tomorrow's.
+- **Once committed it is never edited or deleted**, because databases have been through it. A mistake is
+  corrected by another step.
+- **A replicated row it changes gets the next revision of its owner** (`sync_state.sequence`), or no
+  device receives the change. When a record changes shape, `LOCAL_SCHEMA_VERSION` moves too, and every
+  device pulls again.
+- **Forward only.** An older version refuses a database a newer one has changed.
+
+`ALTER TABLE` does most changes. For the rest, SQLite's own recipe: create the new table under another
+name, copy the rows, drop the old table, rename the new one, and create its indexes again.
+
+**The steps are the one place that knows an earlier schema existed.** Nothing else may: no adapters, dual
+reads, fallbacks or version branches (`web/src/transfer.ts` reads older export bundles, and is the one other
+exception). `tests/fixtures/databases/desktop-0.1.0.sql` is the first schema given out, with a row in every table,
+and a test takes it through every step there is.
 
 ---
 

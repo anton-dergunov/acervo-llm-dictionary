@@ -20,6 +20,7 @@ import pytest
 
 from acervo import standalone
 from acervo.domain import SCHEMA_VERSION
+from acervo.services.conversion import ConversionFailed
 
 ROOT = Path(__file__).resolve().parents[3]
 API = "/api/acervo/v1"
@@ -200,7 +201,7 @@ def test_a_killed_server_leaves_nothing_that_stops_the_next(opened):
     assert "ready" in opened().said
 
 
-def test_words_saved_by_another_version_are_refused_and_left_alone(opened, tmp_path):
+def test_words_saved_by_a_newer_version_are_refused_and_left_alone(opened, tmp_path):
     assert opened().quit() == 0
     database = tmp_path / "server" / "acervo.db"
     with sqlite3.connect(database) as connection:
@@ -209,6 +210,7 @@ def test_words_saved_by_another_version_are_refused_and_left_alone(opened, tmp_p
     refused = opened()
     assert refused.said["refused"]["code"] == "other_version"
     assert "deploy" not in refused.said["refused"]["message"]
+    assert "Download the newest version" in refused.said["refused"]["message"]
     assert refused.process.wait(timeout=10) == 1
     line = next(line for line in refused.log().splitlines() if "standalone start refused" in line)
     assert "WARNING" in line and "code=other_version" in line and "another" in line
@@ -223,3 +225,9 @@ def test_a_file_that_is_not_a_database_is_said_with_its_reason(opened, tmp_path)
     assert refused.said["refused"]["code"] == "failed"
     assert "not a database" in refused.said["refused"]["message"]
     assert "standalone start refused" in refused.log()
+
+
+def test_words_that_could_not_be_brought_up_to_date_are_said_to_be_safe(tmp_path):
+    refused = standalone._refusal(ConversionFailed("loops: column 'starred' is missing"), tmp_path)
+    assert refused.code == "not_converted"
+    assert "have not been changed" in str(refused) and "column 'starred' is missing" in str(refused)

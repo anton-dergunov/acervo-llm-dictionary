@@ -7,7 +7,7 @@ PATH="$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/pa
 export PATH
 
 usage() {
-  echo "usage: install.sh [--root PATH] [--archive FILE] [--credentials-stdin | --credentials-file FILE] [--bind-address ADDRESS] [--port PORT] [--app-bind-address ADDRESS] [--app-port PORT] [--timezone ZONE] [--reset-anki] [--reset-database | --transition | --restore-snapshot NAME] [--rebuild]" >&2
+  echo "usage: install.sh [--root PATH] [--archive FILE] [--credentials-stdin | --credentials-file FILE] [--bind-address ADDRESS] [--port PORT] [--app-bind-address ADDRESS] [--app-port PORT] [--timezone ZONE] [--reset-anki] [--reset-database | --restore-snapshot NAME] [--rebuild]" >&2
   exit 2
 }
 
@@ -36,7 +36,6 @@ credentials_stdin=false
 credentials_file=
 reset_anki=false
 reset_database=false
-transition=false
 restore_snapshot=
 rebuild=false
 requested_timezone=
@@ -57,17 +56,14 @@ while [ "$#" -gt 0 ]; do
     --reset-anki) reset_anki=true; shift ;;
     --timezone) [ "$#" -ge 2 ] || usage; requested_timezone=$2; shift 2 ;;
     --reset-database) reset_database=true; shift ;;
-    --transition) transition=true; shift ;;
     --restore-snapshot) [ "$#" -ge 2 ] || usage; restore_snapshot=$2; shift 2 ;;
     --rebuild) rebuild=true; shift ;;
     *) usage ;;
   esac
 done
 [ "$credentials_stdin" = false ] || [ -z "$credentials_file" ] || usage
-# Rebuilding the database and converting it are opposite answers to the same schema change.
-[ "$reset_database" = false ] || [ "$transition" = false ] || usage
-# Restoring a snapshot replaces the database as well, so it goes with neither of them.
-[ -z "$restore_snapshot" ] || { [ "$reset_database" = false ] && [ "$transition" = false ]; } || usage
+# Rebuilding the database and restoring a snapshot both replace it: never both.
+[ -z "$restore_snapshot" ] || [ "$reset_database" = false ] || usage
 case "$restore_snapshot" in ''|acervo-*.db) ;; *) usage ;; esac
 case "$restore_snapshot" in *[!A-Za-z0-9.-]*) usage ;; esac
 case "$requested_bind_address" in *[!A-Za-z0-9:._-]*) usage ;; esac
@@ -369,60 +365,10 @@ if [ "$reset_database" = true ]; then
   echo "Vocabulary database replaced; the previous one is in $backup_dir/server"
 fi
 
-# **A schema change carried across instead of rebuilt around.** The release ships a converter for the
-# change under `scripts/throwaway/`, and `scripts/transition.py` finds it by the revision the database
-# is stamped with — nothing here knows what any converter does, so deleting one leaves nothing behind.
-#
-# It runs in the *new* server image, because the converter compares the database with the schema that
-# image carries, and as the user the server runs as, because a root-owned write would leave the file
-# unreadable to the server. The server has to be stopped first: the copy below and the conversion
-# both need a database nothing is writing to.
-#
-# On a refusal the previous server is started again and this exits, so a database no converter fits
-# leaves the service up and the backup untouched. `current-release` has not moved yet either.
-if [ "$transition" = true ]; then
-  run_quietly "Building the server image" compose -p "$compose_project" \
-    --env-file "$acervo_root/deployment.env" \
-    --env-file "$acervo_root/secrets.env" \
-    -f "$compose_file" build server
-  echo "Stopping the server to convert its database..."
-  forget_dsm_profiles
-  compose -p "$compose_project" \
-    --env-file "$acervo_root/deployment.env" \
-    --env-file "$acervo_root/secrets.env" \
-    -f "$compose_file" stop server >/dev/null 2>&1 || true
-  # The database and its write-ahead files, and only those: this changes nothing but the schema, so
-  # the media beside it is not copied into every dated backup. Copied once the container has stopped,
-  # for the reason the reset above states.
-  mkdir -p "$backup_dir/server"
-  for database_file in "$acervo_root/data/server"/acervo.db*; do
-    [ -f "$database_file" ] || continue
-    cp -p "$database_file" "$backup_dir/server/"
-  done
-  echo "Database backup: $backup_dir/server"
-  echo "  (safe to delete once the new server has been working for a while; the ten newest backups are kept)"
-  transition_status=0
-  compose -p "$compose_project" \
-    --env-file "$acervo_root/deployment.env" \
-    --env-file "$acervo_root/secrets.env" \
-    -f "$compose_file" run --rm --no-deps \
-    -v "$release_dir/scripts:/opt/release-scripts:ro" \
-    server python /opt/release-scripts/transition.py || transition_status=$?
-  if [ "$transition_status" -ne 0 ]; then
-    echo "The database was not converted. Starting the previous server again." >&2
-    compose -p "$compose_project" \
-      --env-file "$acervo_root/deployment.env" \
-      --env-file "$acervo_root/secrets.env" \
-      -f "$compose_file" start server >/dev/null 2>&1 || true
-    echo "Nothing was deployed. The backup is at $backup_dir/server" >&2
-    exit "$transition_status"
-  fi
-fi
-
-# **A snapshot put back in place of the database** (`admin snapshots restore`). The same shape as the
-# transition above, for the same reasons: the new image, because the command checks the snapshot
-# against the schema that image serves; the server's user, so the file stays readable to it; and a
-# stopped server, because the database is replaced under nothing. The command keeps the database it
+# **A snapshot put back in place of the database** (`admin snapshots restore`). It runs in the *new*
+# server image, because the command checks the snapshot against the schema that image serves; as the
+# server's user, so the file stays readable to it; and beside a stopped server, because a database
+# cannot be replaced under one that has it open. The command keeps the database it
 # replaces as a before-restore snapshot and prints its name, so no dated backup is taken here. On a
 # refusal the previous server is started again and nothing is deployed.
 if [ -n "$restore_snapshot" ]; then
@@ -606,11 +552,6 @@ if [ "$stale_images" -gt 0 ]; then
 fi
 echo "Acervo Anki sync server is healthy at $bind_address:$anki_port"
 echo "Acervo internal HTTP backend is healthy at http://$app_bind_address:$app_port"
-# Said again here because the line above it scrolled past in the build output: this is the copy to
-# delete, by hand, once the converted database has proved itself.
-if [ "$transition" = true ]; then
-  echo "The database was converted. Its backup, from before the conversion, is at $backup_dir/server"
-fi
 if [ -n "$restore_snapshot" ]; then
   echo "Restored $restore_snapshot. The database it replaced is the newest before-restore snapshot"
   echo "  (admin snapshots list); restoring that one undoes this. Each device now asks before replacing its copy."

@@ -326,6 +326,12 @@ its name is spelled, it says that the app **is damaged** and offers nothing. Fin
 becomes か and a mark), so every file name in the app is plain ASCII, and the build stops at one that is not.
 Homebrew would not remove the step: it marks what it installs as downloaded, as a browser does.
 
+**A new version.** Set `version` in `package.json` and write its section in
+[`../desktop-changes.md`](../desktop-changes.md); the packaging stops without one. The app finds a release by its tag,
+`desktop-<version>-<build>`, compares the build, and shows the release's notes (`macos/Desktop/Updates.swift`). Publish it with
+`--prerelease`, as the printed command does: GitHub's "latest" release has to stay the starter vocabularies.
+`-ReleasesURL <url>` on the program inside the app has it ask another list, for a trial.
+
 **Checking.** `scripts/check_desktop.py` opens the built app on an empty folder of its own and asks what only a
 complete copy can answer: word frequencies in Spanish, Chinese, Japanese and Korean, a sentence spoken by the Mac and
 heard back, strokes, pitch accents, and a provider's refusal of a wrong key. It also takes the app's port, kills
@@ -362,7 +368,7 @@ data/anki-server       the Anki sync server's collection
 data/acervo-worker     the headless Anki robot's collection
 downloads              the macOS release, outside the served directory so no service worker precaches it
 backups                a dated copy of the Anki files from every deploy, and of the database on
-                       --reset-database and --transition; ten are kept
+                       --reset-database; ten are kept
 releases               the unpacked releases
 deployment.env, secrets.env   the deployment's settings and credentials, mode 600
 ```
@@ -457,23 +463,18 @@ failed deploy removes nothing, so the previous release is still there to be look
 
 **A deploy refuses while the server has open jobs**, because it never carries a job across a version.
 `--cancel-jobs` cancels them first and then deploys; `--jobs open` and `--jobs cancel` ask or cancel
-without deploying — the way out when a database waiting for a transition cannot start, so the server
-that would cancel them is not up to be asked.
+without deploying.
 
-**A schema change is deployed one of two ways.** The server refuses to start against a database stamped
-with a different schema, by name, rather than half-working.
+**A schema change needs nothing from you.** The new server copies the database into a `before-update`
+snapshot and converts it as it starts ([`../architecture/server.md`](../architecture/server.md), "Changing the
+schema"). If that fails, the database is as it was, the server does not start, and the deploy ends with its log,
+which says why. Deploying the previous version again opens the words meanwhile. A database a newer
+version wrote is refused.
 
-- **`--reset-database`** rebuilds it from scratch. It asks for `RESET ACERVO VOCABULARY` to be typed,
-  keeps a copy under `backups/`, and discards every account and word on the server; Anki data is left
-  alone (`--reset-anki` is the separate flag for that). Recreate the account with `--create-account`.
-  Device replicas notice the new dataset identity and stop rather than overwrite themselves.
-- **`--transition`** carries the database across instead, when the release ships a one-off converter
-  for it. It takes no argument: it reads the revision the database is stamped with and runs the
-  converter written for exactly that revision, after stopping the server, backing the database up into
-  the dated `backups/` directory (the path is printed, twice) and a dry run. A database already current
-  is left alone; one no converter fits is refused and nothing deploys, and a refused conversion restarts
-  the previous server. `--cancel-jobs --transition` is the pair when a schema change waits behind an
-  open job. The converter is deleted from the repository once it has run.
+**`--reset-database`** rebuilds the database from scratch instead. It asks for `RESET ACERVO VOCABULARY`
+to be typed, keeps a copy under `backups/`, and discards every account and word on the server; Anki data is left
+alone (`--reset-anki` is the separate flag for that). Recreate the account with `--create-account`.
+Device replicas notice the new dataset identity and stop rather than overwrite themselves.
 
 ### DSM and "Container acervo-server-1 stopped unexpectedly"
 
@@ -547,7 +548,7 @@ They are in `data/snapshots` on the host. Each is a complete SQLite database tha
 ```
 
 It builds the server image, stops the server and runs `admin snapshots restore NAME` in a one-off
-container of the new image. That command refuses a snapshot taken under another schema revision, and
+container of the new image. That command refuses a snapshot from a version it does not know, and
 refuses to run while a server is listening in its container, so it cannot be used with `docker exec`
 on the running server. It copies the database it is about to replace into a **`before-restore`**
 snapshot, which is never pruned, and then puts the snapshot in place, giving every account a new

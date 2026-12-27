@@ -6,7 +6,7 @@
 It opens the application on an empty folder of its own, so nobody's words are touched, and asks the server
 inside for what only a complete copy can do: the data and models it carries, a certificate check, another
 port when its own is taken, and leaving nothing behind. One request goes out, to Gemini with a key that is
-not one, whose refusal proves that a model can be reached. `--zip` first unpacks the release as a double-click in Finder
+not one, whose refusal proves that a model can be reached. The list of releases it asks for is this script's. `--zip` first unpacks the release as a double-click in Finder
 does, and checks that copy: other tools leave file names alone that Finder's rewrites.
 """
 
@@ -25,9 +25,12 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Thread
 from typing import Any
 
+from acervo.db.bootstrap import head_revision
 from acervo.tokens import mint_session
 
 API = "/api/acervo/v1"
@@ -49,8 +52,25 @@ print(json.dumps({
 """
 
 
+class Releases(BaseHTTPRequestHandler):
+    """Stands in for GitHub's list of releases, with nothing newer in it, and counts who asked."""
+
+    asked = 0
+
+    def do_GET(self) -> None:
+        Releases.asked += 1
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"[]")
+
+    def log_message(self, *_: Any) -> None:
+        pass
+
+
 class Opened:
     """The application, open on `data`, with its server answering."""
+
+    releases = ""
 
     def __init__(self, app: Path, data: Path) -> None:
         self.app, self.data = app, data
@@ -58,7 +78,8 @@ class Opened:
         began = time.monotonic()
         # As Finder starts it: nothing of this shell's environment.
         self.process = subprocess.Popen(
-            [str(app / "Contents" / "MacOS" / "Acervo Desktop"), "-DataFolder", str(data)],
+            [str(app / "Contents" / "MacOS" / "Acervo Desktop"), "-DataFolder", str(data),
+             "-ReleasesURL", self.releases],
             env={"HOME": os.environ["HOME"], "TMPDIR": tempfile.gettempdir(), "PATH": "/usr/bin:/bin"},
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
@@ -177,6 +198,9 @@ def main() -> int:
         if given.zip:
             app = unpacked(given.zip, scratch / "unpacked")
         data = scratch / "data"
+        list_of_releases = HTTPServer(("127.0.0.1", 0), Releases)
+        Thread(target=list_of_releases.serve_forever, daemon=True).start()
+        Opened.releases = f"http://127.0.0.1:{list_of_releases.server_port}/"
         check("the signature is valid", lambda: signature(app))
         check("the libraries, word lists and models it carries work", lambda: carried(app, scratch))
 
@@ -185,6 +209,19 @@ def main() -> int:
 
         def bare() -> None:
             assert not any(first.health["features"].values()), first.health["features"]
+
+        def schema() -> str:
+            # A later version finds its way forward from this revision, so it has to be the one the steps know.
+            with sqlite3.connect(data / "server" / "acervo.db") as database:
+                stamped = database.execute("SELECT version_num FROM alembic_version").fetchone()[0]
+            assert stamped == head_revision(), f"{stamped}, and the steps end at {head_revision()}"
+            return stamped
+
+        def asks() -> None:
+            until = time.monotonic() + 10
+            while not Releases.asked and time.monotonic() < until:
+                time.sleep(0.1)
+            assert Releases.asked, "nobody asked for the list of releases"
 
         def strokes() -> None:
             for language in ("zh", "ja"):
@@ -210,6 +247,8 @@ def main() -> int:
             assert not strange, strange
 
         check("what it does not carry is said to be absent", bare)
+        check("a later version will know its database", schema)
+        check("it asks whether there is a newer version", asks)
         check("characters have their strokes", strokes)
         check("Japanese words have their pitch", accents)
         check("a provider is reached, and refuses a wrong key", provider)

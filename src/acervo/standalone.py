@@ -37,6 +37,7 @@ from typing import IO, Any
 
 from acervo import activity
 from acervo.db.bootstrap import SchemaOutOfDate
+from acervo.services.conversion import ConversionFailed
 from acervo.settings import Settings
 from acervo.settings import settings as read_settings
 
@@ -201,8 +202,12 @@ def _refusal(failure: Exception, directory: Path) -> Refused:
     if isinstance(failure, Refused):
         return failure
     if isinstance(failure, SchemaOutOfDate):
-        return Refused("other_version", "Your words were saved by a different version of Acervo, and this one "
-                       "cannot read them. They have not been changed. Open them with the version you used before.")
+        return Refused("other_version", "Your words were saved by a newer version of Acervo, and this one "
+                       "cannot read them. They have not been changed. Download the newest version to open them.")
+    if isinstance(failure, ConversionFailed):
+        return Refused("not_converted", "Your words were saved by an earlier version of Acervo, and could not be "
+                       "brought up to this one. They have not been changed, and the earlier version still opens "
+                       f"them. The reason was: {failure}")
     if isinstance(failure, OSError) and failure.errno == errno.ENOSPC:
         return Refused("disk_full", "This Mac's disk is full, so Acervo cannot open. Free some space and try again.")
     return Refused("failed", f"Acervo could not open your words, which are in {directory}. "

@@ -30,7 +30,7 @@ snapshot is a different procedure for a different failure. They feel identical f
   written with `VACUUM INTO`: a consistent, compacted copy read from the live database while it goes
   on serving (copying a live WAL database with `cp` is the classic route to a backup that looks fine
   until the day it is needed). It lands in `data/snapshots`, a mount of its own, because
-  `--reset-database` removes `data/server` and a reset is when a copy is wanted most. Four kinds,
+  `--reset-database` removes `data/server` and a reset is when a copy is wanted most. These kinds,
   named `acervo-<UTC timestamp>-<kind>.db`:
   - **daily**, taken by a runner tick once a day (a date in `ACERVO_TIMEZONE`). The newest fourteen
     are kept, plus the first of each of the twelve newest months that have one.
@@ -41,6 +41,8 @@ snapshot is a different procedure for a different failure. They feel identical f
   - **manual**, by `admin snapshots take`; **account-delete**, by `admin accounts delete` before
     it removes anything; and **before-restore**, the database a restore replaced (below). Somebody
     asked for each, so none is ever pruned automatically.
+  - **before-update**, the database as an earlier version left it, taken before the server converts it
+    to a new schema ([`server.md`](server.md), "Changing the schema"). The newest five are kept.
 
   **A daily or start snapshot is skipped when nothing has changed** since the newest one of the same
   kind. Every write to a replicated record takes its revision from its owner's `sync_state` sequence,
@@ -54,7 +56,7 @@ snapshot is a different procedure for a different failure. They feel identical f
 - **The Anki collections on every deploy.** `install.sh` copies them into `backups/<UTC timestamp>/`
   under the deployment root and keeps the ten newest. They are the least important copies here: the
   cards are made from the vocabulary, and the review state is read back into it. `--reset-database`
-  and `--transition` also copy the database there, with the server stopped, and print the path.
+  also copies the database there, with the server stopped, and prints the path.
 - **The export bundle.** Settings ▸ Data writes a zip of the whole vocabulary as a *different
   representation*: one YAML file per word under its language, in exactly the document the editor reads,
   plus an Obsidian mirror ([`../features/export.md`](../features/export.md)). It survives a schema bug
@@ -78,8 +80,9 @@ copied over `acervo.db` keeps the `sync_state` ids it was taken with, so it carr
 `datasetId` and the guard above never fires. `./deploy.sh --restore-snapshot NAME` runs
 `admin snapshots restore NAME` (`services/snapshots.py`) against the stopped server:
 
-1. It refuses a name that is not in the snapshot directory, a snapshot stamped with another schema
-   revision, and a server listening in its container.
+1. It refuses a name that is not in the snapshot directory, a snapshot from a version it does not know,
+   and a server listening in its container. One an earlier version took is converted when the server
+   starts.
 2. It copies the database it is about to replace into a `before-restore` snapshot, and changes
    nothing if that copy fails. A wrong restore is undone by restoring that copy.
 3. It puts the snapshot in place with every `sync_state` row given a new id, and the replaced

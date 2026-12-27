@@ -241,7 +241,6 @@ deploy_release() {
   credentials_file=
   reset_anki=false
   reset_database=false
-  transition=false
   restore_snapshot=
   rebuild=false
   timezone=
@@ -260,7 +259,6 @@ deploy_release() {
       --reset-anki) reset_anki=true; shift ;;
       --timezone) [ "$#" -ge 2 ] || exit 2; timezone=$2; shift 2 ;;
       --reset-database) reset_database=true; shift ;;
-      --transition) transition=true; shift ;;
       --restore-snapshot) [ "$#" -ge 2 ] || exit 2; restore_snapshot=$2; shift 2 ;;
       --rebuild) rebuild=true; shift ;;
       *) echo "Unsupported deploy argument: $1" >&2; exit 2 ;;
@@ -312,7 +310,6 @@ deploy_release() {
   [ "$reset_anki" = false ] || set -- "$@" --reset-anki
   [ -z "$timezone" ] || set -- "$@" --timezone "$timezone"
   [ "$reset_database" = false ] || set -- "$@" --reset-database
-  [ "$transition" = false ] || set -- "$@" --transition
   [ -z "$restore_snapshot" ] || set -- "$@" --restore-snapshot "$restore_snapshot"
   [ "$rebuild" = false ] || set -- "$@" --rebuild
   sh "$installer" "$@"

@@ -6,25 +6,12 @@ The Mac app that carries its own server is built: [`../desktop.md`](../desktop.m
 
 **Goal.** Download, open, use. Someone who wants sync, or Acervo on a phone, chooses the self-hosted version.
 
-## 1 · Updates
-
-**Settle this before a second version that changes the database.** A new version can change the schema, and the server
-refuses a database written under another one. The owner runs a converter by hand; other people cannot. Until this is
-settled, their way through is an export before the update and an import after it.
-
-- **Carrying the words across.** The converter for one transition is a throwaway script outside the application
-  today. An app that opens the words of an earlier version by itself would need them inside, which the rule
-  against compatibility code forbids. An export made by the old version at its last opening, imported by the new
-  one, might do instead.
-- **Finding out that there is a new version**, and installing it. The self-hosted Mac app has an updater that reads
-  its own server; here the source would be the releases page.
-
-## 2 · Dictionaries
+## 1 · Dictionaries
 
 Settings offers only the dictionaries looked up on the web. Installing one from Settings is
 [`dictionaries.md`](dictionaries.md) §3. Without one, a language also loses the checks on what a model wrote.
 
-## 3 · The map, without PyTorch
+## 2 · The map, without PyTorch
 
 The map turns each meaning into numbers with a language model that runs on the server, and that model brings PyTorch, which
 is far too large to ship here. A provider's embedding API can do the same.
@@ -41,6 +28,8 @@ is far too large to ship here. A provider's embedding API can do the same.
 
 - **A small catalogue of clips**, ready-made, in place of the corpus.
 - **Ready-made loops.** Those that come with a starter vocabulary already play.
+- **Installing an update from inside the app.** It says that there is one and opens the download page. The
+  self-hosted Mac app downloads and replaces itself (`macos/Sources/UpdateService.swift`), which could be shared.
 - **Anki**, by connecting to a server somewhere else.
 
 Photo capture stays out: it is for a phone or a tablet.

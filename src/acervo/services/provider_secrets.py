@@ -2,7 +2,7 @@
 
 `providers.secrets.json` holds, per provider id, its key or its uploaded Google credentials file:
 `{"gemini-api": {"key": "…"}, "google-cloud": {"credentials": {…}}}`. Keeping it out of SQLite means
-a database backup, the copy a deploy takes before a transition, and an export never carry a key. A
+a database backup, the copy kept before an update, and an export never carry a key. A
 lost file costs typing the keys again, and keys can be made again; that is the right way round.
 
 The file is mode 600, owned by the server's user, and written whole: a temporary file beside it,

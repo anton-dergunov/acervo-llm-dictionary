@@ -11,5 +11,5 @@ enough for this to be missed.
 - **When a character is due** is worked out from its attempts, not stored.
 - **Recognising a character** on its own, without the word around it, would be a second kind of question in the same queue.
 
-**The cost.** Attempts are a new replicated record, so the database schema changes, and the owner's data needs a throwaway
-converter.
+**The cost.** Attempts are a new replicated record, so the database schema changes, which needs a step
+([`../architecture/server.md`](../architecture/server.md), "Changing the schema").

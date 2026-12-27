@@ -1,8 +1,8 @@
 """The whole Acervo core schema.
 
 The one head. It creates the tables straight from `acervo.db.tables`, rather than restating two
-hundred lines of columns and indexes a second time: there is no upgrade path to write a diff
-against, so a second description would be a copy with no reader and one more thing to keep in step.
+hundred lines of columns and indexes a second time: a second description would be a copy with no
+reader and one more thing to keep in step.
 
 **The revision id is derived from the schema itself**, and that is the point rather than a flourish.
 It used to be the literal `"0002_bootstrap"`, which meant a schema change had to be accompanied by
@@ -14,12 +14,9 @@ offline. That is the exact failure `bootstrap`'s guard exists to prevent, and an
 remember is what makes the guard reliable.
 
 So: change the schema and the head changes with it, whereupon a database written under the old one
-is refused by name. `--reset-database` is the default remedy; a purely additive change may instead be
-carried across by a throwaway converter that creates the new tables and re-stamps this id, which is
-why `shape_of` takes its metadata as an argument — such a script compares the database it holds
-against the schema this code declares before it touches anything.
+needs a step (`db/steps/`) to be opened, and a test says so.
 
-Revises: nothing. There is one head and no upgrade path.
+Revises: nothing. There is one head.
 """
 
 from __future__ import annotations

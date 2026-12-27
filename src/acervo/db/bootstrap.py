@@ -1,17 +1,13 @@
 """Creating the schema, and refusing to serve one that is not this one.
 
-Alembic defines and bootstraps the schema. It is **not** an upgrade path: one head, and *rebuild the
-database* is the default way a schema change is deployed. Offering `alembic upgrade head` as a
-second, untested path against real data would be a promise nobody has decided to keep.
-
-A purely additive change may instead be carried across by a throwaway converter that creates the new
-tables and re-stamps the head by hand — outside the application, deleted once it has run, so nothing
-here learns that an earlier version existed. The guard below is what makes that safe rather than
-hopeful: a database nobody has converted is refused by name rather than served.
+Alembic defines and bootstraps the schema, and has one head. It is **not** the way forward for a
+database an earlier version wrote: that is `db/steps/`, which the served application runs before it
+gets here (`services/conversion.py`). What is left to refuse is a database no step starts from, and one an
+admin command met before the server did.
 
 What the stamp buys is the failure this replaces. A database predating a schema rewrite used to make
-every graph route fail with an anonymous 500 that the client reported as "offline" — a long way from
-"this database must be rebuilt". `bootstrap` says which it is.
+every graph route fail with an anonymous 500 that the client reported as "offline". `bootstrap`
+refuses it by name instead of serving it.
 """
 
 from __future__ import annotations
@@ -28,7 +24,7 @@ ALEMBIC_PATH = Path(__file__).resolve().parent / "alembic"
 
 
 class SchemaOutOfDate(RuntimeError):
-    """The database on disk was written under a different schema, and must be rebuilt."""
+    """The database on disk was written under a schema this version does not serve."""
 
 
 def _config(engine: Engine) -> Config:
@@ -57,12 +53,9 @@ def bootstrap(engine: Engine) -> None:
     if stamped is None and not inspect(engine).has_table("users"):
         command.upgrade(_config(engine), "head")
         return
-    # Both ways out are named, and the carrying one first. Naming only `--reset-database` sent a
-    # real deployment at rebuilding a vocabulary whose release shipped a converter for exactly this
-    # revision — the owner had to know `--transition` existed to find it.
     raise SchemaOutOfDate(
-        f"The Acervo database is at schema revision {stamped or 'none'}, but this server expects "
-        f"{head}. If this release ships a converter for that revision, ./deploy.sh --transition "
-        f"carries the database across; otherwise redeploy with --reset-database to rebuild it, "
-        f"which is disposable for a development database or an incompatible replica."
+        f"The Acervo database is at schema revision {stamped or 'none'}, but this version expects "
+        f"{head}. The server brings a database an earlier version wrote up to date as it starts, and "
+        f"does not know this one: a newer version wrote it, most likely, and deploying that version "
+        f"opens it. ./deploy.sh --reset-database starts an empty one instead, keeping a copy."
     )

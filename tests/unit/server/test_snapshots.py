@@ -269,7 +269,7 @@ def test_a_restore_refuses_a_snapshot_from_another_schema(server):
     connection.commit()
     connection.close()
 
-    with pytest.raises(snapshots.RestoreRefused, match="schema revision older"):
+    with pytest.raises(snapshots.RestoreRefused, match="does not know it"):
         snapshots.restore(server.settings, taken.name, server_address=NOBODY)
     _unchanged(server, "another schema")
 

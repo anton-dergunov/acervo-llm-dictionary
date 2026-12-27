@@ -49,7 +49,7 @@ from acervo.api.routes import (
     words,
 )
 from acervo.repository.session import open_database
-from acervo.services import bundle_import, snapshots
+from acervo.services import bundle_import, conversion, snapshots
 from acervo.services.models import open_call_log
 from acervo.services.usage import open_usage
 from acervo.settings import Settings
@@ -147,6 +147,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Acervo", docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan)
     app.state.settings = settings
+    # Before anything has it open: the words may be an earlier version's.
+    conversion.bring_up_to_date(settings)
     app.state.engine = open_database(settings.database_path)
     app.state.runner = runner
     app.state.jwt_secret = auth.resolve_secret(settings)

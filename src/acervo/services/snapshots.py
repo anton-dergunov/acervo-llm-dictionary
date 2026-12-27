@@ -9,12 +9,14 @@ on its own, with no host scheduler to configure (`docs/architecture/durability.m
 - `manual`: `admin snapshots take`;
 - `account-delete`: taken by `admin accounts delete` before it removes anything;
 - `before-restore`: the database a restore replaced (`restore`), so a wrong restore is undone by
-  restoring this one.
+  restoring this one;
+- `before-update`: the database as an earlier version left it, before it is converted to this one's
+  schema (`services/conversion.py`).
 
 A daily or a start snapshot is skipped when the vocabulary is what the newest snapshot of the same
 kind already holds. Each series then holds only states that differ, so two weeks of dailies are two
 weeks of edits however long the owner was away. Manual and account-delete snapshots are always
-taken, because somebody asked for that copy, and so is the copy a restore leaves.
+taken, because somebody asked for that copy, and so are the copies a restore and a conversion leave.
 
 Copying and removing a file is `repository/snapshots.py`'s; this decides.
 """
@@ -31,6 +33,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from acervo import activity
+from acervo.repository import conversion
 from acervo.repository import snapshots as copies
 from acervo.settings import Settings
 
@@ -39,13 +42,15 @@ START = "start"
 MANUAL = "manual"
 ACCOUNT_DELETE = "account-delete"
 BEFORE_RESTORE = "before-restore"
-REASONS = (DAILY, START, MANUAL, ACCOUNT_DELETE, BEFORE_RESTORE)
+BEFORE_UPDATE = "before-update"
+REASONS = (DAILY, START, MANUAL, ACCOUNT_DELETE, BEFORE_RESTORE, BEFORE_UPDATE)
 # Somebody asked for each of these, so retention never removes one.
 ASKED_FOR = (MANUAL, ACCOUNT_DELETE, BEFORE_RESTORE)
 
 KEEP_DAILY = 14
 KEEP_MONTHLY = 12
 KEEP_START = 5
+KEEP_BEFORE_UPDATE = 5
 
 _NAME = re.compile(
     r"^acervo-(?P<stamp>\d{8}T\d{6}Z)(?:-(?P<suffix>\d+))?-(?P<reason>"
@@ -147,20 +152,40 @@ def take(settings: Settings, reason: str, *, now: datetime | None = None,
         raise SnapshotFailed(sentence) from failure
     activity.note("snapshot taken", name=destination.name, reason=reason, bytes=size,
                   seconds=round(time.monotonic() - started, 2))
-    try:
-        prune(settings)
-    except OSError as failure:
-        # The copy is made; an old one that would not go is a line, not a failed snapshot.
-        activity.note("snapshot prune failed", failed=True, error=str(failure))
+    prune_quietly(settings)
     return _parsed(destination) or Snapshot(destination, now, reason)
+
+
+def _copy_unopened(settings: Settings, reason: str, now: datetime) -> Snapshot:
+    """Copy a database this process is not serving, so not through its engine."""
+    destination = _destination(Path(settings.snapshots_path), reason, now)
+    size = copies.copy_file(Path(settings.database_path), destination)
+    activity.note("snapshot taken", name=destination.name, reason=reason, bytes=size)
+    return _parsed(destination) or Snapshot(destination, now, reason)
+
+
+def before_update(settings: Settings, *, now: datetime | None = None) -> Snapshot:
+    """The database as an earlier version left it, copied before it is converted. Raises
+    `SnapshotFailed`, and then nothing may be converted."""
+    try:
+        return _copy_unopened(settings, BEFORE_UPDATE, now or datetime.now(timezone.utc))
+    except (OSError, sqlite3.Error) as failure:
+        sentence = (f"The database could not be copied into {settings.snapshots_path}, so it was not "
+                    f"converted: {failure}")
+        activity.note("snapshot failed", failed=True, reason=BEFORE_UPDATE, error=sentence)
+        raise SnapshotFailed(sentence) from failure
+
+
+def discard(snapshot: Snapshot, reason: str) -> None:
+    copies.discard(snapshot.path, reason)
 
 
 def kept(snapshots: list[Snapshot]) -> set[Path]:
     """Which snapshots retention keeps.
 
     Daily: the newest fourteen, and the first of each of the twelve newest months that have one.
-    Start: the newest five. Manual, account-delete and before-restore: every one, because somebody
-    asked for each.
+    Start and before-update: the newest five. Manual, account-delete and before-restore: every one,
+    because somebody asked for each.
     """
     keep: set[Path] = set()
     dailies = [one for one in snapshots if one.reason == DAILY]
@@ -172,6 +197,8 @@ def kept(snapshots: list[Snapshot]) -> set[Path]:
         keep.add(first_of_month[month].path)
     starts = [one for one in snapshots if one.reason == START]
     keep.update(one.path for one in starts[-KEEP_START:])
+    updates = [one for one in snapshots if one.reason == BEFORE_UPDATE]
+    keep.update(one.path for one in updates[-KEEP_BEFORE_UPDATE:])
     keep.update(one.path for one in snapshots if one.reason in ASKED_FOR)
     return keep
 
@@ -186,6 +213,14 @@ def prune(settings: Settings) -> int:
             copies.discard(one.path, "pruned")
             gone += 1
     return gone
+
+
+def prune_quietly(settings: Settings) -> None:
+    """After a copy is made: an old one that would not go is a line, not a failed snapshot."""
+    try:
+        prune(settings)
+    except OSError as failure:
+        activity.note("snapshot prune failed", failed=True, error=str(failure))
 
 
 def at_start(settings: Settings) -> None:
@@ -267,23 +302,20 @@ def restore(settings: Settings, name: str, *, now: datetime | None = None,
         held = copies.schema_revision_of(snapshot.path)
     except sqlite3.Error as failure:
         raise _refuse(name, f"{name} could not be read as a database: {failure}") from failure
-    if held != expected:
+    # One an earlier version took is converted by the server that starts next.
+    if held != expected and not conversion.onward(held):
         raise _refuse(name, f"{name} was taken under schema revision {held or 'none'}, and this "
-                            f"server expects {expected}. Restore it with the release it was taken "
-                            "under, or choose a newer snapshot.")
+                            f"server, which expects {expected}, does not know it. Choose another "
+                            "snapshot, or deploy the version that took this one.")
     live = Path(settings.database_path)
     now = now or datetime.now(timezone.utc)
     replaced: Snapshot | None = None
     if live.is_file():
-        root = Path(settings.snapshots_path)
-        destination = _destination(root, BEFORE_RESTORE, now)
         try:
-            size = copies.copy_file(live, destination)
+            replaced = _copy_unopened(settings, BEFORE_RESTORE, now)
         except (OSError, sqlite3.Error) as failure:
-            raise _refuse(name, f"The database being replaced could not be copied into {root}, "
-                                f"so nothing was restored: {failure}") from failure
-        activity.note("snapshot taken", name=destination.name, reason=BEFORE_RESTORE, bytes=size)
-        replaced = _parsed(destination) or Snapshot(destination, now, BEFORE_RESTORE)
+            raise _refuse(name, "The database being replaced could not be copied into "
+                                f"{settings.snapshots_path}, so nothing was restored: {failure}") from failure
     try:
         accounts = copies.put_in_place(snapshot.path, live)
     except (OSError, sqlite3.Error) as failure:

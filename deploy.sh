@@ -17,7 +17,6 @@ configure=false
 reset_anki=false
 timezone=
 reset_database=false
-transition=false
 restore_snapshot=
 rebuild=false
 cancel_jobs=false
@@ -37,13 +36,13 @@ usage:
   ./deploy.sh --local [--root PATH] [--bind-address ADDRESS] [--port PORT]
               [--app-bind-address ADDRESS] [--app-port PORT]
               [--configure-credentials] [--reset-anki]
-              [--reset-database | --transition | --restore-snapshot NAME]
+              [--reset-database | --restore-snapshot NAME]
               [--cancel-jobs] [--rebuild] [--timezone ZONE]
   ./deploy.sh [--target USER@HOST] [--root PATH] [--configure-credentials]
               [--bind-address ADDRESS] [--port PORT] [--remember-target]
               [--app-bind-address ADDRESS] [--app-port PORT]
               [--https-port PORT] [--service NAME] [--reset-anki]
-              [--reset-database | --transition | --restore-snapshot NAME]
+              [--reset-database | --restore-snapshot NAME]
               [--cancel-jobs] [--rebuild] [--timezone ZONE]
        deploy.sh --jobs open | cancel
   ./deploy.sh [--target USER@HOST] [--remember-target] --install-helper
@@ -63,21 +62,15 @@ usage:
                       failing that the one the server already has
   --reset-database    replace the vocabulary database from scratch; accounts go with
                       it and are recreated with --create-account. Anki data is untouched
-  --transition        carry the vocabulary database across a schema change instead of
-                      rebuilding it. Takes no argument: it reads the revision the database
-                      is stamped with and runs the converter this release ships for that
-                      revision, after a dry run and a backup. A database already current is
-                      left alone; one no converter fits is refused and nothing is deployed.
-                      The backup goes in the dated directory under the deployment's
-                      backups/, and its path is printed
   --restore-snapshot NAME
                       put one of the server's own database snapshots back in place of the
                       database, with the server stopped. NAME is as `admin snapshots list`
                       shows it. Every account gets a new dataset identity, so each device
                       stops and asks before replacing its copy. The database it replaces
                       is kept as a before-restore snapshot, whose name is printed: restoring
-                      that one undoes the restore. A snapshot from another schema revision
-                      is refused, and the previous server is started again
+                      that one undoes the restore. One an earlier version took is brought up
+                      to date as the server starts; one from a version this release does not
+                      know is refused, and the previous server is started again
   --rebuild           rebuild everything instead of only what changed: every image from
                       its first layer, with the base image pulled again, and every compiled
                       dictionary sent again. A deploy otherwise reuses each image layer
@@ -85,16 +78,11 @@ usage:
                       changed since this machine's last deploy there. Around a quarter of
                       an hour; for when a reused layer is suspected, or the server has lost
                       its dictionaries
-  --cancel-jobs       cancel the server's open jobs instead of refusing to deploy. It may be
-                      given with --transition, which is the combination to reach for when a
-                      schema change is waiting behind an open job: nothing is deployed until
-                      the jobs have gone, and the converter then runs against a stopped server
+  --cancel-jobs       cancel the server's open jobs instead of refusing to deploy, and
+                      deploy once they have gone
   --jobs OPERATION    ask the server about its jobs and deploy nothing: `open` or `cancel`,
-                      which are what the launcher's fixed operation list offers. The way out
-                      when a deploy cannot run yet — a database waiting for --transition
-                      cannot start, so a deploy that would have cancelled the jobs for you
-                      never gets that far
-                      while they run. A deploy never carries a job across versions
+                      which are what the launcher's fixed operation list offers. A deploy never
+                      carries a job across versions, so it is refused while they run
   --create-account    create one account on the running server, reading the address
                       and password from the terminal
   --install-samples   fetch the loop generator's sample pack — about 3.1 GB, once —
@@ -154,7 +142,6 @@ while [ "$#" -gt 0 ]; do
     --reset-anki) reset_anki=true; shift ;;
     --timezone) [ "$#" -ge 2 ] || usage; timezone=$2; shift 2 ;;
     --reset-database) reset_database=true; shift ;;
-    --transition) transition=true; shift ;;
     --restore-snapshot) [ "$#" -ge 2 ] || usage; restore_snapshot=$2; shift 2 ;;
     --rebuild) rebuild=true; shift ;;
     --cancel-jobs) cancel_jobs=true; shift ;;
@@ -276,14 +263,11 @@ if [ "$configure" = true ] && [ "$action" != deploy ]; then usage; fi
 if [ "$reset_anki" = true ] && [ "$action" != deploy ]; then usage; fi
 if [ -n "$timezone" ] && [ "$action" != deploy ]; then usage; fi
 if [ "$reset_database" = true ] && [ "$action" != deploy ]; then usage; fi
-if [ "$transition" = true ] && [ "$action" != deploy ]; then usage; fi
 if [ "$rebuild" = true ] && [ "$action" != deploy ]; then usage; fi
-# Opposite answers to the same schema change: rebuild it, or carry it across.
-if [ "$transition" = true ] && [ "$reset_database" = true ]; then usage; fi
-# A restore replaces the database too, so it is a third answer, never combined with the other two.
+# A restore replaces the database, and so does a reset: never both.
 if [ -n "$restore_snapshot" ]; then
   [ "$action" = deploy ] || usage
-  [ "$transition" = false ] && [ "$reset_database" = false ] || usage
+  [ "$reset_database" = false ] || usage
   # The shape `services/snapshots.py` names them in, and nothing a shell or a path could act on.
   case "$restore_snapshot" in
     acervo-*.db) ;;
@@ -539,7 +523,6 @@ if [ "$action" = install-samples ]; then
   [ "$reset_anki" = false ] || set -- "$@" --reset-anki
   [ -z "$effective_timezone" ] || set -- "$@" --timezone "$effective_timezone"
   [ "$reset_database" = false ] || set -- "$@" --reset-database
-  [ "$transition" = false ] || set -- "$@" --transition
   [ -z "$restore_snapshot" ] || set -- "$@" --restore-snapshot "$restore_snapshot"
   [ "$rebuild" = false ] || set -- "$@" --rebuild
   if [ -n "$credential_args" ]; then
@@ -720,7 +703,6 @@ installer_arguments="$installer_arguments --app-bind-address $effective_app_bind
 [ "$reset_anki" = false ] || installer_arguments="$installer_arguments --reset-anki"
 [ -z "$effective_timezone" ] || installer_arguments="$installer_arguments --timezone $effective_timezone"
 [ "$reset_database" = false ] || installer_arguments="$installer_arguments --reset-database"
-[ "$transition" = false ] || installer_arguments="$installer_arguments --transition"
 [ -z "$restore_snapshot" ] || installer_arguments="$installer_arguments --restore-snapshot $restore_snapshot"
 [ "$rebuild" = false ] || installer_arguments="$installer_arguments --rebuild"
 

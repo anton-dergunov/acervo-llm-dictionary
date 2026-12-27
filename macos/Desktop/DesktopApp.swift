@@ -18,6 +18,7 @@ struct AcervoDesktopApplication {
 final class DesktopDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var main: WebWindow!
     private var server: ServerProcess?
+    private let updates = Updates(build: AppVersion.build)
     /// Everything this application writes, and all there is to back up or delete. Another folder can be
     /// named when starting it (`-DataFolder <path>`), so a test never opens somebody's words.
     private let data = UserDefaults.standard.string(forKey: "DataFolder")
@@ -43,6 +44,8 @@ final class DesktopDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         installMenus()
         startServer()
         main.show()
+        // Whether or not the server starts: a newer version may be what makes it.
+        if !AppVersion.isDevelopmentBuild { updates.watch { [weak self] in self?.offer($0) } }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -109,6 +112,35 @@ final class DesktopDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if alert.runModal() == .alertFirstButtonReturn { startServer() } else { NSApp.terminate(nil) }
     }
 
+    // MARK: - Newer versions
+
+    private func offer(_ release: DesktopRelease) {
+        let alert = updateAlert(release, current: AppVersion.name)
+        alert.beginSheetModal(for: main.window) { [weak self] answer in
+            if alert.suppressionButton?.state == .on { self?.updates.skip(release) }
+            if answer == .alertFirstButtonReturn { NSWorkspace.shared.open(release.page) }
+        }
+    }
+
+    @objc private func checkForUpdates() {
+        Task {
+            let alert = NSAlert()
+            switch await updates.check() {
+            case .newer(let release):
+                main.show()
+                return offer(release)
+            case .current:
+                alert.messageText = "Acervo Desktop is up to date"
+                alert.informativeText = "\(AppVersion.name) is the newest version."
+            case .unknown(let reason):
+                alert.messageText = "Acervo could not look for a newer version"
+                alert.informativeText = reason
+            }
+            main.show()
+            await alert.beginSheetModal(for: main.window)
+        }
+    }
+
     // MARK: - Closing
 
     /// Closing the window is quitting, asked for through the same question: a window closed first would
@@ -145,6 +177,7 @@ final class DesktopDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func installMenus() {
         let app = NSMenu()
         app.addItem(withTitle: "About Acervo Desktop", action: #selector(showAbout), keyEquivalent: "").target = self
+        app.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
         app.addItem(.separator())
         app.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         app.addItem(.separator())

@@ -103,9 +103,90 @@ final class DesktopTests: XCTestCase {
         XCTAssertThrowsError(try bridge.answer("checkForUpdates", nil))
     }
 
+    // MARK: - Newer versions
+
+    private func listed(_ tag: String, draft: Bool = false, asset: String = "Acervo.zip") -> String {
+        """
+        {"tag_name": "\(tag)", "html_url": "https://github.com/x/\(tag)", "body": "- **New**: a thing", \
+        "draft": \(draft), "prerelease": true, "assets": [{"name": "\(asset)"}]}
+        """
+    }
+
+    private func newest(_ releases: String...) throws -> DesktopRelease? {
+        try DesktopRelease.newest(in: Data("[\(releases.joined(separator: ","))]".utf8))
+    }
+
+    func testTheNewestDesktopVersionIsFoundAmongEverythingElsePublished() throws {
+        let found = try XCTUnwrap(newest(
+            listed("vocabularies-2027.01.1"), listed("desktop-0.2.0-202701010000"),
+            listed("desktop-0.10.0-202702010000"), listed("desktop-0.1.0-202612270005"),
+            listed("desktop-0.11.0-202703010000", draft: true),
+            listed("desktop-0.12.0-202704010000", asset: "SHA256SUMS")
+        ))
+        XCTAssertEqual(found.version, "0.10.0")
+        XCTAssertEqual(found.build, "202702010000")
+        XCTAssertEqual(found.page.absoluteString, "https://github.com/x/desktop-0.10.0-202702010000")
+        XCTAssertNil(try newest(listed("vocabularies-2027.01.1")))
+    }
+
+    private func updates(build: String, answers status: Int = 200, _ body: String) -> Updates {
+        Answering.answer = (status, Data(body.utf8))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Answering.self]
+        let name = "updates-\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
+        return Updates(build: build, list: URL(string: "https://releases.example.com")!,
+                       defaults: UserDefaults(suiteName: name)!, session: URLSession(configuration: configuration))
+    }
+
+    func testOnlyANewerBuildIsAnUpdateAndARefusalIsNotUpToDate() async {
+        let list = "[\(listed("desktop-0.2.0-202701010000"))]"
+        guard case .newer(let release) = await updates(build: "202612270005", list).check() else { return XCTFail() }
+        XCTAssertEqual(release.version, "0.2.0")
+        let same = await updates(build: "202701010000", list).check()
+        XCTAssertEqual(same, .current)
+        for (status, body) in [(403, list), (200, "<html>")] {
+            guard case .unknown = await updates(build: "1", answers: status, body).check() else { return XCTFail() }
+        }
+    }
+
+    func testAVersionIsOfferedOnceADayUntilItIsSkipped() async throws {
+        let updates = updates(build: "1", "[\(listed("desktop-0.2.0-202701010000"))]")
+        let release = try XCTUnwrap(newest(listed("desktop-0.2.0-202701010000")))
+        let offered = expectation(description: "offered")
+        updates.watch { XCTAssertEqual($0, release); offered.fulfill() }
+        await fulfillment(of: [offered], timeout: 5)
+        XCTAssertFalse(updates.isWorthOffering(release), "opened again the same day")
+        XCTAssertTrue(updates.isWorthOffering(release, now: Date().addingTimeInterval(24 * 3600)))
+        let later = try XCTUnwrap(newest(listed("desktop-0.3.0-202702010000")))
+        XCTAssertTrue(updates.isWorthOffering(later))
+        updates.skip(release)
+        XCTAssertFalse(updates.isWorthOffering(release, now: .distantFuture))
+        XCTAssertTrue(updates.isWorthOffering(later))
+    }
+
+    func testTheNotesAreReadAsMarkdown() {
+        XCTAssertEqual(releaseNotes("- **New**: a [page](https://x.org)\r\n- Two").string, "- New: a page\n- Two")
+    }
+
     func testTheQuestionSaysWhatStopsAndWhatContinues() {
         XCTAssertEqual(UnfinishedWork.question(1).title, "Acervo is still making something")
         XCTAssertEqual(UnfinishedWork.question(3).title, "Acervo is still making 3 things")
         XCTAssertTrue(UnfinishedWork.question(1).detail.contains("Settings ▸ Activity"))
+    }
+}
+
+/// Answers every request with one prepared answer.
+private final class Answering: URLProtocol {
+    nonisolated(unsafe) static var answer = (200, Data())
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        let (status, body) = Self.answer
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(
+            url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
     }
 }

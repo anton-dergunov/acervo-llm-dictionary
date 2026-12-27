@@ -51,9 +51,18 @@ and Time Machine backs it up like any other folder.
 **Settings ▸ Data ▸ Export** writes your words to a zip that any Acervo can import, a later version or one on a
 server. Switch on **Include pictures** for a complete copy.
 
-There are no automatic updates. A new version is a new download that replaces the old app, and your words stay
-where they are. **Export them first**: while Acervo is this young, a new version may not be able to open the words
-of an older one. It then says so and leaves them unchanged.
+## New versions
+
+Acervo Desktop asks GitHub, where it is published, whether there is a newer version: when you open it, and once a day
+while it is open. If there is one, it shows what changed and offers the download page. **Acervo Desktop ▸ Check for
+Updates…** asks at once. Nothing about you or your words is sent.
+
+To update, download the new version, quit Acervo Desktop, and put the new app in place of the old one. macOS asks for
+**Open Anyway** again, as in steps 3 and 4 above. [What changed](desktop-changes.md) lists every version.
+
+Your words stay where they are, and the new version opens them. If it has to change how they are stored, it first
+keeps a copy as they were, in the `snapshots` folder beside them. If that change fails, it says why and leaves your
+words unchanged. An older version cannot open words that a newer one has changed.
 
 ## What it does not have
 
