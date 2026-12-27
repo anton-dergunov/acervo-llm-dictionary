@@ -115,7 +115,7 @@ export default function LoopView({ graph, vocabulary, languageName, query = "", 
           {!ready ? <HourglassIcon /> : loaded ? (here ? <PauseIcon /> : <PlayIcon />) : <Kind />}
         </span>
         <span className="loop-main">
-          <span className="loop-title">{loopTitle(graph, loop)}<StarMark on={loop.starred} /></span>
+          <span className="loop-title" lang={language}>{loopTitle(graph, loop)}<StarMark on={loop.starred} /></span>
           <span className="loop-sub">
             {ready && making
               /* New music being made for a loop that already plays: it goes on playing the

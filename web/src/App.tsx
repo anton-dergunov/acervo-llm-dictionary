@@ -898,6 +898,7 @@ export default function App() {
 
   const externalSearch = useMemo<ExternalSearch>(() => ({
     rows: externalRows,
+    language,
     total: externalTotal,
     trouble: externalTrouble,
     searching: externalSearching || externalBusy,
@@ -906,7 +907,7 @@ export default function App() {
     online: onlineState,
     onOpen: openExternal,
     onSearchOnline: searchOnline
-  }), [externalRows, externalTotal, externalTrouble, externalSearching, externalBusy, scope,
+  }), [externalRows, language, externalTotal, externalTrouble, externalSearching, externalBusy, scope,
        syncStatus.state, onlineState, openExternal, searchOnline]);
 
   /**
@@ -1635,7 +1636,7 @@ export default function App() {
           <div className={`search ${(made ? madeQuery : query).trim() ? "searching" : ""}`}>
             <SearchIcon />
             <input
-              ref={search} type="search" autoComplete="off" spellCheck={false}
+              ref={search} type="search" dir="auto" autoComplete="off" spellCheck={false}
               placeholder={loops ? "Search your loops…" : stories ? "Search your stories…" : "Search your words…"}
               value={made ? madeQuery : query}
               // On Loops and Stories the box searches the words in them, and the surface answers.
@@ -1860,7 +1861,7 @@ export default function App() {
               {/* On a phone in Cards the word is the toolbar's title, which is what gives the card below
                   its room; wider screens set it under the toolbar instead, and hide this. */}
               {carding && <div className="art-title">
-                <span className="art-title-word" data-length={article.lexeme.headword.length > 24 ? "long" : article.lexeme.headword.length > 14 ? "mid" : "short"}>
+                <span className="art-title-word" lang={article.lexeme.language} data-length={article.lexeme.headword.length > 24 ? "long" : article.lexeme.headword.length > 14 ? "mid" : "short"}>
                   {article.lexeme.headword}
                 </span>
                 <HeadwordListen lexeme={article.lexeme} onNotify={notify} />
@@ -1997,6 +1998,7 @@ export default function App() {
                 above={docked ? <LookUpSheet state={articleLook} placement="docked" /> : null}
                 key={subjectKey ?? "none"}
                 headword={article ? article.lexeme.headword : external!.word}
+                language={(article ? article.lexeme.language : external!.language) || language}
                 emoji={article ? article.lexeme.emoji : null}
                 turns={thread}
                 onTurns={rememberTurns}
@@ -2095,6 +2097,7 @@ export default function App() {
       onRebrief={() => askForPicture("image.rebrief", { kind: "lexeme", id: article.lexeme.id },
         { senseId: editingImage.senseId })}
       headword={article.lexeme.headword}
+      language={article.lexeme.language}
       styles={imageStyles}
       onClose={() => setEditingImage(null)}
       onAttach={(file) => { void replacePicture(editingImage.senseId, () =>

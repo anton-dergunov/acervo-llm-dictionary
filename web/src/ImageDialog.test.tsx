@@ -13,7 +13,7 @@ const STYLES = [{ id: "flat-vector", label: "Flat vector", mono: false, photogra
 
 function dialog(overrides: Partial<Parameters<typeof ImageDialog>[0]> = {}) {
   const props = {
-    prompt: row(), headword: "picar", styles: STYLES, briefing: false,
+    prompt: row(), headword: "picar", language: "es", styles: STYLES, briefing: false,
     onClose: vi.fn(), onRebrief: vi.fn(), onDraw: vi.fn(), onAttach: vi.fn(), onRemove: vi.fn(),
     ...overrides
   };

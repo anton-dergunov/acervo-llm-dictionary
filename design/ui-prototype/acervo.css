@@ -366,8 +366,8 @@ input, textarea { font: inherit; color: inherit; }
 .tone-digit { font-size: .72em; line-height: 0; vertical-align: .42em; margin-left: .06em; }
 /* On the word page the numbers would reach the characters above them, which fill their line. */
 .masthead .reading:has(.tone-digit) { margin-top: 4px; }
-/* Thai, Arabic, Persian, Hebrew and Devanagari set marks or tails below the line, and Hangul fills it: the reading keeps clear. */
-.head-line:has(> :is(:lang(th), :lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(ko))) + .reading { margin-top: 7px; }
+/* Hangul fills its line, so the reading keeps clear. The scripts with marks below it have a taller line ("scripts", at the end). */
+.head-line:has(> :lang(ko)) + .reading { margin-top: 7px; }
 /* The IPA face behind the mono one: a reading in Latin letters has ʔ, ḥ, ɔ and tone marks, which Plex
    Mono lacks and Android would draw as boxes. */
 .reading { font-family: var(--mono-ipa); font-size: 15px; color: var(--core); margin: -2px 0 6px; }
@@ -660,7 +660,7 @@ details.fold .fold-body { padding: 4px 0 18px; }
    buttons. The preview frames count as touch screens. */
 .say {
   display: inline-grid; place-items: center; vertical-align: 2px;
-  width: 22px; height: 22px; margin-left: 7px; padding: 0; border-radius: 50%;
+  width: 22px; height: 22px; margin-inline-start: 7px; padding: 0; border-radius: 50%;
   border: 1px solid var(--rule); background: transparent; color: var(--ink-3);
   transition: opacity .12s, color .12s, border-color .12s;
 }
@@ -724,7 +724,7 @@ details.fold .fold-body { padding: 4px 0 18px; }
 
 /* ── where you met it ── */
 .att .src { margin-top: 8px; font-size: 13px; color: var(--ink-3); gap: 10px; }
-.att .t .say { margin-left: 7px; }
+.att .t .say { margin-inline-start: 7px; }
 .att.has-photo { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 14px; align-items: start; }
 .att-photo {
   padding: 0; width: 88px; aspect-ratio: 1; border-radius: 6px; overflow: hidden;
@@ -1052,7 +1052,7 @@ details.fold .fold-body { padding: 4px 0 18px; }
 }
 .card-main.quoted .card-ex .clip-line { max-width: 100%; }
 .quote-mark { color: var(--ink-3); user-select: none; -webkit-user-select: none; }
-.t > .quote-mark:first-child { margin-right: .04em; }
+.t > .quote-mark:first-child { margin-inline-end: .04em; }
 
 .card-ex { flex: none; padding-left: 14px; border-left: 2px solid var(--rule); }
 .card-ex.own { border-left-color: var(--core); }
@@ -4062,3 +4062,28 @@ a.tb-btn { text-decoration: none; }
 /* Settings ▸ About: what each recording plays for is written in IPA. */
 .about-plays { font-family: var(--mono-ipa); }
 .pref-hint a { color: inherit; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 2px; }
+
+/* ══ scripts ══
+   A right-to-left language's text reads right to left wherever it stands, while the interface around it
+   stays left to right. One rule, on whatever says its language with `lang`: text shown without one is
+   set as English. `text-align` is left alone, so a sentence starts at its own right edge and a title in
+   a row stays beside its picture. Last in the file, so no rule for a surface overrides it. */
+[lang]:is(:lang(ar), :lang(fa), :lang(he), :lang(ur), :lang(ps), :lang(sd), :lang(ug), :lang(ckb), :lang(yi), :lang(dv)) {
+  direction: rtl; unicode-bidi: isolate;
+}
+/* The map's labels are placed from the left, and its glosses are in the reader's own language. */
+canvas.map-canvas[lang] { direction: ltr; }
+/* Display type is set tight, which is for Latin: here it pulls apart or overlaps letters that join, and
+   crowds the marks above and below a line. */
+[lang]:is(:lang(ar), :lang(fa), :lang(he), :lang(ur), :lang(ps), :lang(sd), :lang(ug), :lang(ckb), :lang(yi), :lang(dv),
+  :lang(hi), :lang(mr), :lang(ne), :lang(bn), :lang(pa), :lang(gu), :lang(ta), :lang(te), :lang(kn), :lang(ml), :lang(si),
+  :lang(th), :lang(lo), :lang(km), :lang(my)) { letter-spacing: normal; }
+:is(.headword, .cw-headword, .lyric-said):is(:lang(ar), :lang(fa), :lang(he), :lang(ur), :lang(ps), :lang(sd), :lang(ug), :lang(ckb), :lang(yi), :lang(dv),
+  :lang(hi), :lang(mr), :lang(ne), :lang(bn), :lang(pa), :lang(gu), :lang(ta), :lang(te), :lang(kn), :lang(ml), :lang(si),
+  :lang(th), :lang(lo), :lang(km), :lang(my)) { line-height: 1.3; }
+/* Android has one weight of these serif fonts, and thickens it only when 700 is asked for. */
+:is(.row .word [lang], .selbar-words, .sel-word, .peek-word, .lyric-row.now .lyric-said, .look-sentence mark, .clip-result .t b):is(:lang(zh), :lang(ja), :lang(ko)) { font-weight: 700; }
+/* These scripts have no italic, so the browser would slant the upright letters. */
+[lang]:is(:lang(ar), :lang(fa), :lang(he), :lang(ur), :lang(ps), :lang(sd), :lang(ug), :lang(ckb), :lang(yi), :lang(dv),
+  :lang(hi), :lang(mr), :lang(ne), :lang(bn), :lang(pa), :lang(gu), :lang(ta), :lang(te), :lang(kn), :lang(ml), :lang(si),
+  :lang(th), :lang(lo), :lang(km), :lang(my), :lang(zh), :lang(ja), :lang(ko)) { font-style: normal; }

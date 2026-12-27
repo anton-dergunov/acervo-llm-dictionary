@@ -3,7 +3,7 @@
   <div class="acv-body">
     <div class="split">
       <div class="ans">
-        <h1 class="hw"><span>{{#Article}}<span class="art">{{Article}}</span> {{/Article}}{{Headword}}</span></h1>
+        <h1 class="hw"><span lang="{{Language}}">{{#Article}}<span class="art">{{Article}}</span> {{/Article}}{{Headword}}</span></h1>
         {{#Reading}}<div class="reading">{{Reading}}</div>{{/Reading}}
         <div class="meta">
           {{HeadwordAudio}}
@@ -11,7 +11,7 @@
           {{#Grammar}}<span class="gchip">{{Grammar}}</span>{{/Grammar}}
         </div>
         {{#Sentence}}
-        <p class="ctx">{{Sentence}}</p>
+        <p class="ctx" lang="{{Language}}">{{Sentence}}</p>
         <div class="src">{{Source}}{{SentenceAudio}}</div>
         {{/Sentence}}
         {{#Note}}<p class="note">{{Note}}</p>{{/Note}}

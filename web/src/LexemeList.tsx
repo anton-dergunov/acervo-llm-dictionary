@@ -24,6 +24,8 @@ function Strength({ row }: { row: ListRow }) {
  */
 export interface ExternalSearch {
   rows: ExternalRow[];
+  /** The language searched in, which every row's word is written in. */
+  language: string;
   /** How many matched before the list was cut to what could be described. */
   total: number;
   /** Why a tier came back empty, when the reason is something other than "no such word". */
@@ -72,7 +74,7 @@ function ExternalSection({ query, search }: { query: string; search: ExternalSea
         {/* The source names are repeated as an attribute so a phone can put them under the gloss
             instead of squeezing a second column onto a screen that has no room for one. */}
         <span data-sources={sourceLabel(row)}>
-          <span className="word">{row.word}</span>
+          <span className="word"><span lang={search.language}>{row.word}</span></span>
           <span className="gloss">{row.gloss || "—"}</span>
         </span>
         <span className="meta"><span className="src">{sourceLabel(row)}</span></span>
@@ -168,7 +170,7 @@ export default function LexemeList({
         {on && <span className="pick-badge" role="img" aria-label="Selected"><CheckIcon /></span>}
       </span>
       <span>
-        <span className="word"><StressedHeadword headword={row.headword} ipas={[row.ipa]} language={row.language} />{row.reading && <span className="rdg"><ReadingText reading={row.reading} language={row.language} /></span>}</span>
+        <span className="word"><span lang={row.language}><StressedHeadword headword={row.headword} ipas={[row.ipa]} language={row.language} /></span>{row.reading && <span className="rdg"><ReadingText reading={row.reading} language={row.language} /></span>}</span>
         <span className="gloss">{row.shortGloss}</span>
       </span>
       <span className="meta">

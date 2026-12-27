@@ -7,14 +7,14 @@
           <span class="dom">{{Domain}}{{#SenseLabel}} · {{SenseLabel}}{{/SenseLabel}}</span>
           <p class="gloss">{{Gloss}}{{#GlossMore}} <span class="alt">{{GlossMore}}</span>{{/GlossMore}}</p>
         </div>
-        {{#Definition}}<p class="def"><span>{{Definition}}</span>{{DefinitionAudio}}</p>{{/Definition}}
+        {{#Definition}}<p class="def" dir="auto"><span>{{Definition}}</span>{{DefinitionAudio}}</p>{{/Definition}}
         {{#Sentence}}
         <hr class="rule">
-        <p class="ctx sm">{{Sentence}}</p>
-        {{#Translation}}<p class="tr">{{Translation}}</p>{{/Translation}}
+        <p class="ctx sm" lang="{{Language}}">{{Sentence}}</p>
+        {{#Translation}}<p class="tr" dir="auto">{{Translation}}</p>{{/Translation}}
         {{/Sentence}}
         <div class="meta">
-          <span>{{#Article}}<span class="art">{{Article}}</span> {{/Article}}<b>{{Headword}}</b></span>
+          <span>{{#Article}}<span class="art">{{Article}}</span> {{/Article}}<b lang="{{Language}}">{{Headword}}</b></span>
           {{#IPA}}<span class="ipa">{{IPA}}</span>{{/IPA}}
           {{#Grammar}}<span class="gchip">{{Grammar}}</span>{{/Grammar}}
           {{HeadwordAudio}}

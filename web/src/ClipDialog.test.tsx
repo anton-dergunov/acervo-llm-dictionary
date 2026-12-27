@@ -349,7 +349,7 @@ describe("finding a clip", () => {
 
   it("opens on the search where the meaning has no clip, and plays nothing until one is tried", async () => {
     open(null);
-    expect(screen.getByRole("heading", { name: "Find a clip for “picar”" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Find a clip for “ ?picar ?”$/ })).toBeInTheDocument();
     expect(await screen.findAllByRole("listitem")).toHaveLength(2);
     expect(searchClips.mock.calls[0].slice(0, 3)).toEqual(["es", "picar", null]);
     expect(clipFor).not.toHaveBeenCalled();

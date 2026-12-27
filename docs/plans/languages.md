@@ -2,24 +2,20 @@
 
 Twenty starter vocabularies in nineteen languages have been built, and with them articles, readings, pictures, voices, stories, loops
 and dictionaries were made and checked in each ([`starter-vocabularies.md`](../features/starter-vocabularies.md)). Clips are the
-corpus's side. Two things are left.
+corpus's side. Every script was looked at in the word list, an article, a story, a loop and on an Anki card, on an
+Android emulator and at the iPad's size in WebKit, and what was wrong is fixed
+([`articles.md`](../features/articles.md), "Other scripts"). No script needs a font of its own. This is left.
 
-## 1 · Look at every script on real devices
+## 1 · What the look at every script left
 
-The app ships its own fonts for Latin and Cyrillic only (`web/src/fonts.ts`). Every other script uses whatever font
-the device has, so a page that is right on the Mac can be wrong on Android.
-
-Install one starter for each of Greek, Arabic, Hindi, Thai, Chinese, Japanese and Korean, and look at each on the Android phone
-and the tablet:
-
-- the word list, an article, a story and a loop;
-- an Anki card. The cards ship Latin letters only, so look at a Russian card as well;
-- for Arabic, that everything reads from right to left.
-
-Hebrew and Persian have no starter, so add a word or two by hand.
-
-**The result** is a list of what is wrong, kept in this plan until it is fixed. If a script needs a font of its own,
-measure what it adds first: a Chinese or Japanese font is several megabytes.
+- **A Japanese or Korean word quoted in an English note is drawn in Android's Chinese font.** A note says one language,
+  its own, so nothing tells the font apart. A few characters (直, 骨, 角) then have the Chinese shape. The fix is to mark the
+  runs of such letters inside a note with the word's language, as the headword is.
+- **`♪` and `✎` come from the device's font**, against the rule that every sign the interface draws is in a font the app
+  ships. Android's own has both, so nothing is missing today. Drawing them as icons would settle it.
+- **One look on the real phone.** Its maker may ship other fonts than the emulator's. Open an Arabic, a Thai and a Japanese
+  word and look for empty boxes and for marks cut off. In the Japanese word list the words should be bold: that rule came
+  last and was not seen on Android.
 
 ## 2 · Persian and Hebrew starters
 

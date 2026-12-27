@@ -9,10 +9,10 @@
           <span class="dom">{{Domain}}</span>
           <p class="gloss">{{Gloss}}{{#Grammar}} <span class="alt">{{Grammar}}</span>{{/Grammar}}</p>
         </div>
-        {{#Definition}}<p class="def"><span>{{Definition}}</span></p>{{/Definition}}
+        {{#Definition}}<p class="def" dir="auto"><span>{{Definition}}</span></p>{{/Definition}}
         {{#Cloze}}
-        <p class="ctx">{{Cloze}}</p>
-        {{#Translation}}<p class="tr">{{Translation}}</p>{{/Translation}}
+        <p class="ctx" lang="{{Language}}">{{Cloze}}</p>
+        {{#Translation}}<p class="tr" dir="auto">{{Translation}}</p>{{/Translation}}
         {{/Cloze}}
       </div>
     </div>

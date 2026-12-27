@@ -61,6 +61,8 @@ type Card =
 export interface AskDockProps {
   /** What is being discussed, for the context strip at the `full` detent. */
   headword: string;
+  /** The language the headword is in. */
+  language: string;
   emoji?: string | null;
   /** Held by `App` so it survives the dock unmounting, and lost on reload, on purpose (`§3.3`). */
   turns: ChatTurn[];
@@ -119,7 +121,7 @@ export interface AskDockProps {
 const OFFLINE = "Chat needs the server. Your words are all still here.";
 
 export default function AskDock({
-  headword, emoji = null, turns, onTurns, ask, check, report, offline,
+  headword, language, emoji = null, turns, onTurns, ask, check, report, offline,
   focus = null, onClearFocus, onPropose, onCapture, seeded = null, onSeedUsed,
   onDetent, expandable = true, inline = false, above = null
 }: AskDockProps) {
@@ -257,7 +259,7 @@ export default function AskDock({
       {/* At `full` the article is hidden but the word is not (`§7.3`): the masthead becomes a
           one-line strip so what is being discussed is never off screen. */}
       {detent === "full" && <span className="ask-subject">
-        <span className="ask-emoji">{emoji || "📄"}</span>{headword}
+        <span className="ask-emoji">{emoji || "📄"}</span><span lang={language}>{headword}</span>
       </span>}
       <span className="spacer" />
       {turns.length > 0 && <button className="link-btn" onClick={() => {
@@ -341,7 +343,7 @@ export default function AskDock({
       <span className="ask-mark"><AskIcon /></span>
       <textarea
         ref={composer}
-        className="ask-input"
+        className="ask-input" dir="auto"
         rows={1}
         value={draft}
         disabled={offline}

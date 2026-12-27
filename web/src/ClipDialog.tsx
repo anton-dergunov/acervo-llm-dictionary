@@ -90,7 +90,7 @@ export function ClipDialog({ stored, headword, query, language, variety, glossLa
     <section className="settings clip-dialog" role="dialog" aria-modal="true"
       aria-labelledby="clip-dialog-title">
       <header>
-        <h2 id="clip-dialog-title">{stored ? `“${headword}” in ${source}` : `Find a clip for “${headword}”`}</h2>
+        <h2 id="clip-dialog-title">{stored ? <>“<span lang={language}>{headword}</span>” in {source}</> : <>Find a clip for “<span lang={language}>{headword}</span>”</>}</h2>
         <button className="close" onClick={onClose} aria-label="Close">×</button>
       </header>
 

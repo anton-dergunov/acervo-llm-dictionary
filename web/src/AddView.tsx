@@ -489,7 +489,7 @@ export default function AddView({
     >
       <label className="label" htmlFor="captureText">Paste a word, or the sentence you met it in</label>
       <textarea
-        className="capture-area" id="captureText" style={{ marginTop: 8 }} value={capture}
+        className="capture-area" id="captureText" dir="auto" style={{ marginTop: 8 }} value={capture}
         onChange={(event) => { setCapture(event.target.value); setDuplicates([]); setFailure(null); }}
         placeholder="Se pican las verduras en dados de un centímetro y se reservan."
       />
@@ -498,7 +498,7 @@ export default function AddView({
         Which word? <span className="opt">optional</span>
       </label>
       <input
-        className="capture-word" id="captureWord" value={headword} autoComplete="off"
+        className="capture-word" id="captureWord" dir="auto" value={headword} autoComplete="off"
         placeholder="picar" onChange={(event) => { setHeadword(event.target.value); setFailure(null); }}
       />
 
@@ -578,6 +578,7 @@ export default function AddView({
                 is not a stored word. */}
             {onChat && <AskDock
               headword={preview.article.lexeme.headword}
+              language={preview.article.lexeme.language}
               emoji={preview.article.lexeme.emoji}
               turns={chat}
               onTurns={setChat}

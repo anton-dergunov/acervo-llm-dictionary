@@ -255,6 +255,7 @@ export function MapView(props: MapViewProps) {
     {data && <MeaningMap
       ref={handle}
       data={data}
+      lang={language}
       dataKey={vocabularyId}
       initialCamera={props.camera}
       selected={index}

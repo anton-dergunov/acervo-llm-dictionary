@@ -326,7 +326,7 @@ describe("a clip the owner looks for", () => {
     render(<LexemeArticle article={picar()} onNotify={() => undefined} clips={slot()} />);
     // One meaning has a clip, which opens its own dialog; the other offers the search.
     fireEvent.click(screen.getByRole("button", { name: "Find a clip" }));
-    expect(screen.getByRole("dialog", { name: "Find a clip for “picar”" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: /^Find a clip for “ ?picar ?”$/ })).toBeInTheDocument();
   });
 
   it("holds its place while it is on its way", () => {

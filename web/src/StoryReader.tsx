@@ -125,7 +125,7 @@ function PartPage({ story, part, number, words, near, revealed, onPassage, onRev
       <Picture part={part} title={story.title || "this story"} near={near} />
       <div className="story-copy">
         <Hedera side="above" />
-        <h3 className="story-head">
+        <h3 className="story-head" lang={story.language}>
           {part.heading && <><span className="story-no">{number}</span> · {part.heading}</>}
         </h3>
         {mine && audio.failed && <p className="story-audio-note" role="status">{audio.failed}</p>}
@@ -170,7 +170,7 @@ function PartPage({ story, part, number, words, near, revealed, onPassage, onRev
  * one place a story says what it was for, and a word it could not work in is shown, dimmed, rather
  * than left out — asked for and not used is a fact about the story.
  */
-function WordsPage({ entries }: { entries: StoryWordEntry[] }) {
+function WordsPage({ entries, language }: { entries: StoryWordEntry[]; language: string }) {
   return <article className="card story-card story-words-page" aria-label="Words in this story">
     <div className="story-body">
       <div className="story-copy">
@@ -180,7 +180,7 @@ function WordsPage({ entries }: { entries: StoryWordEntry[] }) {
           {entries.map((entry) => <div key={entry.lexemeId} className={`row${entry.used ? "" : " unused"}`}>
             <span className="plate" aria-hidden="true">{entry.emoji}</span>
             <span>
-              <span className="word">{entry.headword}</span>
+              <span className="word"><span lang={language}>{entry.headword}</span></span>
               {entry.gloss && <span className="gloss">{entry.gloss}</span>}
             </span>
           </div>)}
@@ -277,7 +277,7 @@ export default function StoryReader({ story, title, parts, words, entries, recor
         <button className="icon-btn" onClick={onBack} aria-label="Back to the stories"><BackIcon /></button>
         <span className="label">Stories</span>
       </span>
-      <span className="story-bar-title">{title}</span>
+      <span className="story-bar-title" lang={story.language}>{title}</span>
       {/* An empty cell when there is no counter, so the title stays in the middle column. */}
       <span className="story-bar-end">
         {pages > 0 && <span className="story-bar-count">{Math.min(at + 1, pages)} / {pages}</span>}
@@ -301,7 +301,7 @@ export default function StoryReader({ story, title, parts, words, entries, recor
             onLook={lookAt}
             onLookAway={lookAway}
           />)}
-          <WordsPage entries={entries} />
+          <WordsPage language={story.language} entries={entries} />
         </div>
       </div>}
 

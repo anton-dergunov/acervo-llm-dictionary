@@ -41,6 +41,8 @@ interface Playing {
   busy: boolean;
   /** What it is: the word being taught, or the story's title. */
   title: string;
+  /** The language the title is in. */
+  language: string;
   /** How far it has got, in full and in one figure. */
   sub: string;
   short: string;
@@ -81,7 +83,7 @@ export default function MadeBar({ graph, vocabularyId, skin, playerOnly = false,
       const within = heard.passages ? (heard.segment ?? 0) / heard.passages : 0;
       return {
         kind: "story", playing: heard.status === "playing", busy: heard.status === "busy",
-        title: storyTitle(graph, story),
+        title: storyTitle(graph, story), language: story.language,
         sub: `Story · part ${part + 1} of ${parts.length}`, short: `${part + 1} / ${parts.length}`,
         fraction: heard.status === "idle" ? 0 : (part + within) / parts.length,
         toggle: () => { if (heard.status === "playing") reader.pause(); else reader.resume(); },
@@ -99,7 +101,7 @@ export default function MadeBar({ graph, vocabularyId, skin, playerOnly = false,
       const word = loopWordAt(track.items, loopCards(track.cues), playback.at)?.sourceText;
       return {
         kind: "loop", playing: playback.playing, busy: playback.loading,
-        title: word ?? loopTitle(graph, loop, 2),
+        title: word ?? loopTitle(graph, loop, 2), language: loop.language,
         sub: `${clock(playback.at)} / ${clock(playback.duration)}`, short: clock(playback.at),
         fraction: playback.duration ? playback.at / playback.duration : 0,
         toggle: () => { if (playback.playing) player.pause(); else void player.play(track, { at: playback.at }); },
@@ -121,7 +123,7 @@ export default function MadeBar({ graph, vocabularyId, skin, playerOnly = false,
         {now.playing ? <PauseIcon /> : <PlayIcon />}
       </button>
       <button className="loop-chip-what" onClick={now.open}>
-        <span className="loop-chip-word">{now.title}</span>
+        <span className="loop-chip-word" lang={now.language}>{now.title}</span>
         <span className="loop-chip-at">{now.short}</span>
       </button>
     </span>;
@@ -135,7 +137,7 @@ export default function MadeBar({ graph, vocabularyId, skin, playerOnly = false,
         <span className="glyph">{now.playing ? <PauseIcon /> : <PlayIcon />}</span>
       </button>
       <button className="rail-now-what" onClick={now.open} title="Open it">
-        <span className="rail-now-title">{now.title}</span>
+        <span className="rail-now-title" lang={now.language}>{now.title}</span>
         <span className="rail-now-sub">{now.short}</span>
       </button>
       <button className="rail-now-next" onClick={() => now.next?.()} disabled={!now.next}
@@ -170,7 +172,7 @@ export default function MadeBar({ graph, vocabularyId, skin, playerOnly = false,
       {now.playing ? <PauseIcon /> : <PlayIcon />}
     </button>
     <button className="loopbar-main" onClick={now.open}>
-      <span className="loopbar-title">{now.title}</span>
+      <span className="loopbar-title" lang={now.language}>{now.title}</span>
       <span className="loopbar-sub">{now.sub}</span>
     </button>
     <button className="icon-btn loopbar-next" onClick={() => now.next?.()} disabled={!now.next}

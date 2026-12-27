@@ -103,7 +103,7 @@ export default function StoryView({ graph, vocabulary, languageName, query = "",
               {!written ? <HourglassIcon /> : sounding(story.id) ? (playback.status === "playing" ? <PauseIcon /> : <PlayIcon />) : (story.emoji || "📖")}
             </span>
             <span className="loop-main">
-              <span className="loop-title">{storyTitle(graph, story)}<StarMark on={story.starred} /></span>
+              <span className="loop-title" lang={language}>{storyTitle(graph, story)}<StarMark on={story.starred} /></span>
               <span className="loop-sub">
                 {making
                   /* **One figure while it is being made**, whether or not it can be read yet. The
@@ -113,7 +113,7 @@ export default function StoryView({ graph, vocabulary, languageName, query = "",
                      the word list and the recording went on invisibly for half an hour. */
                   ? <span className="doing">{stripOf(job)?.phases.map((phase) => phase.text).join(" · ") || "Being written…"}</span>
                   : written
-                    ? <FitWords className="story-words" words={words.map((word) => word.sourceText)} />
+                    ? <FitWords className="story-words" words={words.map((word) => word.sourceText)} lang={language} />
                     /* Why, not only that: the reason is on the job the whole time. */
                     : <span className="warn">{failure ? `Never written · ${failure}` : "Never written"}</span>}
               </span>

@@ -116,6 +116,10 @@ class, and a layout that puts the picture beside the answer on a tablet and unde
 `scripts/preview_anki_cards.py` renders a manifest's cards into plain pages, to look at the design
 without a phone.
 
+A card's word and sentence carry the word's language (`lang="{{Language}}"`), and `cards.css` sets other scripts as the
+app does ([`articles.md`](articles.md), "Other scripts"). A right-to-left sentence reads right to left but stays on the
+side of its word and its sound, where the eye already is.
+
 ## The manifest
 
 Cards go in through a versioned manifest — one entry per note, carrying its kind, its ids, the deck,

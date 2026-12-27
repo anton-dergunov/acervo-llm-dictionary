@@ -22,6 +22,8 @@ export interface MeaningMapProps {
   /* The selected words' points, as indices: this component knows nothing of what a word is. */
   chosen?: Set<number> | null;
   label?: string;
+  /** The language the names are in, so the canvas draws them in that language's own letter shapes. */
+  lang?: string;
   onSelect?: (point: MapPoint | null, index: number) => void;
   onRegion?: (region: MapRegion) => void;
   onCamera?: (camera: MapCamera) => void;
@@ -112,5 +114,5 @@ export const MeaningMap = forwardRef<MeaningMapHandle | null, MeaningMapProps>(f
   useEffect(() => { handle.current?.highlight(props.highlighted ?? null); }, [props.highlighted]);
   useEffect(() => { handle.current?.choose(props.chosen ?? null); }, [props.chosen]);
 
-  return <canvas ref={canvas} className="map-canvas" role="img" aria-label={props.label ?? "A map of words by meaning"} />;
+  return <canvas ref={canvas} className="map-canvas" lang={props.lang} role="img" aria-label={props.label ?? "A map of words by meaning"} />;
 });

@@ -2,15 +2,15 @@
 <div class="acv-frame"><div class="acv k-rec">
   <div class="acv-top"><span class="kind">Recognise</span><span class="lang">{{Language}}</span></div>
   <div class="acv-body focus">
-    <h1 class="hw"><span>{{#Article}}<span class="art">{{Article}}</span> {{/Article}}{{Headword}}</span>{{HeadwordAudio}}</h1>
+    <h1 class="hw"><span lang="{{Language}}">{{#Article}}<span class="art">{{Article}}</span> {{/Article}}{{Headword}}</span>{{HeadwordAudio}}</h1>
     {{#Reading}}<div class="reading">{{Reading}}</div>{{/Reading}}
     {{#Sentence}}
-    <p class="ctx">{{Sentence}}</p>
+    <p class="ctx" lang="{{Language}}">{{Sentence}}</p>
     <div class="src">{{Source}}{{SentenceAudio}}</div>
     {{/Sentence}}
     {{^Sentence}}{{#SenseLabel}}<div class="cue">{{Domain}} · {{SenseLabel}}</div>{{/SenseLabel}}{{/Sentence}}
   </div>
-  <div class="hint">What does <i>{{Headword}}</i> mean{{#Sentence}} here{{/Sentence}}?</div>
+  <div class="hint">What does <i lang="{{Language}}">{{Headword}}</i> mean{{#Sentence}} here{{/Sentence}}?</div>
 </div></div>
 <!-- acervo:script -->
 {{/Recognise}}

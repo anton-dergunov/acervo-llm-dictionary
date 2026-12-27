@@ -353,6 +353,22 @@ is passed over for the next. Compose's check drops one a model writes for any ot
 ([`capture.md`](capture.md), "Compose's checks"). Vietnamese spells its tones, and Spanish, Italian, Portuguese, French,
 German and English need no more than their `ipa`.
 
+## Other scripts
+
+The app ships fonts for Latin, Cyrillic and phonetic letters. Every other script is drawn in the device's own font: Android,
+macOS and iOS have one for each language the starters cover, and a Chinese or Japanese font is megabytes.
+
+- **Everything written in a vocabulary's language says so with `lang`**: headwords, sentences, titles, the words under a
+  title. Without it Android draws Japanese and Korean words in its Chinese font, where some characters have another shape.
+- **Arabic, Persian, Hebrew and the other right-to-left languages read right to left**, by one rule on `lang`. The
+  interface does not turn round, because its own text is English: a sentence starts at its own right edge, and a word or a
+  title in a row stays beside its picture.
+- **Display type is loosened for scripts it does not suit.** Tight letter spacing overlaps letters that join, tight lines
+  run marks into the line above, and an italic the script does not have is only a slant.
+
+The rules are one group at the end of `styles.css`, "scripts", and the Anki cards carry the same ones. The IPA letters and
+marks are the exception to the device's fonts: Android lacks some, so the app ships its own.
+
 ## The document
 
 **The YAML is a projection of the records, not a storage format.** Markdown and extended-article JSON

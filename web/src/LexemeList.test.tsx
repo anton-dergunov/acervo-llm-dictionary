@@ -45,6 +45,14 @@ describe("a word's row", () => {
   });
 });
 
+describe("the language of a word", () => {
+  it("is said on the word and not on its gloss, so it is set in its own script's letters", () => {
+    list();
+    expect(screen.getByText("picar")).toHaveAttribute("lang", "es");
+    expect(document.querySelector(".row .gloss")?.closest("[lang]")).toBeNull();
+  });
+});
+
 describe("words set aside", () => {
   it("wait folded under a rule at the foot of the list, and unfold on a tap that is remembered", () => {
     list([], { aside: ["lexemebalsa0001"] });

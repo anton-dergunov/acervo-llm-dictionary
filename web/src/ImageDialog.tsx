@@ -26,11 +26,13 @@ import type { ImagePrompt } from "./domain";
 import { useFilePicker } from "./SenseImage";
 
 export function ImageDialog({
-  prompt, headword, styles, briefing, onClose, onRebrief, onDraw, onAttach, onRemove
+  prompt, headword, language, styles, briefing, onClose, onRebrief, onDraw, onAttach, onRemove
 }: {
   /** The sense's row as the replica holds it now. Null for a sense that has none yet. */
   prompt: ImagePrompt | null;
   headword: string;
+  /** The language the headword is in. */
+  language: string;
   styles: ImageStyle[];
   /** Whether a new brief for this word is being written on the server right now. */
   briefing: boolean;
@@ -101,7 +103,7 @@ export function ImageDialog({
     onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="settings image-dialog" role="dialog" aria-modal="true" aria-labelledby="image-dialog-title">
       <header>
-        <h2 id="image-dialog-title">Picture for “{headword}”</h2>
+        <h2 id="image-dialog-title">Picture for “<span lang={language}>{headword}</span>”</h2>
         {/* Always closes, even mid-brief. The brief is a server job and finishes either way. */}
         <button className="close" onClick={onClose} aria-label="Close">×</button>
       </header>
