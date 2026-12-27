@@ -204,6 +204,25 @@ def test_synonyms_listed_for_the_whole_word_are_filed_by_their_number(tmp_path, 
     assert entry.synonyms == ["neun", "blocus (Militaire)"]
 
 
+def test_a_synonym_listed_with_a_label_is_filed_under_the_one_meaning_that_has_it(tmp_path):
+    entry, = entries_of(tmp_path, [{"word": "vel", "pos": "noun", "lang_code": "nl", "senses": [
+        {"glosses": ["a Skin, a hide"]}, {"glosses": ["a fur, a pelt"]}, {"glosses": ["to sheet (paper), a hide"]}],
+        "synonyms": [{"word": "huid", "sense": "skin"}, {"word": "blad", "sense": "to sheet"},
+                     {"word": "both", "sense": "hide"}, {"word": "part", "sense": "pel"}, {"word": "none", "sense": "leaf"}],
+        "antonyms": [{"word": "kaal", "sense": "fur"}]}], sourceLang="nl")
+    assert [sense.synonyms for sense in entry.senses] == [["huid"], [], ["blad"]]
+    assert [sense.antonyms for sense in entry.senses] == [[], ["kaal"], []]
+    # A label two meanings have, or none, or only a part of a word, does not say which.
+    assert entry.synonyms == ["both (hide)", "part (pel)", "none (leaf)"]
+
+
+def test_a_label_that_says_more_than_the_only_meaning_is_kept(tmp_path):
+    entry, = entries_of(tmp_path, [{"word": "กระดานลื่น", "pos": "noun", "lang_code": "th", "senses": [
+        {"glosses": ["slide (play equipment)"]}], "synonyms": [
+            {"word": "สไลเดอร์", "sense": "on land or water"}, {"word": "ไม้ลื่น", "sense": "slide"}]}], sourceLang="th")
+    assert entry.senses[0].synonyms == ["สไลเดอร์ (on land or water)", "ไม้ลื่น"]
+
+
 def test_an_etymology_is_kept_as_prose_without_its_tree(tmp_path):
     tree = "Etymology tree\nProto-West Germanic *hūs\nGerman Haus\nFrom Old High German hūs.\nDoublet of House."
     same_line = "Etymology tree\nItalian Giuliettabor.\nGreek Ιουλιέτα Borrowed from Italian Giulietta."
@@ -247,7 +266,8 @@ def test_wiktextract_writes_the_definition_language_the_edition_actually_uses(ka
 def test_wiktextract_ignores_other_languages_in_a_whole_edition_dump(tmp_path):
     path = tmp_path / "edition.jsonl.gz"
     records = KAIKKI + [{"word": "hound", "pos": "noun", "lang_code": "en",
-                         "senses": [{"glosses": ["a dog"]}]}]
+                         "senses": [{"glosses": ["a dog"]}],
+                         "translations": [{"lang_code": "es", "word": "sabueso"}]}]
     path.write_bytes(gzip.compress(
         "\n".join(json.dumps(record) for record in records).encode("utf-8")))
     entries, _ = convert(path, row(format="wiktextract", options={"langCode": "es"}))
@@ -398,6 +418,15 @@ def test_every_catalogue_row_is_coherent():
             assert entry.format in CONVERTERS, f"{entry.id} names an unknown format {entry.format!r}"
         else:
             assert entry.format is None, f"{entry.id} is {entry.kind} and needs no converter"
+
+
+def test_a_downloaded_file_is_kept_under_a_name_of_its_own():
+    """A download is found again by its name, and every Wiktionary edition's file is called the same."""
+    named: dict[str, set[str]] = {}
+    for entry in load_catalogue():
+        if entry.kind == "offline" and not entry.option("resolve"):
+            named.setdefault(entry.option("filename") or entry.url.rsplit("/", 1)[-1], set()).add(entry.url)
+    assert not {name: urls for name, urls in named.items() if len(urls) > 1}
 
 
 def test_the_catalogue_keeps_unclear_provenance_out():

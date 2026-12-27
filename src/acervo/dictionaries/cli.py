@@ -11,7 +11,7 @@ import sys
 from typing import Sequence
 
 from . import build as builder
-from .catalogue import load_catalogue
+from .catalogue import find, load_catalogue
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -77,11 +77,13 @@ def _build(arguments) -> int:
         return 1
 
     if len(identifiers) > 1:
-        total = sum(row.approxDownloadBytes or 0 for row in load_catalogue()
-                    if row.id in set(identifiers))
+        # Rows that read one file are one download.
+        total = sum({row.url: row.approxDownloadBytes or 0 for row in map(find, identifiers)}.values())
         print(f"Building {len(identifiers)} dictionaries, about {total / 2**30:.1f} GiB to download "
               f"(downloads already cached are reused).\n")
 
+    # Many rows can read one file, which is discarded only after the last of them.
+    last_reader = {find(identifier).url: identifier for identifier in identifiers}
     failures: list[tuple[str, Exception]] = []
     for position, identifier in enumerate(identifiers, start=1):
         if len(identifiers) > 1:
@@ -91,7 +93,7 @@ def _build(arguments) -> int:
                 identifier,
                 destination=destination,
                 limit=arguments.limit,
-                discard_source=arguments.discard_source,
+                discard_source=arguments.discard_source and last_reader[find(identifier).url] == identifier,
                 progress=lambda message: print(f"  · {message}", flush=True),
             )
         except Exception as error:                              # noqa: BLE001 — a batch keeps going

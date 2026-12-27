@@ -24,8 +24,7 @@ An external entry is a **starting point, not an entry**: "Add to my words" makes
 which then gains everything the personal store adds. The dictionary knows the language; the store
 knows *you*. The source research — which dictionaries exist per language, their licences, and the
 measurements that chose the format — is [`../research/external-dictionaries.md`](../research/external-dictionaries.md);
-the apparatus is [`experiments/external-dictionaries/`](../../experiments/external-dictionaries);
-what is still to do is [`../plans/dictionaries.md`](../plans/dictionaries.md).
+the apparatus is [`experiments/external-dictionaries/`](../../experiments/external-dictionaries).
 
 ---
 
@@ -57,6 +56,13 @@ of its plugins emits presentational HTML and yields one entry per line with no h
 explicit dependency, because without it seven plugins — the CC-CEDICT reader among them — are disabled
 with a warning, and a missing dependency looks like a source with no entries.
 
+**All 21 `kaikki-*-en` rows read one file**, the raw data of the English Wiktionary: 3.1 GB compressed, every language in
+it, and each row takes the records of its `langCode`. kaikki.org also has a file for each language, but only as material
+for its own pages, and is removing them. Its `es-extract` and the like are not those: they are the *Spanish* edition, with
+definitions in Spanish. The raw file loses nothing against the old ones
+([`experiments/wiktextract-raw/`](../../experiments/wiktextract-raw/README.md)). A download is kept under the row's `filename`,
+because every edition's file has the same name on the site.
+
 Excluded on purpose: BKRS (the best `zh→ru` content and the murkiest provenance), any API needing a
 key, and PanLex and Tatoeba (bare pairs and sentences, not entries). `build_dictionary.py verify --id`
 compiles a sample into a throwaway directory, which is how a row is promoted from listed to trusted.
@@ -75,7 +81,7 @@ rather than printing. It runs where the dictionaries are made, never on the serv
 `forms.py` chooses the word forms shown for each language. `model.py` is the render-only entry, deliberately not
 `ArticleDraft`.
 
-It streams (the largest source is 1.19 GB and is never resident) and is **deterministic**: two runs
+It streams (the largest source is 26.6 GB unpacked and is never resident) and is **deterministic**: two runs
 produce byte-identical `.dict` and `.idx`, with the build time kept in the `.json`. It records what it
 dropped and which parts of speech it could not map. **Compiling happens once, at install time**, so the
 server and every device hold byte-identical artifacts and run the same reader.
@@ -87,9 +93,9 @@ shell can have a dictionary this way, and it is the only way for Acervo Desktop.
 
 **Compiled files are published, rather than compiled where they are used**, because the sources cannot be relied on:
 
-- They are large. Spanish is a 1 GB download to compile and 24 MB compiled; English is 3.2 GB and 130 MB.
-- kaikki.org marks the per-language files the compiler reads as deprecated, to be removed. An installed Acervo would
-  stop being able to install anything.
+- They are large. Any language of the English Wiktionary is a 3.1 GB download to compile, and Spanish is 24 MB compiled.
+- They move and disappear: kaikki.org is removing the per-language files it had. An installed Acervo would stop being
+  able to install anything.
 - MDBG, which publishes CC-CEDICT, prohibits scripted access to its site.
 - PyGlossary is under the GPL, which Acervo Desktop does not carry.
 
@@ -189,8 +195,9 @@ lookup keys — with a lookup at ~0.2 ms and one decoded frame, ~65 KiB, of memo
   model's `ipa` cannot match a biblical reading; where Wiktionary says which word of the spelling a sound is of, the
   other words' are left out.
 
-- **Synonyms and antonyms are kept on the meaning they are of.** The English edition gives them there; the others list
-  them for the whole word with the number of the meaning, and one that matches no meaning stays on the entry. At most
+- **Synonyms and antonyms are kept on the meaning they are of.** The English edition gives most of them there, and the rest
+  for the whole word with a short label (Dutch *vel*: `huid`, "skin"), which is of the one meaning whose text has it word for
+  word. The others list them for the whole word with the number of the meaning. One that matches no meaning, or several, stays on the entry. At most
   eight, those an editor put beside the meaning before those of a whole thesaurus page, each with what the source says of it
   (`für lau (colloquial)`), and none the source calls obsolete, dated or rare.
 - **An etymology is prose, once for each origin.** The tree of ancestors some entries draw before it says the same and is cut,

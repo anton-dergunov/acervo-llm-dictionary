@@ -99,15 +99,17 @@ def _kaikki_groups(path: Path, lang_code: str | None) -> Iterator[list[dict]]:
 
     One JSONL line is one (word, etymology, part of speech), so `gratis` arrives as separate adjective
     and adverb lines and a lookup wants both. The dumps are not sorted, but every occurrence of a word
-    *is* contiguous — verified in the spike over a 119k-line sample with zero non-contiguous
-    reappearances — so grouping adjacent runs is exact and keeps memory flat over a 1.19 GB file.
+    *is* contiguous within its language, so grouping adjacent runs is exact and keeps memory flat.
+
+    One file holds every language of an edition, 26.6 GB of JSON for the English one, so a line that does not
+    name the wanted language anywhere is passed over without being parsed.
     """
+    named = f'"{lang_code}"'.encode() if lang_code else b""
     group: list[dict] = []
     current: str | None = None
-    with open_text(path) as handle:
+    with gzip.open(path, "rb") if path.suffix == ".gz" else open(path, "rb") as handle:
         for line in handle:
-            line = line.strip()
-            if not line:
+            if named not in line or not line.strip():
                 continue
             try:
                 record = json.loads(line)
@@ -334,11 +336,26 @@ def _relatives(raw: list[dict], headword: str) -> list[str]:
     return list(found.values())[:_MOST_RELATIVES]
 
 
+def _labelled(label: str | None, senses: list[dict]) -> list[int]:
+    """The sense a label is of: the one whose gloss has it word for word (`skin` for "a skin, a hide").
+
+    None when several have it, since the label then does not say which.
+    """
+    wanted = " ".join((label or "").lower().split()).removeprefix("to ")
+    if not wanted:
+        return []
+    whole = re.compile(rf"(?<!\w){re.escape(wanted)}(?!\w)")
+    at = [position for position, sense in enumerate(senses)
+          if any(whole.search(gloss.lower()) for gloss in sense.get("glosses") or [])]
+    return at if len(at) == 1 else []
+
+
 def _file_relatives(record: dict, senses: list[dict], key: str) -> tuple[list[list[dict]], list[dict]]:
     """A record's synonyms (or antonyms) under each of its senses, and those of no sense in particular.
 
-    The English edition mostly gives them on the sense. The others list them on the record, with the number of
-    the sense (German and Spanish print it on the sense too, Russian counts from one) or its text.
+    The English edition gives most of them on the sense, and the rest on the record with a short label. The others
+    list them on the record, with the number of the sense (German and Spanish print it on the sense too, Russian
+    counts from one) or its text.
     """
     filed = [list(sense.get(key) or []) for sense in senses]
     loose: list[dict] = []
@@ -346,11 +363,12 @@ def _file_relatives(record: dict, senses: list[dict], key: str) -> tuple[list[li
         index, text = str(item.get("sense_index") or ""), item.get("sense")
         at = [position for position, sense in enumerate(senses)
               if (index and index == str(sense.get("sense_index") or position + 1))
-              or (text and text in (sense.get("glosses") or []))]
-        if len(senses) == 1:
-            at = [0]
+              or (text and text in (sense.get("glosses") or []))] or _labelled(text, senses)
         if at:
+            # The label has said which meaning, and would only repeat its text.
             filed[at[0]].append({name: value for name, value in item.items() if name != "sense"})
+        elif len(senses) == 1:
+            filed[0].append(item)
         else:
             loose.append(item)
     return filed, loose

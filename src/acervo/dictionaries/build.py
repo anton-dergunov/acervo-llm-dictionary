@@ -25,7 +25,7 @@ from .container import BuildReport, build_artifact
 from .converters import source_entries
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-#: Downloads are kept between builds. A mapper change is then a re-run rather than another 1.19 GB
+#: Downloads are kept between builds. A mapper change is then a re-run rather than another 3 GB
 #: fetch, which matters because the mappers are expected to change a lot before they settle.
 #: TODO: once the conversions are trusted, flip the default to discarding — the source is 2-25x the
 #: artifact and nothing reads it again.

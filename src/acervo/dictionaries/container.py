@@ -134,7 +134,7 @@ def build_artifact(
 ) -> BuildReport:
     """Write `<id>.dict`, `<id>.idx` and `<id>.json` into `destination`.
 
-    Streams: payloads are spilled to a temporary file as they arrive, so the largest source (1.19 GB)
+    Streams: payloads are spilled to a temporary file as they arrive, so the largest source
     is never resident. Only the per-entry index records are held, because the sources are not sorted
     by headword and the index has to be.
     """

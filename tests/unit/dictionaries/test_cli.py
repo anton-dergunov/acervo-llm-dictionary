@@ -1,7 +1,7 @@
 """The compiler's command line, especially the batch build.
 
-`build --all` downloads about 11.6 GiB across 46 rows, so the two things worth pinning are which
-rows an invocation actually selects and what happens when one of them fails ten gigabytes in.
+`build --all` downloads gigabytes, and many rows can read one file, so what is worth pinning is which rows an
+invocation selects, that a shared file is downloaded once, and what happens when one row fails.
 """
 
 from __future__ import annotations
@@ -79,6 +79,21 @@ def test_a_batch_that_works_reports_success(monkeypatch, tmp_path):
     monkeypatch.setattr(cli.builder, "build", lambda identifier, **_: BuildResult(
         row=find(identifier), report=BuildReport(), destination=tmp_path, seconds=0.1))
     assert cli.main(["build", "--all", "--language", "yue", "--out", str(tmp_path)]) == 0
+
+
+def test_a_file_many_rows_read_is_counted_once_and_discarded_after_the_last(monkeypatch, capsys, tmp_path):
+    rows = [row for row in load_catalogue() if row.option("filename") == "kaikki-enwiktionary.jsonl.gz"][:3]
+    monkeypatch.setattr(cli, "_selected", lambda _: [row.id for row in rows])
+    discarded: list[bool] = []
+
+    def build(identifier, discard_source, **_kwargs):
+        discarded.append(discard_source)
+        return BuildResult(row=find(identifier), report=BuildReport(), destination=tmp_path, seconds=0.1)
+
+    monkeypatch.setattr(cli.builder, "build", build)
+    assert cli.main(["build", "--all", "--discard-source"]) == 0
+    assert discarded == [False, False, True]
+    assert f"about {rows[0].approxDownloadBytes / 2**30:.1f} GiB" in capsys.readouterr().out
 
 
 def test_listing_the_catalogue_names_every_row(capsys):
