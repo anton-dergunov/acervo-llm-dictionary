@@ -242,6 +242,12 @@ function senseKey(definition: string): string {
 
 type Sense = DictionaryArticle["senses"][number];
 
+/** A list of words, each once. `undefined` rather than empty, so a merge and a page read the same way. */
+function cleanWords(words: string[] | undefined): string[] | undefined {
+  const kept = [...new Set((words ?? []).map(cleanText).filter(Boolean))];
+  return kept.length ? kept : undefined;
+}
+
 function cleanSenses(senses: Sense[]): Sense[] {
   const kept = new Map<string, Sense>();
   for (const sense of senses) {
@@ -266,9 +272,12 @@ function cleanSenses(senses: Sense[]): Sense[] {
     const key = senseKey(definition);
     const existing = kept.get(key);
     if (!existing) {
-      kept.set(key, { ...sense, definition, domain, examples: examples.length ? examples : undefined });
+      kept.set(key, { ...sense, definition, domain, examples: examples.length ? examples : undefined,
+                      synonyms: cleanWords(sense.synonyms), antonyms: cleanWords(sense.antonyms) });
       continue;
     }
+    existing.synonyms = cleanWords([...(existing.synonyms ?? []), ...(sense.synonyms ?? [])]);
+    existing.antonyms = cleanWords([...(existing.antonyms ?? []), ...(sense.antonyms ?? [])]);
     // The same sense twice, one copy carrying the examples: `malo` lists "bad (of bad quality)"
     // bare and then again with three sentences. Keeping both loses nothing but reads as a fault.
     const merged = [...(existing.examples ?? []), ...examples];
@@ -285,6 +294,10 @@ function cleanSenses(senses: Sense[]): Sense[] {
   return [...kept.values()];
 }
 
+/** The dots beside a syllable of Middle Korean (`먹다〮`), in the history of most Korean words. No common font has
+    them, and one it lacks takes its syllable with it: both are drawn as boxes. */
+const MIDDLE_KOREAN_TONES = /[\u302E\u302F]/g;
+
 export function cleanArticle(article: DictionaryArticle): DictionaryArticle {
   const headword = article.headword?.trim() ?? "";
   const reading = article.reading?.trim();
@@ -300,8 +313,21 @@ export function cleanArticle(article: DictionaryArticle): DictionaryArticle {
     reading: !reading || reading === headword
       ? computedReading({ language, headword, ipa: article.ipa, pos: article.pos }) ?? undefined
       : !language || isMandarin(language) ? accentedPinyin(reading) : reading,
-    senses: cleanSenses(article.senses ?? [])
+    senses: cleanSenses(article.senses ?? []),
+    synonyms: cleanWords(article.synonyms),
+    antonyms: cleanWords(article.antonyms),
+    etymology: article.etymology?.map((text) => text.replace(MIDDLE_KOREAN_TONES, "").split("\n").map(cleanText).filter(Boolean).join("\n")).filter(Boolean)
   };
+}
+
+/** The verb *ser* and the noun *ser* have one origin, and a source repeats it over each: said once a section. */
+function etymologiesOnce(articles: DictionaryArticle[]): DictionaryArticle[] {
+  const said = new Set<string>();
+  return articles.map((article) => {
+    const fresh = article.etymology?.filter((text) => !said.has(text));
+    fresh?.forEach((text) => said.add(text));
+    return { ...article, etymology: fresh?.length ? fresh : undefined };
+  });
 }
 
 /* ── the article ────────────────────────────────────────────────────────
@@ -343,9 +369,9 @@ export function externalEntryOf(word: string, results: LookupResult[]): External
       licence: result.licence,
       sourceLang: result.sourceLang,
       tier: result.entry?.tier ?? "fields",
-      articles: (result.articles
+      articles: etymologiesOnce((result.articles
         ? result.articles.map(fromOnline)
-        : result.entry?.articles ?? []).map(cleanArticle),
+        : result.entry?.articles ?? []).map(cleanArticle)),
       html: result.entry?.tier === "html"
         ? normaliseDictionaryHtml(result.entry.html ?? "", result.entry.word)
         : ""
@@ -374,11 +400,17 @@ export function externalEntryOf(word: string, results: LookupResult[]): External
   };
 }
 
+const relatives = ({ synonyms, antonyms }: Pick<Sense, "synonyms" | "antonyms">, indent: string): string[] => [
+  ...(synonyms?.length ? [`${indent}Synonyms: ${synonyms.join(", ")}`] : []),
+  ...(antonyms?.length ? [`${indent}Antonyms: ${antonyms.join(", ")}`] : [])
+];
+
 /**
  * The entry as plain text, for a conversation about what the reader has on screen.
  *
  * Deliberately built from the *rendered* model rather than the raw payloads: what goes to the model
- * should be what is on screen, not a second, richer thing the reader never agreed to.
+ * should be what is on screen, not a second, richer thing the reader never agreed to. So the etymology
+ * and the forms, which are folded, are not in it.
  */
 export function referenceTextOf(entry: ExternalEntry): string {
   const lines: string[] = [];
@@ -393,7 +425,9 @@ export function referenceTextOf(entry: ExternalEntry): string {
         for (const example of sense.examples ?? []) {
           lines.push(`   - ${example.text}${example.translation ? ` — ${example.translation}` : ""}`);
         }
+        lines.push(...relatives(sense, "   "));
       });
+      lines.push(...relatives(article, ""));
     }
     if (section.html) {
       const body = new DOMParser().parseFromString(`<body>${section.html}</body>`, "text/html");

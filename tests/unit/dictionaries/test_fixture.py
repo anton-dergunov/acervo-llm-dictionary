@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 from acervo.dictionaries.container import SourceEntry, build_artifact
-from acervo.dictionaries.model import Entry, Example, Sense
+from acervo.dictionaries.model import Entry, Example, FormTable, Sense
 
 FIXTURE = (Path(__file__).resolve().parents[3] / "web" / "src" / "testFixtures"
            / "sampleDictionary.json")
@@ -53,8 +53,12 @@ def sample_entries() -> list[SourceEntry]:
         headword="picar", lemma="picar", language="es", definitionLang="es", ipa="/piˈkaɾ/",
         pos="verb", posLabel="verb",
         senses=[Sense(definition="Golpear algo con una punta.",
-                      examples=[Example(text="Picó la cebolla.", textLang="es")]),
+                      examples=[Example(text="Picó la cebolla.", textLang="es")],
+                      synonyms=["punzar"], antonyms=["alisar"]),
                 Sense(definition="Cortar en pedazos muy pequeños.")],
+        etymology=["De pico."],
+        forms=[FormTable("Key forms", rows=[["gerund", "picando"]]),
+               FormTable("Indicative", ["present", "imperative"], [["yo", "pico", ""], ["tú", "picas", "pica"]])],
     ).payload()))
     # An accented headword, found through the folded alias the compiler adds.
     entries.append(SourceEntry("Ñandú", Entry(

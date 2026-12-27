@@ -73,7 +73,8 @@ only the Spanish ones does not withdraw the Chinese ones. Build locally, check l
 the server. `container.py` owns the on-disk format and nothing else; `converters.py` owns the source
 formats and nothing else; `build.py` joins them, fetches with a cache, and takes a progress callback
 rather than printing, so building from the interface would be a caller rather than a second pipeline.
-`model.py` is the render-only entry, deliberately not `ArticleDraft`.
+`forms.py` chooses the word forms shown for each language. `model.py` is the render-only entry, deliberately not
+`ArticleDraft`.
 
 It streams (the largest source is 1.19 GB and is never resident) and is **deterministic**: two runs
 produce byte-identical `.dict` and `.idx`, with the build time kept in the `.json`. It records what it
@@ -91,7 +92,7 @@ server and every device hold byte-identical artifacts and run the same reader.
 
 **A packed blob plus a sidecar index, not SQLite**, which measured 1.53× larger; DEFLATE in frames of
 256, because grouping is worth 57% over per-entry compression; read with `fflate`, already a
-dependency, with no wasm. The whole Spanish Wiktionary is **27.8 MiB** — 834,245 entries and 865,202
+dependency, with no wasm. The whole Spanish Wiktionary is **32.3 MiB** — 834,245 entries and 865,202
 lookup keys — with a lookup at ~0.2 ms and one decoded frame, ~65 KiB, of memory.
 
 - **Restart points.** Front-coding destroys the random access a binary search needs, so every 16th key
@@ -141,9 +142,47 @@ lookup keys — with a lookup at ~0.2 ms and one decoded frame, ~65 KiB, of memo
   model's `ipa` cannot match a biblical reading; where Wiktionary says which word of the spelling a sound is of, the
   other words' are left out.
 
+- **Synonyms and antonyms are kept on the meaning they are of.** The English edition gives them there; the others list
+  them for the whole word with the number of the meaning, and one that matches no meaning stays on the entry. At most
+  eight, those an editor put beside the meaning before those of a whole thesaurus page, each with what the source says of it
+  (`für lau (colloquial)`), and none the source calls obsolete, dated or rare.
+- **An etymology is prose, once for each origin.** The tree of ancestors some entries draw before it says the same and is cut,
+  and an entry that is only a form of another word has none.
+
 **The format is described twice**, in `container.py` (which also holds the server's reader) and
 `web/src/dictionary.ts`, so a change to either is a change to both: `tests/unit/dictionaries/test_fixture.py` builds a small artifact and
 `web/src/dictionary.test.ts` opens those same bytes with the real reader.
+
+## Word forms
+
+A verb's conjugation, a noun's cases, or the three forms of an English verb, from the dictionary and never from a model: a
+learner cannot check a table a model wrote.
+
+**The tables are named for each language, in `forms.py`, and never worked out from the source's tags.** Wiktionary gives 302
+forms of *picar*; a learner reads the main tenses by person. A form goes into a cell only when its tags are exactly the
+cell's, a compound or obsolete form goes nowhere, and a table missing much of itself is left out. A language nobody wrote
+a table for shows what the headword line says plainly (a plural, a past, a comparative).
+
+- **The source's labels are sometimes wrong**, so a table is added only after a check. Wiktionary files most forms as entries of
+  their own, with their own tags, and the two are compared: 97 to 100 % of the cells agree for Spanish, Portuguese,
+  French, Italian, German, Russian, Polish, Greek, Dutch, Hindi and Turkish nouns, and what is left is mostly one
+  spelling being two forms. Turkish *verbs* fail it (*gelirim*, "I come", is tagged third person), so they show only the form on the headword line (*gelir*).
+  Korean has too few such entries to compare, and its table was read by eye.
+- **What is the same for every word is left out**, because the tables are most of what a dictionary of an inflected language
+  grew by: the cases of Russian adjectives, the Russian future with *буду*, and the cases of names. Even so
+  they add between a quarter and a third to the payloads of Polish, Turkish, Italian and Greek, which is 0.6 to 3.2 MB,
+  and less than a quarter to the rest.
+- **Only the English edition's rows have them** (`kaikki-*-en`). The other editions tag forms differently, French without the
+  person, and one good table of a word is enough.
+- **Spanish has a row for *vos***, which repeats *tú*'s form in the tenses where it has none of its own. An Italian verb is
+  written without the teaching accents of the source's table (`parlo`, not `pàrlo`). Of a German noun the old dative
+  (*dem Hause*) is left out.
+- **On a word of your own they are a fold, Forms**, drawn from the first dictionary that has the word as the same part of
+  speech. A dictionary on this device is asked when the article opens, and with no forms there is no fold. When only
+  the server has a dictionary with forms (`formsFor` in its metadata names the parts of speech), the fold is there and
+  opening it reads them, so an article never waits on the network.
+- **A word is not found by its forms on purpose.** The Wiktionary dictionaries already hold most forms as entries (*piqué*,
+  "inflection of picar"), and keys for the rest would add megabytes to every dictionary.
 
 ## On the device and the server
 
@@ -173,6 +212,8 @@ replica, so a failure degrades a reference surface rather than losing data.
 - **WebKit reports storage usage lazily**, unchanged after a 40 MiB write, so the pane never quotes a
   usage figure below what it knows it holds; it reports headroom, which is the number someone deciding
   whether to download actually wants.
+- **A stored copy is replaced only when asked.** The server's copy is newer when its `builtAt` differs from the stored one's; the
+  row in Settings then says so and offers Update, which downloads it whole before the old one goes.
 - `dictionary.ts` is the reader, pure, over a `ByteSource`; `dictionaries.ts` owns the catalogue, the
   transports, the per-device preferences, the resolution order, the cache and the rate floor, the way
   `sync.ts` owns the graph transport; `DictionaryPanel.tsx` is Settings ▸ Dictionaries.
@@ -219,7 +260,9 @@ off**, so anything Acervo can reach is on until someone says otherwise, and the 
 
 A source with several articles of the word says each one's part of speech and gender, its transcription
 where it differs from the masthead's, and the headword only where the articles' headwords or readings
-differ. The masthead names every part of speech of the first source that gives any.
+differ. Synonyms and antonyms are under their meaning. The forms and the etymology are folds, as in the dictionaries that arrive as
+markup, and an origin that two articles share is said once. A conversation about the entry gets what is unfolded:
+the synonyms, and neither the forms nor the etymology. The masthead names every part of speech of the first source that gives any.
 
 **`externalEntries.ts` is pure**, the way `selectors.ts` is: it merges, ranks, builds the article model
 and cleans what the sources carry — duplicate senses merge (on a key that ignores Russian stress marks),

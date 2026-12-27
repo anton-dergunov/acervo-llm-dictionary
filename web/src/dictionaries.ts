@@ -14,7 +14,7 @@
 
 import catalogueDocument from "../../dictionaries/catalogue.json";
 import { AcervoApiError, backendSession, type OnlineArticle, type RemoteDictionary } from "./api";
-import { Dictionary, blobSource, rangeSource, unvowelled, type DictionaryEntry } from "./dictionary";
+import { Dictionary, blobSource, rangeSource, unvowelled, type DictionaryEntry, type FormTable } from "./dictionary";
 import {
   createDictionaryStore,
   requestPersistence,
@@ -322,6 +322,8 @@ export interface DictionarySource {
   origin: SearchTier;
   /** Set only for `server`: what the server said about the artifact, which the reader needs to range-read it. */
   remote?: RemoteDictionary;
+  /** The parts of speech it has tables of forms for. */
+  formsFor?: string[];
 }
 
 /**
@@ -331,6 +333,21 @@ export interface DictionarySource {
  */
 let sourceCache: { language: string; at: number; value: Promise<DictionarySource[]> } | null = null;
 const SOURCE_CACHE_MS = 3000;
+
+/**
+ * What the server holds, asked for once a minute at most: every word opened asks whether one of its
+ * dictionaries has the word's forms. A failure is not remembered, so coming back online is noticed at once.
+ */
+let serverList: { at: number; value: Promise<RemoteDictionary[]> } | null = null;
+const SERVER_LIST_MS = 60_000;
+
+function rememberedServerList(): Promise<RemoteDictionary[]> {
+  if (serverList && Date.now() - serverList.at < SERVER_LIST_MS) return serverList.value;
+  const asked = { at: Date.now(), value: listOnServer() };
+  serverList = asked;
+  asked.value.catch(() => { if (serverList === asked) serverList = null; });
+  return asked.value;
+}
 
 export async function dictionarySources(language?: string): Promise<DictionarySource[]> {
   const key = language ?? "";
@@ -349,16 +366,20 @@ export async function dictionarySources(language?: string): Promise<DictionarySo
     let remote: RemoteDictionary[] = [];
     if (rows.some((entry) => entry.kind === "offline" && !local.has(entry.id))) {
       // The server being unreachable is ordinary, not an error: what this device holds still answers.
-      try { remote = await listOnServer(); } catch { remote = []; }
+      try { remote = await rememberedServerList(); } catch { remote = []; }
     }
 
     const sources: DictionarySource[] = [];
     for (const entry of rows) {
       if (entry.kind === "online") { sources.push({ entry, origin: "online" }); continue; }
-      if (local.has(entry.id)) { sources.push({ entry, origin: "device" }); continue; }
+      if (local.has(entry.id)) {
+        const formsFor = held.find((record) => record.id === entry.id)?.metadata.formsFor;
+        sources.push({ entry, origin: "device", formsFor });
+        continue;
+      }
       const description = remote.find((candidate) => candidate.id === entry.id);
       // A dictionary neither stored here nor compiled on the server cannot answer anything.
-      if (description) sources.push({ entry, origin: "server", remote: description });
+      if (description) sources.push({ entry, origin: "server", remote: description, formsFor: description.formsFor });
     }
     return sources;
   })();
@@ -408,6 +429,7 @@ export function forgetCachedLookups(): void {
   onlineCache.clear();
   onlineLastCall.clear();
   sourceCache = null;
+  serverList = null;
   opened.clear();
 }
 
@@ -570,4 +592,60 @@ export async function lookup(
     }
   }));
   return results.filter((result): result is LookupResult => result !== null);
+}
+
+/* ── a word's forms ─────────────────────────────────────────────────────
+   The tables shown on a word of the owner's own. They come from a dictionary and never from a model,
+   because a learner cannot check a conjugation a model wrote. */
+
+/** A word of the owner's, as a dictionary may file it. */
+export interface InflectedWord {
+  headword: string;
+  lemma: string;
+  language: string;
+  pos: string;
+}
+
+export interface WordForms {
+  tables: FormTable[];
+  name: string;
+  attribution: string;
+  licence: string;
+}
+
+/** `ask`: only the server may have them, and reading it waits until somebody wants them. */
+export type FormsAnswer = { state: "found"; forms: WordForms } | { state: "ask" } | { state: "none" };
+
+const formSources = async ({ language, pos }: InflectedWord): Promise<DictionarySource[]> =>
+  (await dictionarySources(language)).filter((source) => source.formsFor?.includes(pos));
+
+/** The first source's tables for the word, with its own part of speech only: *ser* is a verb and a noun. */
+async function readForms(sources: DictionarySource[], word: InflectedWord): Promise<WordForms | null> {
+  for (const { entry, remote } of sources) {
+    const dictionary = await openDictionary(entry.id, remote);
+    for (const spelling of new Set([word.headword.trim(), word.lemma.trim()].filter(Boolean))) {
+      const found = await dictionary?.lookup(spelling);
+      const tables = (found?.articles ?? []).filter((article) => article.pos === word.pos)
+        .flatMap((article) => article.forms ?? []);
+      if (tables.length) return { tables, name: entry.name, attribution: entry.attribution, licence: entry.licence };
+    }
+  }
+  return null;
+}
+
+/** Whether a word has forms to show, without reading anything over the network but the list of dictionaries. */
+export async function findForms(word: InflectedWord): Promise<FormsAnswer> {
+  try {
+    const sources = await formSources(word);
+    const forms = await readForms(sources.filter((source) => source.origin === "device"), word);
+    if (forms) return { state: "found", forms };
+    return { state: sources.some((source) => source.origin === "server") ? "ask" : "none" };
+  } catch {
+    return { state: "none" };
+  }
+}
+
+/** The forms from the server's dictionaries: `null` when none has them. Throws when they could not be read. */
+export async function fetchForms(word: InflectedWord): Promise<WordForms | null> {
+  return readForms((await formSources(word)).filter((source) => source.origin === "server"), word);
 }

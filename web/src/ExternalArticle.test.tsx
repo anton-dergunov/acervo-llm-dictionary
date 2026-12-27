@@ -87,3 +87,37 @@ describe("a section with several articles", () => {
     expect(reading("งาน", { language: "th", ipa: "/ŋaːn˧/" })).toBe("ngaan");
   });
 });
+
+describe("what a source says beside the meanings", () => {
+  const article = {
+    headword: "Haus", posLabel: "noun", language: "de",
+    senses: [{ definition: "house" }, { definition: "home", synonyms: ["Zuhause", "Heimat"], antonyms: ["Fremde"] }],
+    synonyms: ["Bude (colloquial)"], etymology: ["From Old High German hūs.\nDoublet of House."],
+    forms: [{ title: "Cases", columns: ["singular", "plural"], rows: [["nominative", "Haus", "Häuser"], ["dative", "Haus", ""]] }]
+  };
+  const page = (articles: Parameters<typeof kaikki>[1]) =>
+    render(<ExternalArticle entry={externalEntryOf("Haus", [kaikki("d", articles)])} />).container;
+
+  it("puts synonyms and antonyms under their own meaning, and the others under the article", () => {
+    const container = page([article]);
+    const [first, second] = [...container.querySelectorAll(".ext-senses > li")];
+    expect(first.querySelector(".ext-rel")).toBeNull();
+    expect([...second.querySelectorAll(".ext-rel")].map((line) => line.textContent))
+      .toEqual(["Synonyms Zuhause, Heimat", "Antonyms Fremde"]);
+    expect(container.querySelector(".ext-entry > .ext-rel")?.textContent).toBe("Synonyms Bude (colloquial)");
+  });
+
+  it("folds the forms and the etymology", () => {
+    const folds = [...page([article]).querySelectorAll("details.ext-fold")] as HTMLDetailsElement[];
+    expect(folds.map((fold) => [fold.querySelector("summary")?.textContent, fold.open]))
+      .toEqual([["Forms", false], ["Etymology", false]]);
+    expect([...folds[0].querySelectorAll("tr")].map((line) => [...line.children].map((cell) => cell.textContent)))
+      .toEqual([["", "singular", "plural"], ["nominative", "Haus", "Häuser"], ["dative", "Haus", ""]]);
+    expect(folds[1].querySelectorAll("p")).toHaveLength(2);
+  });
+
+  it("says an origin two articles share once", () => {
+    const container = page([article, { ...article, posLabel: "name", forms: undefined }]);
+    expect([...container.querySelectorAll("summary")].map((line) => line.textContent)).toEqual(["Forms", "Etymology"]);
+  });
+});

@@ -174,6 +174,55 @@ def test_wiktextract_keeps_the_sources_own_part_of_speech_and_invents_none(kaikk
     assert "prep" not in report.unmapped_pos
 
 
+def entries_of(tmp_path, records, **overrides):
+    path = tmp_path / "words.jsonl"
+    path.write_text("\n".join(json.dumps(record, ensure_ascii=False) for record in records), encoding="utf-8")
+    return convert(path, row(format="wiktextract", **overrides))[0]
+
+
+def test_synonyms_stay_with_the_meaning_they_are_of(tmp_path):
+    entry, = entries_of(tmp_path, [{"word": "gratis", "pos": "adj", "lang_code": "de", "senses": [
+        {"glosses": ["free"], "synonyms": [
+            {"word": "umsonst", "source": "Thesaurus:gratis"}, {"word": "kostenlos"},
+            {"word": "für lau", "tags": ["colloquial"]}, {"word": "gratis"},
+            {"word": "vergebens", "tags": ["obsolete"]}, {"word": "(slang) of kings"}],
+         "antonyms": [{"word": "kostenpflichtig"}]},
+        {"glosses": ["in vain"]}]}], sourceLang="de")
+    assert entry.senses[0].synonyms == ["kostenlos", "für lau (colloquial)", "umsonst"]
+    assert entry.senses[0].antonyms == ["kostenpflichtig"]
+    assert entry.senses[1].synonyms == [] and entry.synonyms == []
+
+
+@pytest.mark.parametrize("numbers", [("1", "2"), (None, None)])
+def test_synonyms_listed_for_the_whole_word_are_filed_by_their_number(tmp_path, numbers):
+    """German and Spanish Wiktionary print the number on the sense too; Russian only counts."""
+    senses = [{"glosses": [gloss], **({"sense_index": number} if number else {})}
+              for gloss, number in zip(("lieben", "koitieren"), numbers)]
+    entry, = entries_of(tmp_path, [{"word": "w", "pos": "verb", "lang_code": "de", "senses": senses, "synonyms": [
+        {"word": "zwei", "sense_index": "2"}, {"word": "neun", "sense_index": 9}, {"word": "blocus", "sense": "Militaire"}]}])
+    assert [sense.synonyms for sense in entry.senses] == [[], ["zwei"]]
+    assert entry.synonyms == ["neun", "blocus (Militaire)"]
+
+
+def test_an_etymology_is_kept_as_prose_without_its_tree(tmp_path):
+    tree = "Etymology tree\nProto-West Germanic *hūs\nGerman Haus\nFrom Old High German hūs.\nDoublet of House."
+    same_line = "Etymology tree\nItalian Giuliettabor.\nGreek Ιουλιέτα Borrowed from Italian Giulietta."
+    records = [{"word": "Haus", "lang": "German", "etymology_text": tree},
+               {"word": "Ιουλιέτα", "lang": "Greek", "etymology_text": same_line},
+               {"word": "SMS", "lang": "German", "etymology_texts": ["Entlehnung aus dem Englischen"]}]
+    found = entries_of(tmp_path, [{"pos": "noun", "lang_code": "x", "senses": [{"glosses": ["g"]}], **record}
+                                  for record in records])
+    assert [entry.etymology for entry in found] == [
+        ["From Old High German hūs.\nDoublet of House."], ["Borrowed from Italian Giulietta."],
+        ["Entlehnung aus dem Englischen"]]
+
+
+def test_a_form_of_another_word_has_no_etymology(tmp_path):
+    entry, = entries_of(tmp_path, [{"word": "piqué", "pos": "verb", "lang_code": "es", "etymology_text": "See picar.",
+                                    "senses": [{"glosses": ["inflection of picar"], "tags": ["form-of"]}]}])
+    assert entry.etymology == [] and entry.forms == []
+
+
 def test_wiktextract_drops_an_entry_with_no_gloss_rather_than_inventing_one(kaikki_file):
     entries, report = convert(kaikki_file, row(format="wiktextract"))
     assert "vacío" not in {entry.headword for entry in entries}
@@ -182,7 +231,8 @@ def test_wiktextract_drops_an_entry_with_no_gloss_rather_than_inventing_one(kaik
 
 def test_wiktextract_records_the_fields_it_had_nowhere_to_put(kaikki_file):
     _, report = convert(kaikki_file, row(format="wiktextract"))
-    assert {"etymology_text", "categories"} <= report.dropped_fields
+    assert "categories" in report.dropped_fields
+    assert "etymology_text" not in report.dropped_fields
 
 
 def test_wiktextract_writes_the_definition_language_the_edition_actually_uses(kaikki_file):

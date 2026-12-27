@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { DictionaryArticle } from "./dictionary";
 import { lookup } from "./dictionaries";
 import { Transcription } from "./ipa/Transcription";
@@ -9,6 +9,7 @@ import {
 } from "./externalEntries";
 import { BookIcon, GlobeIcon } from "./icons";
 import { languageOf } from "./languages";
+import { FormTables } from "./WordForms";
 
 /**
  * A word as an external dictionary has it.
@@ -73,6 +74,20 @@ function GrammarLine({ article, entry, single }: {
   </div>;
 }
 
+/** Words with the same or the opposite meaning. Named in words, since a sign for either would need learning. */
+function Relatives({ of }: { of: Pick<DictionaryArticle, "synonyms" | "antonyms"> }) {
+  return <>{([["Synonyms", of.synonyms], ["Antonyms", of.antonyms]] as const).map(([label, words]) =>
+    words?.length ? <p key={label} className="ext-rel"><span className="label">{label}</span> {words.join(", ")}</p> : null)}</>;
+}
+
+/** The fold `externalHtml.ts` makes of a source's own, so that both tiers land on the page alike. */
+function Fold({ label, children }: { label: string; children: ReactNode }) {
+  return <details className="fold ext-fold">
+    <summary><span className="caret"><CaretIcon /></span><span className="label">{label}</span></summary>
+    <div className="fold-body ext-note">{children}</div>
+  </details>;
+}
+
 function FieldsArticle({ article, entry, single, named }: {
   article: DictionaryArticle; entry: ExternalEntry;
   /** The only article of its section. */
@@ -95,8 +110,16 @@ function FieldsArticle({ article, entry, single, named }: {
           <p className="t">{example.text}</p>
           {example.translation && <p className="tr">{example.translation}</p>}
         </div>)}
+        <Relatives of={sense} />
       </li>)}
     </ol>}
+    <Relatives of={article} />
+    {article.forms && article.forms.length > 0 && <Fold label="Forms">
+      <FormTables tables={article.forms} language={article.language ?? entry.language ?? ""} />
+    </Fold>}
+    {article.etymology && <Fold label="Etymology">
+      {article.etymology.flatMap((text) => text.split("\n")).map((line, index) => <p key={index}>{line}</p>)}
+    </Fold>}
   </div>;
 }
 

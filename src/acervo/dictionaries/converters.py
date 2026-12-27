@@ -34,6 +34,7 @@ from typing import Callable, Iterator
 
 from .catalogue import CatalogueEntry
 from .container import BuildReport, SourceEntry
+from .forms import etymologies_of, only_a_form, tables_for
 from .model import GENDERS, GRAMMAR_TAGS, REGISTER_TAGS, Entry, Example, Sense, resolve_pos
 
 Converter = Callable[[Path, CatalogueEntry, BuildReport], Iterator[Entry]]
@@ -80,15 +81,15 @@ def archive_member(path: Path, suffix: str) -> io.BufferedReader:
 #: Keys wiktextract emits that a render-only entry has nowhere to put. Recorded in the artifact
 #: metadata rather than dropped silently, per the Stage 1 requirement to say what was lost.
 WIKTEXTRACT_DROP = {
-    "etymology_text", "etymology_templates", "etymology_number", "head_templates", "hyphenation",
-    "hyphenations", "forms", "categories", "topics", "wikipedia", "redirects", "descendants",
-    "derived", "related", "synonyms", "antonyms", "hypernyms", "hyponyms", "holonyms", "meronyms",
+    "etymology_templates", "etymology_number", "head_templates", "hyphenation",
+    "hyphenations", "categories", "topics", "wikipedia", "redirects", "descendants",
+    "derived", "related", "hypernyms", "hyponyms", "holonyms", "meronyms",
     "coordinate_terms", "proverbs", "abbreviations", "translations", "inflection_templates",
     "info_templates", "instances", "troponyms", "form_of", "alt_of", "senseid", "wikidata",
 }
 SENSE_DROP = {
-    "links", "categories", "id", "topics", "wikipedia", "derived", "related", "synonyms",
-    "antonyms", "hypernyms", "hyponyms", "coordinate_terms", "form_of", "alt_of", "senseid",
+    "links", "categories", "id", "topics", "wikipedia", "derived", "related", "hypernyms", "hyponyms",
+    "coordinate_terms", "form_of", "alt_of", "senseid",
     "wikidata", "qualifier", "raw_glosses", "instances", "info_templates", "head_nr",
 }
 
@@ -303,6 +304,58 @@ def _reading_of(records: list[dict], language: str) -> str | None:
     return next((value for record in records for value in read(record)), None) if read else None
 
 
+#: How many synonyms of one meaning are kept: a thesaurus page of a slang word lists dozens.
+_MOST_RELATIVES = 8
+#: Tags of a synonym that say nothing of it a reader needs, and those of one not worth learning.
+_SILENT_TAGS = {"synonym", "synonym-of", "Traditional-Chinese", "Simplified-Chinese", "masculine", "feminine",
+                "neuter", "alternative", "also", "usually", "sometimes", "often", "plural", "singular"}
+_UNWANTED_TAGS = {"obsolete", "archaic", "dated", "rare", "historical", "nonstandard", "synonym-of"}
+#: How a thesaurus page writes the gender after the word (`micro m`).
+_TRAILING_GENDER = re.compile(r"\s+(?:m|f|n|c|m or f|m pl|f pl)$")
+
+
+def _relatives(raw: list[dict], headword: str) -> list[str]:
+    """Synonyms or antonyms as a reader sees them, with what the source says of each: `für lau (colloquial)`.
+
+    The ones an editor put beside the meaning come before those of a whole thesaurus page.
+    """
+    found: dict[str, str] = {}
+    for item in sorted(raw, key=lambda item: "source" in item):
+        word = _TRAILING_GENDER.sub("", " ".join((item.get("word") or "").split()))
+        tags = item.get("tags") or []
+        # A long one, or one with a bracket in it, is a note the source's template did not parse.
+        if not word or word == headword or len(word) > 40 or set("()[]:") & set(word) or _UNWANTED_TAGS & set(tags):
+            continue
+        said = [tag.replace("-", " ") for tag in tags if tag not in _SILENT_TAGS][:2]
+        label = item.get("sense") or ""
+        if not said and 0 < len(label) <= 24 and "sense_index" not in item:
+            said = [label]
+        found.setdefault(word, f"{word} ({', '.join(said)})" if said else word)
+    return list(found.values())[:_MOST_RELATIVES]
+
+
+def _file_relatives(record: dict, senses: list[dict], key: str) -> tuple[list[list[dict]], list[dict]]:
+    """A record's synonyms (or antonyms) under each of its senses, and those of no sense in particular.
+
+    The English edition mostly gives them on the sense. The others list them on the record, with the number of
+    the sense (German and Spanish print it on the sense too, Russian counts from one) or its text.
+    """
+    filed = [list(sense.get(key) or []) for sense in senses]
+    loose: list[dict] = []
+    for item in record.get(key) or []:
+        index, text = str(item.get("sense_index") or ""), item.get("sense")
+        at = [position for position, sense in enumerate(senses)
+              if (index and index == str(sense.get("sense_index") or position + 1))
+              or (text and text in (sense.get("glosses") or []))]
+        if len(senses) == 1:
+            at = [0]
+        if at:
+            filed[at[0]].append({name: value for name, value in item.items() if name != "sense"})
+        else:
+            loose.append(item)
+    return filed, loose
+
+
 def convert_wiktextract(path: Path, row: CatalogueEntry, report: BuildReport) -> Iterator[Entry]:
     """The only load-bearing converter: ~20 Wiktionary editions and hundreds of languages.
 
@@ -337,8 +390,14 @@ def _wiktextract_entry(records: list[dict], row: CatalogueEntry, report: BuildRe
 
     senses: list[Sense] = []
     register: str | None = None
+    loose: dict[str, list[dict]] = {"synonyms": [], "antonyms": []}
     for record in records:
-        for raw in record.get("senses") or []:
+        raw_senses = record.get("senses") or []
+        synonyms, unfiled = _file_relatives(record, raw_senses, "synonyms")
+        loose["synonyms"].extend(unfiled)
+        antonyms, unfiled = _file_relatives(record, raw_senses, "antonyms")
+        loose["antonyms"].extend(unfiled)
+        for at, raw in enumerate(raw_senses):
             report.dropped_fields |= set(raw) & SENSE_DROP
             glosses = raw.get("glosses") or []
             if not glosses:
@@ -348,6 +407,7 @@ def _wiktextract_entry(records: list[dict], row: CatalogueEntry, report: BuildRe
             sense = Sense(
                 definition=glosses[0],
                 domain=next((tag for tag in tags if tag in GRAMMAR_TAGS), None),
+                synonyms=_relatives(synonyms[at], word), antonyms=_relatives(antonyms[at], word),
             )
             for sample in (raw.get("examples") or [])[:3]:
                 text = sample.get("text")
@@ -366,11 +426,18 @@ def _wiktextract_entry(records: list[dict], row: CatalogueEntry, report: BuildRe
     ipas = _ipas_of(records)
     if ipa:
         ipas = [ipa, *(item for item in ipas if item != ipa)]
+    forms = tables_for(records, row.sourceLang) if row.targetLang == "en" else []
+    if pos and not only_a_form(records):
+        counted = report.forms.setdefault(pos, [0, 0])
+        counted[0] += bool(forms)
+        counted[1] += 1
     return Entry(
         headword=word, lemma=word, language=row.sourceLang,
         definitionLang=row.targetLang, senses=senses, reading=_reading_of(records, row.sourceLang),
         ipa=ipa, ipas=ipas if len(ipas) > 1 else [],
         pos=pos, posLabel=pos_label, register=register, genders=_genders_of(records),
+        synonyms=_relatives(loose["synonyms"], word), antonyms=_relatives(loose["antonyms"], word),
+        etymology=etymologies_of(records), forms=forms,
     )
 
 

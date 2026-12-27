@@ -203,6 +203,7 @@ const ICON = {
      got there. */
   file:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h4l1.5 3h7l1.5-3h4"/><path d="M3 13l3-7h12l3 7v5H3z"/><path d="M12 10V2M9 5l3-3 3 3"/></svg>',
   close:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  grid:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>',
   book:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H18v14H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 1 5.5 18H20v2.5H5.5"/><path d="M8 8h6"/></svg>',
   globe:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.2 2.3 3.3 5.2 3.3 8.5S14.2 18.2 12 20.5c-2.2-2.3-3.3-5.2-3.3-8.5S9.8 5.8 12 3.5z"/></svg>',
   /* Asking about a word — deliberately not `✳`, which is already "where you met it". */
@@ -297,6 +298,22 @@ function renderExternal() {
     </div>`;
 }
 
+/** A dictionary's own aside, folded: where the word comes from, its forms. */
+const extFold = (label, body) => `
+  <details class="fold ext-fold">
+    <summary><span class="caret">${ICON.caret}</span><span class="label">${label}</span></summary>
+    <div class="fold-body ext-note">${body}</div>
+  </details>`;
+
+/** A word's forms, from a dictionary only. A table with no columns is a list of label and form. */
+const formTables = (tables) => `<div class="forms">${tables.map(({ title, columns = [], rows }) => `
+  <div class="forms-scroll"><table${columns.length ? "" : ' class="forms-list"'}>
+    <caption>${esc(title)}</caption>
+    ${columns.length ? `<thead><tr><td></td>${columns.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead>` : ""}
+    <tbody>${rows.map(([label, ...cells]) => `<tr><th scope="row">${esc(label)}</th>${
+      cells.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody>
+  </table></div>`).join("")}</div>`;
+
 function renderExternalArticle(x) {
   const section = (s) => `
     <section class="sec ext-sec" id="ext-${esc(s.id)}">
@@ -314,8 +331,11 @@ function renderExternalArticle(x) {
                   ${(sense.examples || []).map((e) => `
                     <div class="ex ext-ex"><p class="t">${esc(e.text)}</p>
                       ${e.translation ? `<p class="tr">${esc(e.translation)}</p>` : ""}</div>`).join("")}
+                  ${sense.synonyms ? `<p class="ext-rel"><span class="label">Synonyms</span> ${esc(sense.synonyms.join(", "))}</p>` : ""}
                 </li>`).join("")}
             </ol>
+            ${s.forms ? extFold("Forms", formTables(s.forms)) : ""}
+            ${s.etymology ? extFold("Etymology", `<p>${esc(s.etymology)}</p>`) : ""}
           </div>`}
         <p class="ext-credit"><span>${esc(s.attribution)}</span><span class="sep">·</span>
           <span>${s.origin === "device" ? "stored on this device" : s.origin === "server" ? "on your server" : "looked up online"}</span></p>
@@ -323,7 +343,6 @@ function renderExternalArticle(x) {
     </section>`;
 
   return `
-    ${review}
     <div class="masthead">
       <div class="head-row">
         <div class="emoji-plate ext">${x.online ? ICON.globe : ICON.book}</div>
@@ -895,6 +914,10 @@ function detailsBody(x) {
       </div>` : ""}`;
 }
 
+/* A word's forms, drawn only where a dictionary has them (`FORMS` in data.js). */
+const formsBody = (x) => `${formTables(FORMS[x.lemma].tables)}
+  <p class="ext-credit"><span>${esc(FORMS[x.lemma].attribution)}</span></p>`;
+
 const dictionaryBody = (x) =>
   `<p class="hint">Looked up in the dictionaries you have switched on, when this opens. Nothing is fetched in the prototype for «${esc(x.lemma)}».</p>`;
 
@@ -1019,6 +1042,8 @@ function renderArticle(x, opts) {
       '<span class="num">✎</span><span class="label">Notes</span>', notesList(x)) : ""}
     ${met.length ? section(key("met"), false,
       '<span class="num">✳</span><span class="label">Where you met it</span>', met.map(attestationBlock).join("")) : ""}
+    ${meta && FORMS[x.lemma] ? section(key("forms"), true,
+      `<span class="num">${ICON.grid}</span><span class="label">Forms</span>`, formsBody(x)) : ""}
     ${meta ? section(key("dict"), true,
       `<span class="num">${ICON.book}</span><span class="label">Other dictionaries</span>`, dictionaryBody(x)) : ""}
     ${meta ? section(key("details"), true,
@@ -1091,6 +1116,8 @@ function cardsFor(x) {
   const met = looseAttestations(x);
   if (met.length) cards.push({ group: "met", chip: "✳ Met it",
     html: `<h2 class="card-title">Where you met it</h2><div class="card-main top">${met.map(attestationBlock).join("")}</div>` });
+  if (FORMS[x.lemma]) cards.push({ group: "forms", chip: "Forms",
+    html: `<h2 class="card-title">Forms</h2><div class="card-main top">${formsBody(x)}</div>` });
   cards.push({ group: "dict", chip: "Dictionaries",
     html: `<h2 class="card-title">Other dictionaries</h2><div class="card-main top">${dictionaryBody(x)}</div>` });
   cards.push({ group: "details", chip: "Details",

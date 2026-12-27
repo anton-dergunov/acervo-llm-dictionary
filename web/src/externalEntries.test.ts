@@ -179,6 +179,32 @@ describe("externalEntryOf", () => {
   });
 });
 
+describe("synonyms", () => {
+  const entry = (articles: NonNullable<Parameters<typeof externalEntryOf>[1][number]["entry"]>["articles"]) =>
+    externalEntryOf("malo", [{ dictionaryId: "d", name: "D", origin: "device", attribution: "a", licence: "l", sourceLang: "es",
+                               entry: { dictionaryId: "d", word: "malo", tier: "fields", articles } }]);
+
+  it("are kept from both copies of a meaning given twice", () => {
+    const [article] = entry([{ headword: "malo", senses: [
+      { definition: "bad", synonyms: ["[[ruin]]"] }, { definition: "bad", synonyms: ["ruin", "vil"], antonyms: ["bueno"] }] }])
+      .sections[0].articles;
+    expect(article.senses).toHaveLength(1);
+    expect(article.senses[0]).toMatchObject({ synonyms: ["ruin", "vil"], antonyms: ["bueno"] });
+  });
+
+  it("leave an etymology its letters and not the tone dots no font has", () => {
+    const [article] = entry([{ headword: "먹다", senses: [], etymology: ["As Middle Korean 먹다\u302E."] }]).sections[0].articles;
+    expect(article.etymology).toEqual(["As Middle Korean 먹다."]);
+  });
+
+  it("go to a conversation, and what is folded does not", () => {
+    const text = referenceTextOf(entry([{ headword: "malo", senses: [{ definition: "bad", synonyms: ["vil"] }], antonyms: ["bueno"],
+      etymology: ["From Latin malus."], forms: [{ title: "Key forms", rows: [["plural", "malos"]] }] }]));
+    expect(text).toContain("   Synonyms: vil\nAntonyms: bueno");
+    expect(text).not.toMatch(/Latin|malos/);
+  });
+});
+
 describe("referenceTextOf", () => {
   it("carries what was on screen, not a richer thing the reader never saw", () => {
     const text = referenceTextOf(externalEntryOf("picar", [{

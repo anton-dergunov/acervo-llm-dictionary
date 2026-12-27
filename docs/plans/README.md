@@ -10,7 +10,7 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 | [Acervo Desktop](standalone-mac-app.md) | Dictionaries from Settings, then the map | Nothing |
 | [First-run guide](first-run-guide.md) | A new user gets from an empty app to a first word | Nothing: Acervo Desktop brings the first new users |
 | [Anki](anki.md) | Better cards, and strength bars on the word page | [The owner's review of the cards](for-me/anki-cards.md) |
-| [Dictionaries](dictionaries.md) | Synonyms, word forms, and installing one from Settings | Nothing |
+| [Dictionaries](dictionaries.md) | Installing one from Settings | Nothing |
 | [Languages](languages.md) | Every script checked on real devices | Nothing |
 | [An API for agents](agent-api.md) | A coding agent can read and add words | Nothing: low priority |
 

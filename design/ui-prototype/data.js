@@ -654,6 +654,24 @@ const LEXEMES = [
   }
 ];
 
+/* Forms by lemma, as a compiled dictionary carries them (`docs/features/dictionaries.md`, "Word forms"). */
+const FORMS = {
+  picar: {
+    attribution: "Wiktionary contributors, via kaikki.org (wiktextract). CC BY-SA 4.0.",
+    tables: [
+      { title: "Key forms", rows: [["gerund", "picando"], ["past participle", "picado"]] },
+      { title: "Indicative", columns: ["present", "preterite", "imperfect", "future", "conditional"], rows: [
+        ["yo", "pico", "piqué", "picaba", "picaré", "picaría"],
+        ["tú", "picas", "picaste", "picabas", "picarás", "picarías"],
+        ["vos", "picás", "picaste", "picabas", "picarás", "picarías"],
+        ["él, ella, usted", "pica", "picó", "picaba", "picará", "picaría"],
+        ["nosotros", "picamos", "picamos", "picábamos", "picaremos", "picaríamos"],
+        ["vosotros", "picáis", "picasteis", "picabais", "picaréis", "picaríais"],
+        ["ellos, ustedes", "pican", "picaron", "picaban", "picarán", "picarían"]] }
+    ]
+  }
+};
+
 /* External dictionaries — what a search finds that is NOT yours (`docs/features/dictionaries.md`).
    Never mixed into LEXEMES: an external entry has no id, no study state and no owner, and the
    whole point of the section below the rule is that the difference is visible. */
@@ -667,10 +685,12 @@ const EXTERNAL = [
       { id: "kaikki-es-es", name: "Wiktionary (es→es)", origin: "device", tier: "fields",
         attribution: "Wiktionary contributors, via kaikki.org. CC BY-SA 4.0.", licence: "CC BY-SA 4.0",
         senses: [
-          { definition: "Mordedura o herida hecha por un insecto.",
+          { definition: "Mordedura o herida hecha por un insecto.", synonyms: ["picada", "picotazo"],
             examples: [{ text: "Una picadura de mosquito.", translation: "A mosquito bite." }] },
           { definition: "Acción y efecto de picar tabaco." }
-        ] },
+        ],
+        etymology: "De picar y el sufijo -dura.",
+        forms: [{ title: "Key forms", rows: [["plural", "picaduras"]] }] },
       { id: "wikdict-es-en", name: "WikDict (es→en)", origin: "device", tier: "html",
         attribution: "WikDict, derived from DBnary/Wiktionary. CC BY-SA 4.0.", licence: "CC BY-SA 4.0",
         html: '<p class="ext-gram">noun</p><ol class="ext-senses">'

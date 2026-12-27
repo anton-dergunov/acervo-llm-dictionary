@@ -6,6 +6,7 @@ import kanjiText from "./characters/kanji.json?raw";
 import partsText from "./characters/parts.json?raw";
 import { accentStore } from "./accentStore";
 import { backendSession } from "./api";
+import { fetchForms, findForms } from "./dictionaries";
 import { play } from "./pronunciation";
 import { loadMeasureWords } from "./characters/tables";
 import { LookUpContext, type LookUpServices } from "./LookUpSheet";
@@ -18,7 +19,9 @@ vi.mock("./media", () => ({
   acquire: vi.fn(async () => "blob:picture"),
   release: vi.fn()
 }));
-vi.mock("./dictionaries", () => ({ lookup: vi.fn(async () => []) }));
+vi.mock("./dictionaries", () => ({
+  lookup: vi.fn(async () => []), findForms: vi.fn(async () => ({ state: "none" })), fetchForms: vi.fn(async () => null)
+}));
 /* What a press does with the audio is `pronunciation.test.ts`'s business; here, what it asks for. */
 vi.mock("./pronunciation", async (importOriginal) => ({
   ...await importOriginal<typeof import("./pronunciation")>(),
@@ -33,6 +36,56 @@ const reads = (text: string, root: ParentNode = document) =>
   [...root.querySelectorAll("p")].some((paragraph) => paragraph.textContent === text);
 
 afterEach(() => { vi.clearAllMocks(); forgetTaps(); });
+
+describe("the forms of a word", () => {
+  const forms = { tables: [{ title: "Key forms", rows: [["gerund", "picando"]] }], name: "Wiktionary",
+                  attribution: "Wiktionary contributors.", licence: "CC BY-SA 4.0" };
+  const fold = () => screen.findByRole("button", { name: "Forms" });
+
+  it("are a fold when a dictionary on the device has them, with whose they are", async () => {
+    vi.mocked(findForms).mockResolvedValueOnce({ state: "found", forms });
+    render(<LexemeArticle article={picar()} onNotify={() => undefined} />);
+    fireEvent.click(await fold());
+    expect(screen.getByRole("rowheader", { name: "gerund" }).nextElementSibling?.textContent).toBe("picando");
+    expect(screen.getByText("Wiktionary contributors.")).toBeInTheDocument();
+    expect(fetchForms).not.toHaveBeenCalled();
+  });
+
+  it("are read from the server when the fold is opened, and not before", async () => {
+    vi.mocked(findForms).mockResolvedValueOnce({ state: "ask" });
+    vi.mocked(fetchForms).mockResolvedValueOnce(forms);
+    render(<LexemeArticle article={picar()} onNotify={() => undefined} />);
+    const button = await fold();
+    expect(fetchForms).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(await screen.findByText("picando")).toBeInTheDocument();
+  });
+
+  it("say whether there are none or they could not be read", async () => {
+    vi.mocked(findForms).mockResolvedValue({ state: "ask" });
+    const { unmount } = render(<LexemeArticle article={picar()} onNotify={() => undefined} />);
+    fireEvent.click(await fold());
+    expect(await screen.findByText(/have no forms of this word/)).toBeInTheDocument();
+    unmount();
+    vi.mocked(fetchForms).mockRejectedValueOnce(new Error("offline"));
+    render(<LexemeArticle article={picar()} onNotify={() => undefined} />);
+    fireEvent.click(await fold());
+    expect(await screen.findByText(/could not be read just now/)).toBeInTheDocument();
+    vi.mocked(findForms).mockResolvedValue({ state: "none" });
+  });
+
+  it("are a card too, and are nowhere for a word without them or a proposal", async () => {
+    vi.mocked(findForms).mockResolvedValueOnce({ state: "found", forms });
+    const { unmount } = render(<LexemeArticle article={picar()} onNotify={() => undefined} view="cards" />);
+    expect(await screen.findByRole("button", { name: "Forms" })).toBeInTheDocument();
+    unmount();
+    render(<LexemeArticle article={picar()} onNotify={() => undefined} />);
+    await waitFor(() => expect(findForms).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Forms")).toBeNull();
+    render(<LexemeArticle article={picar()} onNotify={() => undefined} meta={false} />);
+    expect(findForms).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe("a clip's title", () => {
   it("is made quiet by rule: no hashtags, no emoji, all lower case", () => {

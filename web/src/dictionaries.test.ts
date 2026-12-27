@@ -8,6 +8,8 @@ import {
   install,
   installed,
   forgetCachedLookups,
+  fetchForms,
+  findForms,
   isEnabled,
   lookup,
   primaryLanguage,
@@ -24,13 +26,13 @@ const bytes = (name: "dict" | "idx") =>
  * Answers artifact requests out of the committed fixture, so an install exercises the real download
  * path — streamed body, three files, one store write — without a server.
  */
-function serveArtifacts(options: { missing?: string[] } = {}) {
+function serveArtifacts(options: { missing?: string[]; formsFor?: string[] } = {}) {
   return vi.spyOn(globalThis, "fetch").mockImplementation((async (url: string) => {
     const name = String(url).split("/").pop()!;
     const [id, extension] = [name.replace(/\.[a-z]+$/, ""), name.split(".").pop()!];
     if (options.missing?.includes(id)) return { ok: false, status: 404 } as Response;
     const body = extension === "json"
-      ? new TextEncoder().encode(JSON.stringify({ ...sample.metadata, id }))
+      ? new TextEncoder().encode(JSON.stringify({ ...sample.metadata, id, formsFor: options.formsFor }))
       : bytes(extension as "dict" | "idx");
     return {
       ok: true,
@@ -262,6 +264,73 @@ describe("looking a word up", () => {
     await install("sample");
     vi.spyOn(backendSession, "listDictionaries").mockRejectedValue(new Error("offline"));
     expect(await lookup("picar", "ja")).toEqual([]);
+  });
+});
+
+describe("a word's forms", () => {
+  const picar = { headword: "picar", lemma: "picar", language: "es-AR", pos: "verb" };
+  const onServer = (overrides = {}) => vi.spyOn(backendSession, "listDictionaries").mockResolvedValue({ dictionaries: [{
+    ...sample.metadata, id: "kaikki-es-en", tier: "fields", formsFor: ["verb"],
+    blobBytes: bytes("dict").length, indexBytes: bytes("idx").length, ...overrides
+  }] });
+  const onDevice = async (formsFor?: string[]) => {
+    serveArtifacts({ formsFor });
+    await install("sample");
+  };
+  /** Byte ranges of the fixture, as the server answers them. */
+  const serveRanges = () => vi.spyOn(globalThis, "fetch").mockImplementation((async (url: string, init: RequestInit) => {
+    const [from, to] = /bytes=(\d+)-(\d+)/.exec((init.headers as Record<string, string>).Range)!.slice(1).map(Number);
+    const part = bytes(url.endsWith(".idx") ? "idx" : "dict").slice(from, to + 1);
+    return { ok: true, status: 206, arrayBuffer: async () => part.buffer };
+  }) as unknown as typeof fetch);
+
+  beforeEach(async () => {
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: new IDBFactory() });
+    localStorage.clear();
+    forgetCachedLookups();
+    for (const record of await installed()) await uninstall(record.id);
+    vi.spyOn(backendSession, "dictionaryFileUrl").mockImplementation((id, extension) => `https://x.example.com/${id}.${extension}`);
+    vi.spyOn(backendSession, "dictionaryHeaders").mockReturnValue({});
+    vi.spyOn(backendSession, "listDictionaries").mockRejectedValue(new Error("offline"));
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("come from this device without the server, for the word's own part of speech", async () => {
+    await onDevice(["verb"]);
+    const answer = await findForms({ ...picar, headword: "picar algo" });
+    expect(answer.state === "found" && answer.forms.tables.map((table) => table.title)).toEqual(["Key forms", "Indicative"]);
+    expect(await findForms({ ...picar, pos: "noun" })).toEqual({ state: "none" });
+    expect(await findForms({ ...picar, headword: "sobre", lemma: "sobre" })).toEqual({ state: "none" });
+  });
+
+  it("are not looked for in a dictionary compiled before it had any", async () => {
+    await onDevice();
+    expect(await findForms(picar)).toEqual({ state: "none" });
+  });
+
+  it("are read from the server only when asked for", async () => {
+    onServer();
+    const read = serveRanges();
+    expect(await findForms(picar)).toEqual({ state: "ask" });
+    expect(read).not.toHaveBeenCalled();
+    expect((await fetchForms(picar))?.tables[1].rows[1]).toEqual(["tú", "picas", "pica"]);
+    expect(await fetchForms({ ...picar, headword: "nada", lemma: "nada" })).toBeNull();
+  });
+
+  it("tell a dictionary that cannot be read from one with nothing to say", async () => {
+    onServer();
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
+    await expect(fetchForms(picar)).rejects.toThrow();
+    onServer({ formsFor: ["noun"] });
+    forgetCachedLookups();
+    expect(await findForms(picar)).toEqual({ state: "none" });
+  });
+
+  it("ask the server for its list once for many words", async () => {
+    const asked = onServer();
+    await findForms(picar);
+    await findForms({ ...picar, language: "es" });
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 });
 

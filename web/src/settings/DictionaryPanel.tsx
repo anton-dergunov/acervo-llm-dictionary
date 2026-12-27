@@ -98,7 +98,9 @@ function DictionaryRow({ entry, local, remote, busy, onToggle, onInstall, onRemo
 
   /* Licence and attribution are shown on every row because the obligation attaches to displaying
      the content, and this is where someone decides to display it. */
+  const newer = Boolean(local && remote?.builtAt && remote.builtAt !== local.metadata.builtAt);
   const state = busy ? progressLabel(busy)
+    : newer ? `Stored · ${formatBytes(local?.bytes)} · your server has a newer one`
     : local ? `Stored · ${local.metadata.entryCount.toLocaleString()} entries · ${formatBytes(local.bytes)}`
     : entry.kind === "online" ? "Looked up as you need it"
     : remote ? `On your server · ${remote.entryCount.toLocaleString()} entries`
@@ -113,6 +115,7 @@ function DictionaryRow({ entry, local, remote, busy, onToggle, onInstall, onRemo
       title={remote ? undefined : "Your server has not compiled this dictionary yet."}
       onClick={onInstall}
     >Store</button>}
+    {newer && <button type="button" className="tb-btn" disabled={!!busy} onClick={onInstall}>Update</button>}
     {entry.kind === "offline" && local
       && <button type="button" className="tb-btn danger" disabled={!!busy} onClick={onRemove}>Remove</button>}
   </Toggle>;

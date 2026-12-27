@@ -32,6 +32,8 @@ export interface DictionaryMetadata {
   keyCount: number;
   sourceDate?: string;
   builtAt?: string;
+  /** The parts of speech it has tables of forms for. */
+  formsFor?: string[];
   schemaVersion: number;
   blobBytes: number;
   indexBytes: number;

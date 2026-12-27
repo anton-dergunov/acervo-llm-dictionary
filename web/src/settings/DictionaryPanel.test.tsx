@@ -4,7 +4,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backendSession, type RemoteDictionary } from "../api";
 import DictionaryPanel from "./DictionaryPanel";
-import { install, isEnabled, uninstall } from "../dictionaries";
+import * as dictionaries from "../dictionaries";
+import { forgetServerSettings } from "./cache";
 import * as store from "../dictionaryStore";
 import sample from "../testFixtures/sampleDictionary.json";
 
@@ -84,11 +85,11 @@ describe("the Dictionaries pane", () => {
     await screen.findByRole("heading", { name: /Spanish/i });
     const row = rowOf(screen.getByText("CC-CEDICT"));
     // Everything usable is on to begin with, so the switch that means anything is the one off.
-    expect(isEnabled("cc-cedict")).toBe(true);
+    expect(dictionaries.isEnabled("cc-cedict")).toBe(true);
     fireEvent.click(within(row).getByRole("switch"));
-    await waitFor(() => expect(isEnabled("cc-cedict")).toBe(false));
+    await waitFor(() => expect(dictionaries.isEnabled("cc-cedict")).toBe(false));
     fireEvent.click(within(row).getByRole("switch"));
-    await waitFor(() => expect(isEnabled("cc-cedict")).toBe(true));
+    await waitFor(() => expect(dictionaries.isEnabled("cc-cedict")).toBe(true));
   });
 
   it("cannot offer to store a dictionary the server has not compiled", async () => {
@@ -140,15 +141,16 @@ describe("the Dictionaries pane", () => {
       } as unknown as Response;
     }) as typeof fetch);
 
-    await install("cc-cedict");
+    await dictionaries.install("cc-cedict");
     try {
       panel();
       const row = rowOf(await screen.findByText("CC-CEDICT"));
       await waitFor(() => expect(within(row).getByText(/Stored ·/)).toBeInTheDocument());
       expect(within(row).getByRole("button", { name: /^remove$/i })).toBeInTheDocument();
       expect(within(row).queryByRole("button", { name: /^store$/i })).toBeNull();
+      expect(within(row).queryByRole("button", { name: /^update$/i })).toBeNull();
     } finally {
-      await uninstall("cc-cedict");
+      await dictionaries.uninstall("cc-cedict");
     }
   });
 
@@ -165,5 +167,22 @@ describe("the Dictionaries pane", () => {
     const row = rowOf(await screen.findByText(/Free Dictionary API/i));
     expect(within(row).getByText(/Looked up as you need it/i)).toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: /^store$/i })).toBeNull();
+  });
+
+  it("offers a newer copy the server has, and replaces the stored one with it", async () => {
+    forgetServerSettings();
+    const stored = { ...sample.metadata, id: "cc-cedict", name: "CC-CEDICT", tier: "fields" as const };
+    let copy = { id: "cc-cedict", metadata: stored, installedAt: "", bytes: 20 };
+    vi.spyOn(dictionaries, "installed").mockImplementation(async () => [copy]);
+    const install = vi.spyOn(dictionaries, "install").mockImplementation(async () =>
+      (copy = { ...copy, metadata: { ...stored, builtAt: "2026-12-27T00:00:00Z" } }));
+    vi.spyOn(backendSession, "listDictionaries").mockResolvedValue({
+      dictionaries: [remote("cc-cedict", { builtAt: "2026-12-27T00:00:00Z" })] });
+    panel();
+    const row = rowOf(await screen.findByText("CC-CEDICT"));
+    fireEvent.click(await within(row).findByRole("button", { name: "Update" }));
+    await waitFor(() => expect(within(row).queryByRole("button", { name: "Update" })).toBeNull());
+    expect(install).toHaveBeenCalledTimes(1);
+    expect(within(row).getByRole("button", { name: "Remove" })).toBeInTheDocument();
   });
 });

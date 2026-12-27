@@ -753,6 +753,8 @@ export interface RemoteDictionary {
   schemaVersion: number;
   sourceDate?: string;
   builtAt?: string;
+  /** The parts of speech it has tables of forms for. */
+  formsFor?: string[];
 }
 
 export interface OnlineLookup {

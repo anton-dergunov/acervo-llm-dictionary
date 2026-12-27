@@ -9,7 +9,7 @@ The Mac app that carries its own server is built: [`../desktop.md`](../desktop.m
 ## 1 · Dictionaries
 
 Settings offers only the dictionaries looked up on the web. Installing one from Settings is
-[`dictionaries.md`](dictionaries.md) §3. Without one, a language also loses the checks on what a model wrote.
+[`dictionaries.md`](dictionaries.md). Without one, a language also loses the checks on what a model wrote.
 
 ## 2 · The map, without PyTorch
 

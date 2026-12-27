@@ -24,9 +24,11 @@ import { useFeatures } from "./features";
 import { formatDay } from "./format";
 import { Transcription } from "./ipa/Transcription";
 import { DictionaryEntries } from "./ExternalArticle";
+import { useForms, WordForms } from "./WordForms";
+import type { FormsAnswer } from "./dictionaries";
 import type { ExternalEntry } from "./externalEntries";
 import type { Change, Mark } from "./articleEdit";
-import { AskIcon, BookIcon, BrushIcon, CaretIcon, FilmIcon, HederaIcon, InfoIcon, MapIcon, OpenIcon, PictureIcon, PlayIcon } from "./icons";
+import { AskIcon, BookIcon, BrushIcon, CaretIcon, FilmIcon, GridIcon, HederaIcon, InfoIcon, MapIcon, OpenIcon, PictureIcon, PlayIcon } from "./icons";
 import type { DiffPart } from "./wordDiff";
 import type { Article, ArticleSense } from "./selectors";
 import { CardPicture, EmptySenseImage, SenseImage, imageStateOf } from "./SenseImage";
@@ -642,8 +644,8 @@ interface Card {
  * fit scrolls on its own, as the exception, and nothing forbids it.
  */
 function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, focusSense = null, onMap = null, onWrite = null,
-                        measures = null, onCharacters = null, wordCard = null }: {
-  article: Article; pictures: PictureSlot | null;
+                        measures = null, onCharacters = null, wordCard = null, forms }: {
+  article: Article; forms: FormsAnswer; pictures: PictureSlot | null;
   onListen: Listen; onPlayClip(example: Example): void;
   /** Open the Write sheet; absent for a word that is not Mandarin. */
   onWrite?: (() => void) | null;
@@ -745,6 +747,13 @@ function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, fo
         key={attestation.id} attestation={attestation} language={lexeme.language} glossLang={article.glossLangs[0]}
         marks={null} onListen={onListen}
       />)}
+    </div></>
+  });
+  const formsAt = cards.length;
+  if (forms.state !== "none") cards.push({
+    group: "forms", chip: "Forms", aside: true,
+    body: <><h2 className="card-title">Forms</h2><div className="card-main top">
+      {at === formsAt && <WordForms word={lexeme} answer={forms} />}
     </div></>
   });
   const dictionaryAt = cards.length;
@@ -950,7 +959,7 @@ export interface PictureSlot {
 }
 
 /**
- * `meta` off drops Details and Other dictionaries, which is what an unsaved proposal wants: id,
+ * `meta` off drops Forms, Other dictionaries and Details, which is what an unsaved proposal wants: id,
  * added, edited and rev are facts about a stored record, and checking a dictionary is a thing you do
  * to an entry you have. Everything above them is identical, because a proposal and the entry it
  * becomes are the same thing.
@@ -989,6 +998,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
   progress?: React.ReactNode;
 }) {
   const { lexeme, senses } = article;
+  const forms = useForms(meta ? lexeme : null);
   const root = useRef<HTMLDivElement | null>(null);
   /* The dialog lives here rather than being handed down from `App`, unlike the picture slot: a
      picture is drawn through a queue somebody else owns, while a clip is only fetched and played.
@@ -1137,7 +1147,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
 
   if (view === "cards") {
     return <Photos.Provider value={photos}><div className="article-root cards-root" ref={root} onClick={tap}>
-      <ArticleCards article={article} pictures={pictures} onListen={listen} onPlayClip={setPlaying} onReference={onReference}
+      <ArticleCards article={article} forms={forms} pictures={pictures} onListen={listen} onPlayClip={setPlaying} onReference={onReference}
         focusSense={focusSense} onMap={stored ? onMap : null} onWrite={openWriting}
         measures={measureWords} onCharacters={openCharacters} wordCard={wordCard} />
       <SelectionPill root={root} onListen={listenToSelection} onLookUp={lookUpSelection} />
@@ -1228,6 +1238,11 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
           marks={marks} onListen={listen}
         />)}
     </FoldingSection>}
+
+    {forms.state !== "none" && <FoldingSection
+      folded={isFolded("forms", true)} onToggle={() => toggle("forms", true)}
+      rail={<><span className="num"><GridIcon /></span><span className="label">Forms</span></>}
+    ><WordForms word={lexeme} answer={forms} /></FoldingSection>}
 
     {meta && <FoldingSection
       folded={isFolded("dict", true)} onToggle={() => toggle("dict", true)}

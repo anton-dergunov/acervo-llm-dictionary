@@ -2062,10 +2062,33 @@ button.make-chip.other:hover { background: var(--core-soft); border-color: color
   font-family: var(--serif); font-size: 14.5px; font-style: italic; color: var(--ink-3); margin: 3px 0 0;
 }
 .ext-body .ext-ex .ext-tr::before { content: none; }
-.ext-body .ext-note { font-size: 14.5px; color: var(--ink-2); line-height: 1.55; }
-.ext-body details.fold { border-top: none; }
-.ext-body details.fold > summary { padding: 6px 0; }
-.ext-body details.fold .fold-body { padding: 0 0 8px 22px; }
+.ext-body .ext-note, .ext-entry .ext-note { font-size: 14.5px; color: var(--ink-2); line-height: 1.55; }
+.ext-entry .ext-note p { margin: 0; }
+.ext-entry .ext-note p + p { margin-top: 8px; }
+.ext-body details.fold, .ext-entry details.fold { border-top: none; }
+.ext-body details.fold > summary, .ext-entry details.fold > summary { padding: 6px 0; }
+.ext-body details.fold .fold-body, .ext-entry details.fold .fold-body { padding: 0 0 8px 22px; }
+.ext-entry .fold + .fold { margin-top: -10px; }
+.ext-rel { margin: 6px 0 0; font-family: var(--serif); font-size: 15.5px; line-height: 1.5; color: var(--ink-2); }
+.ext-rel .label { margin-right: 7px; }
+.ext-entry > .ext-rel { margin: 0; }
+
+/* ── a word's forms ──
+   One look for a conjugation, a noun's cases and a list of three. A wide table scrolls inside itself,
+   with the row's name held in view, so a phone never scrolls the page sideways. */
+.forms { display: flex; flex-direction: column; gap: 18px; }
+.forms-scroll { overflow-x: auto; }
+.forms table { border-collapse: collapse; font-family: var(--serif); font-size: 16px; line-height: 1.4; }
+.forms caption {
+  text-align: left; padding-bottom: 6px; position: sticky; left: 0; width: max-content;
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
+}
+.forms th, .forms td { border: none; border-top: 1px solid var(--rule-soft); padding: 5px 18px 5px 0; text-align: left; vertical-align: baseline; }
+.forms td { color: var(--ink); min-width: 74px; }
+.forms th { font-family: var(--sans); font-size: 12.5px; font-weight: 400; color: var(--ink-3); white-space: nowrap; }
+.forms thead th, .forms thead td { border-top: none; }
+.forms tbody th { position: sticky; left: 0; background: var(--paper); }
+.forms + .ext-credit { margin-top: 16px; }
 .ext-body .ext-links { display: flex; gap: 10px; font-size: 13px; }
 .ext-body a { color: var(--core); text-underline-offset: 2.5px; }
 .ext-body table { border-collapse: collapse; font-size: 14px; }

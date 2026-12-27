@@ -95,6 +95,14 @@ class BuildReport:
     #: CC-CEDICT writes one line per reading, so simplified 行 arrives twice, wiktextract gives one
     #: entry per part of speech, and all of them belong to the same lookup.
     merged_entries: int = 0
+    #: Part of speech -> [entries that have a table of forms, entries that could have one].
+    forms: dict[str, list[int]] = field(default_factory=dict)
+
+    @property
+    def forms_for(self) -> list[str]:
+        """The parts of speech worth asking this dictionary the forms of. A fifth is enough, because the words
+        without a table are the rare ones: 30 % of Italian verbs have one, and every common one does."""
+        return sorted(pos for pos, (having, possible) in self.forms.items() if having * 5 >= possible)
 
 
 def normalised_alias(key: str) -> str | None:
@@ -354,6 +362,7 @@ def _write_metadata(path: Path, blob_path: Path, index_path: Path, metadata: dic
         "indexBytes": report.index_bytes,
         "mergedEntries": report.merged_entries,
         "droppedFields": sorted(report.dropped_fields),
+        "formsFor": report.forms_for,
         "unmappedPartsOfSpeech": sorted(report.unmapped_pos),
         "checksums": {
             blob_path.name: _sha256(blob_path),

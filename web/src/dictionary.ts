@@ -27,6 +27,14 @@ const RESTART_KEY_CACHE = 512;
 
 export type DictionaryTier = "fields" | "html";
 
+/** Some of a word's forms, laid out by the compiler. A row is its label and a cell for each column, empty where
+    the source has none. A table with no columns is a list of label and form. */
+export interface FormTable {
+  title: string;
+  columns?: string[];
+  rows: string[][];
+}
+
 /** One article. Render-only: `posLabel` is the source's own word and is displayed as it stands. */
 export interface DictionaryArticle {
   headword: string;
@@ -42,8 +50,15 @@ export interface DictionaryArticle {
   register?: string;
   /** A noun's genders, in Acervo's values; several when homographs differ (French `livre`). */
   genders?: string[];
+  /** Those the source gives without saying of which meaning. */
+  synonyms?: string[];
+  antonyms?: string[];
+  /** Plain text, one for each origin. */
+  etymology?: string[];
+  forms?: FormTable[];
   /** Empty when the source says only how the word is said (CC-Canto readings). */
   senses: { definition: string; definitionLang?: string; domain?: string;
+            synonyms?: string[]; antonyms?: string[];
             examples?: { text: string; textLang?: string; translation?: string; translationLang?: string }[] }[];
 }
 

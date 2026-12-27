@@ -64,6 +64,18 @@ class Sense:
     definitionLang: str | None = None
     domain: str | None = None
     examples: list[Example] = field(default_factory=list)
+    synonyms: list[str] = field(default_factory=list)
+    antonyms: list[str] = field(default_factory=list)
+
+
+@dataclass
+class FormTable:
+    """Some of a word's forms, ready to be drawn. A row is its label and a cell for each column, `""` where
+    the source has none; a table with no columns is a list of label and form."""
+
+    title: str
+    columns: list[str] = field(default_factory=list)
+    rows: list[list[str]] = field(default_factory=list)
 
 
 @dataclass
@@ -88,6 +100,12 @@ class Entry:
     #: The noun's genders, in `GENDERS`, in the order the source gives them: several when homographs
     #: differ (French `livre` is masculine as a book and feminine as a pound).
     genders: list[str] = field(default_factory=list)
+    #: Those the source gives without saying of which meaning.
+    synonyms: list[str] = field(default_factory=list)
+    antonyms: list[str] = field(default_factory=list)
+    #: Plain text, one for each origin.
+    etymology: list[str] = field(default_factory=list)
+    forms: list[FormTable] = field(default_factory=list)
     aliases: list[str] = field(default_factory=list)
 
     def payload(self) -> bytes:
@@ -109,7 +127,7 @@ class Entry:
 
 def _prune(value: Any) -> Any:
     """Drop empties. An absent field is smaller than a null one and means the same thing."""
-    if isinstance(value, (Entry, Sense, Example)):
+    if isinstance(value, (Entry, Sense, Example, FormTable)):
         return _prune(vars(value))
     if isinstance(value, dict):
         cleaned = {key: _prune(item) for key, item in value.items() if item not in (None, "", [], {})}
