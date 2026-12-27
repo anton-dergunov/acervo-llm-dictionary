@@ -7,25 +7,40 @@ whenever the clip corpus improves.
 and a model picks at most one per meaning, or none. Nobody has measured whether the picks are good. 340 of 957 Spanish words
 have a clip, and for the other 617 we do not know whether the corpus had nothing or Acervo missed something good.
 
-The corpus itself will improve a lot soon, in its own repository. This session is about the other half, which that work will not fix.
+The corpus itself is improving in its own repository: better cuts (its Plan 38), then better ranking (its Plan 27), and three times as many
+videos. This session is about the other half, which that work will not fix. It probably matters most, because the model makes the final choice and
+only it can refuse.
+
+**Waits for** the corpus's Plan 26: one set of judged clips, which its ranking uses too. The two sessions may run in parallel, but each keeps the
+other's half fixed, or nobody could tell which one helped. A joint run at the end checks them together (step 8 of its Plan 27).
+
+## What a good clip is
+
+The owner's own description, after judging 44 clips in December 2026. It belongs in the prompt, and the judged clips follow it:
+
+- You hear it once and understand, even abstractly, what is going on and how the word is used. If you can imagine the situation, nothing is missing.
+- One or two complete sentences, about 15 words as a guide. Rather a bit more than a bare phrase that only says the word.
+- Real, untidy speech is welcome. Mumbled or rushed speech, a speaker who is hard to follow, and text that the captions misheard are not. The model
+  cannot hear, so it has to judge by the text: words that make no sense together are a sign.
+- The word may stand anywhere, also first or last, and the passage may begin with *y* or *porque*.
 
 ## Steps
 
-1. **See where we are.**
-   - Claude judges the 413 stored clips: is it the right meaning, can you follow it, is it natural, is it useful?
-   - You label 60 of them without seeing Claude's answer, to check Claude.
-   - Sort the 617 words without a clip: the corpus found nothing, it refused the search, or the model declined every candidate.
-2. **Build the test.** Take 40 Spanish words, most with several meanings. Save the candidates the corpus returns for each, so every prompt sees the
-   same ones. Two numbers: how many chosen clips are good, and how often a good candidate was missed.
+1. **See where we are.** Sort the 617 words without a clip: the corpus found nothing, it refused the search, or the model declined every candidate.
+   The 413 stored clips are not judged one by one: many come from passages that the new cuts replace.
+2. **Build the test** on the corpus's set (`evaluation/clips-v1/` there): 40 Spanish words with their meanings, up to 30 saved candidates each, and for every
+   candidate which meaning it shows and whether it is good. Claude judged them all, and about 80 labels of yours say how far to trust that. Nothing more
+   to label here. Two numbers: how many chosen clips are good, and how often a good candidate was missed. Work with 28 of the words and look at the other
+   12 once, at the end.
 3. **Search.** Acervo searches for the dictionary form only and takes 20 results. Try what step 1 points to, then 10 and 40 results.
-4. **Prompt.** Change one thing at a time: how it is told to refuse, then what it sees about each candidate, then what it sees about each meaning.
+4. **Prompt.** Change one thing at a time: the description of a good clip above, how it is told to refuse, then what it sees about each candidate, then what it sees about each meaning.
 5. **Add one exact rule:** a translation that ends in "..." when the passage does not was cut short, so ask the next model. Replace the one stored
    translation this finds.
 
 **Done when** the best search and prompt ship with their numbers, and the test runs with one command. **Run it again after each release of the
 corpus**, with fresh candidates, to see what the release changed.
 
-**Cost.** The choosing runs on the free Gemini key, and the judging on the Claude subscription.
+**Cost.** The choosing runs on the free Gemini key, and the judging was done with the corpus's set.
 
 ## Details
 
@@ -45,5 +60,7 @@ corpus**, with fresh candidates, to see what the release changed.
 - **Searches the corpus refuses** (more than five words) are marked as done and never tried again.
 - **Trap: words already searched are not searched again.** Better clips reach the existing words only through a new search. A search
   never puts back a clip removed by hand, and never touches a meaning that has one, so replacing poor clips needs a step of its own.
+- **Hear more around a clip.** The corpus's Plan 39 adds buttons to its player that play 5 seconds more before or after a clip. They come with the next
+  version pin, in `web/src/ClipDialog.tsx`, and make a passage cut a little too tightly much less of a problem.
 - **English has no clips** because the corpus indexes only Spanish on this server. Its 574 words are not marked as searched, so they can be once
   English is indexed. Then add 20 English words to the test.

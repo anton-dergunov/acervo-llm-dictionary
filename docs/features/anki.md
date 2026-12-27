@@ -118,7 +118,8 @@ without a phone.
 
 A card's word and sentence carry the word's language (`lang="{{Language}}"`), and `cards.css` sets other scripts as the
 app does ([`articles.md`](articles.md), "Other scripts"). A right-to-left sentence reads right to left but stays on the
-side of its word and its sound, where the eye already is.
+side of its word and its sound, where the eye already is. A Chinese, Japanese or Korean word quoted in a note or a
+definition is marked as it is in the app (`_prose` in `build.py`).
 
 ## The manifest
 

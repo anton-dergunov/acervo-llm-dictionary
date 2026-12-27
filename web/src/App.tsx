@@ -35,13 +35,13 @@ import {
   externalEntryOf, EXTERNAL_ROW_LIMIT, mergeHits, referenceTextOf,
   type ExternalEntry, type ExternalRow, type RawHit
 } from "./externalEntries";
-import { BackIcon, FileIcon, GearIcon, MoreIcon, PencilIcon, PlusIcon, SearchIcon, SelectIcon } from "./icons";
+import { BackIcon, FileIcon, GearIcon, MoreIcon, NoteIcon, PencilIcon, PlusIcon, SearchIcon, SelectIcon } from "./icons";
 import { useDefaultArticleView, useEmptyTopics, type ArticleView } from "./editorPreferences";
 import LexemeArticle, {
   type AskSlot, type AskTarget, type ClipSlot, type MarkSlot, type PictureSlot, HeadwordListen
 } from "./LexemeArticle";
 import LexemeList, { type ExternalSearch } from "./LexemeList";
-import { isMandarin, languageOf } from "./languages";
+import { isMandarin, languageOf, notesLanguageFor } from "./languages";
 import { loadMeasureWords } from "./characters/tables";
 import { accentStore, accentWord, lookedUpAccent } from "./accentStore";
 import { strokeStore } from "./writing/strokeStore";
@@ -1756,7 +1756,7 @@ export default function App() {
             className={`tab ${loops ? "on" : ""}`} title="Loops" aria-label="Loops"
             onClick={openLoops}
           >
-            <span className="ic">♪</span><span className="nm">Loops</span>
+            <span className="ic"><NoteIcon /></span><span className="nm">Loops</span>
             <span className="cnt">{madeLoops.filter((one) => !one.archived).length}</span>
           </button>}
           <button
@@ -1999,6 +1999,7 @@ export default function App() {
                 key={subjectKey ?? "none"}
                 headword={article ? article.lexeme.headword : external!.word}
                 language={(article ? article.lexeme.language : external!.language) || language}
+                notesLang={article ? article.notesLang : notesLanguageFor(vocabulary, language)}
                 emoji={article ? article.lexeme.emoji : null}
                 turns={thread}
                 onTurns={rememberTurns}

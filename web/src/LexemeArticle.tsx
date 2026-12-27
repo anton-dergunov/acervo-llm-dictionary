@@ -28,11 +28,12 @@ import { useForms, WordForms } from "./WordForms";
 import type { FormsAnswer } from "./dictionaries";
 import type { ExternalEntry } from "./externalEntries";
 import type { Change, Mark } from "./articleEdit";
-import { AskIcon, BookIcon, BrushIcon, CaretIcon, FilmIcon, GridIcon, HederaIcon, InfoIcon, MapIcon, OpenIcon, PictureIcon, PlayIcon } from "./icons";
+import { AskIcon, BookIcon, BrushIcon, CaretIcon, FilmIcon, GridIcon, HederaIcon, InfoIcon, MapIcon, MetIcon, OpenIcon, PencilIcon, PictureIcon, PlayIcon } from "./icons";
 import type { DiffPart } from "./wordDiff";
 import type { Article, ArticleSense } from "./selectors";
 import { CardPicture, EmptySenseImage, SenseImage, imageStateOf } from "./SenseImage";
 import { keyOf, play, playRuns, useSpeechState, type SayTarget } from "./pronunciation";
+import { Quoted, quotedLanguage } from "./quoted";
 import { runsOf } from "./selectionSpeech";
 import { SelectionPill } from "./SelectionPill";
 import { useAccent } from "./accentStore";
@@ -195,11 +196,11 @@ const Photos = createContext<PhotoSlot | null>(null);
 export const senseName = (sense: Sense) => [sense.emoji, sense.domain].filter(Boolean).join(" ");
 
 /** Renders the sentence with the matched surface form emphasised, without storing markup. */
-function Marked({ text, form }: { text: string; form: string | null }) {
-  if (!form || !text.includes(form)) return <>{text}</>;
+function Marked({ text, form, quotes = null }: { text: string; form: string | null; quotes?: string | null }) {
+  if (!form || !text.includes(form)) return <Quoted text={text} language={quotes} />;
   return <>{text.split(form).map((part, index) =>
-    index === 0 ? <Fragment key={index}>{part}</Fragment>
-      : <Fragment key={index}><b>{form}</b>{part}</Fragment>)}</>;
+    index === 0 ? <Quoted key={index} text={part} language={quotes} />
+      : <Fragment key={index}><b>{form}</b><Quoted text={part} language={quotes} /></Fragment>)}</>;
 }
 
 /** Added and changed take `--core`, removed `--warn`, and a move takes neither: nothing in it moved. */
@@ -236,12 +237,16 @@ const tint = (change: Change | null | undefined) => (change ? " field-change" : 
  * decoration and the diff is the information, and `Marked`'s own `includes` guard makes it degrade
  * to plain text rather than to wrong text.
  */
-function DiffText({ text, form, words }: { text: string; form: string | null; words: DiffPart[] | null }) {
-  if (!words) return <Marked text={text} form={form} />;
+function DiffText({ text, form, words, quotes = null }: {
+  text: string; form: string | null; words: DiffPart[] | null;
+  /** The language of the words this prose quotes, where they need marking (`quotedLanguage`). */
+  quotes?: string | null;
+}) {
+  if (!words) return <Marked text={text} form={form} quotes={quotes} />;
   return <>{words.map((part, index) => part.at === "same"
-    ? <Marked key={index} text={part.text} form={form} />
+    ? <Marked key={index} text={part.text} form={form} quotes={quotes} />
     : <span key={index} className={part.at === "ins" ? "wd-ins" : "wd-del"}>
-        <Marked text={part.text} form={form} />
+        <Marked text={part.text} form={form} quotes={quotes} />
       </span>)}</>;
 }
 
@@ -283,21 +288,21 @@ function glossForWriting(article: Article): string | null {
  * Left unglued while a proposal marks the words, and when the emphasised form straddles the last
  * space, because either would have to be cut in two.
  */
-function Spoken({ text, form, words = null, children }: {
-  text: string; form: string | null; words?: DiffPart[] | null; children: ReactNode;
+function Spoken({ text, form, words = null, quotes = null, children }: {
+  text: string; form: string | null; words?: DiffPart[] | null; quotes?: string | null; children: ReactNode;
 }) {
   const space = text.trimEnd().lastIndexOf(" ");
   const at = form ? text.indexOf(form) : -1;
   const straddles = form !== null && at >= 0 && at <= space && at + form.length > space;
   if (words || space < 0 || straddles) {
-    return <><DiffText text={text} form={form} words={words} />{children}</>;
+    return <><DiffText text={text} form={form} words={words} quotes={quotes} />{children}</>;
   }
   const lead = text.slice(0, space + 1);
   const tail = text.slice(space + 1);
   const inLead = at >= 0 && at + (form?.length ?? 0) <= space;
   return <>
-    <Marked text={lead} form={inLead ? form : null} />
-    <span className="say-tail"><Marked text={tail} form={inLead ? null : form} />{children}</span>
+    <Marked text={lead} form={inLead ? form : null} quotes={quotes} />
+    <span className="say-tail"><Marked text={tail} form={inLead ? null : form} quotes={quotes} />{children}</span>
   </>;
 }
 
@@ -369,7 +374,7 @@ function targetsOf(article: Article, stored: boolean): Map<string, SayTarget> {
 }
 
 function OwnTag() {
-  return <span className="own-tag">your sentence</span>;
+  return <span className="own-tag"><MetIcon />your sentence</span>;
 }
 
 /* ── Page ───────────────────────────────────────────────────────────────── */
@@ -425,7 +430,8 @@ function ExampleBlock({ example, notesLang, onListen, onPlayClip, marks = null, 
       </p>}
       {own && <OwnTag />}
       {example.note && <p className="tr ex-note" lang={notesLang}>
-        ✎ <DiffText text={example.note} form={null} words={moved("note")?.words ?? null} />
+        <PencilIcon /> <DiffText text={example.note} form={null} words={moved("note")?.words ?? null}
+          quotes={quotedLanguage(example.textLang, notesLang)} />
       </p>}
       {clip && !gone && <ClipLine clip={clip} onPlay={() => onPlayClip(example)} />}
     </div>
@@ -433,9 +439,9 @@ function ExampleBlock({ example, notesLang, onListen, onPlayClip, marks = null, 
   </div>;
 }
 
-function SenseSection({ entry, index, headword, notesLang, pictures, clips, folded, onToggle, onListen, onPlayClip, onFindClip,
+function SenseSection({ entry, index, headword, language, notesLang, pictures, clips, folded, onToggle, onListen, onPlayClip, onFindClip,
                        marks = null, ask = null, onMap = null }: {
-  entry: ArticleSense; index: number; headword: string; notesLang: string;
+  entry: ArticleSense; index: number; headword: string; language: string; notesLang: string;
   pictures: PictureSlot | null;
   clips: ClipSlot | null;
   /* Show this sense on the map: flown to and selected there, as Find would. */
@@ -477,7 +483,8 @@ function SenseSection({ entry, index, headword, notesLang, pictures, clips, fold
   >
     <div className="sense-head">
       <p className={`sense-def${tint(moved("definition"))}`} lang={sense.definitionLang} data-say={`sense:${sense.id}`}>
-        <Spoken text={sense.definition} form={null} words={moved("definition")?.words ?? null}>
+        <Spoken text={sense.definition} form={null} words={moved("definition")?.words ?? null}
+          quotes={quotedLanguage(language, sense.definitionLang)}>
           {mark !== "removed" && <Say target={senseTarget(sense)} onListen={onListen} />}
         </Spoken>
       </p>
@@ -586,14 +593,20 @@ function AttestationBlock({ attestation, language, glossLang, marks, onListen }:
   </div>;
 }
 
-function NotesList({ notes, lang, marks }: { notes: string[]; lang: string; marks: MarkSlot | null }) {
+function NotesList({ notes, lang, language, marks }: {
+  notes: string[]; lang: string;
+  /** The language of the word the notes are about. */
+  language: string;
+  marks: MarkSlot | null;
+}) {
+  const quotes = quotedLanguage(language, lang);
   return <ul className="notes">{notes.map((note, index) => {
     /* Keyed by position, not by text. Text is not an identity — two identical notes shared a
        React key, and a reworded one had no partner to diff against. */
     const change = marks?.note(index) ?? null;
     return <li key={index} className={marked(change?.mark ?? null).trim()} data-note={index} lang={lang}>
       <MarkGlyph mark={change?.mark ?? null} />
-      <DiffText text={note} form={null} words={change?.words ?? null} />
+      <DiffText text={note} form={null} words={change?.words ?? null} quotes={quotes} />
     </li>;
   })}</ul>;
 }
@@ -629,7 +642,7 @@ function Details({ article }: { article: Article }) {
 
 interface Card {
   group: string;
-  chip: string;
+  chip: ReactNode;
   aside: boolean;
   body: ReactNode;
 }
@@ -702,7 +715,7 @@ function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, fo
         body: <>
           <div className="card-sense">
             <p className="card-def" lang={sense.definitionLang} data-say={`sense:${sense.id}`}>
-              <Spoken text={sense.definition} form={null}><Say target={senseTarget(sense)} onListen={onListen} /></Spoken>
+              <Spoken text={sense.definition} form={null} quotes={quotedLanguage(lexeme.language, sense.definitionLang)}><Say target={senseTarget(sense)} onListen={onListen} /></Spoken>
               {onMap && <button type="button" className="card-map" aria-label="Show on the map" title="Show on the map"
                 onClick={() => onMap(sense.id)}><MapIcon /></button>}
             </p>
@@ -736,12 +749,12 @@ function ArticleCards({ article, pictures, onListen, onPlayClip, onReference, fo
     }
   });
   if (lexeme.notes.length) cards.push({
-    group: "notes", chip: "✎ Notes", aside: true,
-    body: <><h2 className="card-title">Notes</h2><div className="card-main top"><NotesList notes={lexeme.notes} lang={article.notesLang} marks={null} /></div></>
+    group: "notes", chip: <><PencilIcon /> Notes</>, aside: true,
+    body: <><h2 className="card-title">Notes</h2><div className="card-main top"><NotesList notes={lexeme.notes} lang={article.notesLang} language={lexeme.language} marks={null} /></div></>
   });
   const met = looseAttestations(article);
   if (met.length) cards.push({
-    group: "met", chip: "✳ Met it", aside: true,
+    group: "met", chip: <><MetIcon /> Met it</>, aside: true,
     body: <><h2 className="card-title">Where you met it</h2><div className="card-main top">
       {met.map((attestation) => <AttestationBlock
         key={attestation.id} attestation={attestation} language={lexeme.language} glossLang={article.glossLangs[0]}
@@ -1209,6 +1222,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
         entry={entry}
         index={index}
         headword={lexeme.headword}
+        language={lexeme.language}
         notesLang={article.notesLang}
         pictures={pictures}
         clips={clips}
@@ -1225,12 +1239,12 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
     {/* Notes, then where you met it, then the two things you open on purpose. */}
     {lexeme.notes.length > 0 && <FoldingSection
       folded={isFolded("notes", false)} onToggle={() => toggle("notes", false)}
-      rail={<><span className="num">✎</span><span className="label">Notes</span></>}
-    ><NotesList notes={lexeme.notes} lang={article.notesLang} marks={marks} /></FoldingSection>}
+      rail={<><span className="num"><PencilIcon /></span><span className="label">Notes</span></>}
+    ><NotesList notes={lexeme.notes} lang={article.notesLang} language={lexeme.language} marks={marks} /></FoldingSection>}
 
     {met.length > 0 && <FoldingSection
       folded={isFolded("met", false)} onToggle={() => toggle("met", false)}
-      rail={<><span className="num">✳</span><span className="label">Where you met it</span></>}
+      rail={<><span className="num"><MetIcon /></span><span className="label">Where you met it</span></>}
     >
       {met.map((attestation) =>
         <AttestationBlock

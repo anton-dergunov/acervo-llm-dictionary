@@ -16,12 +16,11 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 
 | Plan | What it gives | Waits for |
 | --- | --- | --- |
-| [Clip prompt](clip-prompt.md) | Better clips, and a test that shows it | The corpus's own Plan 23, and better its Plan 24 too (below) |
+| [Clip prompt](clip-prompt.md) | Better clips, and a test that shows it | The corpus's Plans 38 and 26 (below) |
 | [Character pictures](character-pictures.md) | A picture on the character card | The owner choosing the pictures |
 
-**Why the clip prompt waits.** `spoken-usage-retrieval` is about to change where a passage starts and ends (its Plan 23)
-and to download many more videos (its Plan 24). New boundaries make new passages, so labels and saved candidates
-collected before that would have to be made again.
+**Why the clip prompt waits.** `spoken-usage-retrieval` is about to change where a passage starts and ends (its Plan 38), which makes
+new passages. After that, its Plan 26 collects one set of judged clips, for its own ranking and for this prompt, so that the owner labels only once.
 
 ## For the owner
 

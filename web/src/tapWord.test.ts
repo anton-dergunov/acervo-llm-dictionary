@@ -65,6 +65,15 @@ describe("the word under a tap", () => {
     expect(wordAtPoint(tap, root, "es", (block) => !block.closest('[data-say^="lexeme:"]'))).toBeNull();
   });
 
+  it("does not look up a word quoted in a note, which is no sentence to keep", () => {
+    const root = document.createElement("div");
+    root.innerHTML = '<p lang="en">Use <span lang="ja" data-quoted>暗い</span> instead.</p>';
+    document.body.replaceChildren(root);
+    caretIn(root, "p", "暗い");
+    boxesAt(100, 50);
+    expect(wordAtPoint(tap, root, "ja")).toBeNull();
+  });
+
   /* Each letter 20 wide from x = 0, and the caret where a browser puts it: at the nearer edge. */
   function tapAt(text: string, lang: string, x: number, mark?: string) {
     const root = document.createElement("div");

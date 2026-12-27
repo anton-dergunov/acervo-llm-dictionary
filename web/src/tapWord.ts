@@ -17,9 +17,10 @@
  *
  * Which text counts is the innermost block carrying a `lang` attribute, which every rendered block
  * already has (`selectionSpeech.ts`), in the language being learned. A translation, a gloss or a
- * note in the reader's own language is not looked up.
+ * note in the reader's own language is not looked up, nor a word quoted in one (`quoted.tsx`).
  */
 
+import { BLOCK } from "./quoted";
 import { sentenceAt, wordAt } from "./selectionSpeech";
 
 export interface TappedWord {
@@ -66,7 +67,7 @@ function caretAt(x: number, y: number): Caret | null {
 /** The block a node's text belongs to, if it may be looked up in. */
 function blockOf(node: Node, root: Element, language: string, accept: Accept): Element | null {
   const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : node as Element;
-  const block = element?.closest("[lang]") ?? null;
+  const block = element?.closest(BLOCK) ?? null;
   if (!block || !root.contains(block)) return null;
   if (!sameLanguage(block.getAttribute("lang") ?? "", language) || !accept(block)) return null;
   return block;

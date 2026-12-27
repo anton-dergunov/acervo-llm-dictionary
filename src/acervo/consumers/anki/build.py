@@ -88,6 +88,26 @@ def _escape(value: Any) -> str:
     return html.escape(str(value or ""), quote=False)
 
 
+# Chinese, Japanese and Korean letters, and the marks that stand between two of them.
+_LETTERS = "\u1100-\u11ff\u3005-\u3007\u3041-\u3096\u309d-\u309f\u30a1-\u30fa\u30fc-\u30ff\u3130-\u318f" \
+           "\u3400-\u4dbf\u4e00-\u9fff\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff\U00020000-\U0003ffff"
+_QUOTED = re.compile(f"[{_LETTERS}](?:[{_LETTERS}、。・〜「」『』]*[{_LETTERS}])?")
+_SHARED = {"zh", "cmn", "yue", "ja", "ko"}
+
+
+def _prose(value: Any, prose: str | None, language: str) -> str:
+    """Text written in ``prose``, escaped, with the words of ``language`` it quotes saying so.
+
+    Chinese, Japanese and Korean share characters and not their shapes, so without it Android draws a
+    Japanese word in an English note with its Chinese font. Prose in one of the three is left alone:
+    its own letters are the same ones. The app does the same (``web/src/quoted.tsx``)."""
+    text = _escape(value)
+    base = [str(tag or "").split("-")[0].lower() for tag in (language, prose)]
+    if base[0] not in _SHARED or base[1] in _SHARED:
+        return text
+    return _QUOTED.sub(lambda found: f'<span lang="{html.escape(language)}">{found[0]}</span>', text)
+
+
 def marked(text: str, form: str | None, replacement: str | None = None) -> tuple[str, bool]:
     """`text` as HTML with the first occurrence of `form` wrapped in <mark>, or replaced by
     `replacement` (already HTML). Case is matched exactly first and then loosely; a form that does
@@ -300,7 +320,7 @@ def _notes_of(article: ArticleView, graph: _Graph, media: _Media, deck_name: str
             "GlossMore": _escape(gloss_more),
             "Domain": _escape(" ".join(filter(None, [sense.get("emoji"), sense.get("domain")]))),
             "SenseLabel": f"sense {number} of {len(senses)}" if len(senses) > 1 else "",
-            "Definition": _escape(sense.get("definition")),
+            "Definition": _prose(sense.get("definition"), sense.get("definitionLang"), article.language),
             "Senses": chips(sense["id"]),
         }
         meaning_media = {**head_media}
@@ -337,11 +357,17 @@ def _notes_of(article: ArticleView, graph: _Graph, media: _Media, deck_name: str
             "kind": "word", "note_id": article.id, "lexeme_id": article.id, "deck": deck_name,
             "tags": _tags(article, graph, "word"),
             "fields": {**head, "Glosses": _escape(_summary(lexeme, senses, gloss_langs)),
-                       "Senses": _sense_list(senses, pictures, gloss_langs),
-                       "Note": "<br>".join(_escape(text) for text in lexeme.get("notes") or [])},
+                       "Senses": _sense_list(senses, pictures, gloss_langs, article.language),
+                       "Note": "<br>".join(_prose(text, _notes_lang(article), article.language)
+                                           for text in lexeme.get("notes") or [])},
             "media": head_media,
         })
     return notes
+
+
+def _notes_lang(article: ArticleView) -> str | None:
+    """The language the vocabulary's notes are written in: its choice, else its first gloss language."""
+    return (article.vocabulary or {}).get("notesLang") or next(iter(article.gloss_langs), None)
 
 
 def _sentence(
@@ -361,7 +387,7 @@ def _sentence(
         "Sentence": sentence,
         "Translation": translation,
         "Source": f'<span class="tag {style}">{label}</span>' + (f" {_escape(where)}" if where else ""),
-        "Note": _escape(example.get("note")),
+        "Note": _prose(example.get("note"), _notes_lang(article), article.language),
     }
     audio = media.add((graph.recording("example", example["id"], text) or {}).get("audioRef"))
     return fields, ({"SentenceAudio": audio} if audio else {})
@@ -381,7 +407,7 @@ def _summary(lexeme: dict[str, Any], senses: list[dict], gloss_langs: list[str])
     return " · ".join(term for term in firsts if term)
 
 
-def _sense_list(senses: list[dict], pictures: dict[str, str | None], gloss_langs: list[str]) -> str:
+def _sense_list(senses: list[dict], pictures: dict[str, str | None], gloss_langs: list[str], language: str) -> str:
     items = []
     for sense in senses:
         picture = pictures.get(sense["id"])
@@ -390,7 +416,7 @@ def _sense_list(senses: list[dict], pictures: dict[str, str | None], gloss_langs
         items.append(
             f'<div class="sitem"><div class="thumb">{thumb}</div><div>'
             f'<b>{_escape(glosses_of(sense, gloss_langs)[0])}</b>'
-            f'<span>{_escape(sense.get("definition"))}</span></div></div>'
+            f'<span>{_prose(sense.get("definition"), sense.get("definitionLang"), language)}</span></div></div>'
         )
     return '<div class="slist">' + "".join(items) + "</div>"
 

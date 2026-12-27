@@ -23,7 +23,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ChatCapture, ChatProposal, ChatRepair, ChatResult, ChatTurn } from "./api";
 import { newId } from "./ids";
-import { AskIcon, ChevronIcon, CloseIcon, PlusIcon, SendIcon } from "./icons";
+import { AskIcon, ChevronIcon, CloseIcon, PencilIcon, PlusIcon, SendIcon } from "./icons";
+import { Quoted, quotedLanguage } from "./quoted";
 import { useKeyboardInset } from "./visualViewport";
 
 /**
@@ -63,6 +64,8 @@ export interface AskDockProps {
   headword: string;
   /** The language the headword is in. */
   language: string;
+  /** The language the reader's own notes are in, which is what a conversation is mostly in. */
+  notesLang: string;
   emoji?: string | null;
   /** Held by `App` so it survives the dock unmounting, and lost on reload, on purpose (`§3.3`). */
   turns: ChatTurn[];
@@ -121,7 +124,7 @@ export interface AskDockProps {
 const OFFLINE = "Chat needs the server. Your words are all still here.";
 
 export default function AskDock({
-  headword, language, emoji = null, turns, onTurns, ask, check, report, offline,
+  headword, language, notesLang, emoji = null, turns, onTurns, ask, check, report, offline,
   focus = null, onClearFocus, onPropose, onCapture, seeded = null, onSeedUsed,
   onDetent, expandable = true, inline = false, above = null
 }: AskDockProps) {
@@ -242,6 +245,7 @@ export default function AskDock({
   };
   useEffect(() => { grow(composer.current); }, [draft]);
 
+  const quotes = quotedLanguage(language, notesLang);
   const thinking = phase.at === "thinking";
   const exchanges = Math.max(1, Math.round(turns.length / 2));
 
@@ -276,7 +280,7 @@ export default function AskDock({
       </p>}
       {turns.map((turn, index) => <div key={index} className={`ask-turn ${turn.role}`}>
         <span className="ask-who">{turn.role === "you" ? "you" : <AskIcon />}</span>
-        <p>{turn.text}</p>
+        <p><Quoted text={turn.text} language={quotes} /></p>
       </div>)}
 
       {/* A quiet line in the thread, not a spinner over the article: the article stays readable and
@@ -289,7 +293,7 @@ export default function AskDock({
       {phase.at === "failed" && <p className="ask-failed">{offline ? OFFLINE : phase.message}</p>}
 
       {card?.kind === "proposal" && <div className="ask-card">
-        <div className="ask-card-head"><span className="ask-card-mark">✎</span>{card.proposal.summary}</div>
+        <div className="ask-card-head"><span className="ask-card-mark"><PencilIcon /></span>{card.proposal.summary}</div>
         <div className="ask-card-foot">
           <span className="label">
             {card.proposal.ops.length} {card.proposal.ops.length === 1 ? "change" : "changes"}

@@ -24,7 +24,7 @@ import { jobFor, jobStream, isOpen as jobIsOpen } from "./jobs";
 import { stripOf } from "./ProgressStrip";
 import type { Loop, VocabularyGraph, Vocabulary } from "./domain";
 import { useFeatures } from "./features";
-import { BackIcon, HourglassIcon, PauseIcon, PlayIcon, StarIcon } from "./icons";
+import { BackIcon, HourglassIcon, NoteIcon, PauseIcon, PlayIcon, StarIcon } from "./icons";
 import { useListening } from "./listening";
 import { formatIcon } from "./LoopFormat";
 import * as player from "./loops";
@@ -167,7 +167,7 @@ export default function LoopView({ graph, vocabulary, languageName, query = "", 
       <span className="spacer" />
     </div>
 
-    <MadeHead kind="loop" icon="♪" title="Loops" count={loops.length} archived={order.list.archived.length}
+    <MadeHead kind="loop" icon={<NoteIcon />} title="Loops" count={loops.length} archived={order.list.archived.length}
       languageName={languageName} query={query} order={order} />
 
     {loops.length === 0 && !order.list.archived.length && (query.trim()

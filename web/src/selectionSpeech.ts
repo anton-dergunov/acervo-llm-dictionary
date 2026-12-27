@@ -18,8 +18,7 @@
  */
 
 import type { SayTarget, SpokenRun } from "./pronunciation";
-
-const BLOCK = "[lang]";
+import { BLOCK } from "./quoted";
 
 function segmenter(lang: string): Intl.Segmenter | null {
   try {

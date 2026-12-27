@@ -579,6 +579,7 @@ export default function AddView({
             {onChat && <AskDock
               headword={preview.article.lexeme.headword}
               language={preview.article.lexeme.language}
+              notesLang={preview.article.notesLang}
               emoji={preview.article.lexeme.emoji}
               turns={chat}
               onTurns={setChat}

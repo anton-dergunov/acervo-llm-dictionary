@@ -7,7 +7,7 @@
    it — which is why `diffDrafts` builds that list rather than letting this file walk a draft. */
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { ChevronIcon } from "./icons";
+import { ChevronIcon, PencilIcon } from "./icons";
 
 /* The fallback for the bar's height, before it has been measured, is the `66px` in `styles.css`'s
    `scroll-margin-top` — the same kind of static default `.ext-sec` carries. */
@@ -97,7 +97,7 @@ export default function ReviewBar({
   };
 
   return <div className="review-bar" ref={bar}>
-    <span className="review-mark">✎</span>
+    <span className="review-mark"><PencilIcon /></span>
     <span className="label">
       {count} {count === 1 ? "change" : "changes"}<span className="review-long"> proposed</span>
     </span>

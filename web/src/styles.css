@@ -228,6 +228,7 @@ input, textarea { font: inherit; color: inherit; }
   color: var(--ink-3);
 }
 .tab .ic { font-size: 20px; line-height: 1; filter: saturate(.9); }
+.tab .ic svg { display: block; width: 1em; height: 1em; }
 .tab .nm {
   font-family: var(--mono); font-size: 9px; letter-spacing: .05em;
   text-transform: uppercase; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -267,6 +268,8 @@ input, textarea { font: inherit; color: inherit; }
   margin: 0; display: flex; align-items: center; gap: 12px;
 }
 .list-head h1 .ic { font-size: .82em; }
+/* The drawing stands inside its box, so the box is let out to put the note itself on the edge. */
+.list-head h1 .ic svg { display: block; width: 1em; height: 1em; margin: 0 -.2em; }
 .list-head .sub { margin: 5px 0 0; }
 .sortbar { display: flex; align-items: center; gap: 6px; padding-bottom: 3px; }
 .sort-btn {
@@ -450,6 +453,7 @@ input, textarea { font: inherit; color: inherit; }
 .ex .t { font-family: var(--serif); font-size: 16.5px; line-height: 1.5; margin: 0; }
 .ex .t b { font-weight: 700; color: var(--ink); }
 .ex .tr { font-family: var(--serif); font-size: 14.5px; font-style: italic; color: var(--ink-3); margin: 3px 0 0; }
+.ex-note svg { width: 13px; height: 13px; vertical-align: -1.5px; }
 .ex .foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .prov {
   display: inline-block; font-family: var(--mono); font-size: 10px; letter-spacing: .1em;
@@ -694,7 +698,7 @@ details.fold .fold-body { padding: 4px 0 18px; }
   display: inline-block; margin-top: 7px; padding: 1px 8px 1px 7px; border-radius: 999px;
   font-size: 11.5px; line-height: 1.6; color: var(--core); background: var(--core-soft);
 }
-.own-tag::before { content: "✳ "; opacity: .8; }
+.own-tag svg { width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; opacity: .8; }
 .ex.clip-ex { border-left-style: dotted; }
 .clip-line {
   display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; max-width: 100%;
@@ -994,6 +998,7 @@ details.fold .fold-body { padding: 4px 0 18px; }
   font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
   color: var(--ink-3); border: 1px solid var(--rule-soft); background: var(--paper);
 }
+.cards-chip svg { width: 12px; height: 12px; vertical-align: -2px; }
 .cards-chip:hover { color: var(--ink); }
 .cards-chip.on { background: var(--core-soft); color: var(--core); border-color: transparent; font-weight: 600; }
 .cards-chip.aside { border-style: dashed; }
@@ -2464,7 +2469,8 @@ button.make-chip.other:hover { background: var(--core-soft); border-color: color
 .review-bar .label {
   color: var(--core); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.review-mark { color: var(--core); font-size: 14px; flex: none; }
+.review-mark { color: var(--core); flex: none; display: flex; }
+.review-mark svg { width: 15px; height: 15px; }
 .review-bar .tb-btn { flex: none; }
 .review-nav { display: flex; align-items: center; gap: 2px; flex: none; }
 .review-nav button {
@@ -3166,7 +3172,7 @@ button.make-chip.other:hover { background: var(--core-soft); border-color: color
   .app.adding { grid-template-rows: var(--topbar) 0 minmax(0,1fr) auto; }
   .app.adding .rail { display: none; }
   .app.article-open .main .pane { padding-top: max(12px, env(safe-area-inset-top)); }
-  /* One line per section heading: "01 · 🎭 theater", "✳ Where you met it". */
+  /* One line per section heading: "01 · 🎭 theater", "Where you met it". */
   .sec > .rail-l { margin-bottom: 8px; }
   /* The caret moves to the end of the line: a phone has no gutter left of the text to put it in. */
   .sec-toggle { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }

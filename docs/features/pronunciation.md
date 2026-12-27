@@ -26,7 +26,8 @@ rather than silently mixed in with them.
   holding the old one misses rather than playing what was just replaced.
 - **A selection is the one thing spoken and never stored**, on the server or the device: it names no
   record, so there is nothing to make stale. Every rendered block carries a `lang` attribute, which is
-  how `selectionSpeech.ts` splits a selection into runs of one language each.
+  how `selectionSpeech.ts` splits a selection into runs of one language each. A word quoted in a note is read
+  with its note, in the note's language.
 
 **Recordings are replicated, where pictures are not**, and that is measured rather than tidy: a spoken
 headword is a couple of kilobytes against a picture's hundred, so a vocabulary's recordings cost about

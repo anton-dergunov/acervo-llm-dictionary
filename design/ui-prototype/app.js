@@ -198,6 +198,8 @@ const ICON = {
   brush:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4l-8.6 8.6"/><path d="M11.4 12.6c-1.7-.6-3.6.3-4.2 2.1-.5 1.5-1.4 2.6-3 3.1 2.9 1.2 6.3.6 7.8-1.3.9-1.2.8-2.7-.6-3.9z"/></svg>',
   caret:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
   pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+  /* Where you met a word: an eight-spoked asterisk. */
+  met:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3L6.3 17.7"/></svg>',
   trash:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>',
   /* File it: the Inbox tray with an arrow leaving it, so it reads as the opposite of how the word
      got there. */
@@ -206,7 +208,7 @@ const ICON = {
   grid:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>',
   book:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H18v14H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 1 5.5 18H20v2.5H5.5"/><path d="M8 8h6"/></svg>',
   globe:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.2 2.3 3.3 5.2 3.3 8.5S14.2 18.2 12 20.5c-2.2-2.3-3.3-5.2-3.3-8.5S9.8 5.8 12 3.5z"/></svg>',
-  /* Asking about a word — deliberately not `✳`, which is already "where you met it". */
+  /* Asking about a word — deliberately not the asterisk, which is already "where you met it". */
   ask:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A2.5 2.5 0 0 1 17.5 17H12l-4.5 3.5V17H6.5A2.5 2.5 0 0 1 4 14.5v-8A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5z"/><path d="M10.2 8.6a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.7-.8 1.2v.3"/><path d="M12 14.2v.1"/></svg>',
   chevron:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg>',
   /* A clip, drawn as a strip of film: a play triangle alone reads as "audio". */
@@ -544,7 +546,7 @@ function renderRail() {
        without the archived ones, which are kept but are not what the list is for. */
     '<div class="rail-sep"></div>' +
     `<button class="tab ${state.loops ? "on" : ""}" data-surface="loops" title="Loops">
-      <span class="ic">\u266A</span><span class="nm">Loops</span><span class="cnt">${loopsIn(state.vocab).filter((one) => !one.archived).length}</span></button>` +
+      <span class="ic">${ICON.note}</span><span class="nm">Loops</span><span class="cnt">${loopsIn(state.vocab).filter((one) => !one.archived).length}</span></button>` +
     `<button class="tab ${state.stories ? "on" : ""}" data-surface="stories" title="Stories">
       <span class="ic">\u{1F4D6}</span><span class="nm">Stories</span><span class="cnt">${storiesIn(state.vocab).filter((one) => !one.archived).length}</span></button>` +
     (nowLoaded() ? railNow() : "");
@@ -861,8 +863,8 @@ function exampleBlock(e, at) {
       <div class="ex-text">
         <p class="t">${spoken(text, say(e.text))}</p>
         ${e.translation ? `<p class="tr">${spoken(e.translation, sayTranslation(e.translation))}</p>` : ""}
-        ${isOwn(e) ? '<span class="own-tag">your sentence</span>' : ""}
-        ${e.note ? `<p class="tr ex-note">✎ ${esc(e.note)}</p>` : ""}
+        ${isOwn(e) ? `<span class="own-tag">${ICON.met}your sentence</span>` : ""}
+        ${e.note ? `<p class="tr ex-note">${ICON.pencil} ${esc(e.note)}</p>` : ""}
         ${isClip(e) ? clipLine(e) : ""}
       </div>
       <button class="ask-anchor" aria-label="Ask about this example">${ICON.ask}</button>
@@ -983,7 +985,7 @@ function renderAsk(x) {
         <p>${"«el traje» is any outfit or suit — a business suit, a regional costume. «el disfraz» is worn to be taken for someone else: carnival, theatre, a party. You already have «el traje» under Appearance."}</p>
       </div>
       <div class="ask-card">
-        <div class="ask-card-head"><span class="ask-card-mark">✎</span>Adds the contrast with «el traje» to the notes.</div>
+        <div class="ask-card-head"><span class="ask-card-mark">${ICON.pencil}</span>Adds the contrast with «el traje» to the notes.</div>
         <div class="ask-card-foot">
           <span class="label">1 change · notes</span>
           <span class="spacer"></span>
@@ -1016,7 +1018,7 @@ function renderArticle(x, opts) {
      where Save changes is: nothing there is stored, so taking a change in is not yet a write. */
   const review = state.review ? `
     <div class="review-bar">
-      <span class="review-mark">✎</span>
+      <span class="review-mark">${ICON.pencil}</span>
       <span class="label">3 changes<span class="review-long"> proposed</span></span>
       <div class="review-nav">
         <button aria-label="Previous change" disabled>${ICON.chevron}</button>
@@ -1039,9 +1041,9 @@ function renderArticle(x, opts) {
     ${meta ? progressStrip(x) : ""}
     ${x.senses.map((s, i) => senseSection(s, i, x)).join("")}
     ${x.notes.length ? section(key("notes"), false,
-      '<span class="num">✎</span><span class="label">Notes</span>', notesList(x)) : ""}
+      `<span class="num">${ICON.pencil}</span><span class="label">Notes</span>`, notesList(x)) : ""}
     ${met.length ? section(key("met"), false,
-      '<span class="num">✳</span><span class="label">Where you met it</span>', met.map(attestationBlock).join("")) : ""}
+      `<span class="num">${ICON.met}</span><span class="label">Where you met it</span>`, met.map(attestationBlock).join("")) : ""}
     ${meta && FORMS[x.lemma] ? section(key("forms"), true,
       `<span class="num">${ICON.grid}</span><span class="label">Forms</span>`, formsBody(x)) : ""}
     ${meta ? section(key("dict"), true,
@@ -1062,7 +1064,7 @@ function cardExample(e, quoted = false) {
       <p class="t">${quoted ? '<span class="quote-mark" aria-hidden="true">“</span>' : ""}${spoken(e.text,
         (quoted ? '<span class="quote-mark" aria-hidden="true">”</span>' : "") + say(e.text))}</p>
       ${e.translation ? `<p class="tr">${spoken(e.translation, sayTranslation(e.translation))}</p>` : ""}
-      ${isOwn(e) ? '<span class="own-tag">your sentence</span>' : ""}
+      ${isOwn(e) ? `<span class="own-tag">${ICON.met}your sentence</span>` : ""}
       ${isClip(e) ? clipLine(e) : ""}
     </div>`;
 }
@@ -1111,10 +1113,10 @@ function cardsFor(x) {
       });
     }
   });
-  if (x.notes.length) cards.push({ group: "notes", chip: "✎ Notes",
+  if (x.notes.length) cards.push({ group: "notes", chip: `${ICON.pencil} Notes`,
     html: `<h2 class="card-title">Notes</h2><div class="card-main top">${notesList(x)}</div>` });
   const met = looseAttestations(x);
-  if (met.length) cards.push({ group: "met", chip: "✳ Met it",
+  if (met.length) cards.push({ group: "met", chip: `${ICON.met} Met it`,
     html: `<h2 class="card-title">Where you met it</h2><div class="card-main top">${met.map(attestationBlock).join("")}</div>` });
   if (FORMS[x.lemma]) cards.push({ group: "forms", chip: "Forms",
     html: `<h2 class="card-title">Forms</h2><div class="card-main top">${formsBody(x)}</div>` });
@@ -2080,7 +2082,7 @@ function madeHead(kind, list) {
     : `${list.rows.length} in ${esc(shownName(vocabOf(state.vocab)))}${list.archived.length ? ` · ${list.archived.length} archived` : ""}`;
   return `<div class="list-head made-head">
       <div>
-        <h1><span class="ic">${kind === "loop" ? "\u266A" : "\u{1F4D6}"}</span>${kind === "loop" ? "Loops" : "Stories"}</h1>
+        <h1><span class="ic">${kind === "loop" ? ICON.note : "\u{1F4D6}"}</span>${kind === "loop" ? "Loops" : "Stories"}</h1>
         <p class="label sub">${sub}</p>
       </div>
       <div class="sortbar">${MADE_SORTS.map(([id, label]) =>
@@ -4184,7 +4186,7 @@ document.addEventListener("click", (ev) => {
   if (say) {
     say.classList.add("playing");
     setTimeout(() => say.classList.remove("playing"), 1100);
-    toast(`♪ ${say.dataset.say}`);
+    toast(`${say.dataset.say}`);
     return;
   }
   if (hit("[data-clip]")) { toast("Opens the clip dialog — find another clip there, or remove this one"); return; }

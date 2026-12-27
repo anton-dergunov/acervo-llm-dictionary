@@ -8,13 +8,15 @@ Android emulator and at the iPad's size in WebKit, and what was wrong is fixed
 
 ## 1 · What the look at every script left
 
-- **A Japanese or Korean word quoted in an English note is drawn in Android's Chinese font.** A note says one language,
-  its own, so nothing tells the font apart. A few characters (直, 骨, 角) then have the Chinese shape. The fix is to mark the
-  runs of such letters inside a note with the word's language, as the headword is.
-- **`♪` and `✎` come from the device's font**, against the rule that every sign the interface draws is in a font the app
-  ships. Android's own has both, so nothing is missing today. Drawing them as icons would settle it.
+- **A dictionary entry does not say which language its text is in.** Its examples, related words and etymology carry no
+  `lang`, in both kinds of entry, so Android draws the Japanese and Korean in them with its Chinese font: a few characters
+  (直, 骨, 角) have another shape. The app's own articles, notes included, are right.
+- **A few signs still come from the device's font**, against the rule that the app ships every sign it draws: `→` before a
+  translation in a dictionary and before the map's gloss, `↕` on a moved sense, `▸` in "Settings ▸ Loops", `⏎`, `⌘` and `⋮` in
+  hints. Android's own has them, so nothing is missing today.
 - **One look on the real phone.** Its maker may ship other fonts than the emulator's. Open an Arabic, a Thai and a Japanese
-  word and look for empty boxes and for marks cut off.
+  word and look for empty boxes and for marks cut off. In the Japanese word 直す, 直 should look the same in the notes as in
+  the headword: quoted words were marked after the look on the emulator, and Android has not been seen drawing them.
 
 ## 2 · Persian and Hebrew starters
 

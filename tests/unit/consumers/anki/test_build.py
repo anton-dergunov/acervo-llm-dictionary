@@ -56,6 +56,30 @@ def test_every_example_sense_and_heard_word_is_a_note_in_rounds(graph, media_roo
     ]
 
 
+def test_a_japanese_word_quoted_in_english_says_its_language(graph, media_root):
+    def fields(language: str) -> tuple[dict, dict]:
+        graph["vocabularies"][0].update(language=language, notesLang="en")
+        for lexeme in graph["lexemes"]:
+            lexeme.update(language=language, notes=["Not 治す <b>&</b> 直す・直る (naoru)."])
+        for sense in graph["senses"]:
+            sense.update(definition="To mend, as 直して.", definitionLang="en")
+        for example in graph["examples"]:
+            example["note"] = "Here コーヒー, not お茶."
+        notes = by_id(build(graph, media_root=media_root))
+        return notes[OBRA]["fields"], notes["exampleobrallm1"]["fields"]
+
+    word, meaning = fields("ja")
+    assert word["Note"] == ('Not <span lang="ja">治す</span> &lt;b&gt;&amp;&lt;/b&gt; '
+                            '<span lang="ja">直す・直る</span> (naoru).')
+    assert '<span>To mend, as <span lang="ja">直して</span>.</span>' in word["Senses"]
+    assert meaning["Definition"] == 'To mend, as <span lang="ja">直して</span>.'
+    assert meaning["Note"] == 'Here <span lang="ja">コーヒー</span>, not <span lang="ja">お茶</span>.'
+
+    # A Spanish word's note is not Japanese for quoting it, and nothing is marked.
+    word, meaning = fields("es")
+    assert "lang=" not in word["Note"] + word["Senses"] + meaning["Definition"] + meaning["Note"]
+
+
 def test_a_word_not_yet_taken_in_has_no_cards(graph, media_root):
     assert all(note["lexeme_id"] == OBRA for note in build(graph, media_root=media_root).notes)
 

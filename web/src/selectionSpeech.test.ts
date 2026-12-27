@@ -70,6 +70,15 @@ describe("reading a selection aloud", () => {
     expect(runs).toEqual([{ text: "Не путать с «picante».", lang: "ru", target: null }]);
   });
 
+  it("reads a note whole when it quotes a word that says its own language", () => {
+    const root = document.createElement("div");
+    root.innerHTML = '<p class="note" lang="en">For a dark room, use <span lang="ja" data-quoted>暗い</span> instead.</p>';
+    document.body.replaceChildren(root);
+    const range = document.createRange();
+    range.selectNodeContents(root.querySelector("p")!);
+    expect(runsOf(range, root, targets, "ja")).toEqual([{ text: "For a dark room, use 暗い instead.", lang: "en", target: null }]);
+  });
+
   it("falls back to the article's language for text in no block of its own", () => {
     const root = document.createElement("div");
     root.innerHTML = "<p>suelto</p>";

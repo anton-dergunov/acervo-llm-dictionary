@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import LexemeArticle, { hiddenGender, looseAttestations, quietTitle, type PictureSlot } from "./LexemeArticle";
+import LexemeArticle, { hiddenGender, looseAttestations, quietTitle, type MarkSlot, type PictureSlot } from "./LexemeArticle";
 import measuresText from "./characters/measureWords.json?raw";
 import kanjiText from "./characters/kanji.json?raw";
 import partsText from "./characters/parts.json?raw";
@@ -36,6 +36,41 @@ const reads = (text: string, root: ParentNode = document) =>
   [...root.querySelectorAll("p")].some((paragraph) => paragraph.textContent === text);
 
 afterEach(() => { vi.clearAllMocks(); forgetTaps(); });
+
+describe("Japanese words quoted in English", () => {
+  const naosu = () => {
+    const graph = structuredClone(testGraph());
+    const article = structuredClone(articleFor(graph, "lexemepicar0001")!);
+    article.lexeme.language = "ja";
+    article.lexeme.notes = ["Not 治す, which is for illnesses."];
+    article.notesLang = "en";
+    article.senses[0].sense.definition = "To mend; as 直して in a request.";
+    article.senses[0].sense.definitionLang = "en";
+    return article;
+  };
+  const quoted = (root: ParentNode, selector: string) =>
+    [...root.querySelectorAll(`${selector} [data-quoted]`)].map((one) => [one.getAttribute("lang"), one.textContent]);
+
+  it("say they are Japanese in a note and in a definition, on the page and on the cards", () => {
+    const page = render(<LexemeArticle article={naosu()} onNotify={() => undefined} />);
+    expect(quoted(page.container, ".notes")).toEqual([["ja", "治す"]]);
+    expect(quoted(page.container, ".sense-def")).toEqual([["ja", "直して"]]);
+    page.unmount();
+    const cards = render(<LexemeArticle article={naosu()} view="cards" onNotify={() => undefined} />);
+    expect(quoted(cards.container, ".notes")).toEqual([["ja", "治す"]]);
+    expect(quoted(cards.container, ".card-def")[0]).toEqual(["ja", "直して"]);
+  });
+
+  it("still say it in the words a proposal changes", () => {
+    const words = [{ at: "same", text: "Not " }, { at: "del", text: "直す" }, { at: "ins", text: "治す" },
+      { at: "same", text: ", which is for illnesses." }] as const;
+    const marks = { of: () => null, field: () => null, movedFrom: () => null,
+      note: () => ({ mark: "changed", words: [...words] }) } as unknown as MarkSlot;
+    const { container } = render(<LexemeArticle article={naosu()} marks={marks} onNotify={() => undefined} />);
+    expect(quoted(container, ".notes .wd-del")).toEqual([["ja", "直す"]]);
+    expect(quoted(container, ".notes .wd-ins")).toEqual([["ja", "治す"]]);
+  });
+});
 
 describe("the forms of a word", () => {
   const forms = { tables: [{ title: "Key forms", rows: [["gerund", "picando"]] }], name: "Wiktionary",
@@ -215,7 +250,7 @@ describe("cards", () => {
     expect(nav.getByRole("button", { name: "🔪 cooking" })).toBeInTheDocument();
     expect(nav.getByRole("button", { name: "Details" })).toBeInTheDocument();
     // picar's two senses have one sentence each, then its notes, then the two asides.
-    expect(nav.getByRole("button", { name: "✎ Notes" })).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: "Notes" })).toBeInTheDocument();
     expect(document.querySelectorAll(".card")).toHaveLength(5);
     // No ask anchors on a card: a conversation edits the whole entry, which is read on the page.
     expect(document.querySelector(".ask-anchor")).toBeNull();

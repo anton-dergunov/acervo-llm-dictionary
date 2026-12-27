@@ -360,6 +360,10 @@ macOS and iOS have one for each language the starters cover, and a Chinese or Ja
 
 - **Everything written in a vocabulary's language says so with `lang`**: headwords, sentences, titles, the words under a
   title. Without it Android draws Japanese and Korean words in its Chinese font, where some characters have another shape.
+- **So does a word quoted in prose of another language**: 暗い in an English note, a definition or a chat answer
+  (`quoted.tsx`). Only Chinese, Japanese and Korean words are marked, because only they share characters and not shapes, and
+  only in prose that is none of the three, where the letters say whose they are. The mark (`data-quoted`) is for the font
+  alone: the sentence around it is still one block to read aloud and to look words up in.
 - **Arabic, Persian, Hebrew and the other right-to-left languages read right to left**, by one rule on `lang`. The
   interface does not turn round, because its own text is English: a sentence starts at its own right edge, and a word or a
   title in a row stays beside its picture.

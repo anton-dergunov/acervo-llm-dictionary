@@ -21,6 +21,7 @@ import { languageOf } from "./languages";
 import { createMapStore, type MapStore } from "./mapStore";
 import { MeaningMap, type MapCamera, type MeaningMapHandle } from "./meaningMap";
 import { usePicture } from "./picture";
+import { Quoted, quotedLanguage } from "./quoted";
 import { finder, mapDataFor, mapPeekFor, type VocabularyOption } from "./selectors";
 
 let store: MapStore = createMapStore();
@@ -401,7 +402,9 @@ function Peek({ view, language, near, onClose, onSense, onOpen, chosen, onToggle
         {entry.emoji || lexeme.emoji || ""} {k + 1}
       </button>)}
     </div>}
-    <p className="peek-def" lang={sense.definitionLang}>{sense.definition}</p>
+    <p className="peek-def" lang={sense.definitionLang}>
+      <Quoted text={sense.definition} language={quotedLanguage(language, sense.definitionLang)} />
+    </p>
     {view.terms.length > 0 && <p className="peek-gloss" lang={view.glossLang ?? undefined}>{view.terms.join("; ")}</p>}
     {near.length > 0 && <div className="peek-near">
       <span className="label">Near</span>

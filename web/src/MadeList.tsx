@@ -109,7 +109,7 @@ export function ArchivedFold({ count, searching, children }: { count: number; se
 
 export function MadeHead({ kind, icon, title, count, archived = 0, languageName, query, order }: {
   kind: MadeKind;
-  icon: string;
+  icon: ReactNode;
   title: string;
   /** How many rows are shown. */
   count: number;

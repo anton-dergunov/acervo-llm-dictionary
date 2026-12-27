@@ -79,7 +79,8 @@ so the card stays a button.
   it.
 - **Which text counts** is the innermost block with a `lang` attribute, which every rendered block
   already carries for `selectionSpeech.ts`. It must be in the language being learned: a translation,
-  a gloss or a note in the reader's own language is not looked up, nor is an article's headword.
+  a gloss or a note in the reader's own language is not looked up, nor is an article's headword. A word
+  quoted in a note says its own language for the font's sake, but is not a block (`BLOCK`, `quoted.tsx`).
 - **A language written without spaces** gets its unit from the segmenter's word boundaries around the
   tapped character, and the quick prompt widens it as it does *New York*. The cut is often only a piece
   (買い|ま|した), and the look-up repairs it: see the numbers below.
