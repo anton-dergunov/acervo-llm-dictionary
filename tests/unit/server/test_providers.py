@@ -356,11 +356,13 @@ def test_the_usual_models_are_added_once_the_key_works_and_only_while_the_provid
         "text": ("@cf/meta/llama-3.3-70b-instruct-fp8-fast",),
         "image": ("@cf/black-forest-labs/flux-2-klein-4b",),
         "audio": ("@cf/myshell-ai/melotts",),
+        "embed": ("@cf/baai/bge-m3", "@cf/qwen/qwen3-embedding-0.6b"),
     }[kind])
     added = changed(server.post("/providers", cloudflare(models={}, ready=True)))
     assert added["models"] == {
         "text": [{"id": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"}],
         "image": [{"id": "@cf/black-forest-labs/flux-2-klein-4b"}],
+        "embed": [{"id": "@cf/qwen/qwen3-embedding-0.6b"}],
     }
 
 
@@ -379,6 +381,8 @@ def test_google_cloud_with_a_key_starts_with_what_a_key_reaches_and_with_the_fil
                                                "credentials": json.dumps(SERVICE_ACCOUNT), "ready": True}))
     assert [one["id"] for one in filed["models"]["text"]] == ["gemini-3.8-flash", "gemini-3.5-flash"]
     assert [one["id"] for one in filed["models"]["image"]] == ["gemini-3.1-flash-lite-image"]
+    # One Google account does everything, the map with it.
+    assert filed["models"]["embed"] == [{"id": "gemini-embedding-2"}]
     voices = filed["models"]["audio"]
     assert [one["id"] for one in voices] == ["Wavenet", "Chirp3-HD", "gemini-3.1-flash-tts-preview",
                                              "gemini-2.5-flash-tts"]

@@ -54,7 +54,7 @@ def test_with_no_record_every_kind_follows_the_providers_own_order(server):
     readout = models(server)
     assert {kind: chain["source"] for kind, chain in readout["chains"].items()} == {
         "text": "default", "quick": "default", "image": "default",
-        "audioPlain": "default", "audioExpressive": "default", "ocr": "default",
+        "audioPlain": "default", "audioExpressive": "default", "ocr": "default", "map": "default",
     }
     assert readout["chains"]["text"]["pairs"] == [
         pair("gemini-api", GEMINI), pair("gemini-api", GEMINI_SECOND)
@@ -89,7 +89,7 @@ def test_it_lists_the_families_a_provider_can_be_added_from(server):
     assert {"gemini-api", "google-cloud", "cloudflare", "openai-compatible"} <= set(families)
     assert families["cloudflare"]["fields"][0]["name"] == "accountId"
     assert families["google-cloud"]["credential"] == "key-or-file"
-    assert families["google-cloud"]["fileOnly"] == ["text", "image"]
+    assert families["google-cloud"]["fileOnly"] == ["text", "image", "embed"]
 
 
 def test_a_provider_offers_its_models_per_kind_because_the_choice_is_a_pair(server):

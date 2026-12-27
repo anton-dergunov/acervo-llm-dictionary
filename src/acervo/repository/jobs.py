@@ -29,8 +29,9 @@ TRIGGERS = ("save", "import", "ingest", "manual", "schedule")
 
 # Kinds whose running job already answers a second request: a corpus update asked for while one is
 # being followed is the same update, a second nightly run the same night is not wanted, a backup
-# asked for while one runs would find nothing new to commit, and one dictionary is downloaded once.
-WHILE_RUNNING = frozenset({"corpus.update", "nightly", "backup", "dictionary.install"})
+# asked for while one runs would find nothing new to commit, one dictionary is downloaded once,
+# and a map being drawn is the map asked for.
+WHILE_RUNNING = frozenset({"corpus.update", "nightly", "backup", "dictionary.install", "map.draw"})
 
 # The error a job carries when the process that ran it went away. Nothing resumes: Try again
 # enqueues a new job, and a job that resumed would have to version its half-done state.

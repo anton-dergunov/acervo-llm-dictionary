@@ -35,10 +35,11 @@ import {
 export type Write = (call: () => Promise<ProviderChange>) => Promise<ProviderChange | string>;
 
 export const KIND_TITLES: Record<string, string> = {
-  text: "Text", image: "Pictures", audio: "Voices", ocr: "Reading photos"
+  text: "Text", image: "Pictures", audio: "Voices", ocr: "Reading photos", embed: "Map"
 };
 const ADD_TITLES: Record<string, string> = {
-  text: "Add a text model", image: "Add a picture model", audio: "Add a voice model", ocr: "Add a model for photos"
+  text: "Add a text model", image: "Add a picture model", audio: "Add a voice model", ocr: "Add a model for photos",
+  embed: "Add a model for the map"
 };
 /** How many of a long voice list show before "Show all". */
 const VOICES_SHOWN = 6;
@@ -286,7 +287,7 @@ function shownFields(family: ProviderFamily, mode: "key" | "file") {
 /** The kinds one sign-in reaches, in words: "voices and reading photos". */
 function reaches(family: ProviderFamily, mode: "key" | "file"): string {
   const kinds = family.kinds.filter((kind) => mode === "file" || !family.fileOnly.includes(kind))
-    .map((kind) => KIND_TITLES[kind].toLowerCase());
+    .map((kind) => KIND_WORDS[kind] ?? kind);
   return kinds.length <= 1 ? kinds.join("") : `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}`;
 }
 
@@ -387,12 +388,13 @@ function NewProvider({ family, write, onCancel, onAdded }: {
   </>;
 }
 
-const KIND_WORDS: Record<string, string> = { text: "text", image: "pictures", audio: "voices", ocr: "reading photos" };
+const KIND_WORDS: Record<string, string> = { text: "text", image: "pictures", audio: "voices", ocr: "reading photos",
+  embed: "the map" };
 
 /** The kinds "Add the usual models" adds, signed in this way: a key leaves out what needs a file. */
 function readyKinds(family: ProviderFamily, mode: "key" | "file"): string[] {
   const kinds = (family.ready ?? []).filter((one) => mode === "file" || !one.fileOnly).map((one) => one.kind);
-  return ["text", "image", "audio", "ocr"].filter((kind) => kinds.includes(kind));
+  return ["text", "image", "audio", "ocr", "embed"].filter((kind) => kinds.includes(kind));
 }
 
 /** "Text, pictures and voices". */
@@ -676,14 +678,16 @@ const ALLOWANCE_UNITS: Record<string, { value: string; label: string }[]> = {
   text: [{ value: "calls", label: "Calls" }, { value: "tokens", label: "Tokens" }],
   image: [{ value: "pictures", label: "Pictures" }],
   audio: [{ value: "characters", label: "Characters" }, { value: "calls", label: "Calls" }],
-  ocr: [{ value: "photos", label: "Photos" }]
+  ocr: [{ value: "photos", label: "Photos" }],
+  embed: [{ value: "tokens", label: "Tokens" }]
 };
 /** What a new allowance starts as: the way each kind's free tiers are usually published. */
 const ALLOWANCE_STARTS: Record<string, Omit<Allowance, "amount">> = {
   text: { unit: "calls", per: "day" },
   image: { unit: "pictures", per: "day" },
   audio: { unit: "characters", per: "month" },
-  ocr: { unit: "photos", per: "month" }
+  ocr: { unit: "photos", per: "month" },
+  embed: { unit: "tokens", per: "day" }
 };
 
 /**

@@ -19,13 +19,14 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 
 import pytest
 
 from acervo.models import call, listing
 from acervo.models.errors import ProviderUnavailable
 from acervo.models.local import LocalProvidersMissing, load_local
-from acervo.models.providers import parse
+from acervo.models.providers import Model, parse
 
 pytestmark = pytest.mark.integration
 
@@ -173,6 +174,27 @@ def test_a_photographed_page_comes_back_as_words_with_outlines(identifier, model
     assert all(len(word.polygon) == 4 for word in result.words)
     assert len({word.paragraph for word in result.words}) > 1, "the paragraph structure survived"
     print(f"\n{identifier}: {len(result.words)} words, {result.language}, in {result.answer.seconds:.1f}s")
+
+
+def embedders() -> list[tuple[str, str]]:
+    """The usual embedding model of every provider here whose family has one, listed in the file or not:
+    it is what adding that provider in Settings starts it with."""
+    return [(row.id, one.id) for row in CATALOGUE for one in row.family.ready
+            if one.kind == "embed" and (row.credential.file or not row.family.routes["embed"].file_only)]
+
+
+@pytest.mark.parametrize(("identifier", "model"), embedders(), ids=lambda v: v.split("/")[-1])
+def test_related_words_come_back_as_nearer_vectors(identifier, model):
+    row = CATALOGUE.find(identifier)
+    row = replace(row, models={**row.models, "embed": (Model(model),)})
+    result = reachable(row, "embed")(lambda: call.embed(
+        ["la cuchara — Utensilio para comer sopa.", "the fork — A tool for eating with.", "la lluvia — Agua que cae del cielo."],
+        row=row, task="identify the topic or theme of the given word meaning"))
+    check(result.answer, row)
+    spoon, fork, rain = result.vectors
+    near, far = (sum(a * b for a, b in zip(spoon, other)) for other in (fork, rain))
+    assert near > far, "a spoon is nearer a fork than rain, in another language or not"
+    print(f"\n{identifier}: {model} in {result.answer.seconds:.1f}s, {near:.2f} against {far:.2f}")
 
 
 def _first_with_a_key(kind: str):

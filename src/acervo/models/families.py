@@ -22,9 +22,10 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Mapping
 
-KINDS = ("text", "image", "audio", "ocr")
+KINDS = ("text", "image", "audio", "ocr", "embed")
 # `ocr` is reading the text on a photo, with where each word is. Its own kind rather than a use of
 # `text`, because the answer is geometry and no language model gives geometry a reader can trust.
+# `embed` is turning texts into vectors, which only a model made for it does.
 
 # Whether a family understands a request for JSON *mode* — `{"type": "json_object"}`, meaning "answer
 # with a JSON object" and nothing more. Not a schema: this package does not send schemas at all
@@ -86,7 +87,8 @@ class Ready:
     is a model Acervo has called through this family with its own prompts. `listed` says whether the
     provider's own list names it; one it lists is added only while the list still holds it, so a set
     that ages costs a missing model and never a broken one. `allowance` is the free allowance where
-    the provider publishes one, for the usage gauge.
+    the provider publishes one, for the usage gauge. `preferred` is for the kind one model does all of
+    (`embed`): where nothing is chosen it goes before models added earlier.
     """
 
     kind: str
@@ -95,6 +97,7 @@ class Ready:
     languages: tuple[str, ...] = ()
     allowance: Mapping[str, Any] | None = None
     listed: bool = True
+    preferred: bool = False
 
     def document(self) -> dict[str, Any]:
         """The model as a provider document holds it."""
@@ -150,6 +153,8 @@ class Family:
     # the base it asks when that differs from `base_url`.
     lister: str = "openai"
     list_url: str | None = None
+    # Where the `/embeddings` route is, when that is under neither `list_url` nor `base_url`.
+    embed_url: str | None = None
     # A route that says whether a key works when the model list does not — OpenRouter lists its
     # models to anyone.
     check_url: str | None = None
@@ -172,6 +177,11 @@ def _text(prefix: str) -> Mapping[str, Route]:
     return MappingProxyType({"text": Route("litellm", prefix)})
 
 
+def _text_and_embed(prefix: str) -> Mapping[str, Route]:
+    """A service that answers OpenAI's `/embeddings` beside its text."""
+    return MappingProxyType({"text": Route("litellm", prefix), "embed": Route("openai-embeddings")})
+
+
 _BASE_URL = Field("baseUrl", "Address", hint="Where the service answers")
 
 
@@ -192,6 +202,9 @@ FAMILIES: tuple[Family, ...] = (
         routes=MappingProxyType({
             "text": Route("litellm", "gemini/"),
             "audio": Route("gemini-tts"),
+            # A free key counts every text rather than every request, 100 a minute (measured 27 Dec
+            # 2026), so a first map of a vocabulary waits minutes here (`embeddings.py`).
+            "embed": Route("gemini-embeddings"),
         }),
         json_mode="native", lister="gemini",
         timeouts=MappingProxyType({"audio": 30}),
@@ -200,6 +213,7 @@ FAMILIES: tuple[Family, ...] = (
             Ready("text", "gemini-3.1-flash-lite", allowance=_per(500, "calls", "day")),
             Ready("audio", "gemini-3.8-flash-tts", direction=True),
             Ready("audio", "gemini-3.8-flash-lite-tts", direction=True),
+            Ready("embed", "gemini-embedding-2"),
         ),
         key_url="https://aistudio.google.com/apikey",
         usage_url="https://aistudio.google.com/rate-limit?timeRange=last-28-days",
@@ -217,6 +231,7 @@ FAMILIES: tuple[Family, ...] = (
             "text": Route("litellm", "cloudflare/"),
             "image": Route("cloudflare"),
             "audio": Route("cloudflare"),
+            "embed": Route("openai-embeddings"),
         }),
         fields=(Field("accountId", "Account ID", hint="On the Workers AI page"),),
         base_url="https://api.cloudflare.com/client/v4/accounts/{accountId}/ai/v1",
@@ -232,6 +247,9 @@ FAMILIES: tuple[Family, ...] = (
             Ready("text", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
             Ready("image", "@cf/black-forest-labs/flux-2-klein-4b"),
             Ready("audio", "@cf/deepgram/aura-1", languages=("en",)),
+            # As good as Gemini's for the map, sorts less by part of speech, and a whole vocabulary is
+            # under a hundredth of a free day (`experiments/map-embeddings/`).
+            Ready("embed", "@cf/qwen/qwen3-embedding-0.6b", preferred=True),
         ),
         key_url="https://dash.cloudflare.com/profile/api-tokens",
         usage_url="https://dash.cloudflare.com/{accountId}/ai/workers-ai",
@@ -252,7 +270,7 @@ FAMILIES: tuple[Family, ...] = (
         # a key is checked against its own route.
         id="openrouter", label="OpenRouter", group="Free to start",
         hint="Text from many models, some free",
-        routes=_text("openrouter/"),
+        routes=_text_and_embed("openrouter/"),
         list_url="https://openrouter.ai/api/v1",
         check_url="https://openrouter.ai/api/v1/key",
         key_url="https://openrouter.ai/settings/keys",
@@ -262,7 +280,7 @@ FAMILIES: tuple[Family, ...] = (
     # ── popular ──
     Family(
         id="openai", label="OpenAI", group="Popular", hint="Text",
-        routes=_text("openai/"), json_mode="native",
+        routes=_text_and_embed("openai/"), json_mode="native",
         list_url="https://api.openai.com/v1",
         key_url="https://platform.openai.com/api-keys",
         usage_url="https://platform.openai.com/usage",
@@ -310,6 +328,7 @@ FAMILIES: tuple[Family, ...] = (
             # supported" there (7 Nov 2026); they are the Gemini API's alone.
             "audio": Route("google-tts", file_only_models=("gemini-",)),
             "ocr": Route("google-vision"),
+            "embed": Route("vertex-embeddings", file_only=True),
         }),
         fields=(
             Field("project", "Project", needed="file", hint="The Google Cloud project that is billed"),
@@ -336,6 +355,7 @@ FAMILIES: tuple[Family, ...] = (
             Ready("audio", "gemini-3.1-flash-tts-preview", direction=True, listed=False),
             Ready("audio", "gemini-2.5-flash-tts", direction=True, listed=False),
             Ready("ocr", "document-text-detection", allowance=_per(1000, "photos", "month")),
+            Ready("embed", "gemini-embedding-2", listed=False),
         ),
         key_url="https://console.cloud.google.com/apis/credentials",
         usage_url="https://console.cloud.google.com/billing?project={project}",
@@ -383,7 +403,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         id="mistral", label="Mistral", group="Popular", hint="Text",
-        routes=_text("mistral/"), json_mode="native",
+        routes=_text_and_embed("mistral/"), json_mode="native",
         list_url="https://api.mistral.ai/v1",
         key_url="https://console.mistral.ai/api-keys",
         usage_url="https://admin.mistral.ai/organization/usage",
@@ -403,17 +423,17 @@ FAMILIES: tuple[Family, ...] = (
         id="ollama", label="Ollama", group="On your own machines",
         hint="Text from a model on your computer",
         credential="none",
-        routes=_text("ollama_chat/"), json_mode="native", lister="ollama",
+        routes=_text_and_embed("ollama_chat/"), json_mode="native", lister="ollama",
         fields=(Field("baseUrl", "Address", default="http://localhost:11434",
                       hint="Where Ollama answers"),),
-        base_url="{baseUrl}",
+        base_url="{baseUrl}", embed_url="{baseUrl}/v1",
         timeouts=MappingProxyType({"text": 60}),
     ),
     Family(
         id="lm-studio", label="LM Studio", group="On your own machines",
         hint="Text from a model on your computer",
         credential="none",
-        routes=_text("openai/"),
+        routes=_text_and_embed("openai/"),
         fields=(Field("baseUrl", "Address", default="http://localhost:1234/v1",
                       hint="Where LM Studio answers"),),
         base_url="{baseUrl}", list_url="{baseUrl}",
@@ -470,7 +490,7 @@ FAMILIES: tuple[Family, ...] = (
         id="openai-compatible", label="Any compatible service", group="Any compatible service",
         hint="Give its address and key",
         credential="optional",
-        routes=_text("openai/"),
+        routes=_text_and_embed("openai/"),
         fields=(
             _BASE_URL,
             Field("jsonMode", "Understands JSON mode", needed="never", default="prompt",

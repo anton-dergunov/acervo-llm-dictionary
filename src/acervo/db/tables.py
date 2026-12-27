@@ -176,7 +176,7 @@ model_usage = Table(
     Column("day", String(10), nullable=False),
     Column("provider", String(40), nullable=False),
     Column("model", Text, nullable=False),
-    # What the provider offers the model as: text, image, audio or ocr — never an order's name, so
+    # What the provider offers the model as: text, image, audio, ocr or embed — never an order's name, so
     # the text and quick orders spend one model's one allowance.
     Column("kind", String(8), nullable=False),
     Column("calls", Integer, nullable=False, default=0),

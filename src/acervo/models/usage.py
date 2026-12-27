@@ -32,7 +32,7 @@ logger = logging.getLogger(LOGGER)
 class Attempt:
     """One pair asked once, and what came of it."""
 
-    kind: str          # what the provider offers this model as: text, image, audio or ocr
+    kind: str          # what the provider offers this model as: text, image, audio, ocr or embed
     provider: str
     model: str
     caller: str        # the job, as the call log names it

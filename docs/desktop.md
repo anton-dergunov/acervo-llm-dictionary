@@ -8,14 +8,14 @@ recordings stay on your Mac.
 ## What you need
 
 - A Mac with Apple silicon (M1 or later) and macOS 14 or later.
-- About 1.5 GB of disk space, and more for the pictures and recordings you make.
+- About 1.7 GB of disk space, and more for the pictures and recordings you make.
 - To add words of your own, an account with a company that runs language models. Some are free. Reading a
   starter vocabulary needs none.
 
 ## Install it
 
 1. Download the newest `Acervo-Desktop-….zip` from the
-   [releases page](https://github.com/anton-dergunov/acervo-llm-dictionary/releases). It is about 700 MB.
+   [releases page](https://github.com/anton-dergunov/acervo-llm-dictionary/releases). It is about 800 MB.
 2. Unzip it, and move **Acervo Desktop** to your Applications folder.
 3. Open it. macOS says **“Acervo Desktop.app” Not Opened**, and that Apple could not verify it. It says this about
    every app whose maker has no paid Apple developer account. Choose **Done**, not **Move to Bin**.
@@ -50,6 +50,16 @@ an account of yours:
 
 The word or sentence is sent to the company whose key you added, and to nobody else.
 
+## The map of your words
+
+The map shows every meaning you hold, with related ones beside each other. It appears once a provider that can read
+meanings for it is added. **Cloudflare** is the best choice: it is free, takes seconds, and draws the best map. A
+Google Cloud account does as well. A free Gemini key works too, but takes about eight minutes for a starter vocabulary, because
+Google counts every meaning. Acervo goes on by itself, and you can use the app meanwhile. [The providers
+guide](providers.md#the-map) says more.
+
+The words, with their definitions and translations, are sent to that company when you open the map.
+
 ## Keeping your words
 
 Everything is in one folder, `~/Library/Application Support/Acervo Desktop`. **Help ▸ Show Data in Finder** opens it,
@@ -73,8 +83,8 @@ words unchanged. An older version cannot open words that a newer one has changed
 
 ## What it does not have
 
-The [self-hosted version](../README.md) also finds clips of native speakers, makes audio loops, draws the map of
-meanings, reads photos, fills Anki decks, and keeps your phone and tablet in step. Acervo Desktop has none of
+The [self-hosted version](../README.md) also finds clips of native speakers, makes audio loops, reads
+photos, fills Anki decks, and keeps your phone and tablet in step. Acervo Desktop has none of
 these.
 
 ## When something goes wrong

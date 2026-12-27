@@ -179,7 +179,7 @@ class JobContext:
                         # this is an allowance refilling, not a provider failing, and the rest
                         # starts again from the first rather than doubling towards ten minutes.
                         pace.succeeded()
-                    delay = pace.penalise()
+                    delay = pace.penalise(refusal.retry_after)
                     raise Requeue(delay) from refusal
             record.pop("waitingOn", None)
             record.update(state="failed", error=refusal.code, message=refusal.message[:500])

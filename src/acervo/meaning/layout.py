@@ -68,12 +68,15 @@ def normalise(coords: np.ndarray) -> np.ndarray:
 
 
 def procrustes(moving: np.ndarray, fixed: np.ndarray) -> tuple[np.ndarray, float, np.ndarray, np.ndarray]:
-    """The rotation (reflection allowed), scale and shift taking `moving` closest to `fixed`."""
+    """The rotation (reflection allowed) and shift taking `moving` closest to `fixed`, and the scale that
+    gives both the same spread. Not the least-squares scale, which is smaller the less the two agree: it
+    took a map from 1,000 units to 824 in eight redraws of five new words each, and to 200 in one change
+    of model."""
     mu_m, mu_f = moving.mean(axis=0), fixed.mean(axis=0)
     a, b = moving - mu_m, fixed - mu_f
-    u, s, vt = np.linalg.svd(a.T @ b)
+    u, _, vt = np.linalg.svd(a.T @ b)
     rotation = u @ vt
-    scale = float(s.sum() / max((a ** 2).sum(), 1e-12))
+    scale = float(np.linalg.norm(b) / max(np.linalg.norm(a), 1e-12))
     return rotation, scale, mu_m, mu_f
 
 

@@ -307,7 +307,7 @@ Settings page, rather than a control that answers that it is not configured. `/h
 | `clips` | `ACERVO_SPEECH_URL` is set | No clip search, no Settings ▸ Clips. A stored clip is its sentence and a link to the video |
 | `loops` | `ACERVO_LEXIBEAT_URL` is set | No loop is made and no music changed. Loops an import brought still play, and Loops is not listed when there are none |
 | `anki` | the sync address and credentials are set | No strength bars, no Hardest or Hard, no Settings ▸ Anki |
-| `map` | `sentence_transformers` is installed | No map |
+| `map` | `umap` is installed, and there is a model to read the words: the server's own (`sentence_transformers`) or a provider's | No map |
 | `photo` | `wtpsplit_lite` is installed | No Photo tab, and no order of models for reading photos |
 | `dictionaries` | the dictionaries folder exists, as it does in the image and in Acervo Desktop | Settings ▸ Dictionaries offers only those looked up on the web |
 | `backup` | `git` is on the path | No git backup |
@@ -316,6 +316,7 @@ Settings page, rather than a control that answers that it is not configured. `/h
   that it could not be reached.
 - **Looking for a library never loads it**: `/health` is asked every minute, and the map's encoder is
   half a gigabyte of memory.
+- **A provider can turn a feature on**, so the interface asks again after every change to one.
 - **The answer is kept on the device**, so the interface opens as it was with the server out of reach.
   Before any answer everything is shown, since unknown must not hide a feature the owner has.
 - **It is one rule, not a mode.** The Mac application that carries its own server, and a self-hosted

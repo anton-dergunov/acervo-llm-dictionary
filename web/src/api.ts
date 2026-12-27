@@ -328,7 +328,13 @@ export interface ModelCatalogue {
   chains: Record<string, ModelChain>;
   /** Whether the server judges what a model wrote before it becomes an entry ("Check what models write"). */
   checkAnswers: boolean;
+  /** The model this server carries for the map, offered beside the providers' as `OWN_MAP_MODEL`;
+      null where it carries none. */
+  ownMapModel: string | null;
 }
+
+/** Whose model `ownMapModel` is, in the map's chain: the server's, which is no provider. */
+export const OWN_MAP_MODEL = "@server";
 
 /** What a provider write answers: the whole readout, and the id of the provider it changed. */
 export type ProviderChange = ModelCatalogue & { provider: string };
@@ -962,7 +968,9 @@ export interface ServerMap {
   contours: [number, number[]][];
 }
 
-export type MapAnswer = ServerMap | { current: true; version: string };
+/** The map; or that the one held is current; or that there is none yet and a `map.draw` job is reading
+    the rest, because the model's allowance ran out partway: `read` of `senses` so far. */
+export type MapAnswer = ServerMap | { current: true; version: string } | { drawing: true; read: number; senses: number };
 
 /** One kind of music, with the generator's own words to choose it by. */
 export interface LoopFamily {

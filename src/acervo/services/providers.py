@@ -30,7 +30,8 @@ from acervo.services import provider_secrets
 from acervo.settings import Settings
 
 # Which order draws on which kind a provider offers. Two orders share `audio` and two share `text`:
-# the plain and expressive voices, and the text order and the quick look-up a photo tap makes.
+# the plain and expressive voices, and the text order and the quick look-up a photo tap makes. `map` is
+# one model rather than an order (`services/map_model.py`), kept and forgotten with the rest.
 ORDER_KINDS = {
     "text": "text",
     "quick": "text",
@@ -38,6 +39,7 @@ ORDER_KINDS = {
     "audioPlain": "audio",
     "audioExpressive": "audio",
     "ocr": "ocr",
+    "map": "embed",
 }
 SECRET_FIELDS = ("key", "credentials")
 

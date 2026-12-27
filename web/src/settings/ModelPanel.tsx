@@ -5,12 +5,13 @@ import {
   type ModelChain,
   type ModelPair,
   type ModelProvider,
+  OWN_MAP_MODEL,
   type ProviderChange,
   type UsageReadout
 } from "../api";
 import { useFeatures } from "../features";
 import { refresh, SETTINGS, useServerSetting } from "./cache";
-import { Action, Group, Link, Notice, Placeholder, Reorder, Row, StateMark, Toggle, useSubPage } from "./kit";
+import { Action, Choice, Group, Link, Notice, Placeholder, Reorder, Row, StateMark, Toggle, useSubPage } from "./kit";
 import {
   ADD_PROVIDER, gaugeWords, KIND_TITLES, parseSub, ProviderSubPage, providerPage, stateOf, todayWords, USAGE_PAGES,
   usagePage, type Write
@@ -194,6 +195,48 @@ function KindSection({ kind, offers, label, hint, catalogue, usage, onChange }: 
   </Group>;
 }
 
+/**
+ * Which model the map reads your words with. One and not an order: two models' readings cannot be
+ * compared, so a second one would draw another map each time the first was out of allowance. What is
+ * ticked is what will be asked, chosen or not, as in the orders above.
+ */
+function MapSection({ catalogue, usage, onChange }: {
+  catalogue: ModelCatalogue;
+  usage: UsageReadout | undefined;
+  onChange(kind: string, pairs: ModelPair[] | null): void;
+}) {
+  const chain: ModelChain | undefined = catalogue.chains.map;
+  if (!chain) return null;
+  const providers = new Map(catalogue.providers.map((provider) => [provider.id, provider]));
+  const offered = [
+    ...offeredPairs(catalogue.providers, "map", "embed"),
+    ...(catalogue.ownMapModel ? [{ provider: OWN_MAP_MODEL, model: catalogue.ownMapModel }] : [])
+  ];
+  if (offered.length === 0) return <Group title={KIND_TITLES.embed} foot="Sorts your words by what they mean.">
+    <Row label="Nothing offers this yet" hint="Add a model for the map to a provider above" />
+  </Group>;
+  return <Group title={KIND_TITLES.embed} choice="The map’s model" foot={<>
+    Sorts your words by what they mean. Another model draws your maps again.
+    {chain.source === "owner" && <> <button type="button" className="pref-link-inline" onClick={() => onChange("map", null)}>
+      Let this server choose
+    </button></>}
+  </>}>
+    {offered.map((pair) => {
+      const provider = providers.get(pair.provider);
+      const hint = pair.provider === OWN_MAP_MODEL ? "Works without a provider"
+        : provider?.available === false ? provider.reason ?? undefined
+          : [spentOf(usage, pair, "embed"), provider?.credential.account ? `Billed to ${provider.credential.account}` : null]
+            .filter(Boolean).join(" · ") || undefined;
+      return <Choice
+        key={`${pair.provider} ${pair.model}`}
+        label={`${pair.provider === OWN_MAP_MODEL ? "This server" : provider?.label ?? pair.provider} · ${pair.model}`}
+        hint={hint} checked={chain.pairs.some((one) => same(one, pair))}
+        onSelect={() => onChange("map", [pair])}
+      />;
+    })}
+  </Group>;
+}
+
 /** The providers, each with what it offers and whether it works, and the way to add another. */
 function ProviderList({ providers, onOpen, onAdd }: {
   providers: ModelProvider[];
@@ -229,7 +272,7 @@ export default function ModelPanel({ onNotify }: { onNotify(message: string): vo
     setWorking(true);
     try {
       set(await backendSession.saveModelSelection({ [kind]: pairs }));
-      if (pairs === null) onNotify("The providers’ own order is back in force.");
+      if (pairs === null) onNotify(kind === "map" ? "This server chooses the map’s model again." : "The providers’ own order is back in force.");
     } catch (error) {
       onNotify(failure(error, "That choice could not be saved."));
     } finally { setWorking(false); }
@@ -293,5 +336,6 @@ export default function ModelPanel({ onNotify }: { onNotify(message: string): vo
         />
       </Group>
     ])}
+    <MapSection catalogue={catalogue} usage={usage} onChange={(kind, pairs) => void save(kind, pairs)} />
   </div>;
 }

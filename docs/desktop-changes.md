@@ -6,6 +6,7 @@ One section for each version, newest first. It is what the app shows when it say
 
 - **You can install dictionaries**, in **Settings ▸ Dictionaries**. There are free ones for more than twenty languages. With one, a search also looks in the dictionary, a word shows its forms, and what a model writes is checked against it.
 - When you add a vocabulary, or import a starter, Acervo offers the dictionaries for its language.
+- **The map of your words is here.** It shows every meaning you hold, with related ones beside each other. It needs a provider: a free Cloudflare account draws it in seconds, and a Google Cloud account or a free Gemini key works too. If your provider was added before this version, open it in **Settings ▸ Providers** and choose **Add a model…** under **Map**.
 
 After you replace the app, macOS asks once more for **Open Anyway** in System Settings ▸ Privacy & Security.
 

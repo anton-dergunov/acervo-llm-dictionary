@@ -80,6 +80,19 @@ describe("the map surface", () => {
     await waitFor(() => expect(read).toHaveBeenCalledWith(SPANISH, "fp-1.none"));
   });
 
+  it("shows the whole of a map another model drew, and keeps the view of one the same model redrew", async () => {
+    handle.fit.mockClear();
+    await store.save(TEST_OWNER, SPANISH, serverMap());
+    const read = vi.spyOn(backendSession, "readMap").mockResolvedValue(serverMap({ version: "fp-2.none" }));
+    const first = view();
+    await waitFor(async () => expect((await store.read(TEST_OWNER, SPANISH))?.version).toBe("fp-2.none"));
+    expect(handle.fit).not.toHaveBeenCalled();
+    first.unmount();
+    read.mockResolvedValue(serverMap({ version: "fp-3.none", model: "another" }));
+    view();
+    await waitFor(() => expect(handle.fit).toHaveBeenCalledWith(true));
+  });
+
   it("keeps a map it holds on screen when the server cannot be reached", async () => {
     await store.save(TEST_OWNER, SPANISH, serverMap());
     vi.spyOn(backendSession, "readMap").mockRejectedValue(new AcervoApiError("unreachable", 0, "offline"));
@@ -193,6 +206,29 @@ describe("the map surface", () => {
     const { props } = view();
     await screen.findByRole("button", { name: /point la balsa/ });
     expect((props.bar as HTMLElement).querySelector(".map-top input[aria-label='Find a word on the map']")).not.toBeNull();
+  });
+
+  it("says how far a map is that a job is drawing, and opens it when the job finishes", async () => {
+    const read = vi.spyOn(backendSession, "readMap").mockResolvedValue({ drawing: true, read: 100, senses: 806 });
+    view();
+    expect(await screen.findByText(/100 of 806 meanings are read/)).toBeInTheDocument();
+    const job = (state: Job["state"], done: number) => ({
+      id: "draw1", kind: "map.draw", state, subject: { kind: "vocabulary", id: SPANISH }, steps: [{ name: "draw", state: "waiting", done, total: 806 }]
+    }) as unknown as Job;
+    act(() => jobStream.apply(job("queued", 600)));
+    expect(screen.getByText(/600 of 806 meanings are read/)).toBeInTheDocument();
+    read.mockResolvedValue(serverMap());
+    act(() => jobStream.apply(job("done", 806)));
+    expect(await screen.findByRole("button", { name: /point la balsa/ })).toBeInTheDocument();
+  });
+
+  it("says why a map could not be drawn, and leaves asking again to the reader", async () => {
+    const read = vi.spyOn(backendSession, "readMap")
+      .mockRejectedValue(new AcervoApiError("The map’s model credential was rejected, so the map was not drawn.", 503, "llm_authentication"));
+    view();
+    expect(await screen.findByText(/credential was rejected, so the map was not drawn/)).toBeInTheDocument();
+    read.mockResolvedValue({ drawing: true, read: 0, senses: 9 });
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("asks again when the job naming its regions finishes", async () => {

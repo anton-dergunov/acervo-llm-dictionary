@@ -1,8 +1,8 @@
 # Models · how Acervo calls a model
 
 **`src/acervo/models/` is the one way to call a model, a provider is an account the owner added, and
-a provider fact found the hard way belongs in its family.** Text, pictures, speech and OCR all go
-through it — `text()`, `image()`, `speech()`, `ocr()` — and every call returns an `Answer` naming the
+a provider fact found the hard way belongs in its family.** Text, pictures, speech, OCR and embeddings all
+go through it — `text()`, `image()`, `speech()`, `ocr()`, `embed()` — and every call returns an `Answer` naming the
 (provider, model) pair that **answered**, which under a chain is not knowable before the call. The
 contract is that a record names the model that did the work, not the one asked first. Every attempt is
 counted for Usage (below). Which providers Acervo supports, and how each is added, is
@@ -98,7 +98,7 @@ Cloudflare's image and audio models (`cloudflare.py`), Cloud Text-to-Speech (`go
 Gemini API's speech (`gemini_tts.py`, the Interactions API), ElevenLabs (`elevenlabs.py`), a speech
 server on OpenAI's route (`openai_speech.py`: Kokoro, Piper behind Speaches), Azure Speech
 (`azure_speech.py`, SSML), pictures on your own machine through A1111's route (`a1111.py`: Draw
-Things, Forge, A1111) and Cloud Vision (`google_vision.py`).
+Things, Forge, A1111), Cloud Vision (`google_vision.py`) and embeddings (`embeddings.py`).
 Speech never goes through LiteLLM: reached that way, a Gemini voice drops its direction before the
 request is built.
 
@@ -128,6 +128,16 @@ and the same request passes a moment later (seven of seven in
 [`experiments/story-fragments/`](../../experiments/story-fragments/README.md)). The adapter says it as
 `unavailable`, keeping Google's sentence, so the order passes to the next voice and a loop's take
 waits it out ([`loops.md`](../features/loops.md) §2.4) instead of failing the whole render.
+
+**Embeddings** come by three routes: the Gemini API's batch, Vertex, and OpenAI's `/embeddings`, which
+Cloudflare and most other services answer. A caller gives texts and says in a few words what the vectors are
+for, and the adapter knows how each model is told: Qwen3 and Gemini 2 read it at the head of every text, and
+Gemini 1 takes one of Google's named tasks. Two facts cost a wrong map or an hour each. `gemini-embedding-2`
+answers several texts in one request with a single vector between them, so on Vertex each goes alone, sixteen
+at once; and a free Gemini key counts every text of a batch against its 100 a minute. One model gives the
+same vectors on Vertex and on the Gemini API, so `embeddings.identity`, which names what may be compared, holds
+the model, the wording and the size, and not the provider. Only Cloudflare and Google have been called; the
+other services' route follows OpenAI's reference ([`experiments/map-embeddings/`](../../experiments/map-embeddings/README.md)).
 
 ### Left out, and why
 
@@ -211,6 +221,12 @@ that take one; a saved order is kept as saved and the walk skips the others; and
 voice can answer, the plain order reads instead, with a log line saying so — except for a loop's
 line, which waits for a directed voice that is only out of allowance, busy or unreachable
 ([`../features/loops.md`](../features/loops.md) §2.4).
+
+**The map's model is kept with the orders and is not one**: `map` draws on the `embed` kind and holds exactly
+one pair, because two models' vectors cannot be mixed. It may name the server's own encoder, as
+`@server`, an id no provider can have, and its default is not the order added
+([`../features/meaning-map.md`](../features/meaning-map.md), "Which model"). A refusal there stops, and never
+falls through.
 
 **A companion service is given no key.** The clip service calls home to `POST /companion/text` for
 each translation and alignment, authenticated by the operator token the two already share, and

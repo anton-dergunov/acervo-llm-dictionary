@@ -41,7 +41,8 @@ VOICE_PAGES = 10
 ANTHROPIC_MODELS_URL = "https://api.anthropic.com/v1/models"
 CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/models/search"
 # Workers AI's own names for the tasks a kind is.
-CLOUDFLARE_TASKS = {"text": "Text Generation", "image": "Text-to-Image", "audio": "Text-to-Speech"}
+CLOUDFLARE_TASKS = {"text": "Text Generation", "image": "Text-to-Image", "audio": "Text-to-Speech",
+                    "embed": "Text Embeddings"}
 GENDERS = {"FEMALE": "female", "MALE": "male", "NEUTRAL": "neutral"}
 
 _lock = threading.Lock()
@@ -150,26 +151,35 @@ def models(provider: "Provider", kind: str) -> tuple[str, ...]:
 
 
 def _openai_models(provider: "Provider", kind: str) -> tuple[str, ...]:
-    if kind != "text":
+    if kind not in ("text", "embed"):
         return ()
     base = provider.filled(provider.family.list_url) or provider.base_url()
     if not base:
         raise ProviderRefused("configuration", f"{provider.label} has no address", provider_id=provider.id)
     payload = _get(provider, f"{base}/models", _bearer(provider)).json()
-    return tuple(str(one["id"]) for one in payload.get("data") or () if isinstance(one, dict) and one.get("id"))
+    names = tuple(str(one["id"]) for one in payload.get("data") or () if isinstance(one, dict) and one.get("id"))
+    return _embedders(names) if kind == "embed" else names
+
+
+def _embedders(names: tuple[str, ...]) -> tuple[str, ...]:
+    """The models that say in their name that they embed. These lists hold every model and not what each
+    does, and most say; where none does, all are offered, since the one wanted may be called anything."""
+    return tuple(name for name in names if "embed" in name.lower()) or names
 
 
 def _gemini_models(provider: "Provider", kind: str) -> tuple[str, ...]:
     """Every model that answers `generateContent`, split by Gemini's own naming: a speech model is
-    `…-tts`, a picture model `…-image`, and neither writes text."""
-    if kind not in ("text", "audio"):
+    `…-tts`, a picture model `…-image`, and neither writes text. One that embeds answers `embedContent`."""
+    if kind not in ("text", "audio", "embed"):
         return ()
     payload = _get(provider, GEMINI_MODELS_URL, {"x-goog-api-key": provider.credential.key or ""},
                    params={"pageSize": 1000}).json()
     names = [
         str(one["name"]).removeprefix("models/") for one in payload.get("models") or ()
-        if "generateContent" in (one.get("supportedGenerationMethods") or ())
+        if ("embedContent" if kind == "embed" else "generateContent") in (one.get("supportedGenerationMethods") or ())
     ]
+    if kind == "embed":
+        return tuple(names)
     speech = [name for name in names if "-tts" in name]
     if kind == "audio":
         return tuple(speech)
@@ -186,10 +196,11 @@ def _anthropic_models(provider: "Provider", kind: str) -> tuple[str, ...]:
 
 
 def _ollama_models(provider: "Provider", kind: str) -> tuple[str, ...]:
-    if kind != "text":
+    if kind not in ("text", "embed"):
         return ()
     payload = _get(provider, f"{provider.base_url()}/api/tags", {}).json()
-    return tuple(str(one["name"]) for one in payload.get("models") or () if one.get("name"))
+    names = tuple(str(one["name"]) for one in payload.get("models") or () if one.get("name"))
+    return _embedders(names) if kind == "embed" else names
 
 
 def _cloudflare_models(provider: "Provider", kind: str) -> tuple[str, ...]:
@@ -595,11 +606,11 @@ _CHECKS = {
 }
 # The kinds each listing code can list, and the ones whose voices it can.
 _LISTS = {
-    "openai": {"text"},
-    "gemini": {"text", "audio"},
+    "openai": {"text", "embed"},
+    "gemini": {"text", "audio", "embed"},
     "anthropic": {"text"},
-    "ollama": {"text"},
-    "cloudflare": {"text", "image", "audio"},
+    "ollama": {"text", "embed"},
+    "cloudflare": {"text", "image", "audio", "embed"},
     "google-cloud": {"audio", "ocr"},
     "elevenlabs": {"audio"},
     "speech-server": {"audio"},

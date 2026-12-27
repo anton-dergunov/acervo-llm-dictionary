@@ -37,6 +37,7 @@ from acervo.models.errors import ProviderUnavailable
 from acervo.models.families import EXPRESSIVE_CHAIN
 from acervo.models import call as provider
 from acervo.repository import model_selection
+from acervo.services import map_model
 from acervo.services import providers as stored_providers
 from acervo.services.providers import ORDER_KINDS
 from acervo.settings import Settings
@@ -502,6 +503,10 @@ def refusal(error: ProviderError | ChainExhausted, kind: str = "text") -> ApiErr
         message = message.replace("The language model", "The photo reader").replace(
             "so nothing was created", "so the photo was not read"
         )
+    elif catalogue_kind(kind) == "embed":
+        message = message.replace("The language model", "The map’s model").replace(
+            "so nothing was created", "so the map was not drawn"
+        )
     # "Unconfigured" is the one refusal whose *particular* cause the owner can act on, and it is
     # already safe to show: it names what is missing or says every model is switched off, never a
     # value. `/health` shows exactly this string.
@@ -543,6 +548,17 @@ def _chain_view(settings: Settings, owner: str, kind: str, catalogue: Providers)
     return {"source": source, "reason": chain_readout(settings, owner, kind)["reason"], "pairs": pairs}
 
 
+def _map_view(settings: Settings, owner: str, catalogue: Providers) -> dict[str, Any]:
+    """The map's model as a chain of one, so that Settings reads it as it reads the orders."""
+    choice, chosen = map_model.choose(settings, owner, catalogue)
+    if choice is None:
+        return {"source": "default", "reason": chain.unconfigured("embed", None, catalogue).detail, "pairs": []}
+    provider, model = choice.pair
+    return {"source": "owner" if chosen else "default",
+            "reason": choice.provider.reason() if choice.provider else None,
+            "pairs": [{"provider": provider, "model": model}]}
+
+
 def catalogue_view(settings: Settings, owner: str) -> dict[str, Any]:
     """Everything Settings ▸ Providers renders: the families a provider can be added from, the
     providers, this owner's chains, and whether compose checks what they write."""
@@ -550,7 +566,10 @@ def catalogue_view(settings: Settings, owner: str) -> dict[str, Any]:
     return {
         "families": stored_providers.families_view(),
         "providers": [stored_providers.provider_view(row) for row in catalogue],
-        "chains": {kind: _chain_view(settings, owner, kind, catalogue) for kind in KINDS},
+        "chains": {kind: _map_view(settings, owner, catalogue) if kind == map_model.ORDER
+                   else _chain_view(settings, owner, kind, catalogue) for kind in KINDS},
+        # The encoder this server carries, which is one of the map's choices and no provider's.
+        "ownMapModel": map_model.own_model(),
         "checkAnswers": model_selection.check_answers(owner),
     }
 
@@ -566,6 +585,11 @@ def _submitted(kind: str, value: Any, catalogue: Providers) -> list[tuple[str, s
     """
     if not isinstance(value, list):
         raise ApiError(400, "invalid_input", f"The {kind} chain must be a list of providers.")
+    if kind == map_model.ORDER:
+        if len(value) != 1:
+            raise ApiError(400, "invalid_input", "Choose one model for the map: maps from two cannot be mixed.")
+        if value[0] == {"provider": map_model.SERVER, "model": map_model.own_model()}:
+            return [(map_model.SERVER, value[0]["model"])]
     # An empty list is allowed and means "switch this off". Refusing it left no way to say so.
     pairs: list[tuple[str, str]] = []
     for entry in value:

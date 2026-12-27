@@ -1,6 +1,6 @@
 """One provider, one call, over LiteLLM or the family's own adapter.
 
-Four functions, and each returns what it did. The chain lives next door in `chain.py`; this module
+Five functions, and each returns what it did. The chain lives next door in `chain.py`; this module
 knows only how to ask one provider and how to read what came back.
 
 Two things here are contract rather than implementation.
@@ -28,7 +28,7 @@ from typing import Any, Mapping, Sequence
 
 from acervo.models.errors import RETRYABLE, ProviderRefused, ProviderUnavailable, Reason
 from acervo.models.providers import Provider as Row
-from acervo.models.results import Answer, AudioResult, ImageResult, OcrResult, Spent, TextResult
+from acervo.models.results import Answer, AudioResult, EmbedResult, ImageResult, OcrResult, Spent, TextResult
 
 # **Both of these are set from the call log, not from feel** — run `python -m acervo.admin calls`
 # and they can be argued with. Across every call that deployment has recorded, the slowest answer of
@@ -581,3 +581,28 @@ def ocr(
         words=tuple(words), width=width, height=height, languages=tuple(languages),
         answer=_answer(row, model, started, None, spent=Spent(photos=1)),
     )
+
+
+EMBED_TIMEOUT_SECONDS = 60
+"""A hundred texts at once. Measured on 27 Dec 2026: 0.5-1.8 s on Cloudflare, 1-3 s on Vertex."""
+
+
+def embed(
+    texts: Sequence[str],
+    *,
+    row: Row,
+    model: str | None = None,
+    task: str | None = None,
+    timeout: float = EMBED_TIMEOUT_SECONDS,
+) -> EmbedResult:
+    """One unit vector for each of these texts, at most `embeddings.BATCH` of them, from one provider.
+
+    `task` says in a few words what the vectors are for ("identify the topic …"); how the model is told
+    is its own affair (`embeddings.py`). Vectors are comparable only under one `embeddings.identity`.
+    """
+    from acervo.models import embeddings
+
+    model = model or row.models_for("embed")[0]
+    started = time.monotonic()
+    vectors, tokens = embeddings.read(row, model, texts, task=task, timeout=row.timeout_for("embed", timeout))
+    return EmbedResult(vectors=vectors, answer=_answer(row, model, started, None, spent=Spent(input_tokens=tokens)))

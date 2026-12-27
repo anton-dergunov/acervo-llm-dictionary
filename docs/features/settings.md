@@ -166,11 +166,16 @@ where every one of them is added; there is no file to edit and no deploy
 `ProviderPages.tsx` for everything under it, and `UsagePages.tsx` for Usage.
 
 - **The page** lists the providers, each with the kinds it has models for and a state mark, then a
-  Usage row with today's calls and failures, then the six orders. A pair whose model has a free
+  Usage row with today's calls and failures, then the six orders, and last the model that draws the map. A pair whose model has a free
   allowance says under it how much is gone — "96 of 500 today", "212k of 1M characters this month" —
   the same figure Usage shows. A provider whose key was refused is also a notice at the top, with a
   link to its page: nothing is sent to it until the key works, so it must not be missed while
   scrolling.
+- **Map** is one choice and not an order, since two models cannot draw one map
+  ([`meaning-map.md`](meaning-map.md), "Which model"). It lists every embedding model the providers offer, and *This
+  server* where the server carries one of its own; the one that would be asked is ticked, chosen or not, and
+  *Let this server choose* gives the choice back. It is shown even when nothing offers a model, because on Acervo
+  Desktop the map itself is hidden until something does.
 - **Add a provider** shows the families this server knows, in the groups the server sends. Choosing one
   opens a short form — a name, the few settings the family asks for, the key — and **Check and add**
   makes one call that spends nothing. Where the family has a usual set, **Add the usual models** is

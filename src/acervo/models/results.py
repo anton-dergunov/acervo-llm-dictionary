@@ -72,6 +72,13 @@ class AudioResult:
 
 
 @dataclass(frozen=True)
+class EmbedResult:
+    # One unit vector a text, in the order the texts were sent.
+    vectors: list[list[float]]
+    answer: Answer
+
+
+@dataclass(frozen=True)
 class OcrWord:
     """One word as an OCR engine read it, in the engine's own reading order.
 

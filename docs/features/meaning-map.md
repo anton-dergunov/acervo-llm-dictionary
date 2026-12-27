@@ -32,27 +32,43 @@ Each sense is embedded from the text
 
 and not from the bare surface form, whose embedding is dominated by spelling and frequency. It is the
 template the discovery experiment (`interest-aligned-vocabulary-recommendation`) uses, so the two
-compute the same vectors and that experiment can take them from Acervo.
+compute the same vectors where they use one model, and that experiment can take them from Acervo.
 
-**The encoder is `intfloat/multilingual-e5-small`**: 118 M parameters, 384 dimensions, MIT licensed,
+### Which model
+
+A map is read by **one model, chosen in Settings ▸ Providers ▸ Map**: a provider's embedding model, or the
+server's own where it carries one. It must be multilingual even with one map per language, because every
+embedded text mixes two: a Spanish sense has a Spanish definition and English glosses.
+
+- **It is one model and never an order.** Two models' vectors cannot be compared, so falling through to a
+  second would read the whole vocabulary again and draw another map each time an allowance ran out. A
+  chosen model that cannot answer says so; nothing is put in its place.
+- **Where nobody has chosen** (`services/map_model.py`): Qwen3 on Cloudflare, if that provider offers it;
+  then the server's own model; then the first embedding model added. The server's own goes before a model
+  that is merely there, since a Google key alone must not put a server on a slow free allowance. With no model
+  of its own, as in Acervo Desktop, one Google account is enough.
+- **Changing it draws every map once more**, turned like the last but not started from it: a
+  start from another model's layout would hold the words to that model's islands. Vectors are kept per model, so going back reads nothing.
+
+**The server's own is `intfloat/multilingual-e5-small`**: 118 M parameters, 384 dimensions, MIT licensed,
 pinned in `models/encoder.json`, baked into the image and loaded offline on the first map anyone asks
-for — about half a gigabyte of the NAS's memory. It must be multilingual even with one map per
-language, because every embedded text mixes two: a Spanish sense has a Spanish definition and English
-glosses.
+for — about half a gigabyte of the NAS's memory. Acervo Desktop does not carry it, because it needs PyTorch.
 
-Measured on the real vocabulary as **topic agreement @10** — how often a sense's ten nearest senses of
-other words share one of its word's topics, the owner's topics being free labels:
+**What was measured** ([`experiments/map-embeddings/`](../../experiments/map-embeddings/README.md), six starters
+and the owner's Spanish): of the ten closest meanings on the map, the share about the same subject.
 
-| | Spanish | English |
+| | own Spanish | the starters |
 |---|---|---|
-| `multilingual-e5-small` | 0.430 | 0.473 |
-| `paraphrase-multilingual-MiniLM-L12-v2` | 0.443 | 0.490 |
-| random neighbours | 0.182 | 0.244 |
+| `qwen3-embedding-0.6b`, Cloudflare | 0.51 | 0.64–0.76 |
+| `gemini-embedding-2`, Google | 0.47 | 0.67–0.74 |
+| `multilingual-e5-small`, the server's own | 0.36 | 0.58–0.67 |
+| chance | 0.12 | 0.09–0.10 |
 
-Both encoders are more than twice chance and within two points of each other; this metric does not
-separate them. A stronger encoder (bge-m3, EmbeddingGemma) waits for a sharper measure — the
-discovery experiment's held-out recall. The model id is part of the cache key, so trying one is a
-setting and a recompute.
+- **A model has to be told the task**: "identify the topic or theme of the given word meaning"
+  (`meaning/text.TASK`), each in its own form (`models/embeddings.py`). Told nothing, Qwen3 is no better than the
+  server's own. The wording is part of the cache key.
+- **Qwen3 goes first because it sorts less by grammar.** A map should put a verb beside the nouns of its
+  subject; Gemini makes more islands of verbs and of adjectives, at an equal score.
 
 **Computed on the server, not the device**: a phone pays for it in latency and battery, the server is
 idle most of the time, and every device then reads the same answer.
@@ -84,8 +100,9 @@ the map's width — which UMAP is free to do. So each new layout is:
 
 1. **started from the previous one** — every sense the last map held begins where it was, and a new
    one begins beside its three nearest held senses;
-2. then **aligned onto the previous one** — a Procrustes fit (rotation, reflection, scale and shift,
-   one SVD) — before it is stored.
+2. then **aligned onto the previous one** — a Procrustes fit (rotation, reflection and shift, one SVD),
+   at the same spread — before it is stored. Not at the least-squares scale: that is smaller the less two
+   layouts agree, and took a map from 1,000 units across to 824 in eight redraws.
 
 Median movement of a point, on a map 1,000 units across:
 
@@ -142,13 +159,24 @@ changes the map without changing its layout: asked by fingerprint alone, a devic
 map would be told it was current and never see the names. A device sends its version as `?have=`, and
 a current map answers `{"current": true}` and nothing else.
 
-## Drawn on request, not by a job
+## Drawn on request, and finished by a job when the model stops
 
 A map is redrawn when its fingerprint has changed, under one lock per owner and vocabulary, in the
-request's thread pool. It is seconds of local CPU with no model call, and the one-at-a-time job runner
-would leave it an hour behind an import. The one cold cost is the first embedding of a vocabulary: on a
-laptop, 1,443 Spanish senses took 35 s cold and 3.4 s warm; the NAS is several times slower. It is paid
-once, behind *Drawing your map*.
+request's thread pool. It is seconds of work, and the one-at-a-time job runner would leave it an hour
+behind an import. The one cold cost is the first embedding of a vocabulary, paid once behind *Drawing your
+map*: 3–7 s for a starter with a provider, and 35 s for 1,443 Spanish senses with the server's own model on
+a laptop, the NAS being several times slower. An import asks no provider for anything: only opening the map does.
+
+**A provider's allowance may end partway.** A free Gemini key counts every meaning, 100 a minute and 1,000
+a day, so a starter takes about eight minutes there. Senses are read a hundred at a time and each hundred
+is stored as it arrives, so nothing is read twice. When the refusal is one that passes, the rest is a
+**`map.draw` job**, which waits as every job does ([`../architecture/jobs.md`](../architecture/jobs.md)) and goes
+on from there; opening the map meanwhile does not ask the waiting model again. The device is given the
+last map drawn, or, with none yet, how far this one is ("600 of 806 meanings are read"), and asks again
+when the job finishes.
+
+**A refusal that will not pass**, such as a refused key, is an error only when there is no earlier map to
+show. With one, that map is shown, and `admin log --failed` has a `map not drawn` line saying why it is not newer.
 
 ## On the device
 

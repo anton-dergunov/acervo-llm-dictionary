@@ -65,6 +65,8 @@ struct ServerLaunch {
             "PYTHONUNBUFFERED": "1",
             "HF_HOME": app.appendingPathComponent("huggingface").path,
             "HF_HUB_OFFLINE": "1",
+            // The map's layout is compiled the first time it is needed, and kept beside the library otherwise.
+            "NUMBA_CACHE_DIR": server.appendingPathComponent("compiled").path,
             "ACERVO_APP_VERSION": version,
             "ACERVO_APP_BUILD": build,
             "ACERVO_WEB_PATH": app.appendingPathComponent("web").path,

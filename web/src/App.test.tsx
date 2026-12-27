@@ -1714,7 +1714,7 @@ describe("Acervo application", () => {
 
     // A provider added in Settings ▸ Providers: its save is what changes the server's answer.
     serverHealth();
-    act(() => store(SETTINGS.models, { families: [], providers: [], chains: {}, checkAnswers: true }));
+    act(() => store(SETTINGS.models, { families: [], providers: [], chains: {}, checkAnswers: true, ownMapModel: null }));
     await waitFor(() => expect(settings.queryByText(/This server cannot build entries/)).not.toBeInTheDocument());
   });
 
@@ -1787,7 +1787,7 @@ describe("Acervo application", () => {
         image: { source: "default", reason: null, pairs: [] },
         audio: { source: "default", reason: null, pairs: [] }
       },
-      checkAnswers: true
+      checkAnswers: true, ownMapModel: null
     });
     await openList();
     fireEvent.click(screen.getByRole("button", { name: "Open settings" }));

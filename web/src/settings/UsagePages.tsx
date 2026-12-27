@@ -42,7 +42,7 @@ function countWords(counts: UsageCounts, kind: string): string {
   const head = kind === "image" ? plural(counts.pictures, "pictures")
     : kind === "ocr" ? plural(counts.photos, "photos") : plural(counts.calls, "calls");
   const failed = counts.failed ? `${compact(counts.failed)} failed` : null;
-  const units = kind === "text" && counts.inputTokens + counts.outputTokens
+  const units = (kind === "text" || kind === "embed") && counts.inputTokens + counts.outputTokens
     ? plural(counts.inputTokens + counts.outputTokens, "tokens")
     : kind === "audio" && counts.characters ? plural(counts.characters, "characters") : null;
   return [head, failed, units].filter(Boolean).join(" · ");
@@ -204,7 +204,7 @@ function when(at: string | null): string {
 
 /** The unit a kind's thirty days are summed in, beside its calls and failures. */
 function unitFigure(counts: UsageCounts, kind: string): [string, string] | null {
-  if (kind === "text") return [compact(counts.inputTokens + counts.outputTokens), "tokens"];
+  if (kind === "text" || kind === "embed") return [compact(counts.inputTokens + counts.outputTokens), "tokens"];
   if (kind === "image") return [compact(counts.pictures), "pictures"];
   if (kind === "audio") return [compact(counts.characters), "characters"];
   if (kind === "ocr") return [compact(counts.photos), "photos"];

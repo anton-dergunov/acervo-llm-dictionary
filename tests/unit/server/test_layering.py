@@ -469,6 +469,7 @@ NOT_A_COMPANION = {
     "models/azure_speech.py",
     "models/cloudflare.py",
     "models/elevenlabs.py",
+    "models/embeddings.py",
     "models/gemini_tts.py",
     "models/google_auth.py",
     "models/openai_speech.py",

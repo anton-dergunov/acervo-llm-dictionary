@@ -122,6 +122,10 @@ line, since nothing should produce one.
 provider, model, kind and caller, with the sentence the write failed with. The call itself still
 answers: losing a count is the smaller loss ([`models.md`](models.md), "Usage").
 
+**A map that could not be drawn** is a `map not drawn` line with the vocabulary, the refusal's sentence, how
+many meanings were `read` of all of them, and what was `shown` instead: the earlier map, or none. It is a
+failure when the refusal will not pass by itself, and not when a `map.draw` job is waiting it out.
+
 **A write that waited for another**, a job's or an import's, and then went through is a `write waited`
 line with its `seconds` and what was `holding` the database: why a job took half a minute longer than
 its model calls. Under five seconds is ordinary contention and says nothing.

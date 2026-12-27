@@ -47,6 +47,7 @@ LANES: dict[str, int] = {
     "image": 1,
     "audio": 0,
     "corpus": 0,
+    "embed": 0,
 }
 
 

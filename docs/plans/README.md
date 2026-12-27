@@ -7,7 +7,6 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 
 | Plan | What it gives | Waits for |
 | --- | --- | --- |
-| [Acervo Desktop](standalone-mac-app.md) | The map | Nothing |
 | [First-run guide](first-run-guide.md) | A new user gets from an empty app to a first word | Nothing: Acervo Desktop brings the first new users |
 | [Anki](anki.md) | Better cards, and strength bars on the word page | [The owner's review of the cards](for-me/anki-cards.md) |
 | [Languages](languages.md) | Every script checked on real devices | Nothing |

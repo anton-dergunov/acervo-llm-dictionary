@@ -6,7 +6,7 @@ companies run, or that you run yourself. Each account you give it is a **provide
 add**. Acervo makes one call that costs nothing to check the key and tells you plainly whether it
 works. Nothing is edited in a file, and nothing is redeployed.
 
-Acervo needs six kinds of work done:
+Acervo needs seven kinds of work done:
 
 | Kind | Used for |
 |---|---|
@@ -16,6 +16,7 @@ Acervo needs six kinds of work done:
 | Clear voice | Reading a word, a definition or an example evenly |
 | Expressive voice | Reading an example or a story with feeling, following a direction |
 | Photos | Finding the words on a photographed page |
+| Map | Placing every meaning beside related ones, on the map of your words |
 
 **There are two ways to start.** One account does everything, for a small bill. Or several free
 accounts together cost nothing, at the price of setting up four of them.
@@ -24,7 +25,7 @@ accounts together cost nothing, at the price of setting up four of them.
 
 ## The quick way: Google Cloud does everything
 
-One Google Cloud account covers all six kinds: Gemini text and pictures through Vertex AI, WaveNet,
+One Google Cloud account covers all seven kinds: Gemini text, pictures and the map through Vertex AI, WaveNet,
 Chirp 3 HD and Gemini voices through Cloud Text-to-Speech, and Cloud Vision for photos. It is the
 set Acervo is used with every day.
 
@@ -32,7 +33,7 @@ set Acervo is used with every day.
 - **Within a monthly free allowance:** WaveNet voices are free up to 4 million characters a month,
   Chirp 3 HD up to 1 million, and Cloud Vision up to 1,000 photos. For a vocabulary, that is
   effectively free.
-- **Paid by use:** text, pictures and the Gemini voices.
+- **Paid by use:** text, pictures and the Gemini voices. The map too, at under a cent for a vocabulary of 750 meanings.
 - **Trial credit:** a new Google Cloud account gets one, which covers months of steady use.
 - **Watching it:** your spending is on the **Billing** page of the Google Cloud console. Settings ▸
   Providers ▸ Usage shows what Acervo has asked for.
@@ -49,7 +50,7 @@ set Acervo is used with every day.
 
 In **APIs & Services ▸ Library**, open each one and press **Enable**:
 
-- **Vertex AI API**: text and pictures.
+- **Vertex AI API**: text, pictures and the map.
 - **Cloud Text-to-Speech API**: voices.
 - **Cloud Vision API**: photos.
 
@@ -115,7 +116,7 @@ In **Settings ▸ Providers ▸ Add a provider**, choose **Google Cloud**, then 
 - Fill in the **project**, and leave **location** at `global`: the Gemini picture models are not
   found in a named region.
 - Leave **Add the usual models** on. The provider then starts with Gemini text and pictures, WaveNet
-  and Chirp 3 HD voices, two Gemini voices that take a direction, and photo reading, each in the
+  and Chirp 3 HD voices, two Gemini voices that take a direction, photo reading, and a model for the map, each in the
   order Acervo uses them. You can change any of it on the provider's page afterwards.
 
 **Check and add** says whose file it is, or "Works with your own sign-in".
@@ -147,6 +148,7 @@ No single free account covers everything, but four do between them:
 | Clear voice | Google Cloud with a key (WaveNet) → Kokoro on your own computer |
 | Expressive voice | Gemini API → ElevenLabs |
 | Photos | Google Cloud with a key (Cloud Vision) |
+| Map | Cloudflare, or the Gemini API for a small vocabulary |
 
 That is four accounts: Google AI Studio (the Gemini API), Google Cloud with billing enabled, which
 stays within its free allowances, Cloudflare, and ElevenLabs. Groq is optional. Each section below
@@ -157,7 +159,8 @@ says what its free allowance means in words and pictures.
 1. Sign in at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and **Create API
    key**. No card is needed.
 2. In Acervo, add **Gemini API** with the key, and leave **Add the usual models** on. It adds Gemini
-   3.5 and 3.1 Flash-Lite for text, and 3.8 Flash TTS and 3.8 Flash-Lite TTS for voices.
+   3.5 and 3.1 Flash-Lite for text, 3.8 Flash TTS and 3.8 Flash-Lite TTS for voices, and Gemini
+   Embedding 2 for the map.
 
 **Free allowance:**
 - **Text:** about 500 requests a day for each Flash-Lite model, so about 1,000 between the two. One
@@ -165,6 +168,8 @@ says what its free allowance means in words and pictures.
 - **Voices:** three requests a minute for each speech model, and 10 a day (Google's own refusal on
   3.8 Flash-Lite TTS, 7 Nov 2026). That is a few words a day, not a vocabulary. Your own numbers are
   on AI Studio's [rate limit page](https://aistudio.google.com/rate-limit).
+- **The map:** 100 meanings a minute and 1,000 a day, about eight minutes for a starter vocabulary
+  ([The map](#the-map)).
 - **When it runs out:** Acervo waits as long as Google says and moves to the next provider in the
   order meanwhile.
 
@@ -172,14 +177,14 @@ The voices speak about a hundred languages, and many have voices made for a coun
 Mexican and Castilian Spanish, for example). A voice made for a country is offered first for that
 accent.
 
-### Cloudflare: text, pictures and an English voice
+### Cloudflare: text, pictures, the map and an English voice
 
 1. Open the [Workers AI dashboard](https://dash.cloudflare.com/?to=/:account/ai/workers-ai), choose
    **Use REST API ▸ Create a Workers AI API Token**, keep the template it fills in, and copy the token
    when it is shown. Cloudflare shows it once.
 2. Copy the **Account ID** from the same page (or press `⌘K` and choose *Copy account ID*).
 3. In Acervo, add **Cloudflare** with both. **Add the usual models** adds Llama 3.3 70B for text,
-   FLUX.2 klein for pictures, and Aura, an English voice.
+   FLUX.2 klein for pictures, Aura, an English voice, and Qwen3 Embedding for the map.
 
 **Free allowance:** 10,000 "neurons" a day, reset at midnight UTC. That is about **95 pictures a
 day** with FLUX.2 klein at 1024×1024, or about 170 with FLUX.1 schnell. Do not use the account's
@@ -243,6 +248,31 @@ One key in front of many models, some of them free (their ids end in `:free`): a
 day, or 1,000 once you have bought 10 credits. Create a key at
 [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) and add **OpenRouter**, then choose
 its models on the provider's page.
+
+---
+
+## The map
+
+The map reads each meaning once with an *embedding* model, and again only when its words change. One model draws it,
+chosen in **Settings ▸ Providers ▸ Map**. Changing it draws your maps again.
+
+| | A starter, about 750 meanings | A large vocabulary | How it sorts |
+|---|---|---|---|
+| **Cloudflare**, Qwen3 Embedding 0.6B | Seconds, free | Seconds, free | Best by subject; the first choice |
+| **Google Cloud**, Gemini Embedding 2 | Seconds, under a cent | Seconds, a cent or two | As well, with more islands of verbs and of adjectives |
+| **Gemini API** with a free key, the same model | About 8 minutes, free | A day for every 1,000 meanings | The same map as Google Cloud's |
+| **This server**, on a self-hosted one | A minute or more, free | Minutes, free | Not as well; needs no provider |
+
+- **Cloudflare is the one to choose, and Acervo chooses it by itself** where you have it. Its free 10,000 neurons a day are
+  far more than a map needs: a million tokens of Qwen3 Embedding cost 1,075 ([Cloudflare's
+  prices](https://developers.cloudflare.com/workers-ai/platform/pricing/)), and 1,500 meanings are about 70,000 tokens, so
+  under 1% of a day.
+- **A free Gemini key is fine for a starter or a small vocabulary.** Google counts every meaning, so Acervo reads a hundred, waits a
+  minute, and goes on by itself. Google may use what a free key sends to improve its products.
+- **If the provider was added before it offered a model for the map**, open its page and choose **Add a model…** under
+  **Map**: `@cf/qwen/qwen3-embedding-0.6b` on Cloudflare, `gemini-embedding-2` on either Google one.
+- **OpenAI, Mistral, OpenRouter, Ollama, LM Studio and any compatible service** can be given an embedding model too. No map has been drawn
+  with one yet.
 
 ---
 
@@ -313,7 +343,7 @@ what is wrong.
 
 ## Orders
 
-Each kind has an **order**: the providers and models to ask, first to last. Until you choose one,
+Each kind but the map has an **order**: the providers and models to ask, first to last. Until you choose one,
 the order is the providers in the order you added them, and each provider's models in the order
 they were added. **Settings ▸ Providers** shows each order, and you can rearrange it.
 

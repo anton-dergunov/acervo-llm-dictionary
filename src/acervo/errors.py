@@ -21,6 +21,9 @@ class ApiError(Exception):
         # "Gemini (free tier) is overloaded; Cloudflare Workers AI is out of allowance" — so a job
         # resting on it can say so. Empty when there is nothing more specific than the message.
         self.waiting_on = waiting_on
+        # How long the provider itself said to wait, in seconds, for a job resting on this refusal.
+        # None when it did not say, or when several were asked and no one answer covers them.
+        self.retry_after: float | None = None
         # What the activity log should say about this refusal and the owner should not be told:
         # which record was stale and at which revisions, which way a token failed. It never reaches
         # the wire — the message is for a person, and these are for a `grep`.

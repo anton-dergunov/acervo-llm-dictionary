@@ -3,7 +3,7 @@
 Everything runs in one server process on the NAS, against hosted providers. A save queues its
 enrichment in the same transaction as the word, a runner inside the server does the work, and the
 interface shows it and never does it. The same holds for headless capture, redraws, loops, stories,
-naming the map's regions, the nightly corpus update, and keeping Anki up to date.
+finishing a map whose model ran out of allowance and naming its regions, the nightly corpus update, and keeping Anki up to date.
 
 ## Synchronous and asynchronous
 
@@ -107,8 +107,10 @@ answers — fall-through, hedging, cooldowns — and the runner decides *whether
 the transient codes — `llm_rate_limited`, `llm_unavailable`, `llm_unreachable`, and the loop
 generator's busy and unreachable —, resting rather than sleeping inside a request. A rest is 30 s
 doubling to ten minutes, and starts again from 30 s when the step got somewhere before it was refused,
-since that is an allowance refilling rather than a provider failing. Patience is per kind — six rests,
-about 25 minutes, for most; twenty for a story, which is nothing until it is written. Each lane keeps a
+since that is an allowance refilling rather than a provider failing. Where one model alone was asked, as for
+a map, and it said when to come back, the rest is at least that long. Patience is per kind — six rests,
+about 25 minutes, for most; twenty for a story, which is nothing until it is written; forty for a map,
+where each is one more helping of an allowance that refills by the minute. Each lane keeps a
 calls-a-minute window where the allowance is known — pictures at one a minute, kept to rather than
 discovered by 429 — and **a resting step's `waitingOn` names every provider that refused and why**, so
 the row says "Gemini is overloaded; Cloudflare is out of allowance", never only "the provider is busy".

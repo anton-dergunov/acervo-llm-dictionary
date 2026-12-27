@@ -158,7 +158,8 @@ def unconfigured(
     return ProviderRefused("unconfigured", detail or "")
 
 
-_KIND_NAMES = {"text": "text", "image": "pictures", "audio": "voices", "ocr": "reading photos"}
+_KIND_NAMES = {"text": "text", "image": "pictures", "audio": "voices", "ocr": "reading photos",
+               "embed": "the map"}
 
 
 def walk(

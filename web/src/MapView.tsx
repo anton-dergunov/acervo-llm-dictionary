@@ -9,7 +9,7 @@
    in the background whether it is still current — with its version, so an unchanged map costs a line
    of JSON. A newer one arrives as an update: the words already there glide to where they now
    belong and the new ones ring. The server is asked again when a sync brings changes and when the
-   job naming the regions finishes. */
+   job naming the regions, or the one drawing a map its model stopped partway through, finishes. */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -31,7 +31,7 @@ const REGIONS_FROM = 150;
 const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl+";
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
-type Phase = "reading" | "drawing" | "ready" | "offline" | "failed";
+type Phase = "reading" | "drawing" | "waiting" | "ready" | "offline" | "failed";
 
 export interface MapViewProps {
   graph: VocabularyGraph;
@@ -65,6 +65,9 @@ export function MapView(props: MapViewProps) {
   const { graph, owner, vocabularyId, language, selected, onSelect } = props;
   const [map, setMap] = useState<ServerMap | null>(null);
   const [phase, setPhase] = useState<Phase>("reading");
+  /* While `waiting`: how many meanings are read, of how many. While `failed`: why, in the server's words. */
+  const [progress, setProgress] = useState({ read: 0, senses: 0 });
+  const [said, setSaid] = useState("");
   const [arrived, setArrived] = useState(0);
   const [find, setFind] = useState("");
   const [hitsOpen, setHitsOpen] = useState(false);
@@ -74,6 +77,7 @@ export function MapView(props: MapViewProps) {
   const surface = useRef<HTMLElement | null>(null);
   const held = useRef<ServerMap | null>(null);
   const asking = useRef<Promise<void> | null>(null);
+  const refit = useRef(false);
 
   /* Ask the server for this vocabulary's map, sending the fingerprint of the one on screen. An answer
      for a vocabulary no longer on screen is dropped: the switcher may have moved on while it came. */
@@ -89,12 +93,16 @@ export function MapView(props: MapViewProps) {
         const asked = vocabularyId;
         const answer = await backendSession.readMap(asked, have?.version);
         if ("current" in answer || showing.current !== asked) return;
+        if ("drawing" in answer) { setProgress(answer); setPhase("waiting"); return; }
+        /* Another model's map is another map: where this one was looked at says nothing about it. */
+        refit.current = have !== null && have.model !== answer.model;
         held.current = answer;
         setMap(answer);
         setPhase("ready");
         await store.save(owner, asked, answer).catch(() => undefined);
       } catch (error) {
         if (have) return; // A map on screen stays on screen; being offline is not news here.
+        setSaid(error instanceof AcervoApiError ? error.message : "");
         setPhase(error instanceof AcervoApiError && (error.code === "offline" || error.code === "not_configured") ? "offline" : "failed");
       } finally {
         window.clearTimeout(slow);
@@ -138,6 +146,21 @@ export function MapView(props: MapViewProps) {
     wasNaming.current = open;
   }, [naming]);
 
+  /* A map whose model ran out of allowance is drawn by a job, which says how far it is. A job that gave
+     up is not asked for again here, or it would start over by itself for ever: opening the map does. */
+  const drawing = jobFor(jobs, "map.draw", vocabularyId);
+  const wasDrawing = useRef(false);
+  useEffect(() => {
+    const open = isOpen(drawing);
+    const step = drawing?.steps?.[0];
+    if (open && step?.total) setProgress({ read: step.done ?? 0, senses: step.total });
+    if (wasDrawing.current && !open) {
+      if (drawing?.state === "done") void refresh.current(true);
+      else if (!held.current) { setSaid(drawing?.message ?? ""); setPhase("failed"); }
+    }
+    wasDrawing.current = open;
+  }, [drawing]);
+
   /* "12 new meanings" says what the update just showed, and then goes. */
   useEffect(() => {
     if (!arrived) return;
@@ -170,6 +193,12 @@ export function MapView(props: MapViewProps) {
     data.points.forEach((p, i) => { if (chosen.has(p.word)) indices.add(i); });
     return indices;
   }, [data, chosen]);
+
+  useEffect(() => {
+    if (!data || !refit.current) return;
+    refit.current = false;
+    handle.current?.fit(true);
+  }, [data]);
 
   /* Asked to show one sense, the map flies to it as Find does, once it is drawn and holds it. */
   useEffect(() => {
@@ -311,6 +340,12 @@ export function MapView(props: MapViewProps) {
       <h3>Drawing your map</h3>
       <p>The first time takes a minute or so, while every meaning is read. After that the map opens at once.</p>
     </div>}
+    {phase === "waiting" && !data && <div className="map-note center" role="status">
+      <div className="map-drawing" aria-hidden="true"><span /><span /><span /></div>
+      <h3>Drawing your map</h3>
+      <p>{progress.read.toLocaleString()} of {plural(progress.senses, "meaning is", "meanings are")} read. The model takes
+        only so many at a time, so the rest follow by themselves. You can close the map meanwhile.</p>
+    </div>}
     {phase === "offline" && !data && <div className="map-note center">
       <h3>No map yet</h3>
       <p>Your server draws the map, and this device has not reached it since you added words to this
@@ -318,7 +353,7 @@ export function MapView(props: MapViewProps) {
     </div>}
     {phase === "failed" && !data && <div className="map-note center">
       <h3>The map could not be drawn</h3>
-      <p>The server did not manage it this time. Open the map again to ask once more.</p>
+      <p>{said || "The server did not manage it this time."} Open the map again to ask once more.</p>
     </div>}
     {small && <div className="map-note">
       Regions appear once a vocabulary has about {REGIONS_FROM} meanings. {option.name} has {data?.points.length}.

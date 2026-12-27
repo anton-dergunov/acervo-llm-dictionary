@@ -42,7 +42,7 @@ A story is written around a handful of words, in a kind you pick or leave to cha
 
 ## The map
 
-Every meaning is embedded from its definition and translations, laid out in two dimensions, and grouped into regions that a model names. See [the meaning map](docs/features/meaning-map.md).
+Every meaning is embedded from its definition and translations, by a provider's model or one on your own server, laid out in two dimensions, and grouped into regions that a model names. See [the meaning map](docs/features/meaning-map.md).
 
 ![Every meaning you hold, laid out by what it means. The map zoomed in on "la deuda", joined to "el préstamo", "cobrar", "garpar", "la cuenta" and "el fondo", with a card giving its definition; and the whole map of 1,457 meanings with its named regions, such as "Dinero y justicia" and "Emociones y conflicto". How it is made: each meaning, not each word, is embedded from its definition and translations with a multilingual encoder; UMAP lays the meanings out in two dimensions; the layout is grouped into about 8 regions and 30 neighbourhoods; one language-model call names them. You learn where things are on a map, so adding a word should not move the rest: with a fixed seed it still moved, and starting from the last layout and aligning to it cut the median move after one edit from 140 to 37 units.](assets/pictures/map.png)
 
@@ -62,7 +62,7 @@ Twenty starter vocabularies let you try Acervo the day you install it: about 500
 
 ## Without a server
 
-[Acervo Desktop](docs/desktop.md) is an early version that carries everything it needs inside one Mac app: download it, open it, and import a starter vocabulary. It keeps your words on that Mac, and leaves out what needs another service: clips, making loops, the map, photos, Anki and other devices.
+[Acervo Desktop](docs/desktop.md) is an early version that carries everything it needs inside one Mac app: download it, open it, and import a starter vocabulary. It keeps your words on that Mac, and leaves out what needs another service: clips, making loops, photos, Anki and other devices.
 
 ## Models you choose
 

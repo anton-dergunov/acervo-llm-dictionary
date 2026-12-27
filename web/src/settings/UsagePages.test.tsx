@@ -25,9 +25,9 @@ const CLOUDFLARE: ModelProvider = {
 function catalogue(providers: ModelProvider[] = [GEMINI, CLOUDFLARE]): ModelCatalogue {
   return {
     families: [], providers,
-    chains: Object.fromEntries(["text", "quick", "image", "audioPlain", "audioExpressive", "ocr"]
+    chains: Object.fromEntries(["text", "quick", "image", "audioPlain", "audioExpressive", "ocr", "map"]
       .map((kind) => [kind, { source: "default" as const, reason: null, pairs: [] }])),
-    checkAnswers: true
+    checkAnswers: true, ownMapModel: null
   };
 }
 

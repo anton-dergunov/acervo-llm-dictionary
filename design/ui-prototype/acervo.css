@@ -3960,6 +3960,8 @@ button.pref-language:disabled .pref-label { color: var(--ink-3); }
   margin: -10px -14px -10px 0; padding: 10px 14px 10px 0;
   background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
+/* With nothing before it, its text starts where every other row's does. */
+.pref-row.split > .pref-open:first-child { padding-left: 6px; }
 .pref-row.split > .pref-open:hover { background: color-mix(in srgb, var(--surface-2) 40%, var(--surface)); }
 .pref-row .icon-btn.listen { flex: none; width: 34px; height: 34px; border-radius: 50%; color: var(--core); }
 .pref-row .icon-btn.listen svg { width: 14px; height: 14px; }

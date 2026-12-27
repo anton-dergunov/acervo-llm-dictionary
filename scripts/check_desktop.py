@@ -4,8 +4,8 @@
     .venv/bin/python scripts/check_desktop.py --zip build/desktop/release/Acervo-Desktop-….zip
 
 It opens the application on an empty folder of its own, so nobody's words are touched, and asks the server
-inside for what only a complete copy can do: the data and models it carries, a certificate check, another
-port when its own is taken, and leaving nothing behind. One request goes out, to Gemini with a key that is
+inside for what only a complete copy can do: the data and models it carries, a certificate check, a map drawn from
+a stand-in for a provider's model, another port when its own is taken, and leaving nothing behind. One request goes out, to Gemini with a key that is
 not one, whose refusal proves that a model can be reached. The list of releases it asks for is this script's. `--zip` first unpacks the release as a double-click in Finder
 does, and checks that copy: other tools leave file names alone that Finder's rewrites.
 """
@@ -13,6 +13,7 @@ does, and checks that copy: other tools leave file names alone that Finder's rew
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import signal
@@ -31,6 +32,8 @@ from threading import Thread
 from typing import Any
 
 from acervo.db.bootstrap import head_revision
+from acervo.domain import SCHEMA_VERSION
+from acervo.domain.ids import new_record_id, now_instant
 from acervo.tokens import mint_session
 
 API = "/api/acervo/v1"
@@ -65,6 +68,44 @@ class Releases(BaseHTTPRequestHandler):
 
     def log_message(self, *_: Any) -> None:
         pass
+
+
+class Embedder(BaseHTTPRequestHandler):
+    """Stands in for a provider with an embedding model: numbers that depend on the text and mean nothing."""
+
+    def do_GET(self) -> None:
+        self.answer({"data": [{"id": "stand-in-embedding"}]})
+
+    def do_POST(self) -> None:
+        texts = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["input"]
+        self.answer({"data": [
+            {"index": at, "embedding": [byte - 127.5 for byte in hashlib.sha256(text.encode()).digest()]}
+            for at, text in enumerate(texts)]})
+
+    def answer(self, said: Any) -> None:
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps(said).encode())
+
+    def log_message(self, *_: Any) -> None:
+        pass
+
+
+def some_words(count: int) -> tuple[str, dict[str, Any]]:
+    """A vocabulary of made-up words, as a device sends one, and its id."""
+    at, vocabulary = now_instant(), new_record_id()
+    stamp = {"deleted": False, "createdAt": at, "editedAt": at, "editedBy": "desktopcheck001", "revision": 0}
+    lexemes = [{"id": new_record_id(), "vocabularyId": vocabulary, "language": "es", "headword": f"palabra{n}",
+                "lemma": f"palabra{n}", "reading": None, "ipa": None, "pos": "noun", "gender": None,
+                "register": "neutral", "dialect": None, "emoji": None, "topicIds": [], "status": "active",
+                "shortGloss": f"word {n}", "primaryGloss": None, "emotion": None, "notes": [], **stamp}
+               for n in range(count)]
+    senses = [{"id": new_record_id(), "lexemeId": one["id"], "definition": f"La palabra {one['headword']}.",
+               "definitionLang": "es", "glosses": [{"lang": "en", "terms": [one["shortGloss"]]}], "domain": None,
+               "emoji": None, "order": 0, **stamp} for one in lexemes]
+    return vocabulary, {"vocabularies": [{
+        "id": vocabulary, "language": "es", "definitionLang": "es", "glossLangs": ["en"], "notesLang": "en",
+        "displayName": "Spanish", "flag": None, "order": 0, **stamp}], "lexemes": lexemes, "senses": senses}
 
 
 class Opened:
@@ -240,9 +281,28 @@ def main() -> int:
             assert said.get("code") == "key_refused", answer
             return said["message"]
 
+        def map_drawn() -> str:
+            embedder = HTTPServer(("127.0.0.1", 0), Embedder)
+            Thread(target=embedder.serve_forever, daemon=True).start()
+            added = first.ask("/providers", {
+                "family": "openai-compatible", "settings": {"baseUrl": f"http://127.0.0.1:{embedder.server_port}/v1"},
+                "models": {"embed": ["stand-in-embedding"]}})
+            assert "error" not in added, added
+            assert first.ask("/health", signed=False)["features"]["map"], "a model for the map did not turn it on"
+            vocabulary, changes = some_words(200)
+            sent = first.ask("/graph", {"schemaVersion": SCHEMA_VERSION, "deviceId": "desktopcheck001", "changes": changes})
+            assert "error" not in sent, sent
+            began = time.monotonic()
+            drawn = first.ask(f"/map/{vocabulary}")
+            assert drawn.get("senses") == 200 and drawn["regions"] and drawn["contours"], str(drawn)[:500]
+            compiled = data / "server" / "compiled"
+            assert any(compiled.rglob("*.nbi")), "the layout's compiled code was not kept in the data folder"
+            return f"{time.monotonic() - began:.1f} s the first time"
+
         def outside() -> None:
             opened = subprocess.run(["lsof", "-p", str(first.server), "-Fn"], capture_output=True, text=True).stdout
-            allowed = (str(app), str(data), "/System/", "/usr/", "/dev/", "/private/var/", "/Library/Preferences/")
+            allowed = (str(app), str(data), "/System/", "/usr/", "/dev/", "/private/var/", "/Library/Preferences/",
+                       "/loky-")  # a semaphore the map's layout asks for, which has a name and is no file
             strange = sorted({line[1:] for line in opened.splitlines() if line.startswith("n/")
                               and line != "n/" and not line[1:].startswith(allowed)})
             assert not strange, strange
@@ -253,6 +313,7 @@ def main() -> int:
         check("characters have their strokes", strokes)
         check("Japanese words have their pitch", accents)
         check("a provider is reached, and refuses a wrong key", provider)
+        check("a provider's model draws the map", map_drawn)
         check("the server has nothing open but its own files and macOS's", outside)
         check("closing it closes the server", lambda: f"{first.end(signal.SIGTERM):.1f} s")
 

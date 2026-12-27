@@ -47,6 +47,7 @@ function catalogue(overrides: Partial<ModelCatalogue> = {}): ModelCatalogue {
       audioExpressive: { source: "default", reason: null, pairs: [] }
     },
     checkAnswers: true,
+    ownMapModel: null,
     ...overrides
   };
 }
@@ -352,5 +353,43 @@ describe("the orders", () => {
         audioExpressive: [pair("google-cloud", GEMINI_VOICE)]
       }));
     });
+  });
+});
+
+describe("the map's model", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const QWEN = "@cf/qwen/qwen3-embedding-0.6b";
+  const E5 = "intfloat/multilingual-e5-small";
+
+  function withMap(chain: { source: "owner" | "default"; pairs: ModelPair[] }, ownMapModel: string | null = E5): ModelCatalogue {
+    const base = catalogue();
+    const [gemini, cloudflare, google] = base.providers;
+    return { ...base, ownMapModel, chains: { ...base.chains, map: { reason: null, ...chain } }, providers: [
+      { ...gemini, models: { ...gemini.models, embed: ids("gemini-embedding-2") } },
+      { ...cloudflare, available: true, reason: null, models: { ...cloudflare.models, embed: ids(QWEN) } }, google
+    ] };
+  }
+
+  it("ticks the one that draws, and offers the server's own beside the providers'", async () => {
+    vi.spyOn(backendSession, "fetchModels").mockResolvedValue(withMap({ source: "default", pairs: [pair("cloudflare", QWEN)] }));
+    const save = vi.spyOn(backendSession, "saveModelSelection")
+      .mockResolvedValue(withMap({ source: "owner", pairs: [pair("@server", E5)] }));
+    panel();
+    const group = await screen.findByRole("radiogroup", { name: "The map’s model" });
+    expect(within(group).getAllByRole("radio").map((one) => one.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+    expect(screen.queryByRole("button", { name: "Let this server choose" })).not.toBeInTheDocument();
+    fireEvent.click(within(group).getByRole("radio", { name: new RegExp(`This server · ${E5}`) }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ map: [pair("@server", E5)] }));
+    fireEvent.click(await screen.findByRole("button", { name: "Let this server choose" }));
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith({ map: null }));
+  });
+
+  it("says where to add one when nothing offers it", async () => {
+    const bare = catalogue();
+    vi.spyOn(backendSession, "fetchModels").mockResolvedValue({
+      ...bare, chains: { ...bare.chains, map: { source: "default", reason: "no provider is added for the map", pairs: [] } }
+    });
+    panel();
+    expect(await screen.findByText("Add a model for the map to a provider above")).toBeInTheDocument();
   });
 });

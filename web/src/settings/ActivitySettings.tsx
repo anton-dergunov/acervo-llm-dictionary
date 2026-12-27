@@ -40,6 +40,7 @@ const KIND_LABELS: Record<string, string> = {
   "music.samples": "Preparing style samples",
   story: "Making a story",
   "map.name": "Naming the map's regions",
+  "map.draw": "Drawing the map",
   backup: "Backing up to git",
   "dictionary.install": "Installing a dictionary"
 };

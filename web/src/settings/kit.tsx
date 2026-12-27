@@ -12,18 +12,20 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { AlertIcon, CheckIcon, ChevronIcon, DownIcon, DownloadIcon, ForwardIcon, PauseIcon, PlayIcon } from "../icons";
 
-export function Group({ title, count, foot, aligned = false, children }: {
+export function Group({ title, count, foot, aligned = false, choice, children }: {
   title?: string;
   /** A short tally at the right of the title, such as "18 of 23 on". */
   count?: string;
   foot?: ReactNode;
   /** A form: every field and select starts at the same place, whatever its label's length. */
   aligned?: boolean;
+  /** Its rows are `Choice`s, of which one is chosen: what they choose, for a screen reader. */
+  choice?: string;
   children: ReactNode;
 }) {
   return <section className="pref-group" aria-label={title}>
     {title && <h4>{title}{count && <span className="count">{count}</span>}</h4>}
-    <div className={`pref-card${aligned ? " aligned" : ""}`}>{children}</div>
+    <div className={`pref-card${aligned ? " aligned" : ""}`} role={choice && "radiogroup"} aria-label={choice}>{children}</div>
     {foot && <p className="pref-foot">{foot}</p>}
   </section>;
 }

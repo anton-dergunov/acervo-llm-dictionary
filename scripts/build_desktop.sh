@@ -27,7 +27,7 @@ mkdir -p "$cache"
 
 # The interpreter and the packages, which change far less often than Acervo does, so they are kept
 # between builds under a digest of what decides them.
-decides=(requirements/core.txt requirements/service.txt requirements/desktop.txt scripts/desktop_runtime.sh)
+decides=(requirements/core.txt requirements/service.txt requirements/layout.txt requirements/desktop.txt scripts/desktop_runtime.sh)
 runtime="$cache/runtime-$python_version-$(cat $decides | shasum -a 256 | cut -c1-12)"
 if $fresh || [[ ! -d "$runtime" ]]; then
   print "Installing Python and its packages..."

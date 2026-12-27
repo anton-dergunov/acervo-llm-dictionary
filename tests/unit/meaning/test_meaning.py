@@ -49,6 +49,15 @@ def test_too_few_shared_points_leave_a_layout_in_its_own_frame():
     assert np.array_equal(layout.align(coords, ["a", "b"], {"a": (9, 9), "b": (8, 8)}), coords)
 
 
+def test_a_map_that_disagrees_with_the_last_keeps_its_size():
+    """The least-squares scale is smaller the less two layouts agree, so every redraw shrank the map."""
+    rng = np.random.default_rng(3)
+    before, after = rng.normal(size=(200, 2)) * 200 + 500, rng.normal(size=(200, 2)) * 200 + 500
+    ids = [f"s{i}" for i in range(200)]
+    aligned = layout.align(after, ids, {one: before[i] for i, one in enumerate(ids)})
+    assert np.isclose(np.linalg.norm(aligned - aligned.mean(axis=0)), np.linalg.norm(before - before.mean(axis=0)))
+
+
 def test_c_tf_idf_names_what_is_distinctive_about_a_cluster():
     definitions = ["Cortar la cebolla en trozos.", "Cortar el pan con cuchillo.", "Cuchillo de cocina.",
                    "Pagar la cuenta del banco.", "Dinero que se debe al banco.", "El banco cobra dinero."]

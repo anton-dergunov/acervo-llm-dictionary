@@ -81,8 +81,11 @@ and the experiments behind them are in [`../experiments/`](../experiments/README
 ## The meaning map
 
 - **Embed a sense, not a word**, from `headword (pos) — definition — glosses`, with a multilingual
-  encoder because every text mixes two languages. Two encoders tied on topic agreement at more than twice
-  chance.
+  encoder because every text mixes two languages.
+- **Tell the encoder the task.** Told to look for the topic, a 0.6B model beats the server's small one in
+  every language; told nothing, it does not. Labels must be checked too: topics such as "Actions" are
+  grammar, and counting them rewarded maps that sort by part of speech
+  ([`experiments/map-embeddings/`](../experiments/map-embeddings/README.md)).
 - **UMAP with `min_dist` 0.1** gives the map islands; the price is instability, and a fixed seed does not
   pay it — the map came back mirrored. Warm-starting from the previous layout and a Procrustes alignment
   took one edit's median movement from 140 units to 37.

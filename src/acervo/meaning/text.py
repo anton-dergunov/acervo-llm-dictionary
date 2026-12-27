@@ -12,6 +12,11 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 
+# What the vectors are for, told to a model that can be told (`experiments/map-embeddings/`): without it
+# two of three models sorted a vocabulary no better than the server's own encoder does.
+TASK = "identify the topic or theme of the given word meaning"
+
+
 def gloss_terms(glosses: Iterable[Mapping[str, Any]]) -> list[str]:
     return [str(term) for gloss in glosses or [] for term in (gloss.get("terms") or []) if str(term).strip()]
 

@@ -45,16 +45,20 @@ def fingerprint(model: str, pairs: Sequence[tuple[str, str]]) -> str:
 
 
 def build(senses: Sequence[MapSense], vectors: np.ndarray, *, definition_lang: str,
-          previous: Mapping[str, Sequence[float]] | None = None) -> dict[str, Any]:
+          previous: Mapping[str, Sequence[float]] | None = None, warm: bool = True) -> dict[str, Any]:
     """Positions, regions and their cheap labels, neighbours and contours for these senses.
 
     `previous` maps a sense id to where the last map put it; the new layout is fitted onto it.
+    `warm` starts it from there as well, which is wrong when another model drew that map: the start would
+    hold the new vectors to the old one's islands. Such a map is turned like the last and fills its own square.
     """
     ids = [s.sense for s in senses]
-    init = layout.start(vectors, ids, previous) if previous and len(senses) > 3 else None
+    init = layout.start(vectors, ids, previous) if previous and warm and len(senses) > 3 else None
     coords = layout.layout(vectors, init)
     if previous:
         coords = layout.align(coords, ids, previous)
+        if not warm:
+            coords = layout.normalise(coords)
     cut = regions.cut(coords)
     region_of, hood_of = cut if cut is not None else (None, None)
     rank = regions.ranks(vectors, hood_of) if len(senses) else np.zeros(0)

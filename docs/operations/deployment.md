@@ -303,11 +303,11 @@ scripts/package_desktop_release.sh    # the same, zipped, checked, and the comma
 with it before a release, so that what is given away is current.
 
 **What is inside.** `Contents/Resources/server/python` is python-build-standalone's CPython, which runs from
-wherever it is put, with `requirements/desktop.txt` installed: the server image's packages without the meaning
-map's and the photo splitter's. `server/app` is the same tree as the image's `/app`, because the code finds its
+wherever it is put, with `requirements/desktop.txt` installed: the server image's packages without the
+meaning map's own model and the photo splitter. `server/app` is the same tree as the image's `/app`, because the code finds its
 files relative to `src/`, with the strokes, pitch accents and speech recogniser at their pinned versions. It is
-1.5 GB, and 700 MB to download: the language detector, the model library, the Korean and Japanese
-dictionaries and the speech recogniser are most of it.
+1.7 GB, and 800 MB to download: the language detector, the model library, the Korean and Japanese
+dictionaries, the speech recogniser and what lays out the map are most of it.
 
 - **Nothing in the app is ever written to.** A changed file breaks its signature, and macOS then refuses to open
   it. So Python is compiled ahead with files it never checks against the source, and everything written goes to
