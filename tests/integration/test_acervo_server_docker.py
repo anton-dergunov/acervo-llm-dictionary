@@ -81,7 +81,7 @@ def running(tmp_path_factory):
 
     def start():
         started = docker(
-            "run", "-d", "--rm", "--name", name,
+            "run", "-d", "--name", name,
             "-p", f"127.0.0.1:{port}:8000",
             "-e", "ACERVO_APP_VERSION=0.1.0",
             "-e", "ACERVO_APP_BUILD=1",
@@ -108,6 +108,9 @@ def running(tmp_path_factory):
                                    "restart": lambda self: None})()
     finally:
         docker("stop", name)
+        # Not `--rm`: it removes the container after `stop` has returned, and an image whose container
+        # is still there only loses its tag, which leaves its 6 GB on the disk.
+        docker("rm", "-f", name)
         docker("image", "rm", "-f", tag)
 
 
