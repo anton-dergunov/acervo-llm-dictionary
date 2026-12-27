@@ -293,7 +293,7 @@ they have none of those things.
 A per-source cache and a one-second floor between calls to one online source live in `dictionaries.ts`,
 with the transport, never in the interface. A dictionary is searched **unless it has been switched
 off**, so anything Acervo can reach is on until someone says otherwise, and the search section says
-*why* a tier is empty — switched off, unreachable, or genuinely not holding the word.
+*why* a tier is empty — no vocabulary yet and so no language to search in, switched off, unreachable, or genuinely not holding the word.
 
 - **Lookup takes the `lemma` as well as the headword.** Acervo stores `la azafata` because that is how a
   learner needs to see the word; a dictionary is keyed on `azafata`, and `lemma` is defined as the

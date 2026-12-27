@@ -492,6 +492,16 @@ describe("Acervo application", () => {
     expect(await screen.findByText(/only the dictionaries stored on this device/)).toBeInTheDocument();
   });
 
+  it("says that dictionaries need a vocabulary, and not that none holds the word", async () => {
+    signedIn((graph) => { for (const rows of Object.values(graph)) if (Array.isArray(rows)) rows.length = 0; });
+    dictionariesAnswer({ device: [DEVICE_HIT] });
+    render(<App />);
+    fireEvent.change(await screen.findByPlaceholderText("Search your words…"), { target: { value: "pica" } });
+    expect(await screen.findByText(/Add a vocabulary to search dictionaries/)).toBeInTheDocument();
+    expect(screen.queryByText(/No dictionary here holds/)).not.toBeInTheDocument();
+    expect(searchDictionaries).not.toHaveBeenCalled();
+  });
+
   it("opens a dictionary entry as an article, and offers to add it", async () => {
     signedIn();
     dictionariesAnswer({ device: [DEVICE_HIT] });

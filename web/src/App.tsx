@@ -824,6 +824,8 @@ export default function App() {
     setExternalTrouble(null);
     setOnlineState(wanted && scope.online ? "ready" : "off");
     if (!wanted || !language || (!scope.device && !scope.server)) {
+      // Which dictionaries are searched follows from the vocabulary's language.
+      if (wanted && !language) setExternalTrouble("Add a vocabulary to search dictionaries in its language. Settings → Vocabularies.");
       setExternalSearching(false);
       return;
     }

@@ -49,5 +49,5 @@ Splitting a label at its commas ("sassy, spirited") would file 1,611 more in Chi
 ## Running it
 
 `compare.py` says how. It needs the raw file where the compiler keeps it, `data/dictionaries/src/kaikki-enwiktionary.jsonl.gz`, and the
-old files in `data/dictionaries/src/postprocessed-2026-10/`. Neither is committed, and the old ones cannot be downloaded again once
-kaikki.org has removed them. `results/` has the counts for each language, with a few examples of every difference.
+old files in `data/dictionaries/src/postprocessed-2026-10/`, gzipped. Neither is committed. The old ones were deleted after the
+comparison, and it can be run again only while kaikki.org still has files of the raw one's date. `results/` has the counts for each language, with a few examples of every difference.
