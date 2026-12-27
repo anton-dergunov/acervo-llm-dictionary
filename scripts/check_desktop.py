@@ -208,7 +208,8 @@ def main() -> int:
         print(f"        first opening answered in {first.seconds:.1f} s on port {first.port}")
 
         def bare() -> None:
-            assert not any(first.health["features"].values()), first.health["features"]
+            there = [name for name, has in first.health["features"].items() if has]
+            assert there == ["dictionaries"], first.health["features"]
 
         def schema() -> str:
             # A later version finds its way forward from this revision, so it has to be the one the steps know.

@@ -56,6 +56,11 @@ function phase(step: JobStep, job?: Job): string | null {
       return `Updating recorded speech${waiting}`;
     case "backup":
       return "Backing up to git";
+    case "dictionary.install": {
+      if (!step.total) return "Downloading";
+      const percent = Math.floor(((step.done ?? 0) / step.total) * 100);
+      return percent < 100 ? `Downloading · ${percent}%` : "Putting it in place";
+    }
     case "anki.push":
       return `Sending changes to Anki${waiting}`;
     case "anki.pull":
@@ -141,6 +146,9 @@ function failureOf(step: JobStep): string {
       return "The recorded-speech corpus could not be updated";
     case "backup":
       return step.message ? `The backup could not be made — ${step.message}` : "The backup could not be made";
+    // The server's sentence says all of it.
+    case "dictionary.install":
+      return step.message || "The dictionary could not be installed";
     default:
       return step.message || "Something could not be finished";
   }

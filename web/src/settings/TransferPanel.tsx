@@ -24,6 +24,7 @@ import {
   bundledName, bundleName, defaultTargets, exportBundle, intoChoices, loopsIn, picturesIn, pronunciationsIn, readBundle,
   storiesIn, targetProblems, type LoopScripts, type BundlePlan, type BundleVocabulary, type ImportReport, type ImportTarget
 } from "../transfer";
+import { DictionaryOffers } from "./dictionaryInstall";
 import { Action, Group, Notice, Option, OptionField, Options, Row, Select, Toggle } from "./kit";
 
 function save(name: string, bytes: Uint8Array): void {
@@ -397,6 +398,7 @@ export function ImportPanel({ onChanged, onNotify }: { onChanged(): void; onNoti
       <Action onClick={reset}>Import another file</Action>
     </>}
   </Group>
+  {stage.at === "done" && <DictionaryOffers snapshot={snapshot} onNotify={onNotify} />}
   {stage.at === "chosen" && <>
     {stage.plan.vocabularies.map((entry) => <TargetChoice
       key={entry.directory} entry={entry} target={stage.targets.get(entry.directory)!}

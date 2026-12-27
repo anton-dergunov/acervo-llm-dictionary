@@ -4,9 +4,8 @@ The whole pipeline is: read the row, fetch the source (cached), run the converte
 pack it with `container.build_artifact`. Nothing here knows what any particular dictionary looks
 like — that is `converters.py` — and nothing here knows the on-disk layout — that is `container.py`.
 
-This is written so that a later "build it from the interface" job is a *caller* of `build`, not a
-second pipeline: it takes a progress callback and raises on failure rather than reporting to a
-terminal itself.
+It takes a progress callback and raises on failure rather than reporting to a terminal itself. Settings
+does not call it: there a compiled dictionary is downloaded (`services/dictionaries/install.py`).
 """
 
 from __future__ import annotations

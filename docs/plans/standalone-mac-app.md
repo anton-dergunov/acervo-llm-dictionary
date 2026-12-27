@@ -6,12 +6,7 @@ The Mac app that carries its own server is built: [`../desktop.md`](../desktop.m
 
 **Goal.** Download, open, use. Someone who wants sync, or Acervo on a phone, chooses the self-hosted version.
 
-## 1 · Dictionaries
-
-Settings offers only the dictionaries looked up on the web. Installing one from Settings is
-[`dictionaries.md`](dictionaries.md). Without one, a language also loses the checks on what a model wrote.
-
-## 2 · The map, without PyTorch
+## The map, without PyTorch
 
 The map turns each meaning into numbers with a language model that runs on the server, and that model brings PyTorch, which
 is far too large to ship here. A provider's embedding API can do the same.

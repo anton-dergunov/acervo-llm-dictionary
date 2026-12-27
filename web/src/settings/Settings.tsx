@@ -211,7 +211,7 @@ export default function Settings({ update, email, status, snapshot, vocabularyId
         onSignOut={onSignOut} onNotify={onNotify}
       />;
       case "reading": return <ReadingPage />;
-      case "dictionaries": return <DictionaryPanel onNotify={onNotify} />;
+      case "dictionaries": return <DictionaryPanel snapshot={snapshot} onNotify={onNotify} />;
       case "vocabularies": return snapshot
         ? <VocabularyEditor snapshot={snapshot} onNotify={onNotify} onChanged={onChanged} onImport={() => choose("data")} />
         : <Placeholder />;

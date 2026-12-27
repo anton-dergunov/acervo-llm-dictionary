@@ -94,6 +94,8 @@ RUN mkdir -p /var/lib/acervo/server /var/lib/acervo/downloads /var/lib/acervo/di
 # matching path rather than an environment variable.
 COPY --chmod=755 config/image-styles.yaml /app/config/image-styles.yaml
 COPY --chmod=755 config/story-types.yaml /app/config/story-types.yaml
+# Which compiled dictionaries Settings can install, and their digests.
+COPY --chmod=755 dictionaries/release.json /app/dictionaries/release.json
 # The Anki cards' faces, stylesheet, script and fonts, which every push brings up to date.
 COPY --chmod=755 templates /app/templates
 # The capture prompts are content, not code: tracked once at the repository root and read at request

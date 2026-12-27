@@ -117,6 +117,7 @@ def test_the_first_start_makes_the_account_and_every_start_signs_it_in(opened):
     first = opened()
     assert first.get(f"/graph?schemaVersion={SCHEMA_VERSION}&since=0")["changes"]["vocabularies"] == []
     assert first.get("/health")["name"] == "Acervo"
+    assert first.get("/health")["features"]["dictionaries"], "there is nowhere to install one"
     owner, port = first.session["userId"], first.port
     assert first.session["baseUrl"] == first.url
     assert first.quit() == 0

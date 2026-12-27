@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from acervo.api.auth import owner_id
 from acervo.api.errors import data
 from acervo.api.payload import json_body
+from acervo.dictionaries.release import published
 from acervo.domain.ids import is_record_id
 from acervo.errors import ApiError
 from acervo.images.ids import image_prompt_id
@@ -42,6 +43,8 @@ ENQUEUEABLE: dict[str, str] = {
     "music": "bed",
     # Back up now, in Settings ▸ Data. About the owner's repository rather than a record.
     "backup": "backup",
+    # Install or Update, in Settings ▸ Dictionaries: one of those `dictionaries/release.json` lists.
+    "dictionary.install": "dictionary",
 }
 # Kinds about one fixed thing rather than a record the request names.
 FIXED_SUBJECTS: dict[str, str] = {"corpus.update": "corpus", "backup": "backup"}
@@ -68,6 +71,10 @@ def _subject(owner: str, kind: str, body: dict[str, Any], carried: dict[str, str
     expected = ENQUEUEABLE[kind]
     subject = body.get("subject") if isinstance(body.get("subject"), dict) else {}
     identifier = str(subject.get("id") or "").strip()
+    if expected == "dictionary":
+        if subject.get("kind") != expected or published(identifier) is None:
+            raise ApiError(404, "not_found", "That dictionary is not one that can be installed from here.")
+        return identifier
     if subject.get("kind") != expected or not is_record_id(identifier):
         raise ApiError(400, "invalid_input", f"A {kind} job is about one {expected}.")
     if expected == "imagePrompt":

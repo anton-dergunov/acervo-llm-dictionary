@@ -12,6 +12,7 @@
 
 import { useSyncExternalStore } from "react";
 import { AcervoApiError, backendSession, type Job } from "../api";
+import { catalogue } from "../dictionaries";
 import { useFeatures, type Features } from "../features";
 import { isOpen, jobStream } from "../jobs";
 import type { ReplicaSnapshot } from "../repository";
@@ -39,18 +40,23 @@ const KIND_LABELS: Record<string, string> = {
   "music.samples": "Preparing style samples",
   story: "Making a story",
   "map.name": "Naming the map's regions",
-  backup: "Backing up to git"
+  backup: "Backing up to git",
+  "dictionary.install": "Installing a dictionary"
 };
 
 export function describeJob(job: Job, snapshot: ReplicaSnapshot | null): string {
   const kind = KIND_LABELS[job.kind] ?? job.kind;
+  if (job.subject?.kind === "dictionary") {
+    const id = job.subject.id;
+    return `Installing ${catalogue.find((entry) => entry.id === id)?.name ?? "a dictionary"}`;
+  }
   if (job.subject?.kind !== "lexeme" || !snapshot) return kind;
   const word = snapshot.lexemes.find((lexeme) => lexeme.id === job.subject?.id);
   return word ? `${kind} “${word.headword}”` : kind;
 }
 
 /* The kinds a person can ask for again from here. A capture is resubmitted by its transport. */
-const RETRYABLE = new Set(["enrich", "image.redraw", "image.rebrief", "clip.take", "loop", "music", "story"]);
+const RETRYABLE = new Set(["enrich", "image.redraw", "image.rebrief", "clip.take", "loop", "music", "story", "dictionary.install"]);
 
 function when(instant: string | null | undefined): string {
   if (!instant) return "";

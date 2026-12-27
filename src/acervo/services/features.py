@@ -27,7 +27,7 @@ def features(settings: Settings) -> dict[str, bool]:
         # a library does not load it: these two are the heaviest things the server can import.
         "map": find_spec("sentence_transformers") is not None,
         "photo": find_spec("wtpsplit_lite") is not None,
-        # Where compiled dictionaries are put; the image makes it, and there may be none in it yet.
+        # Where compiled dictionaries are put; the image or the Mac app makes it, and there may be none in it yet.
         "dictionaries": settings.dictionaries_path.is_dir(),
         "backup": shutil.which("git") is not None,
     }

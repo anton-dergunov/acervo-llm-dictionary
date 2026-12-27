@@ -49,10 +49,10 @@ services:
     volumes:
       - "${ACERVO_SERVER_DATA:-acervo-server-data}:/var/lib/acervo/server"
       - "${ACERVO_DOWNLOADS:-acervo-downloads}:/var/lib/acervo/downloads:ro"
-      - "${ACERVO_DICTIONARIES:-acervo-dictionaries}:/var/lib/acervo/dictionaries:ro"
-      # Read-write, unlike the dictionaries beside it: the server draws sense images now, and the
-      # file and the row that names it have to be written by the same party. Dictionaries stay
-      # read-only because nothing but the worker ever compiles one.
+      # Read-write: Settings ▸ Dictionaries installs one here. The worker and a deploy write here too.
+      - "${ACERVO_DICTIONARIES:-acervo-dictionaries}:/var/lib/acervo/dictionaries"
+      # Read-write: the server draws sense images, and the file and the row that names it have to be
+      # written by the same party.
       - "${ACERVO_MEDIA:-acervo-media}:/var/lib/acervo/media"
       # The database's own snapshots, daily and at every start (`services/snapshots.py`). Not under
       # the server's data directory, because --reset-database removes that one, and a reset is when a
@@ -222,7 +222,7 @@ services:
       ACERVO_ANKI_COLLECTION: /var/lib/acervo/worker/collection.anki2
       ACERVO_ANKI_BACKUP_DIR: /var/lib/acervo/worker/backups
       ACERVO_ANKI_TEMPLATE_DIR: /app/templates
-      # Compiled dictionaries are written here and served read-only by the server. The downloaded
+      # Compiled dictionaries are written here and served by the server. The downloaded
       # sources stay in the worker's own data directory and are never exposed.
       ACERVO_DICTIONARIES_PATH: /var/lib/acervo/dictionaries
       ACERVO_MEDIA_PATH: /var/lib/acervo/media

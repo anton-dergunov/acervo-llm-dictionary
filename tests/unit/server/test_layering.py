@@ -415,6 +415,8 @@ ALLOWED_HTTP = {
     # Model providers and online dictionaries: outbound, not the Acervo API.
     "models/cloudflare.py",
     "services/dictionaries/online.py",
+    # The release compiled dictionaries are installed from.
+    "services/dictionaries/install.py",
     # The service itself, which does not call itself over HTTP.
     "api/app.py",
     "api/static.py",
@@ -471,6 +473,7 @@ NOT_A_COMPANION = {
     "models/google_auth.py",
     "models/openai_speech.py",
     "models/listing.py",
+    "services/dictionaries/install.py",
     "services/dictionaries/online.py",
 }
 
@@ -509,6 +512,9 @@ def test_a_media_file_is_removed_in_one_place(path):
         return
     # The git backup removes files from its own working copy and its own state, never media.
     if path == PACKAGE / "services" / "backup.py":
+        return
+    # A dictionary is a published file that can be fetched again, and its removal has a line of its own.
+    if path == PACKAGE / "services" / "dictionaries" / "install.py":
         return
     assert ".unlink(" not in path.read_text(encoding="utf-8"), (
         f"{path.relative_to(PACKAGE)} unlinks a file itself; go through acervo.services.media.remove"

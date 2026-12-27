@@ -26,7 +26,7 @@ The server is the unit that works, and the package layout draws the line.
 | `POST /capture`: resolve and compose for review | the enrichment of a saved word |
 | `POST /chat` | a headless capture |
 | pressing play on a pronunciation | a redraw, a new brief, edit-and-draw |
-| dictionary lookups | the nightly corpus update; loops and stories; Anki's push and read |
+| dictionary lookups | the nightly corpus update; loops and stories; Anki's push and read; installing a dictionary |
 
 A redraw is a job even though the owner asked for it: the point was being able to leave the word
 while it fills in, and a request that dies when the article closes is not that. **There are no
@@ -166,14 +166,16 @@ any style's sample is missing or the loop generator is away, since a deploy is w
 the samples were made with ([`../features/loops.md`](../features/loops.md) §2.18).
 
 **A new capability is a new job kind, and nothing else.** A kind declares a name, a subject (a
-lexeme, a set of ids, or none), its steps and its output — always a record or a media file written
+lexeme, a set of ids, or none), its steps and its output — a record or a media file written
 through `merge_graph` — and inherits queuing, retry, pacing, cancellation, the event stream and the
-interface's progress for free. That is how loops and stories were added, and how music on its own
+interface's progress for free. (`dictionary.install` is the exception: what it leaves is a dictionary, which is
+nobody's record.) That is how loops and stories were added, and how music on its own
 was: `music` gives a kept bed its own minute of music, queued in the same transaction as the bed
 arrives exactly as `enrich` is with a word, and `music.samples` makes each style's sample one family
 at a time, so a loop waits behind at most one. Both hold the `audio` lane and follow the generator's
 operation as `loop` does. A kind may do light CPU
-work, an encode or a composite; anything heavy is out of scope for the runner.
+work, an encode or a composite; anything heavy is out of scope for the runner. A kind that only waits on the network for
+minutes puts itself back every so often, as `dictionary.install` does, so that a word saved meanwhile is filled in first.
 
 ## What a job leaves behind
 

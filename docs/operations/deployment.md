@@ -357,7 +357,7 @@ data/server            the vocabulary database, the providers' keys (providers.s
 data/media             pictures and recordings (ACERVO_MEDIA_PATH)
 data/snapshots         the database's own snapshots: daily and at each start, skipped when nothing
                        changed (ACERVO_SNAPSHOTS_PATH); --reset-database leaves them alone
-data/dictionaries      compiled dictionaries, merged in from each release
+data/dictionaries      compiled dictionaries, merged in from each release or installed from Settings
 data/speech-cache      the corpus's downloaded captions — not regenerable; deleted only with a
                        channel the owner removes in Settings ▸ Clips
 data/speech-index      the corpus's index — rebuilt from the captions
@@ -603,6 +603,24 @@ prints how long each part took. It queues no job and makes no model call. A name
 is refused and nothing of that zip is imported, so running it twice is safe;
 `--name NAME` imports it under another name, and `--into NAME` adds its words to a vocabulary you have.
 An installed starter is like any other vocabulary: where Anki is on, its words and pictures are pushed too.
+
+### Publishing the dictionaries
+
+What Install in Settings ▸ Dictionaries downloads is a GitHub release of its own
+([`../features/dictionaries.md`](../features/dictionaries.md), "Installing one"). To make a new one, compile the
+dictionaries, then:
+
+```bash
+.venv/bin/python scripts/release_dictionaries.py --tag dictionaries-YYYY.MM.N
+```
+
+It packs them into `build/dictionaries/` (about 680 MB), rewrites `dictionaries/release.json`, and prints the command that
+publishes them. **Publish before deploying or releasing Acervo Desktop**: an Acervo that names a release that is not
+there yet fails every installation. The command has `--latest=false`, because GitHub's "latest" release has to
+stay the starter vocabularies. Leave older releases where they are, since an older Acervo Desktop installs from them.
+
+A dictionary's zip has the same bytes as long as the dictionary has not changed, and people are offered an update only for those
+compiled again since.
 
 ## Companion services
 

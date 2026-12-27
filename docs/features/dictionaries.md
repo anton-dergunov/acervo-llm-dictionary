@@ -31,7 +31,7 @@ what is still to do is [`../plans/dictionaries.md`](../plans/dictionaries.md).
 
 ## The catalogue
 
-`dictionaries/catalogue.json` is tracked and ships the **list, never the data**: 71 rows across over twenty
+`dictionaries/catalogue.json` is tracked and holds the **list, never the data**: 71 rows across over twenty
 languages — 59 offline, 2 online, 10 link-outs — each with id, name, kind, tier, format, languages,
 source URL, licence, attribution, approximate size and a note, enough to render the Settings pane with
 nothing fetched. It is a starting list, **not an allow-list**: a server can compile a dictionary nobody
@@ -61,9 +61,8 @@ Excluded on purpose: BKRS (the best `zh→ru` content and the murkiest provenanc
 key, and PanLex and Tatoeba (bare pairs and sentences, not entries). `build_dictionary.py verify --id`
 compiles a sample into a throwaway directory, which is how a row is promoted from listed to trusted.
 
-**Compiled artifacts never enter this public repository** — nearly every source is share-alike or
-copyleft. **They do travel in the release**: moving the owner's own compiled copy from the laptop to
-the owner's server is not publishing anything. `package_acervo_server.sh` bundles
+**Compiled artifacts never enter this public repository.** They reach a server in two ways: installed from Settings
+(next section), or with a deploy, for whoever compiles their own. For the second, `package_acervo_server.sh` bundles
 `data/dictionaries/out/` and `install.sh` publishes it, **merging rather than replacing**, so deploying
 only the Spanish ones does not withdraw the Chinese ones. Build locally, check locally, deploy.
 
@@ -72,7 +71,7 @@ only the Spanish ones does not withdraw the Chinese ones. Build locally, check l
 `src/acervo/dictionaries/`, driven by `scripts/build_dictionary.py` or `acervo-worker dictionary …` on
 the server. `container.py` owns the on-disk format and nothing else; `converters.py` owns the source
 formats and nothing else; `build.py` joins them, fetches with a cache, and takes a progress callback
-rather than printing, so building from the interface would be a caller rather than a second pipeline.
+rather than printing. It runs where the dictionaries are made, never on the server a person installs one on.
 `forms.py` chooses the word forms shown for each language. `model.py` is the render-only entry, deliberately not
 `ArticleDraft`.
 
@@ -80,6 +79,54 @@ It streams (the largest source is 1.19 GB and is never resident) and is **determ
 produce byte-identical `.dict` and `.idx`, with the build time kept in the `.json`. It records what it
 dropped and which parts of speech it could not map. **Compiling happens once, at install time**, so the
 server and every device hold byte-identical artifacts and run the same reader.
+
+## Installing one
+
+**Install in Settings ▸ Dictionaries has the server download a compiled file** from a GitHub release. Someone with no
+shell can have a dictionary this way, and it is the only way for Acervo Desktop.
+
+**Compiled files are published, rather than compiled where they are used**, because the sources cannot be relied on:
+
+- They are large. Spanish is a 1 GB download to compile and 24 MB compiled; English is 3.2 GB and 130 MB.
+- kaikki.org marks the per-language files the compiler reads as deprecated, to be removed. An installed Acervo would
+  stop being able to install anything.
+- MDBG, which publishes CC-CEDICT, prohibits scripted access to its site.
+- PyGlossary is under the GPL, which Acervo Desktop does not carry.
+
+**What is published is what its licence lets anyone pass on**: the sources under Creative Commons
+Attribution-ShareAlike, 43 dictionaries. `scripts/release_dictionaries.py` decides it. Each zip holds the three files
+and a `LICENCE.txt` with whose work it is, where it came from, that it was changed, and the same licence. Left out:
+
+| Not published | Why |
+|---|---|
+| `moedict-zh` | Its licence (CC BY-ND) forbids passing on a changed copy |
+| `freedict-*` | GPL, with terms that differ from one dictionary to the next |
+| `ecdict-en-zh` | Built partly from other sources, whose terms nobody has checked |
+| `wty-*` | The same Wiktionary data as `kaikki-*`, in a layout nothing can be checked against |
+| `kaikki-zh-ru` | It has no entries |
+
+They stay in the catalogue for whoever compiles them. Settings lists a dictionary only if someone holds it or it is
+published, since any other row would have nothing to press.
+
+**`dictionaries/release.json` is the whole list**: the release's tag, and each file's size and SHA-256. It ships with the
+server and in the interface. So a dictionary always fits the version that reads it, a client sends an id and never an address,
+and a newer release arrives with a newer Acervo.
+
+- **It is a job, `dictionary.install`** (`work/dictionaries.py` over `services/dictionaries/install.py`). The runner does
+  one job at a time, so a download stands aside every 20 seconds for whatever is waiting, and goes on with a `Range`
+  request. Try again after a failure continues the same way. Cancel throws away what had come.
+- **Nothing is used before its digest agrees**, and the disk must have room for it before anything is fetched. The files are
+  moved into place with the `.json` last, and an old one's `.json` goes first, because a dictionary is there when its
+  `.json` is. So nobody reads one version's index with another's entries.
+- **Settings removes and updates only what Settings installed.** Such a dictionary says `fromRelease` in its `.json`. One that
+  came with a deploy does not, and is left to whoever compiled it. A deploy that sends its own copy takes the place of
+  an installed one.
+- **On a computer that runs its own server there is nothing to store.** The interface sees it in the server's address
+  (`serverIsHere`), and shows Install and Remove only.
+- **One is offered where a vocabulary arrives**: in Settings ▸ Vocabularies, and after an import. It is offered while the server
+  has no `fields` dictionary of the vocabulary's language, since without one the checks on a model's answer say nothing. The ones
+  offered are written in English, which has the fullest, or in a language the vocabulary is defined in or translated into.
+  This is worked out from what is there, so nothing has to be dismissed.
 
 ## The artifact
 
@@ -201,7 +248,8 @@ replica, so a failure degrades a reference surface rather than losing data.
   ranges (`GET /api/acervo/dictionaries/{file}`, behind bearer auth), so a dictionary the device has not
   stored is read by the *same* reader over an HTTP byte source. A lookup route would be a second
   implementation of the format in another language. `GET /dictionaries` lists what the server has
-  compiled; `GET /dictionaries/online/{source}` carries the two online connectors.
+  compiled; `DELETE /dictionaries/{id}` takes away one installed from Settings; `GET /dictionaries/online/{source}` carries
+  the two online connectors.
 - **`dictionaryStore.ts` is a separate IndexedDB database from the replica**, so neither wipe touches the
   other, and it stores **whole files as Blobs, not entries** — three records per dictionary. That is the
   one place a wrong storage shape would silently undo the container decision: per-record overhead
@@ -216,7 +264,8 @@ replica, so a failure degrades a reference surface rather than losing data.
   row in Settings then says so and offers Update, which downloads it whole before the old one goes.
 - `dictionary.ts` is the reader, pure, over a `ByteSource`; `dictionaries.ts` owns the catalogue, the
   transports, the per-device preferences, the resolution order, the cache and the rate floor, the way
-  `sync.ts` owns the graph transport; `DictionaryPanel.tsx` is Settings ▸ Dictionaries.
+  `sync.ts` owns the graph transport; `DictionaryPanel.tsx` is Settings ▸ Dictionaries,
+  and `dictionaryInstall.tsx` is what installs one there and offers one elsewhere.
 
 ## Reading them
 

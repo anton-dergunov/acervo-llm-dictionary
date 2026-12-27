@@ -153,7 +153,7 @@ anticipates what these sources need.
 | Source | Direction | Size / count | Licence | Verdict |
 |---|---|---|---|---|
 | **CC-CEDICT** | zh→en (+ pinyin) | **124,948 entries** (2026-08-31); ~2.6 MB gz / **~9.5 MB plain** | **CC BY-SA 4.0** | **Core, and the ideal first spike input.** Traditional + simplified + numbered pinyin on one line, fixed grammar, trivially parsed. |
-| **moedict / g0v** (MOE 重編國語辭典) | **zh→zh** | 160 k Mandarin + 20 k Taiwanese + 14 k Hakka entries; JSON + bz2 + **free API** | Taiwan MOE open data | **Core.** The monolingual answer. **Traditional characters**, Taiwan norms. Bundles CC-CEDICT/CFDict/HanDeDict and stroke animations. |
+| **moedict / g0v** (MOE 重編國語辭典) | **zh→zh** | 160 k Mandarin + 20 k Taiwanese + 14 k Hakka entries; JSON + bz2 + **free API** | CC BY-ND 3.0 TW | **Core.** The monolingual answer. **Traditional characters**, Taiwan norms. Bundles CC-CEDICT/CFDict/HanDeDict and stroke animations. |
 | **kaikki**, English edition | zh→en | Chinese **388,964 senses**, Mandarin **112,609** | CC BY-SA 4.0 | Deeper than CC-CEDICT on senses, noisier on readings. |
 | **ECDICT** | **en→zh** | 760 k base / 3.4 M in `ECDICT-ultimate`; CSV 76 MB compressed; SQLite / MDX / StarDict / Mobi | **MIT** | Superb metadata: BNC and contemporary frequency ranks, Collins stars, Oxford 3000 flag, exam tags, inflection tables. Wrong direction for the Chinese vocabulary, excellent for the English one. |
 | **kaikki `ruwiktionary`** | zh→ru | 11,001 Mandarin senses | CC BY-SA 4.0 | The legal zh→ru baseline. Thin. |
@@ -384,19 +384,18 @@ reason §7's compactness work matters and §10's spike measures it.
 
 ## §9 · Licensing — Acervo ships a catalogue, not dictionaries
 
-The share-alike analysis in the first draft assumed Acervo would distribute dictionary data. It will
-not, and that changes the obligation substantially.
-
 > ### DECISION
-> **Ship a catalogue of pointers. The user chooses what to install, and the download happens between
-> them and the source.**
+> **Ship a catalogue of pointers, and publish compiled copies only of what is under a share-alike licence.**
+> What is published and why is in [`../features/dictionaries.md`](../features/dictionaries.md), "Installing one".
 
 A tracked `dictionaries/catalogue.json` lists what is available — id, display name, languages and
 direction, tier (`fields` / `html` / `link`), source URL, format, licence, approximate bytes, notes.
-The application reads it, offers the list per vocabulary, and installs on request. Acervo distributes
-the *list*, which is a set of facts and URLs.
+The repository and the application carry the *list*, which is a set of facts and URLs, and no dictionary.
 
-What remains a real obligation, and is cheap:
+The obligations, which are cheap:
+
+- **A published copy keeps its source's licence**, and says whose it is, where it came from and that it was
+  changed. EDRDG also asks whoever passes JMdict on to acknowledge it in the words it gives, and to renew the data regularly.
 
 - **Show attribution and licence wherever an external entry is rendered.** This is what CC BY-SA asks
   of anyone displaying the content, distributor or not, and the `meta` table already carries it.
@@ -415,6 +414,7 @@ Licence classification, kept for catalogue metadata rather than as a compliance 
 | **CC BY 3.0** | MCR non-English wordnets |
 | **CC BY-SA 3.0 / 4.0** | Wiktionary/kaikki, CC-CEDICT, JMdict/KANJIDIC/JMnedict, WikDict/DBnary, CC-Canto |
 | **GPL** | Mueller, most FreeDict |
+| **CC BY-ND 3.0 TW** (no changed copies) | moedict |
 | **Proprietary / unclear** | RAE DLE, dict.cc, TLFi, Académie française, Collins, Oxford, Merriam-Webster content, BKRS, most MDict and DSL files |
 
 **Catalogue maintenance.** Start with only the languages in use — `es` and `en` — and grow on demand.

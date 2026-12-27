@@ -7,6 +7,7 @@ import { automaticFlag, flagFor, flagOf, languageName, mainRegion, newGlossLangu
 import { CloseIcon } from "../icons";
 import { SETTINGS, useServerSetting } from "./cache";
 import { LanguageSearch } from "./LanguageSearch";
+import { DictionaryOffers } from "./dictionaryInstall";
 import StarterList from "./StarterList";
 import { repository, type ReplicaSnapshot } from "../repository";
 import { topicOptions, vocabularies as configuredVocabularies } from "../selectors";
@@ -341,6 +342,7 @@ export function VocabularyEditor({ snapshot, onNotify, onChanged, onImport }: {
       })}
     </Group> : <Notice>None yet. Add the first language you are learning, or start from a starter vocabulary below.</Notice>}
     <Group><Action onClick={() => open({ id: "vocabulary:add", title: "Add a vocabulary" })}>Add a vocabulary…</Action></Group>
+    <DictionaryOffers snapshot={snapshot} onNotify={onNotify} />
     <StarterList snapshot={snapshot} onImport={onImport} />
   </>;
 }

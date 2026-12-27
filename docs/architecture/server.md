@@ -35,7 +35,7 @@ src/acervo/
   ocr/               photo capture's page: an OCR engine's words to lines and sentences
   stories/, loops/   the story pipeline, and the client for the loop generator
   speech/            the corpus's translation seam, running on the owner's chain
-  dictionaries/      the external-dictionary artifact compiler
+  dictionaries/      the external-dictionary artifact compiler, and the list of published ones
   jobs/              one-shot batch work, run by acervo-worker
   consumers/anki/    the headless Anki robot, bound to the server by services/anki.py
   tokens.py          signing Acervo's own tokens
@@ -268,7 +268,7 @@ The routes, under `/api/acervo/v1` unless shown:
 | Review history | `POST /reviews` (a batch, append-only), `GET /reviews/latest?system=`, `GET /stats?vocabulary=&days=&weeks=` |
 | Anki | `GET /anki`, `PUT /anki/settings`, `POST /anki/push`, `POST /anki/pull` (due at once) |
 | Clips and the corpus | `GET`/`PUT /clips/settings`, `GET /clips/corpus` (what the corpus holds, asked of it with a short timeout), and the allow-listed proxy under `/speech/…` |
-| Dictionaries | `GET /dictionaries`, `GET /dictionaries/online/{source}` |
+| Dictionaries | `GET /dictionaries`, `DELETE /dictionaries/{id}` (one installed from Settings; installing is a job), `GET /dictionaries/online/{source}` |
 | Writing | `GET /strokes?language=&characters=` (`zh` or `ja`, at most 200; how each is written, from the pinned stroke data) |
 | Pitch accents | `POST /accents` (at most 200 Japanese words with their readings; a read, and a `POST` only for its size) |
 | Settings | `GET /models`, `PUT /models/selection`, `POST /providers`, `PUT`/`DELETE /providers/{id}`, `POST /providers/{id}/check`, `GET /usage`, `GET`/`PUT /rules`, `GET`/`PUT /schedule/settings` |
@@ -309,7 +309,7 @@ Settings page, rather than a control that answers that it is not configured. `/h
 | `anki` | the sync address and credentials are set | No strength bars, no Hardest or Hard, no Settings ▸ Anki |
 | `map` | `sentence_transformers` is installed | No map |
 | `photo` | `wtpsplit_lite` is installed | No Photo tab, and no order of models for reading photos |
-| `dictionaries` | the dictionaries folder exists, as it does in the image | Settings ▸ Dictionaries offers only those looked up on the web |
+| `dictionaries` | the dictionaries folder exists, as it does in the image and in Acervo Desktop | Settings ▸ Dictionaries offers only those looked up on the web |
 | `backup` | `git` is on the path | No git backup |
 
 - **It says what is there, not whether it is well.** A corpus that is down keeps its buttons, which say

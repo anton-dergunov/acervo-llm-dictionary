@@ -1,8 +1,7 @@
 """The tracked list of dictionaries Acervo knows about.
 
-`docs/research/external-dictionaries.md` §9: Acervo ships the *catalogue*, never the data. This file
-is a set of facts and URLs; the download happens between the owner and the source, and the compiled
-artifact never enters the repository.
+A set of facts and URLs (`docs/features/dictionaries.md`, "The catalogue"). A compiled artifact never enters
+the repository; which of them can be installed from Settings is `release.py`'s.
 
 The same JSON is read by two very different things — this module, and the web build, which imports
 it to render the Dictionaries pane without fetching anything. Keep it declarative.

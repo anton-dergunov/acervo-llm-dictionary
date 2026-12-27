@@ -1,7 +1,6 @@
 """Command line for the dictionary compiler.
 
-Runs the same way in three places — a laptop, the `acervo-worker` container, and eventually a job
-started from the interface — because everything it does is `build.build`, which takes a progress
+Runs the same way on a laptop and in the `acervo-worker` container, because everything it does is `build.build`, which takes a progress
 callback rather than printing.
 """
 

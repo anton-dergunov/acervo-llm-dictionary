@@ -13,6 +13,7 @@
  */
 
 import catalogueDocument from "../../dictionaries/catalogue.json";
+import releaseDocument from "../../dictionaries/release.json";
 import { AcervoApiError, backendSession, type OnlineArticle, type RemoteDictionary } from "./api";
 import { Dictionary, blobSource, rangeSource, unvowelled, type DictionaryEntry, type FormTable } from "./dictionary";
 import {
@@ -21,6 +22,7 @@ import {
   type DictionaryMetadata,
   type InstalledDictionary
 } from "./dictionaryStore";
+import type { Vocabulary } from "./domain";
 import { glossOf, type ExternalRow, type RawHit } from "./externalEntries";
 
 export type DictionaryKind = "offline" | "online" | "link";
@@ -45,6 +47,59 @@ export interface CatalogueEntry {
 
 export const catalogue: CatalogueEntry[] = (catalogueDocument as { dictionaries: CatalogueEntry[] })
   .dictionaries;
+
+/** A row of `dictionaries/release.json`: a compiled dictionary the server can install by itself. */
+export interface PublishedDictionary {
+  id: string;
+  bytes: number;
+  installedBytes: number;
+  entryCount: number;
+  builtAt: string;
+}
+
+const release = new Map<string, PublishedDictionary>(releaseDocument.dictionaries.map((row) => [row.id, row]));
+
+export const publishedDictionary = (id: string): PublishedDictionary | undefined => release.get(id);
+
+/** Whether the release has a newer copy than the server's. Only of one the server took from the release: a
+    copy that came with a deploy is the owner's to renew. */
+export function updateOnServer(remote: RemoteDictionary | undefined): PublishedDictionary | null {
+  const offered = remote?.fromRelease ? release.get(remote.id) : undefined;
+  return offered && offered.builtAt > (remote?.builtAt ?? "") ? offered : null;
+}
+
+/**
+ * Whether the server runs on this same computer, as Acervo Desktop's does. Its dictionaries are then already
+ * here, and a second copy in the browser's storage would give nothing.
+ */
+export function serverIsHere(): boolean {
+  try {
+    return ["127.0.0.1", "localhost", "[::1]"].includes(new URL(backendSession.current()?.baseUrl ?? "").hostname);
+  } catch { return false; }
+}
+
+/**
+ * The dictionaries worth offering for these vocabularies: for each language of which the server has none that
+ * can check what a model writes, those of that language written in one the person reads (English counts, since
+ * the fullest are in it). Worked out from what is there, so it ends by itself once one is installed.
+ */
+export function offeredFor(
+  kept: readonly Pick<Vocabulary, "language" | "definitionLang" | "glossLangs">[],
+  onServer: readonly RemoteDictionary[]
+): CatalogueEntry[] {
+  const covered = new Set(onServer.filter((one) => one.tier === "fields").map((one) => primaryLanguage(one.sourceLang)));
+  const offered = new Set<CatalogueEntry>();
+  for (const vocabulary of kept) {
+    const language = primaryLanguage(vocabulary.language);
+    if (covered.has(language)) continue;
+    const reads = new Set(["en", vocabulary.definitionLang, ...vocabulary.glossLangs].map(primaryLanguage));
+    catalogue
+      .filter((entry) => release.has(entry.id) && entry.tier === "fields"
+        && primaryLanguage(entry.sourceLang) === language && reads.has(primaryLanguage(entry.targetLang)))
+      .forEach((entry) => offered.add(entry));
+  }
+  return [...offered];
+}
 
 const DISABLED_KEY = "acervo-dictionaries-off";
 const CHANGED_EVENT = "acervo-dictionaries-changed";
@@ -144,7 +199,7 @@ async function fetchArtifact(
     cache: "no-store"
   });
   if (response.status === 404) {
-    throw new DictionaryInstallError("This server has not compiled that dictionary yet.");
+    throw new DictionaryInstallError("That dictionary is not on your server.");
   }
   if (!response.ok) {
     throw new DictionaryInstallError(`The dictionary could not be downloaded (${response.status}).`);
@@ -223,10 +278,18 @@ export async function listOnServer(): Promise<RemoteDictionary[]> {
   return dictionaries;
 }
 
+/** The server's copy of this one has just changed, so nothing read from the old one may answer. */
+export function serverCopyChanged(id: string): void {
+  serverList = null;
+  opened.delete(id);
+  announce();
+}
+
 /* ── looking a word up ──────────────────────────────────────────────────
    The reader is the same either way; only the byte source differs. */
 
-const opened = new Map<string, Promise<Dictionary>>();
+/** `build` is the server's copy that was opened: its index fits no other. */
+const opened = new Map<string, { build: string; dictionary: Promise<Dictionary> }>();
 
 async function openLocal(id: string): Promise<Dictionary | null> {
   const record = await store.read(id);
@@ -250,19 +313,20 @@ function openRemote(id: string, remote: RemoteDictionary): Promise<Dictionary> {
  * a few hundred KiB, and re-reading it per lookup would be the only expensive part of a lookup.
  */
 export async function openDictionary(id: string, remote?: RemoteDictionary): Promise<Dictionary | null> {
+  const build = remote?.builtAt ?? "";
   const existing = opened.get(id);
-  if (existing) return existing;
+  if (existing?.build === build) return existing.dictionary;
   const opening = (async () => {
     const local = await openLocal(id);
     if (local) return local;
     if (!remote) throw new DictionaryInstallError("That dictionary is not on this device.");
     return openRemote(id, remote);
   })();
-  opened.set(id, opening);
+  opened.set(id, { build, dictionary: opening });
   try {
     return await opening;
   } catch (error) {
-    opened.delete(id);
+    if (opened.get(id)?.dictionary === opening) opened.delete(id);
     if (remote) throw error;
     return null;
   }

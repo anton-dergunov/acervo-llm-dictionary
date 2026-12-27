@@ -12,12 +12,15 @@ import {
   findForms,
   isEnabled,
   lookup,
+  offeredFor,
   primaryLanguage,
+  serverIsHere,
   setEnabled,
   uninstall
 } from "./dictionaries";
 import { createDictionaryStore, storageReport } from "./dictionaryStore";
 import sample from "./testFixtures/sampleDictionary.json";
+import starters from "../../vocabularies/catalogue.json";
 
 const bytes = (name: "dict" | "idx") =>
   Uint8Array.from(atob(sample[name]), (character) => character.charCodeAt(0));
@@ -141,9 +144,9 @@ describe("storing a dictionary on this device", () => {
     expect(isEnabled("sample")).toBe(true);
   });
 
-  it("says plainly when the server has not compiled it", async () => {
+  it("says plainly when the server does not have it", async () => {
     serveArtifacts({ missing: ["sample"] });
-    await expect(install("sample")).rejects.toThrow(/has not compiled that dictionary yet/);
+    await expect(install("sample")).rejects.toThrow(/is not on your server/);
     expect(await installed()).toHaveLength(0);
   });
 
@@ -351,5 +354,38 @@ describe("reporting storage", () => {
     expect((await store.list()).map((row) => row.id)).toEqual(["x"]);
     await store.clear();
     expect(await store.list()).toEqual([]);
+  });
+});
+
+describe("what is offered for a vocabulary's language", () => {
+  const kept = (language: string, definitionLang: string, ...glossLangs: string[]) => ({ language, definitionLang, glossLangs });
+  const held = (sourceLang: string, tier: "fields" | "html" = "fields") => ({ id: "one", sourceLang, tier }) as never;
+  const ids = (...given: Parameters<typeof offeredFor>) => offeredFor(...given).map((entry) => entry.id);
+
+  it("is those written in a language the person reads, the fullest first", () => {
+    expect(ids([kept("es", "es", "en")], [])).toEqual(["kaikki-es-en", "kaikki-es-es"]);
+    expect(ids([kept("es", "en", "ru")], [])).toEqual(["kaikki-es-en", "kaikki-es-ru"]);
+    expect(ids([kept("en", "es", "es")], [])).toEqual(["kaikki-en-en"]);
+    expect(ids([kept("yue", "en", "en")], [])).toEqual(["cc-canto", "cc-canto-readings"]);
+  });
+
+  it("covers every language a starter comes in", () => {
+    for (const { language, definitionLang } of starters.starters) {
+      expect(ids([kept(language, definitionLang, definitionLang)], []), language).not.toHaveLength(0);
+    }
+  });
+
+  it("is nothing once the server has one that can check a word, and an html one cannot", () => {
+    expect(ids([kept("es", "es", "en")], [held("es")])).toEqual([]);
+    expect(ids([kept("es", "es", "en")], [held("es", "html")])).not.toHaveLength(0);
+  });
+});
+
+describe("whether the server is on this computer", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([["http://127.0.0.1:27704", true], ["https://acervo.example.com", false], [undefined, false]])("%s: %s", (baseUrl, here) => {
+    vi.spyOn(backendSession, "current").mockReturnValue(baseUrl ? { baseUrl } as never : null);
+    expect(serverIsHere()).toBe(here);
   });
 });

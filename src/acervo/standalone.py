@@ -165,6 +165,8 @@ def run(settings: Settings, application: IO[bytes], say: Callable[[dict[str, Any
     # Before anything can fail, so that a start that fails is in the log with its reason.
     open_activity_log(settings)
     try:
+        # Where Settings ▸ Dictionaries puts one. The image makes the folder for a self-hosted server.
+        settings.dictionaries_path.mkdir(parents=True, exist_ok=True)
         listening = bind(directory)
         url = f"http://{HOST}:{listening.getsockname()[1]}"
         # Its own pages are the only ones with any business here, and a browser is on the same Mac.

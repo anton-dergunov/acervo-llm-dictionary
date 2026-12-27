@@ -1,4 +1,4 @@
-"""What this server holds, and what it can look up on the client's behalf."""
+"""What this server holds, taking one away, and what it can look up on the client's behalf."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from acervo.api.auth import owner_id
 from acervo.api.errors import data
 from acervo.errors import ApiError
+from acervo.services.dictionaries.install import remove
 from acervo.services.dictionaries.listing import installed
 from acervo.services.dictionaries.online import SOURCES
 
@@ -20,6 +21,15 @@ router = APIRouter()
 def listing(request: Request) -> JSONResponse:
     owner_id(request)
     return data({"dictionaries": installed(Path(request.app.state.settings.dictionaries_path))})
+
+
+@router.delete("/dictionaries/{identifier}")
+def uninstall(request: Request, identifier: str) -> JSONResponse:
+    """Take away one that was installed from Settings. Installing is a job (`routes/jobs.py`)."""
+    owner_id(request)
+    directory = Path(request.app.state.settings.dictionaries_path)
+    remove(directory, identifier)
+    return data({"dictionaries": installed(directory)})
 
 
 @router.get("/dictionaries/online/{source}")

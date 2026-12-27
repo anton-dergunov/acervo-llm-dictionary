@@ -82,6 +82,13 @@ def test_the_dictionary_catalogue_is_packaged_and_readable():
     assert catalogue["dictionaries"], "the shipped catalogue is empty"
 
 
+def test_the_list_of_dictionaries_settings_installs_is_in_the_image_and_in_the_mac_app():
+    """The server reads it when somebody presses Install; without it that is an anonymous 500."""
+    dockerfile = (ROOT / "deploy" / "acervo" / "server" / "Dockerfile").read_text()
+    assert "dictionaries/release.json /app/dictionaries/release.json" in dockerfile
+    assert "dictionaries/release.json" in (ROOT / "scripts" / "build_desktop.sh").read_text()
+
+
 def test_the_capture_prompts_are_packaged_and_named_as_the_service_reads_them():
     """The service reads prompts by name at request time; a renamed file is a runtime failure."""
     assert "prompts" in bundled_directories()

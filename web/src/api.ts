@@ -755,6 +755,9 @@ export interface RemoteDictionary {
   builtAt?: string;
   /** The parts of speech it has tables of forms for. */
   formsFor?: string[];
+  /** Settings put it on the server, and may take it away or bring it up to date. One that came with a deploy
+      does not say so. */
+  fromRelease?: boolean;
 }
 
 export interface OnlineLookup {
@@ -1770,6 +1773,10 @@ export const backendSession = {
 
   listDictionaries(): Promise<{ dictionaries: RemoteDictionary[] }> {
     return client.call<{ dictionaries: RemoteDictionary[] }>("/dictionaries");
+  },
+  /** Take one off the server that was installed from Settings. Installing is a job (`dictionary.install`). */
+  removeDictionary(id: string): Promise<{ dictionaries: RemoteDictionary[] }> {
+    return client.call<{ dictionaries: RemoteDictionary[] }>(`/dictionaries/${encodeURIComponent(id)}`, { method: "DELETE" });
   },
   lookupOnlineDictionary(source: string, word: string, language?: string): Promise<OnlineLookup> {
     const query = new URLSearchParams({ word });

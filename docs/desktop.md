@@ -32,6 +32,13 @@ recordings, stories and audio loops. Download one, leave it zipped, and choose i
 Safari unpacks a downloaded zip by itself. If you find a folder in Downloads instead of a zip, right-click the
 folder and choose **Compress**.
 
+## Dictionaries
+
+**Settings ▸ Dictionaries** has free dictionaries for more than twenty languages, most of them made from Wiktionary. Choose
+**Install** beside one: most take less than 30 MB, and the largest 140 MB. With one, a search also looks in the dictionary, a
+word shows its forms, and what a model writes is checked against it. When you add a vocabulary, or import a starter,
+Acervo offers the ones for its language.
+
 ## Add your own words
 
 Acervo writes an entry, draws its pictures and records its voice by asking models that other companies run, with
@@ -68,7 +75,7 @@ words unchanged. An older version cannot open words that a newer one has changed
 
 The [self-hosted version](../README.md) also finds clips of native speakers, makes audio loops, draws the map of
 meanings, reads photos, fills Anki decks, and keeps your phone and tablet in step. Acervo Desktop has none of
-these, and no dictionaries to install yet.
+these.
 
 ## When something goes wrong
 

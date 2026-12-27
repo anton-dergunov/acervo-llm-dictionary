@@ -74,7 +74,7 @@ mkdir -p "$server"/app/{models,config,dictionaries,huggingface/hub}
 rsync -a --exclude __pycache__ --exclude "*.egg-info" src prompts "$server/app/"
 cp models/hearing.json "$server/app/models/"
 cp config/image-styles.yaml config/story-types.yaml "$server/app/config/"
-cp dictionaries/catalogue.json "$server/app/dictionaries/"
+cp dictionaries/catalogue.json dictionaries/release.json "$server/app/dictionaries/"
 ditto web/dist "$server/app/web"
 ditto vendor/strokes "$server/app/strokes"
 ditto vendor/accents "$server/app/accents"
