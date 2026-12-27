@@ -14,8 +14,7 @@ Android emulator and at the iPad's size in WebKit, and what was wrong is fixed
 - **`♪` and `✎` come from the device's font**, against the rule that every sign the interface draws is in a font the app
   ships. Android's own has both, so nothing is missing today. Drawing them as icons would settle it.
 - **One look on the real phone.** Its maker may ship other fonts than the emulator's. Open an Arabic, a Thai and a Japanese
-  word and look for empty boxes and for marks cut off. In the Japanese word list the words should be bold: that rule came
-  last and was not seen on Android.
+  word and look for empty boxes and for marks cut off.
 
 ## 2 · Persian and Hebrew starters
 
