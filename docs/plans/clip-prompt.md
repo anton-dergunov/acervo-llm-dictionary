@@ -11,7 +11,7 @@ The corpus itself is improving in its own repository: better cuts (its Plan 38),
 videos. This session is about the other half, which that work will not fix. It probably matters most, because the model makes the final choice and
 only it can refuse.
 
-**Waits for** the corpus's Plan 26: one set of judged clips, which its ranking uses too. The two sessions may run in parallel, but each keeps the
+**Waits for** the corpus's Plan 39, which gives every passage a sentence or two of context, and its Plan 26: one set of judged clips, which its ranking uses too. The two sessions may run in parallel, but each keeps the
 other's half fixed, or nobody could tell which one helped. A joint run at the end checks them together (step 8 of its Plan 27).
 
 ## What a good clip is
@@ -34,6 +34,8 @@ The owner's own description, after judging 44 clips in December 2026. It belongs
    12 once, at the end.
 3. **Search.** Acervo searches for the dictionary form only and takes 20 results. Try what step 1 points to, then 10 and 40 results.
 4. **Prompt.** Change one thing at a time: the description of a good clip above, how it is told to refuse, then what it sees about each candidate, then what it sees about each meaning.
+   **The first thing to add to a candidate is its context**: what is said just before and after the passage, in fields of its own. The prompt says that it is there to understand the passage and is not part of the clip, so a passage
+   that only makes sense with it is still refused, and the translation leaves it out. Compare with and without: good clips chosen, good ones missed, and the time and tokens it costs.
 5. **Add one exact rule:** a translation that ends in "..." when the passage does not was cut short, so ask the next model. Replace the one stored
    translation this finds.
 
@@ -55,12 +57,14 @@ corpus**, with fresh candidates, to see what the release changed.
 - **Suspect the translations of a meaning.** In pictures, an English gloss pulled the model towards the English word. Test whether the definition alone is better.
 - **Cut-short translations, measured on the 413:** the typical translation is as long as its passage (ratio 1.02). One was cut, at 0.42, and
   it is the only one ending in "..." where the passage does not. So no length limit is needed; one would have to be set separately for each script.
+- **Later, only if needed: let the model move the start or end into the context.** Worth a test if step 4 shows many passages refused only because of their cut. The model would answer with word numbers, never with text; Chinese could be cut
+  only between caption lines. It would change the first of the fixed rules below, and the moved times would have to be stored.
 - **Fixed whatever the tests say** ([`../features/spoken-clips.md`](../features/spoken-clips.md) §2): the passage is stored word for word, one clip
   per meaning at most, and one call per word covering all its meanings.
 - **Searches the corpus refuses** (more than five words) are marked as done and never tried again.
 - **Trap: words already searched are not searched again.** Better clips reach the existing words only through a new search. A search
   never puts back a clip removed by hand, and never touches a meaning that has one, so replacing poor clips needs a step of its own.
-- **Hear more around a clip.** The corpus's Plan 39 adds buttons to its player that play 5 seconds more before or after a clip. They come with the next
-  version pin, in `web/src/ClipDialog.tsx`, and make a passage cut a little too tightly much less of a problem.
+- **The learner gets the same context.** The corpus's Plan 39 also shows it in the player, dimmed, with a button to hear it. It comes with the next
+  version pin, in `web/src/ClipDialog.tsx`, and makes a passage cut a little too tightly much less of a problem.
 - **English has no clips** because the corpus indexes only Spanish on this server. Its 574 words are not marked as searched, so they can be once
   English is indexed. Then add 20 English words to the test.
