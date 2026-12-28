@@ -52,9 +52,12 @@ class CorpusError(Exception):
     - `refused` — anything else terminal.
     """
 
-    def __init__(self, reason: str, detail: str = "", status: int | None = None) -> None:
+    def __init__(self, reason: str, detail: str = "", status: int | None = None,
+                 code: str = "") -> None:
         super().__init__(detail or reason)
         self.status = status
+        # The corpus's own word for a refusal, where one status has several meanings.
+        self.code = code
         self.reason = reason
         self.detail = detail
 
@@ -213,7 +216,7 @@ class Corpus:
         if response.status_code >= 500:
             raise CorpusError("unavailable", f"The corpus answered with status {response.status_code}.")
         if response.status_code >= 400:
-            raise CorpusError("refused", _message(response), response.status_code)
+            raise CorpusError("refused", _message(response), response.status_code, _code(response))
         try:
             return response.json()
         except ValueError:
@@ -287,6 +290,23 @@ class Corpus:
             if error.status == 404:
                 raise CorpusError("missing", error.detail, error.status) from None
             raise
+        return self._passage(payload)
+
+    def clip_at(self, video_url: str, start: float, end: float, text: str) -> Candidate:
+        """A stored clip whose id the corpus no longer knows, by its place in the video and its text."""
+        try:
+            payload = self._get("/clips", {"video_url": video_url, "start": start, "end": end,
+                                           "text": text})
+        except CorpusError as error:
+            # Only its own word for this counts: a corpus too old to have the route also answers 404,
+            # and that says nothing about the clip.
+            if error.code == "clip_not_found":
+                raise CorpusError("missing", error.detail, error.status, error.code) from None
+            raise
+        return self._passage(payload)
+
+    @staticmethod
+    def _passage(payload: Any) -> Candidate:
         # The same passage a search answers with, except that its text is under another name here.
         found = _candidate({**payload, "sentence": payload.get("source_text")}
                            if isinstance(payload, dict) else None)
@@ -325,9 +345,17 @@ def _operation(payload: Any) -> Operation:
 
 def _message(response: httpx.Response) -> str:
     """The corpus's own error message, which is `{"error": {"code", "message"}}`."""
+    return _error(response, "message")
+
+
+def _code(response: httpx.Response) -> str:
+    return _error(response, "code")
+
+
+def _error(response: httpx.Response, name: str) -> str:
     try:
         body = response.json()
     except ValueError:
         return ""
     error = body.get("error") if isinstance(body, dict) else None
-    return _text(error.get("message")) if isinstance(error, dict) else ""
+    return _text(error.get(name)) if isinstance(error, dict) else ""

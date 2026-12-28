@@ -330,7 +330,7 @@ function Playing({ stored, headword, glossLang, trying }: {
                carries no match span, because a segment id does not know what was searched for — but
                the stored example names the form, so Acervo can. Without it the translation was
                marked and the sentence it translates was not, which read as a bug because it was. */
-            match={matchIn(stored)}
+            match={matchIn(stored, view.clip.source_text)}
             onTranslationRetry={retry}
           />
           {/* Under the channel's name, which is the player's last line. */}

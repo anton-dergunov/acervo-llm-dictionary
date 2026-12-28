@@ -174,11 +174,14 @@ def unclipped(records: dict[str, list[dict]], senses: Iterable[str]) -> list[str
 
 
 def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str,
-               senses: Collection[str]) -> dict[str, Any]:
+               senses: Collection[str], *, replacing: Collection[str] = ()) -> dict[str, Any]:
     """One corpus search and one model call for a word, and the clips they find for these senses.
 
     The model is shown every sense of the word, because a passage is only this sense's if it is not
     better another's. What it chooses for a sense that was not asked about is dropped.
+
+    `replacing` names clips that may be given up for a new one (`lost_clips`). Such a clip goes in the
+    same transaction its successor arrives in, and stays when nothing suitable is found.
 
     The order is deliberately the opposite of capture's (§2.5): the article is written first from
     the definition and the owner's own attestations, and only then does anything go looking for real
@@ -239,9 +242,40 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str,
     # taken one off, or removed the meaning.
     article, records = _article(owner, lexeme_id)
     present = {sense.id for sense in article.senses}
-    open_to = set(unclipped(records, [sense for sense in senses if sense in present]))
+    asked = [sense for sense in senses if sense in present]
+    given_up = {sense: held for sense in asked if (held := _clips_of(records, sense))
+                and all(row["id"] in replacing for row in held)}
+    open_to = {*unclipped(records, asked), *given_up}
     selections = [one for one in selections if one.sense_id in open_to]
-    return _write(owner, device, article, records, selections, dropped, usage, gloss_lang)
+    gone = [row for one in selections for row in given_up.get(one.sense_id, [])]
+    return _write(owner, device, article, records, selections, dropped, usage, gloss_lang, gone)
+
+
+# ── clips the corpus cannot play any more ───────────────────────────────────
+
+
+def lost_clips(settings: Settings, owner: str) -> list[dict[str, Any]]:
+    """The owner's clips that open without a player: the corpus knows neither the id nor the place.
+
+    Any other trouble with the corpus ends this with its refusal. A corpus that is not answering has
+    not lost anything, and what is listed here may be replaced.
+    """
+    corpus = _corpus(settings)
+    lost = []
+    for row in graph.clips(owner):
+        try:
+            try:
+                corpus.clip(row["clipRef"])
+            except CorpusError as error:
+                if error.reason != "missing":
+                    raise
+                corpus.clip_at(row["videoRef"], row["videoStart"] or 0,
+                               row["videoEnd"] or (row["videoStart"] or 0) + 1, row["text"])
+        except CorpusError as error:
+            if error.reason != "missing":
+                raise _corpus_refusal(error) from None
+            lost.append(row)
+    return lost
 
 
 # ── the clip the owner chose ────────────────────────────────────────────────
@@ -301,30 +335,37 @@ def take_clip(settings: Settings, owner: str, device: str, sense_id: str, segmen
         held = {row["id"]: row for row in records.get("examples", [])}
 
     at = now_instant()
-    stamp = {"deleted": True, "editedAt": at, "editedBy": device}
     present = _clips_of(records, sense_id)
     named = [row for row in present if row["id"] == replaces]
     gone = [row for row in named or present if row["id"] != example_id]
     gone_ids = {row["id"] for row in gone}
     row = _clip_row(selection, held, article, at, device, usage, gloss_lang)
-    graph.merge_graph(owner, device, {
-        "examples": [row, *({**one, **stamp} for one in gone)],
-        # A recording of a sentence that is no longer there goes with it.
-        "pronunciations": [
-            {**one, **stamp} for one in live(records.get("pronunciations", []))
-            if one["targetKind"] == "example" and one["targetId"] in gone_ids
-        ],
-    }, enqueue=None)
+    graph.merge_graph(owner, device, _in_place_of(gone, [row], records, at, device), enqueue=None)
     return {"exampleId": example_id, "replaced": sorted(gone_ids)}
 
 
 # ── writing ─────────────────────────────────────────────────────────────────
 
 
+def _in_place_of(gone: list[dict], new: list[dict], records: dict[str, list[dict]], at: str,
+                 device: str) -> dict[str, list[dict]]:
+    """The new clips and the end of the ones they replace, as one change."""
+    stamp = {"deleted": True, "editedAt": at, "editedBy": device}
+    gone_ids = {row["id"] for row in gone}
+    return {
+        "examples": [*new, *({**one, **stamp} for one in gone)],
+        # A recording of a sentence that is no longer there goes with it.
+        "pronunciations": [
+            {**one, **stamp} for one in live(records.get("pronunciations", []))
+            if one["targetKind"] == "example" and one["targetId"] in gone_ids
+        ],
+    }
+
+
 def _write(owner: str, device: str, article: ArticleView, records: dict[str, list[dict]],
            selections: list[Selection], dropped: int, usage: dict[str, Any] | None,
-           gloss_lang: str) -> dict[str, Any]:
-    """The chosen examples, in one transaction."""
+           gloss_lang: str, gone: list[dict]) -> dict[str, Any]:
+    """The chosen examples and the end of those they replace, in one transaction."""
     at = now_instant()
     # From the raw records rather than from the view, and the difference is a real bug rather than a
     # nicety: `build_articles` filters tombstones, which is right for the pipeline and wrong here. A
@@ -336,7 +377,9 @@ def _write(owner: str, device: str, article: ArticleView, records: dict[str, lis
         for selection in selections
     ]
     if examples:
-        graph.merge_graph(owner, device, {"examples": examples}, enqueue=None)
+        kept = {row["id"] for row in examples}
+        gone = [row for row in gone if row["id"] not in kept]
+        graph.merge_graph(owner, device, _in_place_of(gone, examples, records, at, device), enqueue=None)
     return _answer(article, examples, dropped, usage, searched=True)
 
 

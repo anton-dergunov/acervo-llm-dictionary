@@ -575,6 +575,50 @@ def headwords(owner: str, language: str) -> list[tuple[str, str]]:
         return [(row.id, row.headword) for row in rows]
 
 
+def clips(owner: str) -> list[dict[str, Any]]:
+    """Every live clip of a word this owner is learning, with the word it is on."""
+    lexemes, senses, examples = tables.lexemes, tables.senses, tables.examples
+    with reading() as connection:
+        rows = connection.execute(
+            select(
+                examples.c.id, examples.c.sense, senses.c.lexeme, lexemes.c.headword,
+                examples.c.text, examples.c.video_ref, examples.c.video_title,
+                examples.c.video_start, examples.c.video_end, examples.c.clip_ref,
+            )
+            .select_from(
+                examples.join(senses, examples.c.sense == senses.c.id)
+                .join(lexemes, senses.c.lexeme == lexemes.c.id)
+            )
+            .where(
+                examples.c.owner == owner,
+                senses.c.owner == owner,
+                lexemes.c.owner == owner,
+                examples.c.deleted.is_(False),
+                senses.c.deleted.is_(False),
+                lexemes.c.deleted.is_(False),
+                lexemes.c.status != "aside",
+                examples.c.clip_ref.is_not(None),
+                examples.c.clip_ref != "",
+            )
+            .order_by(lexemes.c.id, senses.c.sense_order, examples.c.id)
+        ).mappings()
+        return [
+            {
+                "id": row["id"],
+                "senseId": row["sense"],
+                "lexemeId": row["lexeme"],
+                "headword": row["headword"],
+                "text": row["text"],
+                "videoRef": row["video_ref"],
+                "videoTitle": row["video_title"],
+                "videoStart": row["video_start"],
+                "videoEnd": row["video_end"],
+                "clipRef": row["clip_ref"],
+            }
+            for row in rows
+        ]
+
+
 def map_senses(owner: str, vocabulary: str) -> list[dict[str, Any]]:
     """Every live sense of every word in one of this owner's vocabularies, for the meaning map.
 

@@ -279,7 +279,7 @@ a second CORS configuration, an unauthenticated read API on the network, and the
 channel mutations somewhere near a browser. The proxy costs one router and removes all four. The
 retrieval service stays bound to the internal compose network and is never published.
 
-The allow-list is `GET /clips/{segment_id}`, `GET /search`, `GET /status`, `GET /statistics`, and the
+The allow-list is `GET /clips/{segment_id}`, `GET /clips` (a clip by its place in a video), `GET /search`, `GET /status`, `GET /statistics`, and the
 channel routes. It is an allow-list rather than a pass-through so that adding a retrieval route
 never silently adds an Acervo route. Acervo holds the operator token as deployment configuration and
 attaches it to the mutating channel calls; it never leaves the server, exactly like a provider key.
@@ -291,8 +291,17 @@ the packaged client is used unchanged rather than reimplemented.
 
 A clip example renders from its stored fields, so the article reads offline like every other read.
 Pressing it needs the network — YouTube is on the other side of it regardless. The player is opened
-with the **current** clip fetched by `clipRef`, falling back to the stored video reference, start and
-end when the service cannot be reached. Acervo owns the dialog; `SpeechClipPlayer` owns playback.
+with the **current** clip fetched by `clipRef`. Acervo owns the dialog; `SpeechClipPlayer` owns playback.
+
+**A `clipRef` does not last for ever**: when the corpus changes how it cuts captions, most passages get a new id.
+`clipFor` then asks for the clip by its video, its seconds and its sentence, and the corpus finds the same words
+again. Nothing stored changes, so this works after every later change too. The words in the player can differ a little
+from the stored sentence, because the corpus may read other captions of the video now; `matchIn` marks the word in the
+text that is shown. Only when that finds nothing, or the service cannot be reached, does the dialog fall back to the
+stored sentence and a link to the video at its start.
+
+**A clip that is hard to follow can be heard with what is said around it.** One button in the player shows the
+sentences before and after and plays from there. They come with the clip from the corpus and are not stored.
 
 ### 10 · One channel catalogue, and it is the retrieval service's
 
@@ -387,7 +396,8 @@ to remember what the owner had turned down.
 What is deliberately not built:
 
 - **No rescan.** Neither adding a channel nor a completed index update touches words already held.
-  A word's meanings are searched for once (§2.8), and the owner looks again by hand.
+  A word's meanings are searched for once (§2.8), and the owner looks again by hand. The one exception is a clip
+  that can no longer be played, and only by a command (§3).
 - **No cross-service health dashboard.** Settings ▸ Clips shows whether the service answers and what
   its corpus contains, which is what a person actually needs. A dashboard is not that.
 - **No audio, no ranking model.** Additive on the other side.
@@ -458,6 +468,12 @@ ranks last instead.
 ---
 
 ## §3 · Operating it
+
+**Clips that open without a player** are listed by `python -m acervo.admin clips lost`: those the corpus finds neither
+by `clipRef` nor by their place in the video. It changes nothing. With `--search-again` it searches again for the
+meanings of those clips, with one search and one model call per word. A new clip takes the place of the old one in one
+transaction; where nothing suitable is found, the old one stays with its sentence and link. Clips that play, and clips
+the owner removed, are never touched. Take a backup first.
 
 **The model calls the speech container asks for carry no schema.** The service's two prompts name no
 field and leave the shape to a `responseSchema`. Acervo's adapter renames that dialect and writes

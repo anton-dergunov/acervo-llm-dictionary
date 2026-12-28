@@ -23,6 +23,7 @@ from acervo.repository.session import open_database
 from acervo.settings import Settings, settings as read_settings
 
 SEED_DEVICE = "acervoseed"
+ADMIN_DEVICE = "acervoadmin"
 
 
 def _read_password(prompt: str) -> str:
@@ -311,6 +312,55 @@ def anki_command(settings: Settings, command: str, email: str | None) -> int:
         return 2
     print(json.dumps({"operation": command, **result}, indent=2, ensure_ascii=False, default=str))
     return 0
+
+
+def lost_clips(settings: Settings, email: str | None, search_again: bool) -> int:
+    """The clips that open without a player, and with `search_again` a new search for each of them.
+
+    A clip is replaced only by a new one. Where the search finds nothing suitable, or fails, the old
+    one stays with its sentence and its link."""
+    from acervo.errors import ApiError
+    from acervo.services import clips
+
+    open_database(settings.database_path)
+    _open_activity_log(settings)
+    owner = _owner(email)
+    if owner is None:
+        return 2
+    try:
+        lost = clips.lost_clips(settings, owner)
+    except ApiError as refusal:
+        print(f"The clips could not be checked: {refusal.message}", file=sys.stderr)
+        return 2
+    words: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in lost:
+        words[row["lexemeId"]].append(row)
+    print(f"{len(lost)} of {len(graph.clips(owner))} clips open without a player.")
+    replaced = failed = 0
+    for lexeme_id, rows in words.items():
+        found: dict[str, str] = {}
+        trouble = ""
+        if search_again:
+            try:
+                answer = clips.find_clips(
+                    settings, owner, ADMIN_DEVICE, lexeme_id, [row["senseId"] for row in rows],
+                    replacing=[row["id"] for row in rows],
+                )
+                found = {row["senseId"]: row["text"] for row in answer["examples"]}
+            except ApiError as refusal:
+                trouble = refusal.message
+                failed += 1
+        for row in rows:
+            print(f"\n{row['headword']}: {row['text']}")
+            print(f"  {row['videoRef']} at {row['videoStart']} s")
+            if row["senseId"] in found:
+                replaced += 1
+                print(f"  now: {found[row['senseId']]}")
+            elif search_again:
+                print(f"  kept: {trouble or 'the search found nothing suitable'}")
+    if search_again:
+        print(f"\n{replaced} replaced, {len(lost) - replaced} kept.")
+    return 1 if failed else 0
 
 
 def show_story(settings: Settings, story_id: str, email: str | None) -> int:
@@ -705,6 +755,14 @@ def main(argv: list[str] | None = None) -> int:
     show_story_parser.add_argument("--owner-email", default=None,
                                    help="whose story, where the server holds more than one account")
 
+    clips_parser = commands.add_parser("clips", help="the words' clips from the spoken-usage corpus")
+    clip_commands = clips_parser.add_subparsers(dest="clip_command", required=True)
+    lost_parser = clip_commands.add_parser("lost", help="the clips that open without a player")
+    lost_parser.add_argument("--search-again", action="store_true",
+                             help="search for a new clip in place of each; one model call per word")
+    lost_parser.add_argument("--owner-email", default=None,
+                             help="whose clips, where the server holds more than one account")
+
     takes_parser = commands.add_parser("takes", help="the loop take cache")
     take_commands = takes_parser.add_subparsers(dest="take_command", required=True)
     take_commands.add_parser("show", help="how many takes are kept, and what they weigh")
@@ -760,6 +818,8 @@ def main(argv: list[str] | None = None) -> int:
         return anki_command(settings, arguments.anki_command, arguments.owner_email)
     if arguments.command == "stories":
         return show_story(settings, arguments.story_id, arguments.owner_email)
+    if arguments.command == "clips":
+        return lost_clips(settings, arguments.owner_email, arguments.search_again)
     if arguments.command == "map":
         if arguments.map_command == "show":
             return show_map(settings, arguments.owner_email, arguments.vocabulary)

@@ -7,7 +7,7 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 
 | Plan | What it gives | Waits for |
 | --- | --- | --- |
-| [Settings ▸ Clips](clips-settings.md) | The page says what the corpus is doing: a graph of new videos per night, its size and speed as settings, Update where one looks for it, and no false error | Nothing. It begins with a small addition to `spoken-usage-retrieval`, before or together with its Plan 39 |
+| [Settings ▸ Clips](clips-settings.md) | The page says what the corpus is doing: a graph of new videos per night, its size and speed as settings, Update where one looks for it, and no false error | Nothing. It begins with a small addition to `spoken-usage-retrieval`, which needs a release |
 | [First-run guide](first-run-guide.md) | A new user gets from an empty app to a first word | Nothing: Acervo Desktop brings the first new users |
 | [Anki](anki.md) | Better cards, and strength bars on the word page | [The owner's review of the cards](for-me/anki-cards.md) |
 | [Languages](languages.md) | One look at other scripts on a real phone; Persian and Hebrew starters | Nothing: low priority |
@@ -17,11 +17,11 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 
 | Plan | What it gives | Waits for |
 | --- | --- | --- |
-| [Clip prompt](clip-prompt.md) | Better clips, and a test that shows it | The corpus's Plans 38, 39 and 26 (below) |
+| [Clip prompt](clip-prompt.md) | Better clips, and a test that shows it | The corpus's Plans 38 and 26 (below) |
 | [Character pictures](character-pictures.md) | A picture on the character card | The owner choosing the pictures |
 
 **Why the clip prompt waits.** `spoken-usage-retrieval` is about to change where a passage starts and ends (its Plan 38), which makes
-new passages. Then its Plan 39 gives each passage a sentence or two of context, for the learner and for this prompt. After that, its Plan 26 collects one set of judged clips, for its own ranking and for this prompt, so that the owner labels only once.
+new passages. Since its version 0.11.0 each passage also comes with a sentence or two of context. After that, its Plan 26 collects one set of judged clips, for its own ranking and for this prompt, so that the owner labels only once.
 
 ## For the owner
 

@@ -63,6 +63,15 @@ def search(request: Request) -> Response:
     )
 
 
+@router.get(f"{PREFIX}/clips")
+def clip_at(request: Request) -> Response:
+    """A stored clip by its place in the video, for when the corpus no longer knows its id."""
+    owner_id(request)
+    return _answer(
+        forward(request.app.state.settings, "GET", "/clips", params=dict(request.query_params))
+    )
+
+
 @router.get(f"{PREFIX}/clips/{{segment_id}}")
 def clip(segment_id: str, request: Request) -> Response:
     owner_id(request)

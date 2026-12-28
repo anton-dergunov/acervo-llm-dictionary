@@ -44,13 +44,13 @@ December 2026 (12:42 UTC). No update was running then.
 
 ## Needed first from `spoken-usage-retrieval`
 
-Small additions to its API. Either before its Plan 39 or as part of it, because both change the API and need a release:
+Small additions to its API, which need a release of their own:
 
 - `POST /corpus/operations` accepts an optional target and nightly limit for that update. Without them its own settings count.
 - A short history: one small record per update (when, new videos, videos in all, seconds, why each language stopped, refused or not), kept for a year. Today it keeps the last 50 updates
   with every detail (`reports/corpus-operations.json`, `GET /corpus/operations`, operator token). The history starts with those, so the graph is not empty: the nights since 15 November 2026 are in it.
 
-The rest is Acervo's and can be built at the same time as the corpus's Plan 39 or 26.
+The rest is Acervo's and can be built at the same time as the corpus's Plan 26.
 
 ## Here
 

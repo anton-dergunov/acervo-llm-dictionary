@@ -47,13 +47,17 @@ class CorpusStub:
         self.search: object = recorded()
         # One passage by its id, as `GET /clips/{id}` answers. By default, the recorded one asked for.
         self.clip: object = None
+        # A stored clip by its place in the video, as `GET /clips` answers.
+        self.place: object = (404, {"error": {"code": "clip_not_found", "message": "not there"}})
         self.calls: list[httpx.URL] = []
 
     def __call__(self, url, *, params=None, timeout=None, **kwargs):
         request = httpx.Request("GET", url, params=params)
         self.calls.append(request.url)
         path = request.url.path
-        if "/clips/" in path:
+        if path.endswith("/clips"):
+            answer = self.place
+        elif "/clips/" in path:
             answer = self.clip or self._passage(path.rsplit("/", 1)[1])
         else:
             answer = self.status if path.endswith("/status") else self.search
@@ -223,6 +227,108 @@ def test_a_search_never_puts_back_a_clip_the_owner_removed(server, corpus):
     assert server.push({"examples": [{**clip, "deleted": True}]}).status_code == 200
     assert find(server, entry).json()["data"]["examples"] == []
     assert stored_clips(server) == []
+
+
+# ── clips the corpus cannot play any more ───────────────────────────────────
+
+GONE = (404, {"error": {"code": "segment_not_found", "message": "Segment was not found"}})
+
+
+def with_a_clip(server, corpus):
+    """A word with a clip on its first sense, and a corpus that has since forgotten the clip's id."""
+    entry, itch, chop = word(server)
+    chooses(server, (itch, segments()[0]), (chop, None))
+    find(server, entry)
+    [clip] = stored_clips(server)
+    corpus.clip = GONE
+    return entry, itch, chop, clip
+
+
+def search_again(server, entry, clip):
+    return find_clips(server.settings, server.owner, DEVICE, entry["id"], [clip["senseId"]],
+                      replacing=[clip["id"]])
+
+
+def test_a_clip_is_lost_only_when_neither_its_id_nor_its_place_is_known(server, corpus):
+    _, _, _, clip = with_a_clip(server, corpus)
+    assert [row["id"] for row in clips.lost_clips(server.settings, server.owner)] == [clip["id"]]
+    asked = corpus.calls[-1]
+    assert asked.path == "/api/v1/clips"
+    assert dict(asked.params)["video_url"] == clip["videoRef"]
+    assert dict(asked.params)["text"] == clip["text"]
+
+    corpus.place = CorpusStub._passage(segments()[0])
+    assert clips.lost_clips(server.settings, server.owner) == []
+    corpus.clip = None
+    corpus.place = GONE
+    assert clips.lost_clips(server.settings, server.owner) == []
+
+
+@pytest.mark.parametrize("trouble", [
+    httpx.ConnectError("no route to host"),
+    (503, {"error": {"code": "corpus_unavailable", "message": "no index"}}),
+    # A corpus without the route, which says nothing about the clip.
+    (404, {"error": {"code": "http_error", "message": "Not Found"}}),
+])
+def test_a_corpus_in_trouble_has_not_lost_anything(server, corpus, trouble):
+    with_a_clip(server, corpus)
+    corpus.place = trouble
+    with pytest.raises(ApiError):
+        clips.lost_clips(server.settings, server.owner)
+
+
+def test_searching_again_puts_the_new_clip_in_place_of_the_lost_one(server, corpus):
+    entry, itch, chop, clip = with_a_clip(server, corpus)
+    chooses(server, (itch, segments()[1]), (chop, segments()[2]))
+    answer = search_again(server, entry, clip)
+    assert [row["clipRef"] for row in answer["examples"]] == [segments()[1]]
+    assert [(row["senseId"], row["clipRef"]) for row in stored_clips(server)] == [(itch["id"], segments()[1])]
+
+
+@pytest.mark.parametrize("outcome", ["nothing suitable", "no candidates", "failure"])
+def test_the_lost_clip_stays_when_searching_again_brings_nothing(server, corpus, outcome):
+    entry, itch, chop, clip = with_a_clip(server, corpus)
+    chooses(server, (itch, None), (chop, None))
+    if outcome == "no candidates":
+        corpus.search = {"results": []}
+    if outcome == "failure":
+        corpus.search = httpx.ConnectError("gone")
+        with pytest.raises(ApiError):
+            search_again(server, entry, clip)
+    else:
+        assert search_again(server, entry, clip)["examples"] == []
+    assert stored_clips(server) == [clip]
+
+
+def test_searching_again_leaves_a_removed_clip_and_a_newer_one_alone(server, corpus):
+    entry, itch, chop, clip = with_a_clip(server, corpus)
+    chooses(server, (itch, segments()[1]), (chop, None))
+    # Not the clip that was named: the owner has taken another since.
+    assert find_clips(server.settings, server.owner, DEVICE, entry["id"], [itch["id"]],
+                      replacing=["anotherclip0000"])["examples"] == []
+    assert stored_clips(server) == [clip]
+    server.push({"examples": [{**clip, "deleted": True}]})
+    assert search_again(server, entry, clip)["examples"] == []
+    assert stored_clips(server) == []
+
+
+def test_the_command_lists_and_replaces_only_when_told_to(server, corpus, monkeypatch, capsys):
+    from acervo import admin
+
+    entry, itch, chop, clip = with_a_clip(server, corpus)
+    monkeypatch.setattr(admin, "read_settings", lambda: server.settings)
+    monkeypatch.setattr(admin, "open_database", lambda path: None)
+    monkeypatch.setattr(admin, "_open_activity_log", lambda settings: None)
+    monkeypatch.setattr(admin, "_owner", lambda email: server.owner)
+    chooses(server, (itch, segments()[1]), (chop, None))
+
+    assert admin.main(["clips", "lost"]) == 0
+    assert "1 of 1 clips open without a player." in capsys.readouterr().out
+    assert stored_clips(server) == [clip]
+
+    assert admin.main(["clips", "lost", "--search-again"]) == 0
+    assert "1 replaced, 0 kept." in capsys.readouterr().out
+    assert [row["clipRef"] for row in stored_clips(server)] == [segments()[1]]
 
 
 def test_two_senses_may_each_get_their_own_clip(server, corpus):

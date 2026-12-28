@@ -66,6 +66,14 @@ def test_a_clip_is_fetched_by_the_segment_the_stored_example_names(server, upstr
     assert upstream.seen[0].url.path == "/api/v1/clips/seg_fafe38592cc31df5c430"
 
 
+def test_a_stored_clip_can_be_asked_for_by_its_place_in_the_video(server, upstream):
+    server.get("/speech/clips?video_url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Done&start=15&end=20&text=%C2%BFQu%C3%A9%3F")
+    sent = upstream.seen[0]
+    assert sent.url.path == "/api/v1/clips"
+    assert dict(sent.url.params) == {"video_url": "https://www.youtube.com/watch?v=one",
+                                     "start": "15", "end": "20", "text": "¿Qué?"}
+
+
 def test_the_corpuss_own_error_is_passed_through_with_its_status(server, upstream):
     """The packaged client raises its typed error from this body, so flattening it would lose the
     code the interface reads."""

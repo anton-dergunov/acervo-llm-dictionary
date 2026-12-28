@@ -43,7 +43,8 @@ function corpus(): SpeechRetrievalClient {
  * What the player is opened with: the corpus's current clip, or the stored example alone.
  *
  * Asked for by `clipRef` rather than rebuilt from the stored fields, because the corpus is the
- * authority on where a passage starts and ends and may have re-cut it since. When it cannot be
+ * authority on where a passage starts and ends and may have re-cut it since. When it has, that id is
+ * gone, and the clip is asked for by its place in the video and its sentence. When it cannot be
  * reached the stored reference, start and end are still a playable citation — which is the whole
  * reason those fields are on the record rather than fetched.
  */
@@ -79,20 +80,30 @@ export interface StoredClip {
  * a `matchedForm` that does not occur verbatim in the text. So the span is computed here rather
  * than fetched, and the word the reader opened the passage for is the one that gets marked.
  *
- * Offsets are in code points, not UTF-16 units: the player slices by `Array.from`, and a sentence
+ * Offsets are in code points of `shown`, not UTF-16 units: the player slices by `Array.from`, and a sentence
  * with an emoji or an astral character before the match would otherwise mark the wrong place.
  */
-export function matchIn(stored: StoredClip): MatchSpan | undefined {
-  if (!stored.matchedForm) return undefined;
-  const at = stored.text.indexOf(stored.matchedForm);
-  if (at < 0) return undefined;
-  const start = Array.from(stored.text.slice(0, at)).length;
-  return {
-    text: stored.matchedForm,
-    char_start: start,
-    char_end: start + Array.from(stored.matchedForm).length,
-    accent_exact: true,
-  };
+export function matchIn(stored: StoredClip, shown: string = stored.text): MatchSpan | undefined {
+  const form = stored.matchedForm;
+  if (!form) return undefined;
+  const before = stored.text.indexOf(form);
+  if (before < 0) return undefined;
+  /* `shown` is what the player has. For a clip found again by its place it can be worded a little
+     differently, because the corpus may read other captions of the video now: another case, a word
+     more or less. Of several places it is the one nearest to where it was, counted from the start. */
+  const letters = Array.from(shown);
+  const wanted = Array.from(form);
+  const place = Array.from(stored.text.slice(0, before)).length;
+  const isHere = (at: number, same: (one: string, other: string) => boolean) =>
+    wanted.every((letter, index) => at + index < letters.length && same(letters[at + index], letter));
+  const nearest = (same: (one: string, other: string) => boolean) => letters
+    .map((_, at) => at).filter((at) => isHere(at, same))
+    .sort((one, other) => Math.abs(one - place) - Math.abs(other - place))[0];
+  const start = nearest((one, other) => one === other)
+    ?? nearest((one, other) => one.toLowerCase() === other.toLowerCase());
+  if (start === undefined) return undefined;
+  const end = start + wanted.length;
+  return { text: letters.slice(start, end).join(""), char_start: start, char_end: end, accent_exact: true };
 }
 
 export function storedClipOf(example: Example): StoredClip | null {
@@ -113,15 +124,24 @@ export function storedClipOf(example: Example): StoredClip | null {
 
 export async function clipFor(stored: StoredClip, signal?: AbortSignal): Promise<ClipView> {
   if (!stored.clipRef) return { clip: null, stored, unreachable: false };
+  const isGone = (error: unknown) => error instanceof SpeechRetrievalApiError && error.status === 404;
   try {
     return { clip: await corpus().clip(stored.clipRef, { signal }), stored, unreachable: false };
   } catch (error) {
-    if (error instanceof SpeechRetrievalApiError && error.status === 404) {
-      // The segment is gone from the corpus — an index rebuilt from a video that was deleted at the
-      // source. The stored citation still names a real moment, so this is the fallback, not an error.
-      return { clip: null, stored, unreachable: false };
-    }
-    return { clip: null, stored, unreachable: true };
+    if (!isGone(error)) return { clip: null, stored, unreachable: true };
+  }
+  /* The corpus cuts this moment differently now, so the id leads nowhere. The words are still there,
+     and the sentence finds them: the saved seconds alone would take in words of its neighbours. */
+  try {
+    const clip = await corpus().clipAt({
+      videoUrl: stored.videoRef, start: stored.videoStart, end: stored.videoEnd ?? stored.videoStart + 1,
+      text: stored.text, signal
+    });
+    return { clip, stored, unreachable: false };
+  } catch (error) {
+    // Gone altogether, such as with a video deleted at the source. The stored citation still names a
+    // real moment, so this is the fallback, not an error.
+    return { clip: null, stored, unreachable: !isGone(error) };
   }
 }
 
