@@ -54,20 +54,6 @@ const KEEP_ATTRIBUTES: Record<string, Set<string>> = {
   th: new Set(["colspan", "rowspan"])
 };
 
-/**
- * Part-of-speech words PyGlossary emits as a bare `<div>`.
- *
- * Deliberately a *recognition* list, not a mapping: an unrecognised word is rendered as the
- * translation it is more often than not, never bucketed into Acervo's enum. §11.3 — the enum is
- * for stored records, and an external entry keeps the source's own word.
- */
-const POS_WORDS = new Set([
-  "noun", "proper noun", "verb", "adjective", "adverb", "pronoun", "preposition", "conjunction",
-  "interjection", "numeral", "number", "particle", "article", "determiner", "prefix", "suffix",
-  "abbreviation", "phrase", "idiom", "expression", "character", "contraction", "postposition",
-  "adposition", "classifier", "counter", "auxiliary", "participle", "infix", "letter", "symbol"
-]);
-
 /** The same caret `icons.tsx` draws, as markup, so a fold here matches a fold anywhere else. */
 const CARET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" '
   + 'stroke-linejoin="round" stroke-width="2.2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
@@ -147,26 +133,34 @@ function contentRole(value: string): { tag: string; className: string } | null |
   return undefined;
 }
 
+/** A transcription standing on a line of its own, which is in no language. */
+const TRANSCRIPTION = /^[/[][\s\S]*[/\]]$/;
+
+/** The first thing a block says, past the transcription and the `<br>` that many WikDict entries begin with. */
+function firstSaid(block: Element): ChildNode | undefined {
+  const said = [...block.childNodes].filter((node) => node.nodeType === 1 || (node.nodeType === 3 && node.nodeValue?.trim()));
+  const lead = said[0]?.nodeType === 3 && TRANSCRIPTION.test(said[0].nodeValue!.trim()) ? 1 : 0;
+  return said[lead]?.nodeName === "BR" ? said[lead + 1] : said[0];
+}
+
 /**
  * A text-only `<div>` in a PyGlossary payload: the part of speech, or a translation?
  *
- * Position is all there is. A first child standing in front of a sense list is the part of speech
- * (`<div><div>verb</div><ol>…`); one following definition text is the translation
- * (`<li>Cortar en pedazos…<div>mince</div></li>`). The ambiguous case — first child of a list item
- * with no list beside it — is settled by whether the word is a part of speech at all, which is why
- * `POS_WORDS` exists.
+ * Position is all there is. One that begins its block with something after it is the part of speech
+ * (`<div><div>verb</div><ol>…`); one after a definition is the translation (`<li>Cortar en pedazos…<div>mince</div></li>`),
+ * and so is one that is all its block says (`<div>/lə tjɛ̃/<br><div>yours</div></div>`). It holds without exception in the ten
+ * compiled WikDict dictionaries, half a million blocks. A list of the words would not do: they write `noun, female` and
+ * `phraseologicalUnit`.
  */
 function positionalRole(node: Element): "gram" | "translation" | "content" {
   // A div that is the entire content of its list item is that item — Yomitan wraps every gloss this
   // way. Marking it as a translation put an arrow in front of half the definitions.
-  const holder = node.parentElement;
-  if (holder?.tagName.toLowerCase() === "li" && holder.childNodes.length === 1) return "content";
   const parent = node.parentElement;
-  const first = parent?.firstElementChild === node && !(parent.firstChild?.nodeType === 3
-    && (parent.firstChild.textContent ?? "").trim().length > 0);
-  if (!first) return "translation";
-  if (parent?.querySelector(":scope > ol, :scope > ul")) return "gram";
-  return POS_WORDS.has(text(node).toLowerCase()) ? "gram" : "translation";
+  if (parent?.tagName.toLowerCase() === "li" && parent.childNodes.length === 1) return "content";
+  if (!parent || firstSaid(parent) !== node) return "translation";
+  let next = node.nextSibling;
+  while (next && !next.textContent?.trim()) next = next.nextSibling;
+  return next ? "gram" : "translation";
 }
 
 /** ECDICT stores a whole entry as one run of preformatted lines. Without this it renders as a wall. */
@@ -185,9 +179,6 @@ function splitPreformatted(document: Document, node: Element): boolean {
   }
   return true;
 }
-
-/** A transcription standing on a line of its own, which is in no language. */
-const TRANSCRIPTION = /^[/[].*[/\]]$/;
 
 /**
  * The loose text of a payload that is a definition in the word's own language, asked before anything is moved.

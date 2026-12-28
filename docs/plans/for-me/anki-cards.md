@@ -24,6 +24,7 @@ For all of them:
 - What do you look for and not find?
 - Are the text size and spacing right on each device?
 - Do pictures show and recordings play?
+- On the phone, does the reading stand clear of a Japanese or Chinese headword? It was checked in Android's Chrome, not in AnkiDroid.
 
 ## Notes
 

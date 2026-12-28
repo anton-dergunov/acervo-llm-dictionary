@@ -116,3 +116,36 @@ describe("a Mandarin word's row", () => {
     }
   });
 });
+
+describe("a row from another dictionary", () => {
+  const row = (gloss: string, glossLang: string | null, language = "ja") => {
+    const onOpen = vi.fn();
+    render(<LexemeList
+      rows={[]} languageName="Japanese" topic="all" topicLabel="All words" topicIcon="📖" query="角" sort="alpha"
+      onSort={() => undefined} onOpen={() => undefined} selected={() => false} onToggleSelected={() => undefined}
+      onSetAside={() => undefined} onDelete={() => undefined}
+      external={{
+        rows: [{ word: "角", gloss, glossLang, origin: "device", sources: [{ dictionaryId: "a", name: "A", origin: "device" }] }],
+        language, total: 1, trouble: null, searching: false, enabled: true, offline: false, online: "off",
+        onOpen, onSearchOnline: () => undefined
+      }}
+    />);
+    return { line: document.querySelector(".row.ext .gloss")!, onOpen };
+  };
+
+  it("says its meaning's language, marks the words quoted in it, and opens on a tap on one", () => {
+    const { line, onOpen } = row("a corner (e.g., of a desk; compare 隅)", "en");
+    expect(line).toHaveAttribute("lang", "en");
+    expect(line).toHaveTextContent("a corner (e.g., of a desk; compare 隅)");
+    const quoted = screen.getByText("隅");
+    expect(quoted).toHaveAttribute("lang", "ja");
+    fireEvent.click(quoted);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it("says none where the meaning is in two languages or none", () => {
+    const { line } = row("hok6 saang1", null, "yue");
+    expect(line).not.toHaveAttribute("lang");
+    expect(line.querySelector("[lang]")).toBeNull();
+  });
+});

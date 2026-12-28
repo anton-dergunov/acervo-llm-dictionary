@@ -23,7 +23,7 @@ import {
   type InstalledDictionary
 } from "./dictionaryStore";
 import type { Vocabulary } from "./domain";
-import { glossOf, type ExternalRow, type RawHit } from "./externalEntries";
+import { glossOf, languagesOf, type ExternalRow, type RawHit } from "./externalEntries";
 
 export type DictionaryKind = "offline" | "online" | "link";
 
@@ -547,7 +547,8 @@ export async function searchDictionaries(
           const entries = await lookupOnline(source.entry.id, spelling, language);
           if (entries.length) {
             return [{ ...shared, word: entries[0].headword || spelling,
-                      gloss: entries[0].senses.map((sense) => sense.definition).slice(0, 3).join("; ") }];
+                      gloss: entries[0].senses.map((sense) => sense.definition).slice(0, 3).join("; "),
+                      glossLang: languagesOf(source.entry).prose }];
           }
         }
         return [];
@@ -581,7 +582,7 @@ export async function hydrateGlosses(rows: ExternalRow[], language?: string): Pr
   const sources = await dictionarySources(language);
   const tierOf = (id: string) => sources.find((candidate) => candidate.entry.id === id)?.entry.tier;
 
-  const glosses = new Map<string, string>();
+  const glosses = new Map<string, ReturnType<typeof glossOf>>();
   await Promise.all(needed.map(async (row) => {
     /* Every dictionary holding the word is a candidate, mapped ones first. A `fields` source has
        the meaning in a field; an `html` one has it somewhere inside a rendered fragment, and
@@ -593,18 +594,16 @@ export async function hydrateGlosses(rows: ExternalRow[], language?: string): Pr
         - Number(tierOf(right.dictionaryId) === "html"));
     for (const candidate of candidates) {
       const source = sources.find((entry) => entry.entry.id === candidate.dictionaryId);
+      if (!source) continue;
       try {
-        const dictionary = await openDictionary(candidate.dictionaryId, source?.remote);
+        const dictionary = await openDictionary(candidate.dictionaryId, source.remote);
         const entry = await dictionary?.lookup(row.word);
-        const gloss = entry ? glossOf(entry) : "";
-        if (gloss) { glosses.set(row.word, gloss); return; }
+        const said = entry && glossOf(entry, languagesOf(source.entry));
+        if (said?.gloss) { glosses.set(row.word, said); return; }
       } catch { /* a missing gloss is a quiet row, not a failed search */ }
     }
   }));
-  return rows.map((row) => {
-    const gloss = glosses.get(row.word);
-    return gloss ? { ...row, gloss } : row;
-  });
+  return rows.map((row) => ({ ...row, ...glosses.get(row.word) }));
 }
 
 /**

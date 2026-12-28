@@ -330,7 +330,7 @@ only**: a thin dictionary should look plain, never broken and never dressed up.
 **`externalHtml.ts` is the only place an `html`-tier payload is trusted.** It rebuilds the markup from an
 allow-list onto Acervo's own marks, so a restyled fragment and a mapped entry land on one page looking
 like one thing. It reads three source shapes: PyGlossary-style markup, where position is the only signal
-of what a `<div>` is; Yomitan-derived markup, where every node's `content=` attribute names what it is;
+of what a `<div>` is (one that begins its block, with more after it, is the part of speech; every other is a translation); Yomitan-derived markup, where every node's `content=` attribute names what it is;
 and ECDICT's preformatted text, split into lines. It is tested against real payloads from five
 dictionaries (`web/src/testFixtures/dictionaryHtml.json`), because synthetic fixtures passed every bug
 that real entries found. `ExternalArticle.tsx` renders both tiers through `LexemeArticle.tsx`'s classes.
@@ -348,6 +348,9 @@ do not (a part of speech, a tag, a fold's title).
   letters decide where they can: kana, hangul, the kana a kanji is read in, `直(なお)`, the hanja of a Korean word. In an etymology the
   language the sentence named last decides next, so in "from Middle Chinese 角" the character is Chinese. Otherwise it is the entry's own.
   A definition is not read for names: "Chinese equivalent of 中納言" is about a Japanese word.
+- **A search row's line says its language too** (`glossLang`, beside `gloss`), and the words quoted in it are marked the same way. A line
+  in two languages, a WikDict definition with its translation, is marked as neither, and so is one that is only a reading: a wrong
+  mark is worse than none. A row leaves out the entry's example sentences and its folds, which are in other languages and are not its meaning.
 
 So inside one of your own articles **a tap looks up a word** of a dictionary's example, synonym or definition in the language being
 learned, as it does in the article, and Add keeps that sentence as where the word was met. A selection is read aloud part by

@@ -3,6 +3,7 @@ import { asideOpen, setAsideOpen } from "./editorPreferences";
 import { useFeatures } from "./features";
 import { BookIcon, CaretIcon, CheckIcon, GlobeIcon } from "./icons";
 import SwipeRow, { type RowAction } from "./SwipeRow";
+import { DictionaryProse } from "./quoted";
 import { ReadingText, StressedHeadword } from "./Reading";
 import type { ExternalRow } from "./externalEntries";
 import type { ListRow, SortKey, TopicSelection } from "./selectors";
@@ -75,7 +76,9 @@ function ExternalSection({ query, search }: { query: string; search: ExternalSea
             instead of squeezing a second column onto a screen that has no room for one. */}
         <span data-sources={sourceLabel(row)}>
           <span className="word"><span lang={search.language}>{row.word}</span></span>
-          <span className="gloss">{row.gloss || "—"}</span>
+          <span className="gloss" lang={row.glossLang ?? undefined}>
+            <DictionaryProse text={row.gloss || "—"} prose={row.glossLang ?? undefined} language={search.language} />
+          </span>
         </span>
         <span className="meta"><span className="src">{sourceLabel(row)}</span></span>
       </button>)}

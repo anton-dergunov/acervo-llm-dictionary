@@ -15,10 +15,11 @@
 import type { OnlineArticle } from "./api";
 import { unvowelled, type DictionaryArticle, type DictionaryEntry, type DictionaryTier } from "./dictionary";
 import type { LookupResult } from "./dictionaries";
-import { normaliseDictionaryHtml } from "./externalHtml";
+import { normaliseDictionaryHtml, type DictionaryLanguages } from "./externalHtml";
 import { computedReading } from "./computedReading";
 import { isMandarin } from "./languages";
 import { accentedPinyin, accentedPinyinInText } from "./pinyin";
+import { BLOCK } from "./quoted";
 
 /** Where an answer came from. The interface says this out loud so nothing looks offline that isn't. */
 export type ExternalOrigin = "device" | "server" | "online";
@@ -33,11 +34,14 @@ export interface SourceRef {
 export interface RawHit extends SourceRef {
   word: string;
   gloss?: string | null;
+  glossLang?: string | null;
 }
 
 export interface ExternalRow {
   word: string;
   gloss: string;
+  /** What the gloss is written in; null where that is two languages or none. */
+  glossLang: string | null;
   /** Every dictionary holding this word, best first. A row is a word, not a word-per-dictionary. */
   sources: SourceRef[];
   /** The nearest source, which decides the plate: stored here, on the server, or out on the web. */
@@ -130,14 +134,18 @@ export function mergeHits(query: string, hits: RawHit[]): ExternalRow[] {
     const existing = rows.get(key);
     const source: SourceRef = { dictionaryId: hit.dictionaryId, name: hit.name, origin: hit.origin };
     if (!existing) {
-      rows.set(key, { word: hit.word, gloss: hit.gloss?.trim() ?? "", sources: [source], origin: hit.origin });
+      rows.set(key, { word: hit.word, gloss: hit.gloss?.trim() ?? "", glossLang: hit.glossLang ?? null,
+                      sources: [source], origin: hit.origin });
       continue;
     }
     if (!existing.sources.some((candidate) => candidate.dictionaryId === hit.dictionaryId)) {
       existing.sources.push(source);
     }
     // The first gloss offered wins, so the list does not flicker as slower sources land.
-    if (!existing.gloss && hit.gloss?.trim()) existing.gloss = hit.gloss.trim();
+    if (!existing.gloss && hit.gloss?.trim()) {
+      existing.gloss = hit.gloss.trim();
+      existing.glossLang = hit.glossLang ?? null;
+    }
     if (ORIGIN_ORDER[hit.origin] < ORIGIN_ORDER[existing.origin]) existing.origin = hit.origin;
   }
 
@@ -167,36 +175,60 @@ function clamp(line: string): string {
   return collapsed.length > FIRST_LINE_LIMIT ? `${collapsed.slice(0, FIRST_LINE_LIMIT - 1).trimEnd()}…` : collapsed;
 }
 
+/** A dictionary's two languages as the catalogue gives them, for a payload that names neither. */
+export const languagesOf = (entry: { sourceLang: string; targetLang: string }): DictionaryLanguages =>
+  ({ word: saidLanguage(entry.sourceLang) ?? null, prose: saidLanguage(entry.targetLang) ?? null });
+
+/** The language everything is in, or null: a line in two is marked as neither, since a wrong mark is worse than none. */
+function shared(languages: Iterable<string | null>): string | null {
+  const [first = null, ...others] = new Set(languages);
+  return others.length ? null : first;
+}
+
 /** The one-line form of an entry, for the search row. Empty when the payload says nothing useful. */
-export function glossOf(entry: DictionaryEntry): string {
+export function glossOf(entry: DictionaryEntry, languages: DictionaryLanguages): Pick<ExternalRow, "gloss" | "glossLang"> {
   if (entry.tier === "fields") {
     // An article may have a reading and no senses (CC-Canto readings), and the reading is then what it says.
-    const definitions = (entry.articles ?? [])
-      .flatMap((article) => article.senses.map((sense) => sense.definition.trim()))
-      .filter(Boolean);
+    const senses = (entry.articles ?? [])
+      .flatMap((article) => article.senses.map((sense) => ({
+        definition: sense.definition.trim(), lang: sense.definitionLang ?? article.definitionLang ?? languages.prose
+      })))
+      .filter((sense) => sense.definition).slice(0, 3);
+    if (senses.length) {
+      return { gloss: clamp(senses.map((sense) => sense.definition).join("; ")), glossLang: shared(senses.map((sense) => sense.lang)) };
+    }
     const readings = [...new Set((entry.articles ?? []).map((article) => article.reading ?? "").filter(Boolean))];
-    return clamp((definitions.length ? definitions.slice(0, 3) : readings).join("; "));
+    return { gloss: clamp(readings.join("; ")), glossLang: null };
   }
   // An html payload has no field to read, so the visible text is the honest answer — but its
   // structure is the only thing separating one meaning from the next, and `textContent` throws that
   // away: `noun`, `brothel`, `whorehouse` came out as `nounbrothelwhorehouse`.
   const body = new DOMParser().parseFromString(
-    `<body>${normaliseDictionaryHtml(entry.html ?? "", entry.word)}</body>`, "text/html");
-  /** Marks that say something *about* the word rather than what it means. */
-  const ASIDE = new Set(["ext-gram", "ext-tag", "ext-tags", "ext-links", "ext-formof"]);
-  const parts: string[] = [];
+    `<body>${normaliseDictionaryHtml(entry.html ?? "", entry.word, languages)}</body>`, "text/html").body;
+  const languagesIn = (block: Element) =>
+    [block, ...block.querySelectorAll("*")].filter((node) => node.matches(BLOCK)).map((node) => node.getAttribute("lang"));
+  /** Marks that say something *about* the word rather than what it means, and sentences that only use it. A fold holds
+      its grammar and etymology, and quotes other languages. */
+  const ASIDE = ".ext-gram, .ext-tag, .ext-tags, .ext-links, .ext-formof, .ext-ex, details";
+  const parts = new Map<string, (string | null)[]>();
+  let length = -2;
   // `div` is in the list because a source that wraps nothing leaves its definition loose inside
   // one; a wrapper contributes nothing anyway, since only a block's own words are taken.
-  for (const node of body.body.querySelectorAll("li, p, div")) {
-    if ([...node.classList].some((mark) => ASIDE.has(mark))) continue;
+  for (const node of body.querySelectorAll("li, p, div")) {
+    if (length > FIRST_LINE_LIMIT) break;
+    if (node.closest(ASIDE)) continue;
     // This block's own words: a clone with the nested blocks taken out, so a definition and the
     // translation beneath it are two parts rather than one run-on, and neither is counted twice.
     const own = node.cloneNode(true) as Element;
     own.querySelectorAll("li, p, div, ol, ul, details").forEach((nested) => nested.remove());
     const line = (own.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (line && !parts.includes(line)) parts.push(line);
+    if (!line || parts.has(line)) continue;
+    parts.set(line, languagesIn(own));
+    length += line.length + 2;
   }
-  return clamp(parts.length ? parts.join("; ") : (body.body.textContent ?? ""));
+  return parts.size
+    ? { gloss: clamp([...parts.keys()].join("; ")), glossLang: shared([...parts.values()].flat()) }
+    : { gloss: clamp(body.textContent ?? ""), glossLang: shared(languagesIn(body)) };
 }
 
 /**
@@ -380,9 +412,7 @@ export function externalEntryOf(word: string, results: LookupResult[]): External
         ? result.articles.map(fromOnline)
         : result.entry?.articles ?? []).map(cleanArticle)),
       html: result.entry?.tier === "html"
-        ? normaliseDictionaryHtml(result.entry.html ?? "", result.entry.word, {
-            word: saidLanguage(result.sourceLang) ?? null, prose: saidLanguage(result.targetLang) ?? null
-          })
+        ? normaliseDictionaryHtml(result.entry.html ?? "", result.entry.word, languagesOf(result))
         : ""
     }));
 

@@ -3,9 +3,10 @@ import type { LookupResult } from "./dictionaries";
 import {
   EXTERNAL_ROW_LIMIT, externalEntryOf, glossOf, mergeHits, referenceTextOf, type RawHit
 } from "./externalEntries";
+import fixtures from "./testFixtures/dictionaryHtml.json";
 
-const hit = (word: string, dictionaryId: string, origin: RawHit["origin"], gloss?: string): RawHit =>
-  ({ word, dictionaryId, name: dictionaryId, origin, gloss });
+const hit = (word: string, dictionaryId: string, origin: RawHit["origin"], gloss?: string, glossLang?: string): RawHit =>
+  ({ word, dictionaryId, name: dictionaryId, origin, gloss, glossLang });
 
 describe("mergeHits", () => {
   it("collapses one word held by several dictionaries into one row", () => {
@@ -54,6 +55,13 @@ describe("mergeHits", () => {
     expect(rows[0].gloss).toBe("house");
   });
 
+  it("takes a gloss and its language from one source", () => {
+    const later = mergeHits("casa", [hit("casa", "a", "device"), hit("casa", "b", "online", "dwelling", "en")]);
+    expect(later[0]).toMatchObject({ gloss: "dwelling", glossLang: "en" });
+    const unsaid = mergeHits("casa", [hit("casa", "a", "device", "house"), hit("casa", "b", "online", "dwelling", "en")]);
+    expect(unsaid[0]).toMatchObject({ gloss: "house", glossLang: null });
+  });
+
   it("sorts by UTF-8 bytes, the order the index is built in", () => {
     // JavaScript's own string comparison is over UTF-16 code units, which disagrees above the BMP.
     const rows = mergeHits("", [hit("\u{20000}", "a", "device"), hit("Ａ", "a", "device")]);
@@ -62,11 +70,14 @@ describe("mergeHits", () => {
 });
 
 describe("glossOf", () => {
+  const ES = { word: "es", prose: "en" };
+  const YUE = { word: "yue", prose: "en" };
+
   it("says the reading of a word whose dictionary gives no meaning", () => {
     expect(glossOf({
       dictionaryId: "cc-canto-readings", word: "學生", tier: "fields",
       articles: [{ headword: "學生", language: "yue", reading: "hok6 saang1", senses: [] }]
-    })).toBe("hok6 saang1");
+    }, YUE)).toEqual({ gloss: "hok6 saang1", glossLang: null });
   });
 
   it("joins the first few definitions of a mapped entry", () => {
@@ -75,7 +86,7 @@ describe("glossOf", () => {
       articles: [{ headword: "picar", senses: [
         { definition: "to itch" }, { definition: "to chop" }, { definition: "to sting" },
         { definition: "to pique" }] }]
-    })).toBe("to itch; to chop; to sting");
+    }, ES).gloss).toBe("to itch; to chop; to sting");
   });
 
   it("reads an html entry's blocks as separate meanings, not as one run-on", () => {
@@ -85,18 +96,54 @@ describe("glossOf", () => {
       dictionaryId: "a", word: "casa de lenocinio", tier: "html",
       html: "<h1>casa de lenocinio</h1><ol><li><div><div>noun</div><ol>"
           + "<li><div>brothel</div></li><li><div>whorehouse</div></li></ol></div></li></ol>"
-    })).toBe("brothel; whorehouse");
+    }, ES).gloss).toBe("brothel; whorehouse");
   });
 
   it("leaves out what is said about the word rather than what it means", () => {
-    const gloss = glossOf({
+    const { gloss } = glossOf({
       dictionaryId: "a", word: "casadero", tier: "html",
       html: "<h1>casadero</h1><ol><li><div><div>adjective</div>"
           + "<ol><li>Que tiene edad de casarse.<div>at marriageable age</div></li></ol></div></li></ol>"
-    });
+    }, ES);
     expect(gloss).not.toContain("adjective");
     expect(gloss).toContain("Que tiene edad de casarse.");
     expect(gloss).toContain("at marriageable age");
+  });
+
+  const real = (dictionaryId: string, word: string, languages: Parameters<typeof glossOf>[1]) => {
+    const { html } = fixtures.entries.find((entry) => entry.dictionaryId === dictionaryId && entry.word === word)!;
+    return glossOf({ dictionaryId, word, tier: "html", html }, languages);
+  };
+
+  it("says what a mapped entry's definitions are in, by the closest source that says it", () => {
+    const lang = (senses: { definition: string; definitionLang?: string }[], definitionLang?: string) => glossOf({
+      dictionaryId: "a", word: "角", tier: "fields", articles: [{ headword: "角", definitionLang, senses }]
+    }, { word: "ja", prose: "en" }).glossLang;
+    expect(lang([{ definition: "a corner" }])).toBe("en");
+    expect(lang([{ definition: "かど" }], "ja")).toBe("ja");
+    expect(lang([{ definition: "угол", definitionLang: "ru" }], "ja")).toBe("ru");
+    expect(lang([{ definition: "угол", definitionLang: "ru" }, { definition: "a corner" }])).toBeNull();
+    // Only the definitions on the line count.
+    expect(lang([{ definition: "one" }, { definition: "two" }, { definition: "three" }, { definition: "угол", definitionLang: "ru" }]))
+      .toBe("en");
+  });
+
+  it("says what a rendered entry's line is in, and nothing for a line in two languages", () => {
+    expect(real("ecdict-en-zh", "house", { word: "en", prose: "zh-Hans" }).glossLang).toBe("zh-Hans");
+    expect(glossOf({ dictionaryId: "a", word: "casa", tier: "html",
+      html: "<h1>casa</h1><ol><li><div><div>noun</div><ol><li><div>house</div></li><li><div>home</div></li></ol></div></li></ol>"
+    }, ES)).toEqual({ gloss: "house; home", glossLang: "en" });
+    expect(real("wikdict-es-en", "picar", ES).glossLang).toBeNull();
+    expect(real("wikdict-de-en", "bärenstark", { word: "de", prose: "en" })).toEqual({
+      gloss: "/bɛːʁənˈʃtaʁk/ von großer körperlicher Stärke; husky", glossLang: null
+    });
+  });
+
+  it("leaves out folds, and the sentences that only use the word", () => {
+    const { gloss, glossLang } = real("wty-es-en", "picar", ES);
+    expect(gloss).toContain("to sting");
+    expect(gloss).not.toContain("mucho");
+    expect(glossLang).toBe("en");
   });
 });
 

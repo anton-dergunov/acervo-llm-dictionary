@@ -2012,6 +2012,8 @@ button.make-chip.other:hover { background: var(--core-soft); border-color: color
 .ext-preamble { display: flex; flex-direction: column; }
 .ext-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
 .ext-body .ext-ex, .ext-entry .ext-ex { padding: 9px 0 9px 14px; border-left: 2px solid var(--rule); }
+/* `.ex` is a grid with a column for an article's button. Here is no button, and the translation goes under. */
+.ext-entry .ext-ex { display: block; }
 .ext-body .ext-ex .ext-t {
   font-family: var(--serif); font-size: 16.5px; line-height: 1.5; margin: 0; color: var(--ink);
 }

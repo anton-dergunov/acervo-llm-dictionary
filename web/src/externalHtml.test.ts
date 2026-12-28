@@ -51,6 +51,23 @@ describe("normaliseDictionaryHtml", () => {
     expect(html).toContain('<p class="ext-tr">дом</p>');
   });
 
+  it("recognises it behind a transcription, whatever words the source names it with", () => {
+    const shown = (dictionaryId: string, word: string) => normaliseDictionaryHtml(payload(dictionaryId, word), word);
+    expect(shown("wikdict-de-en", "bärenstark"))
+      .toMatch(/<p class="ext-gram">adjective<\/p>von großer körperlicher Stärke<p class="ext-tr">husky<\/p>/);
+    expect(shown("wikdict-de-en", "Aa-Lava")).toContain('<p class="ext-gram">noun, female</p>');
+    const corner = shown("wikdict-en-es", "corner");
+    expect(corner).toContain('<p class="ext-gram">noun</p>');
+    expect(corner).toContain('<p class="ext-gram">verb</p>');
+    expect(corner).toContain('to drive into a corner<p class="ext-tr">acorralar</p>');
+  });
+
+  it("keeps a translation that is all an entry says after its transcription", () => {
+    const html = normaliseDictionaryHtml(payload("wikdict-en-es", "in fact"), "in fact");
+    expect(html).toContain('<p class="ext-tr">de hecho</p>');
+    expect(html).not.toContain("ext-gram");
+  });
+
   it("maps the Yomitan content attributes onto Acervo's marks", () => {
     const html = normaliseDictionaryHtml(payload("wty-es-en", "picar"), "picar");
     expect(html).toContain('class="ext-senses"');

@@ -93,7 +93,9 @@
   display: flex; align-items: center; gap: calc(var(--u) * .85); flex-wrap: wrap;
 }
 .art { color: var(--ink-3); font-weight: 400; }
-.reading { font: 400 calc(var(--u) * 1.15)/1.3 var(--sans); color: var(--ink-2); margin-top: calc(var(--u) * -.5); }
+.reading { font: 400 calc(var(--u) * 1.15)/1.3 var(--sans); color: var(--ink-2); }
+/* In a column with gaps the reading moves up to its word. The Listen card has them together, with no gap to take back. */
+:is(.ans, .acv-body) > .reading { margin-top: calc(var(--u) * -.5); }
 .meta {
   display: flex; flex-wrap: wrap; gap: calc(var(--u) * .4) calc(var(--u) * .75); align-items: center;
   font-size: calc(var(--u) * .82); color: var(--ink-3);
@@ -238,6 +240,8 @@
 .hw [lang]:is(:lang(ar), :lang(fa), :lang(he), :lang(ur), :lang(ps), :lang(sd), :lang(ug), :lang(ckb), :lang(yi), :lang(dv),
   :lang(hi), :lang(mr), :lang(ne), :lang(bn), :lang(pa), :lang(gu), :lang(ta), :lang(te), :lang(kn), :lang(ml), :lang(si),
   :lang(th), :lang(lo), :lang(km), :lang(my)) { line-height: 1.3; }
+/* Android's fonts for these set the letters low in the line, close to the reading under it. */
+.hw [lang]:is(:lang(zh), :lang(ja), :lang(ko)) { line-height: 1.2; }
 /* Android has one weight of these serif fonts, and thickens it only when 700 is asked for. */
 :is(.meta b, .ctx mark):is(:lang(zh), :lang(ja), :lang(ko)) { font-weight: 700; }
 /* These scripts have no italic, so the browser would slant the upright letters. */

@@ -5,6 +5,7 @@ import {
   ANY_LANGUAGE,
   catalogue,
   groupedByLanguage,
+  hydrateGlosses,
   install,
   installed,
   forgetCachedLookups,
@@ -14,10 +15,12 @@ import {
   lookup,
   offeredFor,
   primaryLanguage,
+  searchDictionaries,
   serverIsHere,
   setEnabled,
   uninstall
 } from "./dictionaries";
+import { mergeHits } from "./externalEntries";
 import { createDictionaryStore, storageReport } from "./dictionaryStore";
 import sample from "./testFixtures/sampleDictionary.json";
 import starters from "../../vocabularies/catalogue.json";
@@ -228,6 +231,25 @@ describe("looking a word up", () => {
     expect(online).toHaveBeenCalledWith("freedictionaryapi", "picar", "es");
     expect(results[0].origin).toBe("online");
     expect(results[0].articles?.[0].senses[0].definition).toBe("to itch");
+  });
+
+  it("gives a search row's meaning the language it is written in", async () => {
+    serveArtifacts();
+    await install("sample");
+    vi.spyOn(backendSession, "listDictionaries").mockRejectedValue(new Error("offline"));
+    const { hits } = await searchDictionaries("picar", { language: "es", tiers: ["device"] });
+    const [row] = await hydrateGlosses(mergeHits("picar", hits), "es");
+    expect(row.gloss).not.toBe("");
+    // The entry says it itself, and is asked before the catalogue: `sample` is catalogued as written in English.
+    expect(row.glossLang).toBe("es");
+  });
+
+  it("gives an online row the language of its source, which the answer does not say", async () => {
+    setEnabled("freedictionaryapi", true);
+    vi.spyOn(backendSession, "lookupOnlineDictionary").mockImplementation(async (source, word) => ({ source, word,
+      entries: source === "freedictionaryapi" ? [{ headword: word, posLabel: "noun", senses: [{ definition: "a corner" }] }] : [] }));
+    const { hits } = await searchDictionaries("角", { language: "ja", tiers: ["online"] });
+    expect(hits).toEqual([expect.objectContaining({ gloss: "a corner", glossLang: "en" })]);
   });
 
   it("asks an online source for the unvowelled spelling only once the written one answers nothing", async () => {
