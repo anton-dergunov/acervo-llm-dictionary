@@ -43,6 +43,8 @@ def older(server, monkeypatch):
     path = Path(server.settings.database_path)
     path.unlink()
     written(path)
+    # The file is the first release's: the real steps make it today's before the invented ones begin.
+    running.run(path, steps.every())
     change(path, "ALTER TABLE loops DROP COLUMN starred",
            "ALTER TABLE lexemes RENAME COLUMN short_gloss TO gloss",
            f"UPDATE alembic_version SET version_num = '{OLDEST}'")

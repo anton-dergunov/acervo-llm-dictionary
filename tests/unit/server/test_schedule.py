@@ -41,12 +41,15 @@ class CorpusOperations:
         self.states = ["completed"]
         self.successful = True
         self.started = 0
+        # The update's own report, once it has ended.
+        self.summary: dict | None = None
         self.headers: list[dict] = []
 
     def _answer(self, url, status):
         request = httpx.Request("GET", url)
         body = {"operation_id": "op-1", "operation": "update", "status": status,
                 "successful": self.successful if status == "completed" else None,
+                "summary": self.summary if status == "completed" else None,
                 "created_at": "2026-09-17T02:00:00+00:00"}
         return httpx.Response(202 if status == "queued" else 200, json=body, request=request)
 
@@ -266,6 +269,19 @@ def test_an_update_that_left_channels_out_says_so(server, corpus, madrid):
     clock = Clock()
     settle(Runner(madrid, clock=clock), clock)
     assert jobs.get(server.owner, job["id"])["error"] == "corpus_incomplete"
+
+
+def test_an_update_youtube_refused_says_so_and_how_far_it_came(server, corpus, madrid):
+    corpus.successful = False
+    corpus.summary = {"downloaded": 14, "languages": [
+        {"source_language": "ar", "stopped": "limit"}, {"source_language": "de", "stopped": "refused"}]}
+    job = jobs.enqueue(server.owner, "corpus.update", trigger="manual",
+                       subject_kind="corpus", subject_id="corpus")
+    clock = Clock()
+    settle(Runner(madrid, clock=clock), clock)
+    finished = jobs.get(server.owner, job["id"])
+    assert finished["error"] == "youtube_refused"
+    assert finished["message"] == "YouTube refused after 14 new videos. The next update goes on from there."
 
 
 def test_a_deployment_without_a_corpus_skips_the_step(server, madrid):

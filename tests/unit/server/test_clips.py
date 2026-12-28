@@ -511,6 +511,26 @@ def test_the_corpus_reading_says_what_it_holds(server, corpus):
     assert answer["indexedLanguages"] == ["es"]
 
 
+def test_the_reading_counts_the_languages_an_update_adds_to(server, corpus):
+    corpus.status = {**STATUS, "languages": [
+        {"source_language": "es", "enabled": True, "videos": 251},
+        {"source_language": "ja", "enabled": True, "videos": 0},
+        {"source_language": "ko", "enabled": False, "videos": 9},
+    ], "translation": {"provider_available": True, "provider": "acervo-chain", "model": "deployment-default"}}
+    answer = server.get("/clips/corpus").json()["data"]
+    assert answer["languages"] == [{"language": "es", "videos": 251}, {"language": "ja", "videos": 0}]
+    # The name the corpus gives is a placeholder, so it is not passed on.
+    assert answer["translation"] == {"available": True}
+
+
+def test_a_slow_corpus_is_told_from_one_that_is_not_there(server, corpus, caplog):
+    corpus.status = httpx.ReadTimeout("timed out")
+    with caplog.at_level("WARNING", logger="acervo.activity"):
+        answer = server.get("/clips/corpus").json()["data"]
+    assert answer == {"configured": True, "reachable": False, "error": "slow"}
+    assert any("reason=slow" in record.getMessage() for record in caplog.records)
+
+
 def test_the_passage_rule_is_off_by_default_and_reaches_the_prompt_when_on(server, corpus):
     """Off is the deliberate half: real speech is messy, and preserving that is what a clip is for.
 

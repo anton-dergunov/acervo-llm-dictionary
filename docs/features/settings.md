@@ -67,8 +67,8 @@ on every page switch.
 It is a cache of route answers and nothing else. A write still goes to the server and fails loudly;
 what a save shows is the server's reply; signing out empties it. The replica and its rules are untouched.
 
-The one setting another service holds — what the clip corpus contains — is its own route and is never
-read in the background ([`spoken-clips.md`](spoken-clips.md) §10).
+What another service holds — what the clip corpus contains and how it grew — has its own routes and is never
+read in the background, and when that service does not answer, its last known numbers stay ([`spoken-clips.md`](spoken-clips.md) §10).
 
 ## 5 · The kit, and how a setting is written
 

@@ -47,6 +47,7 @@ CLIP_ORIGIN = "subtitle"
 
 CORPUS_REFUSALS: dict[str, tuple[int, str, str]] = {
     "unreachable": (502, "corpus_unreachable", "The spoken-usage corpus could not be reached, so nothing was added."),
+    "slow": (504, "corpus_slow", "The spoken-usage corpus did not answer in time, so nothing was added."),
     "unavailable": (503, "corpus_unavailable", "The spoken-usage corpus is temporarily unavailable, so nothing was added."),
     "missing": (404, "clip_gone", "That passage is no longer in the spoken-usage corpus, so nothing was added."),
     "refused": (502, "corpus_failed", "The spoken-usage corpus refused the request, so nothing was added."),
@@ -86,12 +87,6 @@ def _candidates(settings: Settings, owner: str) -> tuple[chain.Candidate, ...]:
 # ── settings ────────────────────────────────────────────────────────────────
 
 
-#: How long Settings waits for the corpus to describe itself. A search may take the client's whole
-#: bound; a status read that takes more than a few seconds is a corpus that is not answering, and
-#: the owner is looking at the page while it waits.
-STATUS_TIMEOUT_SECONDS = 4.0
-
-
 def settings_view(owner: str) -> dict[str, Any]:
     """What the owner chose: one indexed read, so Settings ▸ Clips shows its switches at once."""
     return dict(clip_settings.settings(owner))
@@ -103,13 +98,14 @@ def corpus_view(settings: Settings) -> dict[str, Any]:
     A call to another service, so it is a route of its own rather than part of the settings: the
     switches never wait for it, and changing one does not ask it again. A corpus that is down is a
     fact to show, not an error to raise — Settings must open and say so — and it is written down,
-    because the owner was shown it and `admin log` is where they would look for why.
+    because the owner was shown it and `admin log` is where they would look for why. `error` tells a
+    corpus that is only slow from one that is not there: the page goes on waiting for the first.
     """
     if not settings.speech_url:
         return {"configured": False, "reachable": False}
     try:
         return {"configured": True, "reachable": True, **Corpus(
-            settings.speech_url, timeout=STATUS_TIMEOUT_SECONDS, request_id=trace.current()
+            settings.speech_url, request_id=trace.current()
         ).status()}
     except CorpusError as error:
         activity.note("corpus unanswered", failed=True, reason=error.reason, message=str(error))

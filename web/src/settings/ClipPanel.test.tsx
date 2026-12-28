@@ -7,9 +7,10 @@
  * rather than anything Acervo stores.
  */
 
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Job } from "../api";
 import { SubPageContext, type SubPage } from "./kit";
 
 const channels = vi.fn();
@@ -21,6 +22,8 @@ const clipSettings = vi.fn();
 const clipCorpus = vi.fn();
 const saveClipSettings = vi.fn();
 const enqueueJob = vi.fn();
+const clipGrowth = vi.fn();
+const saveClipGrowth = vi.fn();
 
 vi.mock("../clips", async () => {
   const actual = await vi.importActual<typeof import("../clips")>("../clips");
@@ -38,6 +41,8 @@ vi.mock("../api", async () => {
     backendSession: {
       ...actual.backendSession, clipSettings: () => clipSettings(),
       clipCorpus: () => clipCorpus(),
+      clipGrowth: () => clipGrowth(),
+      saveClipGrowth: (changes: unknown) => saveClipGrowth(changes),
       saveClipSettings: () => saveClipSettings(),
       enqueueJob: (request: unknown) => enqueueJob(request)
     }
@@ -46,6 +51,7 @@ vi.mock("../api", async () => {
 
 const { default: ClipPanel } = await import("./ClipPanel");
 const { jobStream } = await import("../jobs");
+const { forgetServerSettings } = await import("./cache");
 const { SpeechRetrievalApiError } = await import("../clips");
 
 const channel = (over: Partial<Record<string, unknown>> = {}) => ({
@@ -54,6 +60,19 @@ const channel = (over: Partial<Record<string, unknown>> = {}) => ({
   enabled: true, varieties: ["Spain", "Mexico"], speech_style: ["conversation"], description: null,
   ...over
 });
+
+const night = (day: string, added: number | null, over: Record<string, unknown> = {}) => ({
+  day, added, total: null, byLanguage: {}, refused: false, failed: [], exhausted: [], error: null, ...over
+});
+
+const GROWTH = {
+  nightlyVideos: 200, videosPerLanguage: 1500, today: "2026-12-28",
+  days: [
+    night("2026-12-26", 200, { total: 358, byLanguage: { en: 68, es: 66, zh: 66 } }), night("2026-12-27", null),
+    night("2026-12-28", 114, { total: 572, byLanguage: { es: 33, ar: 11 }, refused: true })
+  ],
+  last: { at: "2026-12-28T17:04:00.000Z", added: 14, refused: true, failed: false }
+};
 
 /** The window's part: which sub-page is open. */
 function Harness({ opened = null }: { opened?: SubPage | null }) {
@@ -69,6 +88,7 @@ function serve(corpus: Record<string, unknown> = {}) {
     configured: true, reachable: true, ready: true, indexedLanguages: ["es"],
     videos: 251, segments: 60704, ...corpus
   });
+  clipGrowth.mockResolvedValue(GROWTH);
 }
 
 function panel(corpus: Record<string, unknown> = {}) {
@@ -84,21 +104,22 @@ function channelPage() {
 /** The page folds every language; this opens one. */
 const unfold = async (language = "Spanish") => fireEvent.click(await screen.findByRole("button", { name: new RegExp(`${language} \\d`) }));
 
-afterEach(() => { vi.clearAllMocks(); });
+afterEach(() => { cleanup(); forgetServerSettings(); vi.clearAllMocks(); });
 
 describe("the page", () => {
   it("shows the switches without waiting for the corpus, which is another service", async () => {
     clipSettings.mockResolvedValue({ searchEnabled: true, selfContainedOnly: false, chosen: false });
     clipCorpus.mockImplementation(() => new Promise(() => undefined));
+    clipGrowth.mockImplementation(() => new Promise(() => undefined));
     render(<Harness />);
-    expect(await screen.findByRole("switch", { name: "Look for clips" })).toBeChecked();
+    expect(await screen.findByRole("switch", { name: "Look for clips when I add a word" })).toBeChecked();
   });
 
   it("says plainly when the corpus does not answer, and keeps the switches", async () => {
-    serve({ reachable: false, error: "timeout" });
+    serve({ reachable: false, error: "unreachable" });
     render(<Harness />);
-    expect(await screen.findByText(/not answering \(timeout\)/)).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Look for clips" })).toBeTruthy();
+    expect(await screen.findByText(/not answering \(unreachable\)/)).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Look for clips when I add a word" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Channels/ })).toBeNull();
   });
 
@@ -258,27 +279,6 @@ describe("the channel catalogue", () => {
     expect(await screen.findByText(/next update\. Clips you already saved stay/)).toBeTruthy();
   });
 
-  it("asks for one update however often Update is pressed", async () => {
-    channels.mockResolvedValue([channel()]);
-    const queued = {
-      id: "job000000000001", ownerId: "owner0000000001", parentId: null, kind: "corpus.update",
-      subject: { kind: "corpus", id: "corpus" }, input: {}, state: "running", trigger: "manual",
-      steps: [], rerun: false, cancelRequested: false, dismissed: false, error: null,
-      message: null, notBefore: null, createdAt: "2026-09-17T10:00:00.000Z", startedAt: null,
-      finishedAt: null
-    };
-    enqueueJob.mockResolvedValue(queued);
-    channelPage();
-
-    fireEvent.click(await screen.findByRole("button", { name: "Update" }));
-    await waitFor(() => expect(enqueueJob).toHaveBeenCalledWith({
-      kind: "corpus.update", subject: { kind: "corpus", id: "corpus" }
-    }));
-    // While the server is updating, the button says so and cannot start a second one.
-    expect(await screen.findByRole("button", { name: "Updating…" })).toBeDisabled();
-    jobStream.stop();
-  });
-
   it("adds a channel to the corpus's own catalogue", async () => {
     channels.mockResolvedValue([channel()]);
     addChannel.mockResolvedValue(channel({ id: "linguriosa", name: "Linguriosa" }));
@@ -303,25 +303,148 @@ describe("the channel catalogue", () => {
 });
 
 
-describe("whether the player translates a clip", () => {
-  /* The one part of this deployment that can go quiet without complaining. The player renders the
-     same grey sentence whether no provider is credentialed, the chain names rows that container
-     lacks, or a model answered badly — and there was nowhere at all to read which. */
+describe("the last update", () => {
+  const job = (state: string) => ({
+    id: "job000000000001", ownerId: "owner0000000001", parentId: null, kind: "corpus.update",
+    subject: { kind: "corpus", id: "corpus" }, input: {}, state, trigger: "manual",
+    steps: [], rerun: false, cancelRequested: false, dismissed: false, error: null,
+    message: null, notBefore: null, createdAt: "2026-12-28T10:00:00.000Z", startedAt: null, finishedAt: null
+  }) as unknown as Job;
+  afterEach(() => { jobStream.apply({ ...job("done"), dismissed: true }); });
 
-  it("names what would answer, which is the chain rather than the row that did", async () => {
-    panel({ translation: { available: true, provider: "acervo-chain", model: "gemini-free" } });
-    expect(await screen.findByText("Translated in the player")).toBeTruthy();
-    expect(screen.getByText("gemini-free")).toBeTruthy();
-  });
-
-  it("says so plainly when nothing is credentialed", async () => {
-    panel({ translation: { available: false, provider: null, model: null } });
-    expect(await screen.findByText(/Off: no model for the corpus/)).toBeTruthy();
-  });
-
-  it("says nothing at all when the corpus is too old to report it", async () => {
+  it("says what it brought and that YouTube refused", async () => {
     panel();
-    await waitFor(() => expect(screen.getByText(/251 videos/)).toBeTruthy());
+    expect(await screen.findByText(/^(Today|Last night): 14 new videos$/)).toBeTruthy();
+    expect(screen.getByText(/YouTube refused, so it stopped early/)).toBeTruthy();
+  });
+
+  it("asks for one update however often Update now is pressed, and reads the result when it ends", async () => {
+    enqueueJob.mockResolvedValue(job("running"));
+    panel();
+    fireEvent.click(await screen.findByRole("button", { name: "Update now" }));
+    await waitFor(() => expect(enqueueJob).toHaveBeenCalledWith({
+      kind: "corpus.update", subject: { kind: "corpus", id: "corpus" }
+    }));
+    expect(await screen.findByRole("button", { name: "Updating…" })).toBeDisabled();
+    const before = clipGrowth.mock.calls.length;
+    act(() => jobStream.apply(job("done")));
+    expect(await screen.findByRole("button", { name: "Update now" })).toBeEnabled();
+    await waitFor(() => expect(clipGrowth.mock.calls.length).toBe(before + 1));
+  });
+
+  it("knows the nightly run only while it is at the corpus", async () => {
+    const nightly = (state: string) => ({
+      ...job("running"), kind: "nightly", subject: { kind: "schedule", id: "nightly" },
+      steps: [{ name: "corpus.update", state }, { name: "backup", state: "pending" }]
+    }) as unknown as Job;
+    act(() => jobStream.apply(nightly("waiting")));
+    panel();
+    expect(await screen.findByRole("button", { name: "Updating…" })).toBeDisabled();
+    act(() => jobStream.apply(nightly("done")));
+    expect(await screen.findByRole("button", { name: "Update now" })).toBeEnabled();
+    act(() => jobStream.apply({ ...nightly("done"), dismissed: true }));
+  });
+});
+
+describe("the nights", () => {
+  it("shows a number a night, and what the newest brought until another is tapped", async () => {
+    panel();
+    const chart = await screen.findByRole("group", { name: "New videos per night" });
+    const bars = within(chart).getAllByRole("button");
+    expect(bars.map((bar) => bar.textContent)).toEqual(["20026 Dec", "27 Dec", "114Today"]);
+    expect(screen.getByText("Monday 28 December: 114 new videos, 572 in all")).toBeTruthy();
+    expect(screen.getByText("Arabic 11, Spanish 33. YouTube refused, so the update stopped early.")).toBeTruthy();
+    // Only the refused night carries the mark, so it is not told by its colour alone.
+    expect(bars.map((bar) => bar.querySelector(".night-mark") !== null)).toEqual([false, false, true]);
+
+    fireEvent.click(bars[1]);
+    expect(screen.getByText("No update ran.")).toBeTruthy();
+    fireEvent.keyDown(bars[1], { key: "ArrowLeft" });
+    expect(screen.getByText("Saturday 26 December: 200 new videos, 358 in all")).toBeTruthy();
+    expect(bars[0]).toHaveFocus();
+  });
+});
+
+describe("the two numbers", () => {
+  const languages = [{ language: "es", videos: 325 }, { language: "ja", videos: 0 }];
+  const nightly = () => screen.findByRole("textbox", { name: "New videos per night" });
+
+  it("saves on leaving the field and not on each digit, while the estimate follows the typing", async () => {
+    saveClipGrowth.mockResolvedValue({ nightlyVideos: 100, videosPerLanguage: null });
+    panel({ languages });
+    expect(await screen.findByText("About 100 per language each night; 1,500 in about 14 nights.")).toBeTruthy();
+    const field = await nightly();
+    fireEvent.change(field, { target: { value: "100" } });
+    expect(screen.getByText("About 50 per language each night; 1,500 in about 30 nights.")).toBeTruthy();
+    expect(saveClipGrowth).not.toHaveBeenCalled();
+    fireEvent.blur(field);
+    await waitFor(() => expect(saveClipGrowth).toHaveBeenCalledWith({ nightlyVideos: 100 }));
+    expect(field).toHaveValue("100");
+    // The other number is nobody's choice yet, and stays the corpus's own.
+    expect(screen.getByRole("textbox", { name: "Videos per language" })).toHaveValue("1500");
+  });
+
+  it.each(["", "0", "1001", "12.5", "many"])("marks %j, says the range and sends nothing", async (typed) => {
+    panel({ languages });
+    const field = await nightly();
+    fireEvent.change(field, { target: { value: typed } });
+    fireEvent.blur(field);
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("A whole number from 1 to 1,000")).toBeTruthy();
+    expect(saveClipGrowth).not.toHaveBeenCalled();
+  });
+
+  it("puts the old number back when the server does not take the new one", async () => {
+    saveClipGrowth.mockRejectedValue(new Error("offline"));
+    panel({ languages });
+    const field = await nightly();
+    fireEvent.change(field, { target: { value: "50" } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("That change was not saved."));
+    expect(field).toHaveValue("200");
+  });
+});
+
+describe("a corpus that is slow or gone", () => {
+  it("is still loading when it was only slow, and is asked again by itself", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serve({ reachable: false, error: "slow" });
+      render(<Harness />);
+      expect(await screen.findByText("Still loading…")).toBeTruthy();
+      expect(screen.queryByText(/not answering/)).toBeNull();
+      serve();
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_100); });
+      expect(await screen.findByText(/251 videos/)).toBeTruthy();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each([["slow", false], ["unreachable", true]])("keeps the last known numbers when it is %s", async (error, noticed) => {
+    serve();
+    const { unmount } = render(<Harness />);
+    await screen.findByText(/251 videos/);
+    unmount();
+    serve({ reachable: false, error });
+    render(<Harness />);
+    await waitFor(() => expect(clipCorpus).toHaveBeenCalledTimes(2));
+    if (noticed) expect(await screen.findByText(/not answering/)).toBeTruthy();
+    else expect(screen.queryByText(/not answering/)).toBeNull();
+    expect(screen.getByText(/251 videos/)).toBeTruthy();
+  });
+});
+
+describe("whether the player translates a clip", () => {
+  /* The one part of this deployment that can go quiet without complaining: the player shows the same
+     grey sentence whatever the reason. When it works there is nothing to do, so nothing is said. */
+
+  it("says so only when it is off", async () => {
+    panel({ translation: { available: false } });
+    expect(await screen.findByText("Translated in the player")).toBeTruthy();
+  });
+
+  it("says nothing when it works", async () => {
+    panel({ translation: { available: true } });
+    await screen.findByText(/251 videos/);
     expect(screen.queryByText("Translated in the player")).toBeNull();
   });
 });

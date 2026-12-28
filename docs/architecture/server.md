@@ -267,7 +267,7 @@ The routes, under `/api/acervo/v1` unless shown:
 | The map | `GET /map/{vocabulary}` (by id) |
 | Review history | `POST /reviews` (a batch, append-only), `GET /reviews/latest?system=`, `GET /stats?vocabulary=&days=&weeks=` |
 | Anki | `GET /anki`, `PUT /anki/settings`, `POST /anki/push`, `POST /anki/pull` (due at once) |
-| Clips and the corpus | `GET`/`PUT /clips/settings`, `GET /clips/corpus` (what the corpus holds, asked of it with a short timeout), and the allow-listed proxy under `/speech/…` |
+| Clips and the corpus | `GET`/`PUT /clips/settings`, `GET /clips/corpus` (what the corpus holds, asked of it), `GET`/`PUT /clips/growth` (what each night brought, and the server's two numbers for every update), and the allow-listed proxy under `/speech/…` |
 | Dictionaries | `GET /dictionaries`, `DELETE /dictionaries/{id}` (one installed from Settings; installing is a job), `GET /dictionaries/online/{source}` |
 | Writing | `GET /strokes?language=&characters=` (`zh` or `ja`, at most 200; how each is written, from the pinned stroke data) |
 | Pitch accents | `POST /accents` (at most 200 Japanese words with their readings; a read, and a `POST` only for its size) |

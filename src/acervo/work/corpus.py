@@ -40,9 +40,14 @@ def follow(context: JobContext, step: Step) -> str | None:
         step.record["state"] = "waiting"
         step.note(operationId=operation.id, status=operation.status, polls=polls)
         raise Requeue(POLL_SECONDS)
-    step.note(status=operation.status, successful=operation.successful)
+    step.note(status=operation.status, successful=operation.successful, added=operation.downloaded)
     if operation.status != "completed":
         raise ApiError(502, "corpus_failed", operation.error or f"The corpus update was {operation.status}.")
+    if operation.refused:
+        found = operation.downloaded
+        raise ApiError(502, "youtube_refused",
+                       f"YouTube refused after {found} new video{'' if found == 1 else 's'}. "
+                       "The next update goes on from there.")
     if operation.successful is False:
         raise ApiError(502, "corpus_incomplete",
                        "The corpus was updated, but some channels could not be fetched.")

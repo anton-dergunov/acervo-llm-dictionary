@@ -330,16 +330,27 @@ Never use the word "literally" in a gloss.</textarea>
     ])
   ],
 
-  clips: () => [
-    params.get("corpus") === "down"
-      ? notice("The clip corpus is not answering. Clips already saved still play.")
-      : group("", [corpusRow()]),
-    group("", [
-      toggle("Look for clips", "New words get short spoken examples", true),
-      toggle("Only passages that stand on their own", "Skip clips that need their video to make sense", true)
-    ]),
-    group("", [link("Channels", "64 of 80 on", "channels")])
-  ],
+  clips: () => {
+    const down = params.get("corpus") === "down";
+    const loading = params.get("load") === "slow" && !corpusArrived;
+    return [
+      ...(down ? [notice("The clip corpus is not answering (unreachable). Clips already saved still play.")]
+        : loading ? [group("", [skeletonRow(), skeletonRow()])]
+        : [
+          group("", [corpusRow(), lastUpdateRow()]),
+          group("New videos per night", [nights()]),
+          group("Growth", [
+            numberField("New videos per night", "More at once makes YouTube refuse more often", 200),
+            numberField("Videos per language", "A language that has them gets no more", 1500)
+          ], "About 11 per language each night; 1,500 in about 140 nights.")
+        ]),
+      group("Choosing clips", [
+        toggle("Look for clips when I add a word", "Short examples of it, spoken in videos", true),
+        toggle("Only clips that make sense on their own", "Skips passages that need what was said before. Fewer clips. For words added from now on.", false)
+      ]),
+      down ? "" : group("", [link("Channels", "", "channels")])
+    ];
+  },
 
   loops: () => [
     group("Voice", [segmented("Repetitions are", "", ["Read again each time", "Recorded once"], "Read again each time")],
@@ -473,7 +484,6 @@ const SUBPAGES = {
     ], "Each is asked in turn, in the order Providers gives.")
   ] },
   channels: { parent: "clips", title: "Channels", render: () => [
-    group("", [row("Update now", "Last updated 3 Nov, 03:00", button("Update"))]),
     /* By name. Every language is folded at first; one is drawn open here to show what it holds,
        with one channel asking whether to remove it. */
     group("", [more("🇨🇳 Chinese", "2 of 2 on", false)]),
@@ -771,8 +781,35 @@ function dictionary(name, state, on, act) {
 }
 
 function corpusRow() {
-  if (params.get("load") === "slow" && !corpusArrived) return skeletonRow();
-  return `<div class="pref-row stack">${text("Clip corpus", "Indexed 3 Nov")}<span class="pref-value">12,340 videos · Arabic, Chinese, Dutch, German, Spanish</span></div>`;
+  return `<div class="pref-row stack">${text("Clip corpus")}<span class="pref-value">572 videos · Arabic, Chinese, English, German, Russian, Spanish</span></div>`;
+}
+const lastUpdateRow = () => params.get("corpus") === "updating"
+  ? row("Fetching new videos", "Clips can be found as usual meanwhile", button("Updating…", false, true))
+  : row("Today: 14 new videos", "YouTube refused, so it stopped early. The next update goes on from there.", button("Update now"));
+const numberField = (label, hint, value) => `<label class="pref-row">${text(label, hint)}<input class="pref-input number" inputmode="numeric" value="${value}"></label>`;
+
+/* New videos per night: the day, how many (null: no update ran), what is said about it, and whether it stopped early. */
+const NIGHTS = [
+  ["18 Dec", 0, "Friday 18 December: 0 new videos", ""], ["19 Dec", null, "Saturday 19 December", "No update ran."],
+  ["20 Dec", 1, "Sunday 20 December: 1 new video", "Spanish 1."], ["21 Dec", 1, "Monday 21 December: 1 new video", "Spanish 1."],
+  ["22 Dec", 0, "Tuesday 22 December: 0 new videos", ""], ["23 Dec", 0, "Wednesday 23 December: 0 new videos", ""],
+  ["24 Dec", 39, "Thursday 24 December: 39 new videos", "Chinese 10, English 10, Russian 10, Spanish 9."],
+  ["25 Dec", 2, "Friday 25 December: 2 new videos", "Spanish 2."],
+  ["26 Dec", 200, "Saturday 26 December: 200 new videos, 411 in all", "Chinese 66, English 68, Spanish 66."],
+  ["27 Dec", 100, "Sunday 27 December: 100 new videos, 455 in all", "Chinese 34, English 33, Spanish 33."],
+  ["Today", 114, "Monday 28 December: 114 new videos, 572 in all", "Arabic 11, Chinese 34, English 33, German 3, Spanish 33. YouTube refused, so the update stopped early.", true]
+];
+let nightChosen = NIGHTS.length - 1;
+function nights() {
+  const peak = Math.max(...NIGHTS.map(([, added]) => added ?? 0));
+  const [, , head, body] = NIGHTS[nightChosen];
+  return `<div class="pref-chart">
+    <div class="pref-legend"><span><i class="seg-ok"></i>Completed</span><span class="night-mark">${ICON.alert}Stopped early</span></div>
+    <div class="pref-nights">${NIGHTS.map(([day, added, , , early], i) => `<button class="pref-night" data-night="${i}" aria-pressed="${i === nightChosen}">
+      <span class="pref-night-plot">${early ? `<span class="night-mark">${ICON.alert}</span>` : ""}${added === null ? "" : `<span class="pref-night-n">${added}</span><span class="pref-night-bar ${early ? "seg-failed" : "seg-ok"}" style="height:${(added / peak) * 100}px"></span>`}</span>
+      <span class="pref-night-day">${day}</span></button>`).join("")}</div>
+    <p class="pref-night-words"><b>${head}</b>${body ? `<span>${body}</span>` : ""}</p>
+  </div>`;
 }
 let corpusArrived = false;
 
@@ -850,6 +887,12 @@ function render() {
     };
     plot.querySelectorAll(".pref-bar").forEach((bar) => { bar.onpointerenter = () => show(bar); bar.onfocus = () => show(bar); bar.onclick = () => show(bar); });
     plot.onpointerleave = () => { tip.hidden = true; plot.querySelectorAll(".pref-bar").forEach((b) => b.classList.remove("hot")); };
+  });
+  root.querySelectorAll(".pref-nights").forEach((box) => { box.scrollLeft = box.scrollWidth; });
+  root.querySelectorAll("[data-night]").forEach((b) => b.onclick = () => {
+    const at = b.parentElement.scrollLeft;
+    nightChosen = Number(b.dataset.night); render();
+    root.querySelector(".pref-nights").scrollLeft = at;
   });
   root.querySelectorAll(".pref-chip").forEach((b) => b.onclick = () => {
     const on = b.getAttribute("aria-pressed") !== "true";

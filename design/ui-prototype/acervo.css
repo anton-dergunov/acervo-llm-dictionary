@@ -4071,6 +4071,26 @@ a.tb-btn { text-decoration: none; }
   background: var(--ink); color: var(--surface); font-size: 12.5px; white-space: nowrap; box-shadow: var(--shadow);
 }
 .pref-axis { display: flex; justify-content: space-between; padding-left: 22px; font-size: 11.5px; color: var(--ink-3); }
+
+/* New videos per night: a column a night, the newest at the right, scrolling sideways to older ones. A
+   night that stopped early has the warning colour and its mark, so it is never told by colour alone. */
+.pref-nights { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.pref-night { flex: 0 0 44px; display: grid; gap: 4px; padding: 0 0 6px; border: 0; background: none; font: inherit; color: var(--ink-3); cursor: pointer; }
+.pref-night:first-child { margin-left: auto; }
+.pref-night-plot { height: 146px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; border-bottom: 1px solid var(--rule); }
+.pref-night-bar { width: 22px; min-height: 2px; border-radius: 4px 4px 0 0; }
+.pref-night-n { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.pref-night-day { font-size: 11.5px; white-space: nowrap; }
+.pref-night[aria-pressed="true"] .pref-night-n, .pref-night[aria-pressed="true"] .pref-night-day { color: var(--ink); font-weight: 600; }
+.pref-night:focus-visible { outline: 2px solid var(--core); outline-offset: -2px; border-radius: 6px; }
+.night-mark { color: var(--warn); }
+.night-mark svg { width: 14px; height: 14px; display: block; }
+.pref-legend .night-mark { color: var(--ink-2); }
+.pref-legend .night-mark svg { color: var(--warn); }
+.pref-night-words { margin: 0; display: grid; gap: 2px; min-height: 58px; align-content: start; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.pref-night-words b { font-weight: 600; color: var(--ink); }
+.pref-input.number { flex: 0 0 84px; text-align: right; font-variant-numeric: tabular-nums; }
+.pref-hint .warn { color: var(--warn); }
 .nowrap { white-space: nowrap; }
 
 /* Settings ▸ About: what each recording plays for is written in IPA. */

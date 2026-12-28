@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { AcervoApiError, backendSession } from "../api";
+import { AcervoApiError, backendSession, type CorpusReadout } from "../api";
 import { listOnServer } from "../dictionaries";
 
 /** One setting the server holds: where it is read from, and what to say when it cannot be. */
@@ -20,10 +20,17 @@ export interface Resource<T> {
   key: string;
   fetch(): Promise<T>;
   failure: string;
+  /** What to show for an answer, given what was shown before it. The answer itself, when left out. */
+  settle?(next: T, known: T | undefined): T;
 }
 
 const resource = <T,>(key: string, fetch: () => Promise<T>, failure: string): Resource<T> =>
   ({ key, fetch, failure });
+
+/** A corpus that did not answer this time has not lost its videos: the last known numbers stay, with why
+    there are no newer ones. */
+const keepKnown = (next: CorpusReadout, known: CorpusReadout | undefined): CorpusReadout =>
+  next.configured && !next.reachable && known?.reachable ? { ...known, error: next.error } : next;
 
 const UNREACHABLE = "These settings are on the server, which could not be reached.";
 
@@ -39,15 +46,16 @@ export const SETTINGS = {
   backup: resource("backup", () => backendSession.backupStatus(), UNREACHABLE),
   jobs: resource("jobs", () => backendSession.jobs(false), "The server’s activity could not be read."),
   clips: resource("clips", () => backendSession.clipSettings(), UNREACHABLE),
-  corpus: resource("corpus", () => backendSession.clipCorpus(), "The clip corpus could not be asked."),
+  corpus: { ...resource("corpus", () => backendSession.clipCorpus(), "The clip corpus could not be asked."), settle: keepKnown },
+  growth: resource("growth", () => backendSession.clipGrowth(), "The clip corpus could not be asked."),
   loopSchema: resource("loopSchema", () => backendSession.loopSchema(), "The loop generator could not be reached."),
   dictionaries: resource("dictionaries", () => listOnServer(), "Your server’s dictionaries could not be listed.")
 };
 
 /**
  * Read in the background when Settings opens, so the first visit to a page is usually as quick as
- * the second. Each is one indexed read on the server. The corpus is not among them: it is a call to
- * another service, made only by the page that shows it.
+ * the second. Each is one indexed read on the server. The corpus and its growth are not among
+ * them: they are calls to another service, made only by the page that shows them.
  */
 const PREFETCHED = [
   SETTINGS.models, SETTINGS.usage, SETTINGS.rules, SETTINGS.images, SETTINGS.pronunciations,
@@ -98,7 +106,8 @@ export function refresh<T>(source: Resource<T>): Promise<T> {
   const request = source.fetch().then(
     (value) => {
       if (started.generation === generation && started.version === entry.version) {
-        publish(entry, { value, error: null });
+        const known = entry.reading.value as T | undefined;
+        publish(entry, { value: source.settle ? source.settle(value, known) : value, error: null });
       }
       return value;
     },

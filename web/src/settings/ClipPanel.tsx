@@ -1,26 +1,27 @@
 /**
- * Settings ▸ Clips: whether the corpus is consulted unattended, what it holds, and which channels
- * it harvests.
+ * Settings ▸ Clips: how much the corpus holds, what came last, how fast it grows, and which clips are
+ * wanted.
  *
- * The page opens on the owner's two switches, which are Acervo's own and come back at once. What
- * the corpus holds is a call to a **separate service**, so it is asked for on its own and shown when
- * it answers, and its channel list — long, read rarely, changed more rarely still — is a sub-page
- * fetched only when it is opened. Acervo ships no channel list (`docs/features/spoken-clips.md`
- * §2.10): copying one here would create a second thing to keep in step.
+ * The switches are Acervo's own and come back at once. What the corpus holds and how it grew are calls
+ * to a **separate service**, so they are asked for on their own and shown when it answers, and its
+ * channel list — long, and changed rarely — is a sub-page fetched only when it is opened. Acervo ships
+ * no channel list (`docs/features/spoken-clips.md` §2.10): copying one here would create a second thing
+ * to keep in step.
  *
- * The corpus reading is deliberately not a health dashboard. It answers the two questions someone
- * actually has in front of this screen — does the service answer, and does it hold anything for the
- * language I am learning — and stops there.
+ * This is deliberately not a health dashboard. It shows what someone can act on — does the service
+ * answer, did last night bring anything, is it fast enough — and stops there.
  */
 
-import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
-import { AcervoApiError, backendSession, type ClipSettings, type CorpusReadout } from "../api";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AcervoApiError, backendSession, type ClipGrowth, type ClipSettings, type CorpusReadout, type GrowthNumbers } from "../api";
 import { addChannel, channels, removeChannel, setChannelEnabled, speechLabels, SpeechRetrievalApiError } from "../clips";
 import { OpenIcon, TrashIcon } from "../icons";
 import { isOpen, jobFor, jobStream } from "../jobs";
 import { byLanguageName, languageName, languageOf } from "../languages";
-import { SETTINGS, useServerSetting } from "./cache";
-import { Action, Group, Link, More, Notice, Placeholder, Row, Toggle, Value, useSubPage } from "./kit";
+import { refresh, SETTINGS, store, useServerSetting } from "./cache";
+import { growthWords, lastTrouble, lastWords, MOST } from "./clipGrowth";
+import { Action, Group, Link, More, Notice, NumberField, Placeholder, Row, Toggle, Value, useSubPage } from "./kit";
+import NightChart from "./NightChart";
 
 type Channel = Awaited<ReturnType<typeof channels>>[number];
 
@@ -59,10 +60,40 @@ function reason(error: unknown, fallback: string): string {
   return fallback;
 }
 
+/** How long until a corpus that was only slow is asked again. */
+const ASK_AGAIN_MS = 3_000;
+
+/** Whether an update is running: one asked for here, or the nightly run at its corpus step. */
+function useUpdating(): boolean {
+  const live = useSyncExternalStore(jobStream.subscribe, jobStream.getStatus);
+  const nightly = jobFor(live, "nightly", "nightly");
+  return isOpen(jobFor(live, "corpus.update", "corpus")) || (isOpen(nightly) && nightly.steps.some(
+    (step) => step.name === "corpus.update" && (step.state === "running" || step.state === "waiting")));
+}
+
 export default function ClipPanel({ onNotify }: { onNotify(message: string): void }) {
   const { sub, open } = useSubPage();
   const { value: settings, error, set } = useServerSetting(SETTINGS.clips);
   const corpus = useServerSetting(SETTINGS.corpus);
+  const growth = useServerSetting(SETTINGS.growth);
+  const updating = useUpdating();
+  const was = useRef(updating);
+
+  const holding = corpus.value;
+  const slow = holding?.error === "slow";
+  const down = Boolean(holding?.configured && holding.error && !slow);
+
+  /* A corpus that was slow has usually only to read its disk, so the page asks again by itself. */
+  useEffect(() => {
+    if (!slow) return;
+    const timer = setTimeout(askCorpus, ASK_AGAIN_MS);
+    return () => clearTimeout(timer);
+  }, [slow, holding]);
+
+  useEffect(() => {
+    if (was.current && !updating) askCorpus();
+    was.current = updating;
+  }, [updating]);
 
   if (sub?.id === "channels") return <Channels onNotify={onNotify} />;
 
@@ -78,53 +109,124 @@ export default function ClipPanel({ onNotify }: { onNotify(message: string): voi
     }
   };
 
+  const ready = holding?.reachable && holding.ready;
   return <>
-    <CorpusLine corpus={corpus.value} error={corpus.error} />
+    {down && <Notice>The clip corpus is not answering ({holding?.error}). Clips already saved still play.</Notice>}
+    {!holding ? (corpus.error ? <Notice>{corpus.error}</Notice> : <Placeholder rows={2} />)
+      : !holding.configured ? <Notice>No clip corpus is set up on this server, so no clips can be found.</Notice>
+      : slow && !holding.reachable ? <Group><Row label="Clip corpus" hint="Still loading…" /></Group>
+      : holding.reachable && !holding.ready ? <Notice>The clip corpus has not built its index yet, so nothing can be searched.</Notice>
+      : null}
 
-    {settings ? <Group>
+    {holding?.reachable && <Group>
+      {ready && <CorpusRow corpus={holding} />}
+      <LastUpdate growth={growth.value} updating={updating} onNotify={onNotify} />
+    </Group>}
+
+    {holding?.reachable && (growth.value
+      ? <Growth growth={growth.value} languages={holding.languages ?? []} onNotify={onNotify} />
+      : growth.error && !slow && !down ? <Notice>{growth.error}</Notice> : !down && <Placeholder rows={3} />)}
+
+    {settings ? <Group title="Choosing clips">
       <Toggle
-        label="Look for clips" hint="New words get short spoken examples from videos"
+        label="Look for clips when I add a word" hint="Short examples of it, spoken in videos"
         checked={settings.searchEnabled} onChange={(on) => void apply({ searchEnabled: on })}
       />
       <Toggle
-        label="Only passages that stand on their own" hint="Fewer clips, none that begin mid-thought"
+        label="Only clips that make sense on their own"
+        hint="Skips passages that need what was said before. Fewer clips. For words added from now on."
         checked={settings.selfContainedOnly} onChange={(on) => void apply({ selfContainedOnly: on })}
       />
+      {/* The player's target text is the corpus's and not Acervo's (spoken-clips §2.13), and the one
+          part of this that goes quiet without complaining. Only then is there something to do. */}
+      {holding?.translation?.available === false && <Row
+        label="Translated in the player" hint="The corpus was started without Acervo’s address, so it cannot ask your text models"
+      ><Value>Off</Value></Row>}
     </Group> : error ? <Notice>{error}</Notice> : <Placeholder rows={2} />}
 
-    {corpus.value?.reachable && <Group>
+    {holding?.reachable && !down && <Group>
       <Link label="Channels" onOpen={() => open({ id: "channels", title: "Channels" })} />
     </Group>}
   </>;
 }
 
-/** One line for what the corpus holds, or the one fact about it that needs acting on. */
-function CorpusLine({ corpus, error }: { corpus: CorpusReadout | undefined; error: string | null }) {
-  if (!corpus) return error ? <Notice>{error}</Notice> : <Placeholder rows={1} />;
-  if (!corpus.configured) return <Notice>No clip corpus is set up on this server, so no clips can be found.</Notice>;
-  if (!corpus.reachable) return <Notice>
-    The clip corpus is not answering{corpus.error ? ` (${corpus.error})` : ""}. Clips already saved still play.
-  </Notice>;
-  if (!corpus.ready) return <Notice>The clip corpus has not built its index yet, so nothing can be searched.</Notice>;
+/** Both readings of the corpus, asked for again behind what is shown. */
+function askCorpus() {
+  void refresh(SETTINGS.corpus).catch(() => undefined);
+  void refresh(SETTINGS.growth).catch(() => undefined);
+}
+
+/** How much there is. Stacked, because the languages are too many to fit beside the label. */
+function CorpusRow({ corpus }: { corpus: CorpusReadout }) {
   const languages = [...(corpus.indexedLanguages ?? [])].sort(byLanguageName);
-  return <Group>
-    {/* Stacked, because the languages are too many to fit beside the label. */}
-    <Row
-      stack label="Clip corpus"
-      hint={corpus.builtAt ? `Indexed ${new Date(corpus.builtAt).toLocaleDateString()}` : undefined}
+  return <Row stack label="Clip corpus">
+    <Value>{corpus.videos?.toLocaleString()} videos · {languages.map(languageName).join(", ") || "no language yet"}</Value>
+  </Row>;
+}
+
+/** What came last, and Update now: the same job the nightly run uses, so pressing it twice asks for one. */
+function LastUpdate({ growth, updating, onNotify }: {
+  growth: ClipGrowth | undefined; updating: boolean; onNotify(message: string): void;
+}) {
+  const update = async () => {
+    try {
+      jobStream.apply(await backendSession.enqueueJob({ kind: "corpus.update", subject: { kind: "corpus", id: "corpus" } }));
+    } catch (error) {
+      onNotify(reason(error, "The corpus could not be asked to update."));
+    }
+  };
+  return <Row
+    label={updating ? "Fetching new videos" : growth ? lastWords(growth) : "New videos"}
+    hint={updating ? "Clips can be found as usual meanwhile" : growth && lastTrouble(growth)}
+  >
+    <button type="button" className="tb-btn" disabled={updating} onClick={() => void update()}>
+      {updating ? "Updating…" : "Update now"}
+    </button>
+  </Row>;
+}
+
+/** The graph, and the two numbers that decide how it goes on. They are the whole server's. */
+function Growth({ growth, languages, onNotify }: {
+  growth: ClipGrowth; languages: NonNullable<CorpusReadout["languages"]>; onNotify(message: string): void;
+}) {
+  /* What is being typed, so that the estimate answers before anything is saved. */
+  const [typed, setTyped] = useState<Partial<GrowthNumbers>>({});
+  const numbers = { nightlyVideos: growth.nightlyVideos, videosPerLanguage: growth.videosPerLanguage, ...typed };
+
+  const save = async (changes: Partial<GrowthNumbers>) => {
+    store(SETTINGS.growth, { ...growth, ...changes });
+    setTyped({});
+    try {
+      const { nightlyVideos, videosPerLanguage } = await backendSession.saveClipGrowth(changes);
+      store(SETTINGS.growth, {
+        ...growth, nightlyVideos: nightlyVideos ?? growth.nightlyVideos,
+        videosPerLanguage: videosPerLanguage ?? growth.videosPerLanguage
+      });
+    } catch (error) {
+      store(SETTINGS.growth, growth);
+      onNotify(reason(error, "That change was not saved."));
+    }
+  };
+
+  return <>
+    <Group title="New videos per night"><NightChart days={growth.days} today={growth.today} /></Group>
+    <Group
+      title="Growth"
+      foot={languages.length > 0 && growthWords(languages, numbers.nightlyVideos, numbers.videosPerLanguage)}
     >
-      <Value>
-        {corpus.videos?.toLocaleString()} videos · {languages.map(languageName).join(", ") || "no language yet"}
-      </Value>
-    </Row>
-    {/* The player's target text is the corpus's and not Acervo's (spoken-clips §2.13), and the one
-        part of this that goes quiet without complaining — so it has a line. */}
-    {corpus.translation && <Row label="Translated in the player">
-      <Value mono={corpus.translation.available}>
-        {corpus.translation.available ? corpus.translation.model || corpus.translation.provider : "Off: no model for the corpus"}
-      </Value>
-    </Row>}
-  </Group>;
+      <NumberField
+        label="New videos per night" hint="More at once makes YouTube refuse more often"
+        value={growth.nightlyVideos} most={MOST.nightlyVideos}
+        onTyped={(nightlyVideos) => setTyped({ ...typed, nightlyVideos })} onSave={(nightlyVideos) => void save({ nightlyVideos })}
+      />
+      <NumberField
+        label="Videos per language" hint="A language that has them gets no more"
+        value={growth.videosPerLanguage} most={MOST.videosPerLanguage}
+        onTyped={(videosPerLanguage) => setTyped({ ...typed, videosPerLanguage })}
+        onSave={(videosPerLanguage) => void save({ videosPerLanguage })}
+      />
+    </Group>
+  </>;
 }
 
 /** The fields the corpus needs for a channel. Everything else it fills in from the channel itself. */
@@ -142,8 +244,6 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
   /* The one channel whose row is asking whether to remove it. */
   const [asking, setAsking] = useState<Channel | null>(null);
   const [removing, setRemoving] = useState(false);
-  const live = useSyncExternalStore(jobStream.subscribe, jobStream.getStatus);
-  const updating = isOpen(jobFor(live, "corpus.update", "corpus"));
 
   useEffect(() => {
     let current = true;
@@ -152,15 +252,6 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
       .catch((error: unknown) => { if (current) setFailed(reason(error, "The channel list could not be read.")); });
     return () => { current = false; };
   }, []);
-
-  /** Update now: the same job the nightly run uses, so pressing it twice asks for one update. */
-  const update = async () => {
-    try {
-      jobStream.apply(await backendSession.enqueueJob({ kind: "corpus.update", subject: { kind: "corpus", id: "corpus" } }));
-    } catch (error) {
-      onNotify(reason(error, "The corpus could not be asked to update."));
-    }
-  };
 
   const add = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -212,14 +303,6 @@ function Channels({ onNotify }: { onNotify(message: string): void }) {
   };
 
   return <>
-    <Group>
-      <Row label="Update now" hint="Fetch new videos and rebuild the index">
-        <button type="button" className="tb-btn" disabled={updating} onClick={() => void update()}>
-          {updating ? "Updating…" : "Update"}
-        </button>
-      </Row>
-    </Group>
-
     {failed && <Notice>{failed}</Notice>}
     {!failed && !rows && <Placeholder rows={4} />}
     {rows && grouped(rows).map(({ language, rows: all, sections }) => <Fragment key={language}>

@@ -428,6 +428,9 @@ const STORY_AUDIO_TIMEOUT = 180_000;
 const PHOTO_TIMEOUT = 45_000;
 // The quick look-up: about a second at the median, raced by a second model at 2.5 s on the server.
 const QUICK_TIMEOUT = 20_000;
+/* The server asks the clip corpus with a bound of twenty seconds, and its answer that the corpus was
+   too slow has to arrive before this gives up. */
+const CORPUS_TIMEOUT = 25_000;
 /** A provider write or listing asks the provider first, with its own 15 s bound, and Google may
     fetch a token before it: the request has to outlast both. */
 const PROVIDER_TIMEOUT = 45_000;
@@ -793,19 +796,47 @@ export interface CorpusReadout {
   indexedLanguages?: string[];
   videos?: number;
   segments?: number;
+  /** The languages an update adds to, with the videos each has now. */
+  languages?: { language: string; videos: number }[];
   /**
-   * Whether the *player's* target text is configured, and on what.
+   * Whether the *player's* target text can be written at all.
    *
-   * A different surface from the article's translation line, which is Acervo's own and came from
-   * the clip-selection call (spoken-clips §2.13). This one is the corpus's, and it is the piece of
-   * this deployment that can be switched off with nothing saying so — the player renders one grey
-   * sentence whether no provider is credentialed, the chain names rows that container lacks, or a
-   * model answered badly. `provider` is the *chain*, deliberately, because that is what the
-   * service caches on.
+   * A different surface from the article's translation line, which is Acervo's own (spoken-clips
+   * §2.13), and the one part of this that can be off with nothing saying so: the player shows one
+   * grey sentence whatever the reason.
    */
-  translation?: { available: boolean; provider: string | null; model: string | null };
+  translation?: { available: boolean };
+  /** Why the corpus did not answer: `slow` when it is there and only took too long. Beside a reading
+      that is `reachable`, it is why the newest attempt failed and these are the last known numbers. */
   error?: string;
 }
+
+/** One day of the server's, and what its updates brought together. */
+export interface GrowthDay {
+  day: string;
+  /** New videos; null when no update ran, which is not the same as none. */
+  added: number | null;
+  /** Videos in all afterwards, where that was counted. */
+  total: number | null;
+  byLanguage: Record<string, number>;
+  /** YouTube refused, so the update stopped before every language had its share. */
+  refused: boolean;
+  /** Languages that could not be fetched, and those whose channels have nothing more. */
+  failed: string[];
+  exhausted: string[];
+  error: string | null;
+}
+
+/** How the corpus grows: every day of the past year, and the two numbers each update is given. */
+export interface ClipGrowth {
+  nightlyVideos: number;
+  videosPerLanguage: number;
+  today: string;
+  days: GrowthDay[];
+  last: { at: string; added: number; refused: boolean; failed: boolean } | null;
+}
+
+export type GrowthNumbers = Pick<ClipGrowth, "nightlyVideos" | "videosPerLanguage">;
 
 export interface ClipSettings {
   searchEnabled: boolean;
@@ -1837,7 +1868,15 @@ export const backendSession = {
    * its own and the owner's switches never wait for it.
    */
   clipCorpus(): Promise<CorpusReadout> {
-    return client.call<CorpusReadout>("/clips/corpus");
+    return client.call<CorpusReadout>("/clips/corpus", {}, false, CORPUS_TIMEOUT);
+  },
+  /** What every night brought, which is a question to the corpus too. */
+  clipGrowth(): Promise<ClipGrowth> {
+    return client.call<ClipGrowth>("/clips/growth", {}, false, CORPUS_TIMEOUT);
+  },
+  /** For the whole server, from the next update on. A number nobody has chosen comes back null. */
+  saveClipGrowth(changes: Partial<GrowthNumbers>): Promise<{ [K in keyof GrowthNumbers]: number | null }> {
+    return client.call("/clips/growth", { method: "PUT", body: JSON.stringify(changes) });
   },
   saveClipSettings(
     changes: Partial<Pick<ClipSettings, "searchEnabled" | "selfContainedOnly">>

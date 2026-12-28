@@ -55,6 +55,24 @@ def test_status_still_says_what_can_be_searched(corpus):
         assert status["builtAt"], "`built_at` is the rescan predicate §2.8 leaves available"
 
 
+def test_the_status_still_counts_each_language_an_update_adds_to(corpus):
+    """What the estimate in Settings ▸ Clips is made of."""
+    languages = corpus.status()["languages"]
+    assert languages and all(one["language"] and one["videos"] >= 0 for one in languages)
+
+
+def test_the_history_still_says_what_each_update_brought(corpus):
+    """Behind the operator token, so it needs `ACERVO_SPEECH_OPERATOR_TOKEN` too. It starts nothing."""
+    token = os.environ.get("ACERVO_SPEECH_OPERATOR_TOKEN")
+    if not token:
+        pytest.skip("set ACERVO_SPEECH_OPERATOR_TOKEN to read the corpus's updates")
+    found = Corpus(corpus.base_url, operator_token=token).updates()
+    assert found.target_videos > 0 and found.acquisition_limit > 0
+    for update in found.updates:
+        assert update.status in ("completed", "failed", "interrupted")
+        assert update.downloaded == sum(one.downloaded for one in update.languages)
+
+
 def test_search_still_returns_candidates_shaped_the_way_the_client_reads_them(corpus):
     if QUERY_LANGUAGE not in corpus.status()["indexedLanguages"]:
         pytest.skip(f"this corpus does not index {QUERY_LANGUAGE}")

@@ -327,11 +327,24 @@ Two costs, both honest. A channel newly shipped by a later retrieval version doe
 own — the owner's list is the owner's. And a language the seed does not cover cannot be added from
 Settings; that is a limitation to fix in the retrieval repository rather than to work around here.
 
-**Settings ▸ Clips** shows whether the service answers and what its corpus holds, lists the channels with
-enable, disable, remove and add on a Channels sub-page (a group per language, in the order of their
-English names and with a flag, folded until it is opened, saying how many of its channels are on), offers Update now there, and has two switches: `searchEnabled`, which stops the search
-a save queues while a person's own request still searches, and `selfContainedOnly`, a matter of taste —
-speech tidy enough to follow cold, or as messy as a real room. **Disabling a channel stops new downloads
+**Settings ▸ Clips** is one page and a Channels sub-page. The page says, in this order:
+
+1. **How much there is and what came last**: videos, languages, and the last update with its result. **Update now**
+   is beside it, and says so while an update runs, the nightly one too.
+2. **New videos per night**: a bar a night, with every update of that day added up, scrolling back over the year the corpus
+   remembers. A night that YouTube refused or in which a language failed has another colour and a mark. Tapping a
+   bar says what the night brought for each language and why it stopped. A day without an update is a gap, not a zero.
+3. **Growth**: *New videos per night* and *Videos per language*, and how long the corpus still grows at those numbers. They
+   belong to the whole server, because there is one corpus (`corpus_settings`), and go with every update, nightly or by
+   hand. A number nobody chose is not sent, so the service's own counts (`deploy/acervo/compose.yaml`).
+4. **Choosing clips**: `searchEnabled` stops the search a save queues, while a person's own request still
+   searches. `selfContainedOnly` is a matter of taste: speech tidy enough to follow cold, or as messy as a real room.
+
+It shows only what the owner can act on. That the player translates is therefore said only when it cannot: which model
+does it is the owner's own order of models, which the corpus cannot know.
+
+**Channels** lists them with enable, disable, remove and add: a group per language, in the order of their English names and with a flag,
+folded until it is opened, saying how many of its channels are on. **Disabling a channel stops new downloads
 and removes its clips from search at the next update**; clips already stored in articles stay, being
 records the owner kept rather than a live query.
 
@@ -341,12 +354,14 @@ back is switched off instead. As with disabling, its clips leave search at the n
 Nothing else deletes captions: a channel that is only missing from a list keeps its downloads. While an update or
 a reindex runs the corpus refuses with `corpus_busy`, and the page shows its sentence.
 
-The switches and the corpus reading are **two routes, not one**: `GET /clips/settings` is the owner's
-row and answers at once, and `GET /clips/corpus` asks the service for its status with a four-second
-bound of its own. They were one route, so the page showed nothing until another service answered — up
-to the client's whole twenty seconds when it did not — and every change of a switch asked it again. A
-corpus that does not answer is shown, not raised, and written to the activity log (`corpus unanswered`)
-because the owner was told. The channel list is read only when its sub-page opens.
+The switches, the corpus's reading and its growth are **three routes**: `GET /clips/settings` is the owner's
+row and answers at once, while `GET /clips/corpus` and `GET /clips/growth` ask the service. In one route, the page would show nothing
+until another service answered. The channel list is read only when its sub-page opens.
+
+**A slow corpus is not a missing one.** Its first answer after a quiet night comes from a cold disk, so Acervo waits
+twenty seconds. When even that passes (`slow`), the page keeps the last known numbers, or says that it is still loading, and asks
+again. Only a corpus that does not answer at all is an error on the page. Both are written to the activity log
+(`corpus unanswered`, with the reason).
 
 ### 11 · A step of the word's enrichment, not a second engine
 

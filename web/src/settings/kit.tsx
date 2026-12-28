@@ -9,7 +9,7 @@
  * The markup is the prototype's (`design/ui-prototype/settings.js`), and so is the CSS.
  */
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { AlertIcon, CheckIcon, ChevronIcon, DownIcon, DownloadIcon, ForwardIcon, PauseIcon, PlayIcon } from "../icons";
 
 export function Group({ title, count, foot, aligned = false, choice, children }: {
@@ -123,6 +123,43 @@ export function TextField({ label, hint, value, placeholder, maxLength, secret =
       value={value} placeholder={placeholder} aria-label={label}
       maxLength={maxLength} type={secret ? "password" : "text"} autoComplete={secret ? "new-password" : "off"}
       spellCheck={false} onChange={(event) => onChange(event.target.value)}
+    />
+  </label>;
+}
+
+/**
+ * A whole number to type. It is saved on leaving the field or pressing Enter, never digit by digit, and
+ * one out of range is marked and says the range instead of being sent. `onTyped` hears every usable
+ * number on the way, for a sentence that follows what is typed.
+ */
+export function NumberField({ label, hint, value, most, onTyped, onSave }: {
+  label: string;
+  hint?: ReactNode;
+  value: number;
+  most: number;
+  onTyped?(value: number): void;
+  onSave(value: number): void;
+}) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const read = (text: string) => /^\d+$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= most ? Number(text) : null;
+  const wrong = typed !== null && read(typed) === null;
+  const leave = () => {
+    const number = typed === null ? null : read(typed);
+    if (number === null) return;
+    setTyped(null);
+    if (number !== value) onSave(number);
+  };
+  return <label className="pref-row">
+    <Text label={label} hint={wrong ? <span className="warn">A whole number from 1 to {most.toLocaleString()}</span> : hint} />
+    <input
+      className={`pref-input number${wrong ? " clash" : ""}`} type="text" inputMode="numeric" autoComplete="off"
+      aria-label={label} aria-invalid={wrong || undefined} value={typed ?? String(value)}
+      onChange={(event) => {
+        setTyped(event.target.value);
+        const number = read(event.target.value);
+        if (number !== null) onTyped?.(number);
+      }}
+      onBlur={leave} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
     />
   </label>;
 }

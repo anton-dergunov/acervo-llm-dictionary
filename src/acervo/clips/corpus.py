@@ -43,7 +43,8 @@ class CorpusError(Exception):
 
     `reason` is this package's own vocabulary, not Acervo's wire codes:
 
-    - `unreachable` — a timeout or a dropped connection.
+    - `unreachable` — nobody there: a refused or dropped connection.
+    - `slow` — connected, and no answer within the bound. The service is there and may answer next time.
     - `unavailable` — a 5xx, or a service that is not ready.
     - `rejected` — a **400**: a query this corpus will never accept, whatever happens next. Over
       five tokens, or a language it does not know. Not a failure, and the caller marks the word
@@ -160,10 +161,45 @@ class Operation:
     status: str
     successful: bool | None
     error: str | None
+    #: YouTube refused requests, so the update stopped early.
+    refused: bool = False
+    #: New videos it added.
+    downloaded: int = 0
 
     @property
     def finished(self) -> bool:
         return self.status not in ("queued", "running")
+
+
+@dataclass(frozen=True)
+class UpdateLanguage:
+    language: str
+    downloaded: int
+    #: `target`, `limit`, `exhausted`, `failed`, `refused`, or nothing for an update that did not say.
+    stopped: str | None
+
+
+@dataclass(frozen=True)
+class Update:
+    """What one update of the past year brought."""
+
+    completed_at: str
+    status: str
+    downloaded: int
+    #: Usable videos in all languages after it, where that was counted.
+    videos: int | None
+    refused: bool
+    languages: tuple[UpdateLanguage, ...]
+    error: str | None
+
+
+@dataclass(frozen=True)
+class Updates:
+    """The past year's updates, newest first, and the numbers the service uses when given none."""
+
+    target_videos: int
+    acquisition_limit: int
+    updates: tuple[Update, ...]
 
 
 class Corpus:
@@ -206,6 +242,8 @@ class Corpus:
                 sender = self._http.post if self._http is not None else httpx.post
                 response = sender(url, json=body, timeout=self.timeout,
                                   **({"headers": headers} if headers else {}))
+        except httpx.ReadTimeout as error:
+            raise CorpusError("slow", str(error)) from None
         except httpx.HTTPError as error:
             raise CorpusError("unreachable", str(error)) from None
 
@@ -233,7 +271,8 @@ class Corpus:
         with a different owner (`docs/features/spoken-clips.md` §2.13). It is carried because it is
         the one thing about this service that can be switched off without anything saying so: the
         player renders one grey sentence whether no provider is configured, the chain has no
-        credential here, or a model answered badly, and there was nowhere to read which.
+        credential here, or a model answered badly, and there was nowhere to read which. The service
+        cannot name the model that answers: it asks Acervo, which walks the owner's own models.
         """
         payload = self._get("/status")
         if not isinstance(payload, dict):
@@ -246,11 +285,13 @@ class Corpus:
             "indexedLanguages": _strings(payload.get("indexed_languages")),
             "videos": int(payload.get("videos") or 0),
             "segments": int(payload.get("segments") or 0),
-            "translation": {
-                "available": bool(translation.get("provider_available")),
-                "provider": _text(translation.get("provider")) or None,
-                "model": _text(translation.get("model")) or None,
-            },
+            # The languages an update adds to, which are those with a channel switched on.
+            "languages": [
+                {"language": _text(row.get("source_language")), "videos": int(row.get("videos") or 0)}
+                for row in payload.get("languages") or []
+                if isinstance(row, dict) and row.get("enabled")
+            ],
+            "translation": {"available": bool(translation.get("provider_available"))},
         }
 
     def search(self, language: str, query: str, *, limit: int = CANDIDATE_LIMIT,
@@ -316,30 +357,68 @@ class Corpus:
 
     # ── the operator's routes ─────────────────────────────────────────────────
 
-    def start_update(self, operation: str = "update") -> Operation:
+    def start_update(self, *, target_videos: int | None = None,
+                     acquisition_limit: int | None = None) -> Operation:
         """Ask the corpus to fetch what its enabled channels have new, and rebuild its index.
 
         One runs at a time on that side: asking while one is active answers with the active one, so
-        a nightly run and an Update now follow the same operation rather than starting two.
+        a nightly run and an Update now follow the same operation rather than starting two. A number
+        left out is the service's own.
         """
+        numbers = {"target_videos": target_videos, "acquisition_limit": acquisition_limit}
         payload = self._send(
-            "POST", "/corpus/operations", body={"operation": operation}, operator=True
+            "POST", "/corpus/operations",
+            body={"operation": "update", **{k: v for k, v in numbers.items() if v is not None}},
+            operator=True,
         )
         return _operation(payload)
 
     def operation(self, operation_id: str) -> Operation:
         return _operation(self._get(f"/corpus/operations/{operation_id}", operator=True))
 
+    def updates(self) -> Updates:
+        """What each update of the past year brought."""
+        payload = self._get("/corpus/updates", operator=True)
+        if not isinstance(payload, dict) or not isinstance(payload.get("updates"), list):
+            raise CorpusError("refused", "The corpus did not list its updates.")
+        return Updates(
+            target_videos=int(payload.get("target_videos") or 0),
+            acquisition_limit=int(payload.get("acquisition_limit") or 0),
+            updates=tuple(_update(row) for row in payload["updates"]
+                          if isinstance(row, dict) and _text(row.get("completed_at"))),
+        )
+
+
+def _update(row: dict[str, Any]) -> Update:
+    videos = row.get("videos")
+    return Update(
+        completed_at=_text(row.get("completed_at")),
+        status=_text(row.get("status")) or "failed",
+        downloaded=int(row.get("downloaded") or 0),
+        videos=videos if isinstance(videos, int) else None,
+        refused=bool(row.get("refused")),
+        languages=tuple(
+            UpdateLanguage(_text(one.get("source_language")), int(one.get("downloaded") or 0),
+                           _text(one.get("stopped")) or None)
+            for one in row.get("languages") or [] if isinstance(one, dict)
+        ),
+        error=_text(row.get("error")) or None,
+    )
+
 
 def _operation(payload: Any) -> Operation:
     if not isinstance(payload, dict) or not _text(payload.get("operation_id")):
         raise CorpusError("refused", "The corpus did not describe the operation.")
     successful = payload.get("successful")
+    summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else {}
     return Operation(
         id=_text(payload.get("operation_id")),
         status=_text(payload.get("status")) or "failed",
         successful=successful if isinstance(successful, bool) else None,
         error=_text(payload.get("error")) or None,
+        refused=any(isinstance(one, dict) and one.get("stopped") == "refused"
+                    for one in summary.get("languages") or []),
+        downloaded=int(summary.get("downloaded") or 0),
     )
 
 

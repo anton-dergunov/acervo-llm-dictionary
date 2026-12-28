@@ -284,6 +284,20 @@ clip_settings = Table(
     Index("idx_clip_settings_owner", "owner", unique=True),
 )
 
+# How fast the clip corpus grows, and how large it gets. The server's rather than an owner's, like
+# `providers`, because there is one corpus: one row or none, and a number not chosen is null, which
+# means the corpus service's own setting (`deploy/acervo/compose.yaml`).
+corpus_settings = Table(
+    "corpus_settings",
+    metadata,
+    Column("id", String(15), primary_key=True),
+    # New videos an update may add, shared between the languages that are below their number.
+    Column("nightly_videos", Integer, nullable=True),
+    # Videos wanted per language.
+    Column("videos_per_language", Integer, nullable=True),
+    Column("edited_at", String(24), nullable=False),
+)
+
 # The owner's standing rules for everything a text model writes for them — "I am vegan", "no
 # profanity" — appended to those prompts by `services/rules.with_rules`. Free text, one per
 # owner, and like the other settings tables **no row means none**.
