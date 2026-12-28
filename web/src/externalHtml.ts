@@ -134,7 +134,7 @@ function contentRole(value: string): { tag: string; className: string } | null |
 }
 
 /** A transcription standing on a line of its own, which is in no language. */
-const TRANSCRIPTION = /^[/[][\s\S]*[/\]]$/;
+export const TRANSCRIPTION = /^[/[][\s\S]*[/\]]$/;
 
 /** The first thing a block says, past the transcription and the `<br>` that many WikDict entries begin with. */
 function firstSaid(block: Element): ChildNode | undefined {

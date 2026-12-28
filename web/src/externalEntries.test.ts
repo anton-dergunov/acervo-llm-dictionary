@@ -135,8 +135,16 @@ describe("glossOf", () => {
     }, ES)).toEqual({ gloss: "house; home", glossLang: "en" });
     expect(real("wikdict-es-en", "picar", ES).glossLang).toBeNull();
     expect(real("wikdict-de-en", "bärenstark", { word: "de", prose: "en" })).toEqual({
-      gloss: "/bɛːʁənˈʃtaʁk/ von großer körperlicher Stärke; husky", glossLang: null
+      gloss: "von großer körperlicher Stärke; husky", glossLang: null
     });
+  });
+
+  it("leaves out the transcriptions an entry opens with, and keeps a meaning in brackets", () => {
+    const EN = { word: "en", prose: "es" };
+    expect(real("wikdict-en-es", "corner", EN).gloss).toMatch(/^baseball: first or third base; esquina; /);
+    expect(real("wikdict-en-es", "in fact", EN)).toEqual({ gloss: "de hecho", glossLang: "es" });
+    expect(glossOf({ dictionaryId: "a", word: "x", tier: "html", html: "<ol><li><div>[anticuado]<div>old</div></div></li></ol>" }, ES).gloss)
+      .toBe("[anticuado]; old");
   });
 
   it("leaves out folds, and the sentences that only use the word", () => {

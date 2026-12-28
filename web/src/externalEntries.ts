@@ -15,7 +15,7 @@
 import type { OnlineArticle } from "./api";
 import { unvowelled, type DictionaryArticle, type DictionaryEntry, type DictionaryTier } from "./dictionary";
 import type { LookupResult } from "./dictionaries";
-import { normaliseDictionaryHtml, type DictionaryLanguages } from "./externalHtml";
+import { normaliseDictionaryHtml, TRANSCRIPTION, type DictionaryLanguages } from "./externalHtml";
 import { computedReading } from "./computedReading";
 import { isMandarin } from "./languages";
 import { accentedPinyin, accentedPinyinInText } from "./pinyin";
@@ -221,6 +221,9 @@ export function glossOf(entry: DictionaryEntry, languages: DictionaryLanguages):
     // translation beneath it are two parts rather than one run-on, and neither is counted twice.
     const own = node.cloneNode(true) as Element;
     own.querySelectorAll("li, p, div, ol, ul, details").forEach((nested) => nested.remove());
+    // Many WikDict entries open with a line of transcriptions, up to ten of them, which left no room for the meaning.
+    const lead = own.firstChild;
+    if (lead?.nextSibling?.nodeName === "BR" && TRANSCRIPTION.test(lead.textContent!.trim())) lead.remove();
     const line = (own.textContent ?? "").replace(/\s+/g, " ").trim();
     if (!line || parts.has(line)) continue;
     parts.set(line, languagesIn(own));

@@ -350,7 +350,8 @@ do not (a part of speech, a tag, a fold's title).
   A definition is not read for names: "Chinese equivalent of 中納言" is about a Japanese word.
 - **A search row's line says its language too** (`glossLang`, beside `gloss`), and the words quoted in it are marked the same way. A line
   in two languages, a WikDict definition with its translation, is marked as neither, and so is one that is only a reading: a wrong
-  mark is worse than none. A row leaves out the entry's example sentences and its folds, which are in other languages and are not its meaning.
+  mark is worse than none. A row leaves out the entry's example sentences and its folds, which are in other languages and are not its meaning, and
+  the transcriptions a WikDict entry opens with, which can fill the whole line.
 
 So inside one of your own articles **a tap looks up a word** of a dictionary's example, synonym or definition in the language being
 learned, as it does in the article, and Add keeps that sentence as where the word was met. A selection is read aloud part by
