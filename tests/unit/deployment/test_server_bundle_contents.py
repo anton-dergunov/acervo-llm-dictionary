@@ -190,7 +190,8 @@ DESCRIPTIVE = ("COPY", "ENV", "EXPOSE", "CMD", "ENTRYPOINT", "FROM", "WORKDIR", 
 # Pins and requirement lists, which change when a dependency does. A step after one of these is the
 # install it names, and is meant to run again when it changes.
 DEPENDENCY_INPUTS = ("vendor/", "requirements", "models/encoder.json", "models/segmenter.json",
-                     "models/hearing.json", "deploy/acervo/strokes", "deploy/acervo/accents")
+                     "models/hearing.json", "deploy/acervo/strokes", "deploy/acervo/accents",
+                     "deploy/acervo/sentences")
 
 
 def test_every_image_leaves_its_own_files_readable_by_the_user_it_runs_as():
@@ -203,7 +204,9 @@ def test_every_image_leaves_its_own_files_readable_by_the_user_it_runs_as():
     """
     for dockerfile in DOCKERFILES:
         for flags, paths in copies(dockerfile):
-            if all(source.startswith(DEPENDENCY_INPUTS) for source in paths):
+            # Read only by the build, as root. A model pin is not: the server reads it as it runs.
+            if all(source.startswith(DEPENDENCY_INPUTS) and not source.startswith("models/")
+                   for source in paths):
                 continue
             assert "--chmod=755" in flags, (
                 f"{dockerfile}: COPY {' '.join(paths)} lands owner-only in an image built from a "

@@ -33,7 +33,7 @@ RUN pip install --no-cache-dir "anki==${ANKI_VERSION}"
 # sentence-transformers reads: the repository also carries ONNX and OpenVINO copies nobody here uses.
 # At run time the library is told it is offline, so drawing a map never reaches the network.
 ENV HF_HOME=/opt/huggingface
-COPY models/encoder.json /app/models/encoder.json
+COPY --chmod=755 models/encoder.json /app/models/encoder.json
 RUN python -c "import json; from huggingface_hub import snapshot_download; \
 pin = json.load(open('/app/models/encoder.json')); \
 snapshot_download(pin['model'], revision=pin['revision'], allow_patterns=pin['files'])" \
@@ -41,7 +41,7 @@ snapshot_download(pin['model'], revision=pin['revision'], allow_patterns=pin['fi
 # Photo capture's sentence splitter, Segment any Text, at the revisions `models/segmenter.json` pins:
 # the ONNX model and the tokenizer it reads with. ~400 MB, loaded only once somebody opens the Photo
 # tab, and read file by file at run time because the hub is offline by then.
-COPY models/segmenter.json /app/models/segmenter.json
+COPY --chmod=755 models/segmenter.json /app/models/segmenter.json
 RUN python -c "import json; from huggingface_hub import hf_hub_download; \
 pin = json.load(open('/app/models/segmenter.json')); \
 [hf_hub_download(one['model'], name, revision=one['revision']) \
@@ -49,7 +49,7 @@ pin = json.load(open('/app/models/segmenter.json')); \
     && chmod -R a+rX /opt/huggingface
 # Whisper base, converted for CTranslate2, at the revision `models/hearing.json` pins: what a loop take
 # is listened to with before it is kept. ~145 MB, loaded on the first directed take.
-COPY models/hearing.json /app/models/hearing.json
+COPY --chmod=755 models/hearing.json /app/models/hearing.json
 RUN python -c "import json; from huggingface_hub import snapshot_download; \
 pin = json.load(open('/app/models/hearing.json')); \
 snapshot_download(pin['model'], revision=pin['revision'], allow_patterns=pin['files'])" \
