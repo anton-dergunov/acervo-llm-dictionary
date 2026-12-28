@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -104,6 +106,26 @@ def test_it_refuses_what_is_not_a_bounded_list_of_words(held, body, code):
 
 def test_it_needs_a_session(held):
     assert held.client.post("/api/acervo/v1/accents", json={"words": [{"headword": "箸"}]}).status_code == 401
+
+
+@pytest.mark.parametrize("code, asked", [(503, 3), (429, 3), (404, 1)])
+def test_the_fetcher_asks_a_busy_host_again(monkeypatch, code, asked):
+    module, calls = fetcher(), []
+
+    def urlopen(url, timeout):
+        calls.append(url)
+        if len(calls) < 3:
+            raise urllib.error.HTTPError(url, code, "no", None, None)
+        return io.BytesIO(b"here")
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: None)
+    if code == 404:
+        with pytest.raises(urllib.error.HTTPError):
+            module.read("https://example.com/file")
+    else:
+        assert module.read("https://example.com/file") == b"here"
+    assert len(calls) == asked
 
 
 def test_the_fetcher_checks_a_directory_against_the_pin(tmp_path):

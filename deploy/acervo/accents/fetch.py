@@ -22,10 +22,13 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import shutil
 import sqlite3
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Iterator
@@ -35,6 +38,8 @@ PIN = HERE / "pin.json"
 MANIFEST = "dataset.json"
 TABLE = "accents.sqlite"
 SOURCE = "accents.txt"
+#: With the waits below, a host has 75 seconds to answer.
+ATTEMPTS = 5
 
 
 def laptop_destination() -> Path:
@@ -84,10 +89,25 @@ def check(destination: Path, pin: dict) -> str | None:
     return None
 
 
+def read(url: str) -> bytes:
+    """What the address holds. A host that is busy or drops the connection is asked again: one bad
+    minute there must not fail an image build."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as answer:
+                return answer.read()
+        except (OSError, http.client.HTTPException) as error:
+            refused = isinstance(error, urllib.error.HTTPError) and error.code < 500 and error.code != 429
+            if refused or attempt == ATTEMPTS:
+                raise
+            wait = 5 * 2 ** (attempt - 1)
+            print(f"attempt {attempt} failed: {error}; trying again in {wait} s", file=sys.stderr)
+            time.sleep(wait)
+
+
 def download(entry: dict) -> bytes:
     print(f"fetch    {entry['url']}")
-    with urllib.request.urlopen(entry["url"], timeout=120) as answer:
-        payload = answer.read()
+    payload = read(entry["url"])
     digest = hashlib.sha256(payload).hexdigest()
     if digest != entry["sha256"]:
         raise SystemExit(f"MISMATCH {entry['url']}\n         expected {entry['sha256']}\n         found    {digest}")

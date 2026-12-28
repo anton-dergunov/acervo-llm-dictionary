@@ -96,7 +96,7 @@ while IFS="$(printf '\t')" read -r file expected; do
   echo "fetch    $file"
   # Into a temporary name first: a half-written artifact that kept the real name would look
   # "already present" on the next run and would then fail verification forever.
-  if ! curl --fail --location --silent --show-error --output "$target.part" "$url"; then
+  if ! curl --fail --retry 5 --location --silent --show-error --output "$target.part" "$url"; then
     rm -f "$target.part"
     echo "Could not download $url" >&2
     echo "Has $tag been released yet? A locally built artifact placed at $target works too." >&2

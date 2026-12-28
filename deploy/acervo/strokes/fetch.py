@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import http.client
 import io
 import json
 import math
@@ -36,6 +37,8 @@ import shutil
 import sys
 import tarfile
 import unicodedata
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -45,6 +48,8 @@ PIN = HERE / "pin.json"
 MANIFEST = "dataset.json"
 #: Below this is Latin, digits and punctuation, which KanjiVG draws too and nobody practises here.
 FIRST_WRITTEN = 0x2E80
+#: With the waits below, a host has 75 seconds to answer.
+ATTEMPTS = 5
 
 
 def laptop_destination() -> Path:
@@ -242,10 +247,25 @@ def check(folder: Path, pin: dict) -> str | None:
     return None
 
 
+def read(url: str) -> bytes:
+    """What the address holds. A host that is busy or drops the connection is asked again: one bad
+    minute there must not fail an image build."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as answer:
+                return answer.read()
+        except (OSError, http.client.HTTPException) as error:
+            refused = isinstance(error, urllib.error.HTTPError) and error.code < 500 and error.code != 429
+            if refused or attempt == ATTEMPTS:
+                raise
+            wait = 5 * 2 ** (attempt - 1)
+            print(f"attempt {attempt} failed: {error}; trying again in {wait} s", file=sys.stderr)
+            time.sleep(wait)
+
+
 def fetch(folder: Path, language: str, pin: dict) -> int:
     print(f"fetch    {pin['url']}")
-    with urllib.request.urlopen(pin["url"], timeout=120) as answer:
-        payload = answer.read()
+    payload = read(pin["url"])
     digest = hashlib.sha256(payload).hexdigest()
     if digest != pin["sha256"]:
         raise SystemExit(f"MISMATCH {pin['url']}\n         expected {pin['sha256']}\n         found    {digest}")
