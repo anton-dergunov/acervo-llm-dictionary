@@ -21,10 +21,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     # its corpus somewhere that is not a mount.
     SPEECH_RETRIEVAL_DATA_DIR=/var/lib/speech/data \
     SPEECH_RETRIEVAL_CATALOGUE_DIR=/var/lib/speech/catalogues \
+    # Outside /var/lib/speech/data, which is a mount and would hide it.
+    SPEECH_RETRIEVAL_SENTENCE_MODEL_DIR=/opt/speech-models/sentences \
     SPEECH_RETRIEVAL_HOST=0.0.0.0 \
     SPEECH_RETRIEVAL_PORT=8000
 
 WORKDIR /app
+
+# The model that finds sentence ends in captions without punctuation, and in all Chinese ones: 565 MB,
+# at the revisions `deploy/acervo/sentences/pin.json` names, before the wheel so that a new version of
+# the wheel does not fetch it again.
+COPY deploy/acervo/sentences /app/sentences-pin
+RUN python /app/sentences-pin/fetch.py "$SPEECH_RETRIEVAL_SENTENCE_MODEL_DIR" --pin /app/sentences-pin/pin.json \
+    && chmod -R a+rX /opt/speech-models
 
 # No ffmpeg and no ffprobe: they are needed only by the optional audio path, which is off by
 # default, and yt-dlp is reached as a Python module rather than as a system binary. No Stanza
@@ -33,9 +42,13 @@ WORKDIR /app
 # `languages` splits Chinese, Japanese, Thai and Korean into words. Without it those are still
 # searched, by character, but a word is not told from part of a longer one, and Korean and Japanese
 # verbs are found only in the form typed.
+#
+# `sentences` runs the model above. The last line asks the package whether it accepts that model, because
+# without it the corpus still works and only cuts badly, which nobody would notice.
 COPY vendor/speech/*.whl /tmp/wheels/
-RUN for wheel in /tmp/wheels/*.whl; do pip install --no-cache-dir "${wheel}[languages]" || exit 1; done \
-    && rm -rf /tmp/wheels
+RUN for wheel in /tmp/wheels/*.whl; do pip install --no-cache-dir "${wheel}[languages,sentences]" || exit 1; done \
+    && rm -rf /tmp/wheels \
+    && python -c "import os, pathlib, sys; from speech_retrieval.sentence_model import unavailable_reason; sys.exit(unavailable_reason(pathlib.Path(os.environ['SPEECH_RETRIEVAL_SENTENCE_MODEL_DIR'])))"
 
 # `data` holds two very different things and they are mounted separately: `raw/` is acquired
 # captions, which cost bandwidth and are the one thing here nothing may delete, while `index/` and

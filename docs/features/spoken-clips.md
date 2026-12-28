@@ -99,6 +99,12 @@ different analyzer version. One image that both builds and serves cannot drift; 
 the symptom would be a service that reports itself unready after a routine rebuild. (The first
 version reached it with `docker compose exec` from a cron line, for the same reason.)
 
+**The image carries the corpus's sentence model** (565 MB): it finds where a sentence ends in captions without
+punctuation, and in all Chinese ones. `deploy/acervo/sentences/` pins and fetches it in a layer before the
+wheel, so an upgrade does not fetch it again, and the build fails if the wheel does not accept it. It uses about 1.3 GB of
+memory while an index is built. How many videos the corpus gathers, and how fast, is set in `deploy/acervo/compose.yaml`:
+1,500 per language, 200 new ones per update, shared equally between the languages that have a channel switched on.
+
 ### 3 · The cache is not the index, and only one of them is disposable
 
 The captions downloaded from YouTube are the one thing here that cost bandwidth and cannot be

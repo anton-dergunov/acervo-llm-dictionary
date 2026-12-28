@@ -2155,6 +2155,22 @@ def test_the_speech_image_carries_every_acervo_module_its_launcher_imports() -> 
             f"acervo.{module} is not in the image"
 
 
+def test_the_speech_image_carries_its_sentence_model_where_no_mount_hides_it() -> None:
+    """Without the model the corpus still works and only cuts badly, so nothing would complain."""
+    import yaml
+
+    dockerfile = (REPO_ROOT / "deploy/acervo/speech/Dockerfile").read_text(encoding="utf-8")
+    folder = re.search(r"SPEECH_RETRIEVAL_SENTENCE_MODEL_DIR=(\S+)", dockerfile).group(1)
+    compose = yaml.safe_load((REPO_ROOT / "deploy/acervo/compose.yaml").read_text(encoding="utf-8"))
+    speech = compose["services"]["speech-retrieval"]
+    mounts = [mount.rsplit(":", 1)[1] for mount in speech["volumes"]]
+    assert mounts and not any(folder.startswith(mount) for mount in mounts)
+    assert "SPEECH_RETRIEVAL_SENTENCE_MODEL_DIR" not in speech["environment"]
+    assert "[languages,sentences]" in dockerfile and "unavailable_reason" in dockerfile
+    assert dockerfile.index("RUN python /app/sentences-pin/fetch.py") < dockerfile.index("COPY vendor/speech/"), \
+        "above the wheel, so a new version does not fetch 565 MB again"
+
+
 def test_the_server_keeps_its_snapshots_on_a_mount_of_their_own() -> None:
     """Beside the database would put them inside data/server, which --reset-database removes."""
     import yaml

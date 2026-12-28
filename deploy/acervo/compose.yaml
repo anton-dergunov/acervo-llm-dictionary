@@ -102,6 +102,10 @@ services:
       # Acervo's own interface is the only browser client and it reaches this through the server's
       # proxy, so the service needs no CORS origins of its own.
       SPEECH_RETRIEVAL_CORS_ORIGINS: ""
+      # How large the corpus gets, and how fast: usable videos per language, and new videos per update,
+      # shared equally between the languages still below that. When YouTube refuses, the update stops by itself.
+      SPEECH_RETRIEVAL_TARGET_VIDEOS: "1500"
+      SPEECH_RETRIEVAL_ACQUISITION_LIMIT: "200"
       # The player's target text is written by Acervo's providers rather than by a key this
       # service holds (spoken-clips §2.13): each call goes home to Acervo with the operator token
       # above, and Acervo walks its own providers. This container holds no provider key.

@@ -636,6 +636,11 @@ compiled again since.
   `./scripts/fetch_speech.sh` fetches and verifies the wheel and the npm tarball it names —
   `--check` verifies without the network — and the release carries them. Upgrading is: edit the pin,
   fetch, deploy. The corpus keeps itself fresh through the nightly run and Settings ▸ Clips.
+  If the image does not build because another version of the sentence model is needed, copy the revisions from the
+  wheel's `sentence_model.py` into `deploy/acervo/sentences/pin.json`, with the new digests.
+  A version that cuts passages differently makes the next update build the whole index, which can take hours; clip
+  search keeps working meanwhile. Channels that a new version switches on are not switched on here: do that in
+  Settings ▸ Clips ▸ Channels.
   **Before going back to a version older than 0.8.0**, look in `data/speech-catalogues` for a section without
   channels, which removing its last channel leaves, and delete that section: an older version rejects the file.
 - **The loop generator** runs one pinned version (`deploy/acervo/lexibeat/pin.json`), whose wheel
