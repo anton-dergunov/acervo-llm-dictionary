@@ -98,7 +98,8 @@ function offsetWithin(block: Element, node: Node, offset: number): number {
 export function runsOf(range: Range, root: Element, targets: ReadonlyMap<string, SayTarget>, fallback: string): SpokenRun[] {
   const blocks = [...root.querySelectorAll(BLOCK)]
     // The innermost tagged block only: an outer one would read its children's text twice.
-    .filter((block) => !block.querySelector(BLOCK) && range.intersectsNode(block));
+    // Nor what a closed fold holds, a dictionary's etymology say: nobody selected what they cannot see.
+    .filter((block) => !block.querySelector(BLOCK) && !block.closest("details:not([open])") && range.intersectsNode(block));
 
   const runs: SpokenRun[] = [];
   for (const block of blocks) {

@@ -35,7 +35,7 @@ import {
   externalEntryOf, EXTERNAL_ROW_LIMIT, mergeHits, referenceTextOf,
   type ExternalEntry, type ExternalRow, type RawHit
 } from "./externalEntries";
-import { BackIcon, FileIcon, GearIcon, MoreIcon, NoteIcon, PencilIcon, PlusIcon, SearchIcon, SelectIcon } from "./icons";
+import { BackIcon, DotsIcon, FileIcon, GearIcon, MoreIcon, NoteIcon, PencilIcon, PlusIcon, SearchIcon, SelectIcon } from "./icons";
 import { useDefaultArticleView, useEmptyTopics, type ArticleView } from "./editorPreferences";
 import LexemeArticle, {
   type AskSlot, type AskTarget, type ClipSlot, type MarkSlot, type PictureSlot, HeadwordListen
@@ -48,7 +48,7 @@ import { strokeStore } from "./writing/strokeStore";
 import {
   alreadyInstalledOnThisDevice, canPromptInstall, detectedInstallPlatform,
   INSTALL_AVAILABLE_EVENT, INSTALLED_EVENT, promptInstall,
-  shouldOfferMobileInstall, UPDATE_EVENT, updateStage, type UpdateStage
+  MOD_KEY, shouldOfferMobileInstall, UPDATE_EVENT, updateStage, type UpdateStage
 } from "./pwa";
 import { repository, type ReplicaSnapshot } from "./repository";
 import {
@@ -92,7 +92,7 @@ type Mode = "read" | "yaml" | "edit";
 const SCOPES: [keyof SearchScope, string, string][] = [
   ["device", "Dictionaries on this device", "Instant, and answers with the server unreachable"],
   ["server", "Dictionaries on your server", "Read over the network as you pause"],
-  ["online", "Online sources", "Asked only when you press ⏎"]
+  ["online", "Online sources", "Asked only when you press Enter"]
 ];
 
 /** How long a toast of this length stays: about one reading of it, from two seconds to twelve. */
@@ -162,7 +162,7 @@ function InstallGate({ onContinue }: { onContinue(): void }) {
         ? "Add Acervo to your home screen for a compact, full-screen experience."
         : installedHere
           ? "Acervo is already installed on this device. Open it from your home screen, or carry on here in the browser."
-          : "Chrome only offers the install button once. If it does not appear, open the ⋮ menu: it offers Install app when Acervo is not installed yet, and Open app when it already is."}</p>
+          : <>Chrome only offers the install button once. If it does not appear, open the <span className="sign"><DotsIcon /></span> menu: it offers Install app when Acervo is not installed yet, and Open app when it already is.</>}</p>
       {promptAvailable && <button className="tb-btn primary install-button" onClick={() => void install()}>Install Acervo</button>}
     </>}
     <button className="continue-browser" onClick={onContinue}>Continue in browser</button>
@@ -825,7 +825,7 @@ export default function App() {
     setOnlineState(wanted && scope.online ? "ready" : "off");
     if (!wanted || !language || (!scope.device && !scope.server)) {
       // Which dictionaries are searched follows from the vocabulary's language.
-      if (wanted && !language) setExternalTrouble("Add a vocabulary to search dictionaries in its language. Settings → Vocabularies.");
+      if (wanted && !language) setExternalTrouble("Add a vocabulary to search dictionaries in its language. Settings › Vocabularies.");
       setExternalSearching(false);
       return;
     }
@@ -839,7 +839,7 @@ export default function App() {
           if (found.failed.length) {
             setExternalTrouble(`${found.failed.join(" and ")} could not be read just now.`);
           } else if (tier === "device" && !found.asked && !scope.server) {
-            setExternalTrouble("No dictionaries are switched on for this language. Settings → Dictionaries.");
+            setExternalTrouble("No dictionaries are switched on for this language. Settings › Dictionaries.");
           }
           recount(mine);
         })
@@ -865,7 +865,7 @@ export default function App() {
         if (token.current !== mine) return;
         hits.current.online = found.hits;
         if (!found.asked) {
-          setExternalTrouble("No online source is switched on. Settings → Dictionaries.");
+          setExternalTrouble("No online source is switched on. Settings › Dictionaries.");
         } else if (found.failed.length) {
           setExternalTrouble(`${found.failed.join(" and ")} could not be reached. `
             + "An online lookup goes through your server, so it needs that to be up too.");
@@ -1650,7 +1650,7 @@ export default function App() {
               // answers off this device or off your own server.
               onKeyDown={(event) => { if (event.key === "Enter" && !made) { setMap(false); searchOnline(); } }}
             />
-            <span className="kbd">⌘K</span>
+            <span className="kbd">{MOD_KEY}K</span>
             <button
               className="scope" aria-haspopup="menu" aria-label="What search covers"
               onClick={(event) => { event.stopPropagation(); setScopeMenu((open) => !open); }}

@@ -461,7 +461,7 @@ describe("Acervo application", () => {
     expect(external.querySelector(".strength")).toBeNull();
   });
 
-  it("never asks an online source until ⏎ is pressed", async () => {
+  it("never asks an online source until Enter is pressed", async () => {
     signedIn();
     dictionariesAnswer({ device: [DEVICE_HIT], online: [ONLINE_HIT] });
     await openList();
@@ -472,7 +472,7 @@ describe("Acervo application", () => {
     await waitFor(() => expect(vi.mocked(searchDictionaries).mock.calls.length).toBeGreaterThan(0));
     expect(vi.mocked(searchDictionaries).mock.calls.every(([, options]) => options.tiers[0] !== "online"))
       .toBe(true);
-    expect(screen.getByText(/Press ⏎ to look/)).toBeInTheDocument();
+    expect(screen.getByText(/Press Enter to look/)).toBeInTheDocument();
 
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(
@@ -507,7 +507,7 @@ describe("Acervo application", () => {
     dictionariesAnswer({ device: [DEVICE_HIT] });
     vi.mocked(lookupDictionaries).mockResolvedValue([{
       dictionaryId: "kaikki-es-es", name: "Wiktionary (es→es)", origin: "device",
-      attribution: "Wiktionary contributors. CC BY-SA 4.0.", licence: "CC BY-SA 4.0", sourceLang: "es",
+      attribution: "Wiktionary contributors. CC BY-SA 4.0.", licence: "CC BY-SA 4.0", sourceLang: "es", targetLang: "en",
       entry: { dictionaryId: "kaikki-es-es", word: "picadura", tier: "fields", articles: [{
         headword: "picadura", posLabel: "noun", ipa: "[pikaˈðuɾa]",
         senses: [{ definition: "Mordedura de un insecto." }]
@@ -530,7 +530,7 @@ describe("Acervo application", () => {
     dictionariesAnswer({ device: [DEVICE_HIT] });
     vi.mocked(lookupDictionaries).mockResolvedValue([{
       dictionaryId: "kaikki-es-es", name: "Wiktionary (es→es)", origin: "device",
-      attribution: "Wiktionary contributors.", licence: "CC BY-SA 4.0", sourceLang: "es",
+      attribution: "Wiktionary contributors.", licence: "CC BY-SA 4.0", sourceLang: "es", targetLang: "en",
       entry: { dictionaryId: "kaikki-es-es", word: "picadura", tier: "fields", articles: [{
         headword: "picadura", posLabel: "noun",
         senses: [{ definition: "Mordedura de un insecto.",
@@ -558,7 +558,7 @@ describe("Acervo application", () => {
     dictionariesAnswer({ device: [DEVICE_HIT] });
     vi.mocked(lookupDictionaries).mockResolvedValue([{
       dictionaryId: "kaikki-es-es", name: "Wiktionary (es→es)", origin: "device",
-      attribution: "Wiktionary contributors.", licence: "CC BY-SA 4.0", sourceLang: "es",
+      attribution: "Wiktionary contributors.", licence: "CC BY-SA 4.0", sourceLang: "es", targetLang: "en",
       entry: { dictionaryId: "kaikki-es-es", word: "picadura", tier: "fields", articles: [{
         headword: "picadura", posLabel: "noun",
         senses: [{ definition: "Mordedura de un insecto." }]

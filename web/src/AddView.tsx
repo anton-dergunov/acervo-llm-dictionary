@@ -433,7 +433,7 @@ export default function AddView({
     </div> : null}
     {noVocabularies && <div className="validation bad" role="alert">
       <strong>There is no vocabulary to add a word to yet.</strong>
-      <span>Add the language you are learning in Settings {"\u25B8"} Vocabularies, then capture
+      <span>Add the language you are learning in Settings › Vocabularies, then capture
         this again.</span>
     </div>}
     {!noVocabularies && cannotBuild && <div className="validation bad" role="alert">

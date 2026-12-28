@@ -536,7 +536,7 @@ function PhotoSheet({
   const foreign = !reading.vocabulary && reading.language
     ? <div className="validation warn" role="status">
         <strong>This looks like {reading.language}, which you have no vocabulary for.</strong>
-        <span>Add it in Settings {"▸"} Vocabularies to keep words from it.</span>
+        <span>Add it in Settings › Vocabularies to keep words from it.</span>
       </div>
     : null;
   if (!selection.length) {

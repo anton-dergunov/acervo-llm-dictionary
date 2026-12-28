@@ -288,7 +288,7 @@ they have none of those things.
 | your words | every keystroke | in memory |
 | dictionaries on this device | 120 ms debounce | sub-millisecond reads |
 | dictionaries on the server | 450 ms debounce | a prefix search is ~17 sequential range reads |
-| online sources | **⏎ only** | a rate limit should not be spent on a word someone was passing through |
+| online sources | **Enter only** | a rate limit should not be spent on a word someone was passing through |
 
 A per-source cache and a one-second floor between calls to one online source live in `dictionaries.ts`,
 with the transport, never in the interface. A dictionary is searched **unless it has been switched
@@ -335,9 +335,28 @@ and ECDICT's preformatted text, split into lines. It is tested against real payl
 dictionaries (`web/src/testFixtures/dictionaryHtml.json`), because synthetic fixtures passed every bug
 that real entries found. `ExternalArticle.tsx` renders both tiers through `LexemeArticle.tsx`'s classes.
 
+### The language of an entry's text
+
+Every text of an entry carries `lang`, as an article's does: for the device's choice of font, for a tap and for reading aloud. The labels
+do not (a part of speech, a tag, a fold's title).
+
+- **A `fields` entry says most of it itself** (`definitionLang`, `textLang`). What it leaves out is the catalogue's `sourceLang` and
+  `targetLang`, which is all an online source has.
+- **An `html` payload says nothing**, so `externalHtml.ts` goes by the shape. WikDict sets the definition loose, in the word's language,
+  and each translation in a `<div>` of its own; the other two shapes are in the reader's language but for Yomitan's examples.
+- **A Chinese, Japanese or Korean word quoted in the prose is marked with its own language** (`dictionaryRuns` in `quoted.tsx`). The
+  letters decide where they can: kana, hangul, the kana a kanji is read in, `直(なお)`, the hanja of a Korean word. In an etymology the
+  language the sentence named last decides next, so in "from Middle Chinese 角" the character is Chinese. Otherwise it is the entry's own.
+  A definition is not read for names: "Chinese equivalent of 中納言" is about a Japanese word.
+
+So inside one of your own articles **a tap looks up a word** of a dictionary's example, synonym or definition in the language being
+learned, as it does in the article, and Add keeps that sentence as where the word was met. A selection is read aloud part by
+part, each in its language, and a closed fold is not read.
+
 ## "Add to my words" is a capture
 
 One press sends **the word and the language being searched in** to the ordinary capture route, and the proposal opens for
 review. The entry itself is not sent, because it makes the article worse ([`capture.md`](capture.md), "A dictionary's entry is not
 sent"); the language is, because a bare word can belong to several. An external entry stays render-only: it never meets Acervo's
-part-of-speech enum, and nothing turns it into a record except that capture and an ordinary save.
+part-of-speech enum, and nothing turns it into a record except that capture and an ordinary save. The one text of an entry that can be
+kept is the sentence a word was looked up in.

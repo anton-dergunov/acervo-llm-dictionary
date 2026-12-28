@@ -190,6 +190,8 @@ const searchableReading = (x) => isCantonese(x) && x.reading
   : x.reading || "";
 
 const ICON = {
+  /* Moved, up or down: a sense whose place a proposal changes. */
+  moved: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" aria-hidden="true"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>',
   back:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   forward:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
@@ -296,7 +298,7 @@ function renderExternal() {
       ${hits.length ? "" : `<p class="ext-status">No dictionary here holds “${esc(q)}”.</p>`}
       ${state.scope.online && !state.onlineDone ? `
         <button class="ext-online" id="onlineBtn">${ICON.globe}
-          <span>Press ⏎ to look “${esc(q)}” up online</span></button>` : ""}
+          <span>Press Enter to look “${esc(q)}” up online</span></button>` : ""}
     </div>`;
 }
 
@@ -876,7 +878,7 @@ function senseSection(s, i, x) {
   const glossLine = (g) => `<div class="gloss-line"><span class="lg">${esc(g.lang)}</span><span class="tm">${g.terms.map((t) => `<b>${esc(t)}</b>`).join(" · ")}</span></div>`;
   const rail = `
     <span class="num">${state.review && mark
-      ? `<span class="mark-glyph">${mark.includes("mark-moved") ? "↕" : "~"}</span>` : ""}${String(i + 1).padStart(2, "0")}</span>
+      ? `<span class="mark-glyph">${mark.includes("mark-moved") ? ICON.moved : "~"}</span>` : ""}${String(i + 1).padStart(2, "0")}</span>
     <span class="label">${senseName(s) ? esc(senseName(s)) : "Sense"}</span>
     ${state.review && mark.includes("mark-moved") ? '<span class="label mark-was">was 01</span>' : ""}`;
   const body = `
@@ -1939,8 +1941,8 @@ const keepGlyph = (kept) => (kept ? ICON.keepOn : ICON.keep);
 
 /* What a format needs, said as what the owner would set up, and where — `LoopFormat.tsx`. */
 const NEEDS = {
-  writer: { what: "a writing model", where: "Settings ▸ Providers" },
-  multilingual_voice: { what: "a loop voice that can mix languages", where: "Settings ▸ Loops" }
+  writer: { what: "a writing model", where: "Settings › Providers" },
+  multilingual_voice: { what: "a loop voice that can mix languages", where: "Settings › Loops" }
 };
 
 function fallbackNote(loop) {

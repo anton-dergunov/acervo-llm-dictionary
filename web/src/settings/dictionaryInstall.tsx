@@ -30,7 +30,7 @@ export function formatBytes(bytes: number | null | undefined): string {
 export function direction(entry: CatalogueEntry): string {
   const from = entry.sourceLang === ANY_LANGUAGE ? "any" : entry.sourceLang;
   const to = entry.targetLang === ANY_LANGUAGE ? "any" : entry.targetLang;
-  return from === to ? `${from}, monolingual` : `${from} → ${to}`;
+  return from === to ? `${from}, monolingual` : `${from}–${to}`;
 }
 
 export interface ServerInstalls {

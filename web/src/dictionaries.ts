@@ -368,6 +368,8 @@ export interface LookupResult {
   licence: string;
   /** The catalogue's own answer, for a source whose payload does not carry one. */
   sourceLang: string;
+  /** What its definitions are written in, or its translations are translations into. */
+  targetLang: string;
   /** Where the answer came from, which the interface says out loud so nothing looks offline that isn't. */
   origin: SearchTier;
   entry?: DictionaryEntry;
@@ -634,7 +636,7 @@ export async function lookup(
 
   const results = await Promise.all(sources.map(async (source): Promise<LookupResult | null> => {
     const { entry } = source;
-    const shared = { dictionaryId: entry.id, name: entry.name, sourceLang: entry.sourceLang,
+    const shared = { dictionaryId: entry.id, name: entry.name, sourceLang: entry.sourceLang, targetLang: entry.targetLang,
                      attribution: entry.attribution, licence: entry.licence };
     try {
       if (source.origin === "online") {

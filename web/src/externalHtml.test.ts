@@ -113,6 +113,55 @@ describe("normaliseDictionaryHtml", () => {
   });
 });
 
+describe("the language of each text", () => {
+  const marked = (html: string) => {
+    const holder = document.createElement("div");
+    holder.innerHTML = html;
+    return [...holder.querySelectorAll("[lang]:not([data-quoted])")].map((node) => [node.getAttribute("lang"), node.textContent?.trim()]);
+  };
+
+  it("is the word's for a WikDict definition, and the reader's for its translation", () => {
+    const html = normaliseDictionaryHtml(payload("wikdict-es-ru", "casa"), "casa", { word: "es", prose: "ru" });
+    expect(marked(html)).toEqual([["es", "Edificación destinada a vivienda."], ["ru", "дом"]]);
+    // A translation alone in its list item is still one.
+    expect(marked(normaliseDictionaryHtml(payload("wikdict-es-en", "casa"), "casa", { word: "es", prose: "en" })).slice(0, 2))
+      .toEqual([["en", "house"], ["en", "home"]]);
+  });
+
+  it("is the word's for a Yomitan example alone", () => {
+    const said = marked(normaliseDictionaryHtml(payload("wty-es-en", "picar"), "picar", { word: "es", prose: "en" }));
+    expect(said).toContainEqual(["en", "to sting"]);
+    expect(said).toContainEqual(["es", "Este chile  pica  mucho."]);
+    expect(said).toContainEqual(["en", "an itchy fabric"]);
+  });
+
+  it("is the reader's for preformatted lines, and for a transcription none", () => {
+    expect(marked(normaliseDictionaryHtml(payload("ecdict-en-zh", "house"), "house", { word: "en", prose: "zh" })))
+      .toContainEqual(["zh", "n. 房子, 住宅, 机构, 议院, 家族, 家庭"]);
+    expect(marked(normaliseDictionaryHtml("<div>/bɛːʁənˈʃtaʁk/<br/>\n<div>adjective</div>von großer Stärke</div>", "", { word: "de", prose: "en" }))
+      .map(([, text]) => text)).not.toContain("/bɛːʁənˈʃtaʁk/");
+  });
+
+  it("marks quoted words across a bold name, and keeps a sentence one block", () => {
+    const html = normaliseDictionaryHtml('<div content="preamble"><details content="details-entry-Etymology"><summary>Etymology</summary>'
+      + '<div content="Etymology-content">From <b>Middle Chinese</b> 角 (MC kaewk). Cognate with 隅.</div></details></div>', "", { word: "ja", prose: "en" });
+    expect(html).toContain('<span lang="zh" data-quoted="">角</span>');
+    expect(html).toContain('<span lang="ja" data-quoted="">隅</span>');
+    expect(marked(html)).toEqual([["en", "From Middle Chinese 角 (MC kaewk). Cognate with 隅."]]);
+  });
+
+  it("changes no word, and is said only when asked", () => {
+    for (const { word, html } of fixtures.entries) {
+      const plain = document.createElement("div");
+      const said = document.createElement("div");
+      plain.innerHTML = normaliseDictionaryHtml(html, word);
+      said.innerHTML = normaliseDictionaryHtml(html, word, { word: "ja", prose: "en" });
+      expect(said.textContent).toBe(plain.textContent);
+      expect(plain.querySelector("[lang]")).toBeNull();
+    }
+  });
+});
+
 describe("dictionaryHtmlToText", () => {
   it("keeps the structure's line breaks, which is what makes it usable as grounding", () => {
     const lines = dictionaryHtmlToText(payload("wikdict-es-en", "picar"), "picar").split("\n");

@@ -24,6 +24,14 @@
  * allow-list, and no attribute survives that is not named here.
  */
 
+import { dictionaryRuns } from "./quoted";
+
+/** The languages of a dictionary: of its words, and of what it says about them. The payload names neither. */
+export interface DictionaryLanguages {
+  word: string | null;
+  prose: string | null;
+}
+
 /** Everything else is unwrapped — its children are kept, the element itself is not. */
 const ALLOWED = new Set([
   "p", "div", "span", "b", "strong", "i", "em", "u", "sub", "sup", "small",
@@ -178,6 +186,89 @@ function splitPreformatted(document: Document, node: Element): boolean {
   return true;
 }
 
+/** A transcription standing on a line of its own, which is in no language. */
+const TRANSCRIPTION = /^[/[].*[/\]]$/;
+
+/**
+ * The loose text of a payload that is a definition in the word's own language, asked before anything is moved.
+ *
+ * WikDict sets the source's own definition loose and every translation in a `<div>` with nothing else in it, and
+ * position is again the only signal. The other shapes are written in the reader's language throughout.
+ */
+function ownDefinitions(body: Element): Set<Node> {
+  const leaf = (node: Element | null) => node?.tagName === "DIV" && node.children.length === 0;
+  const own = new Set<Node>();
+  if (body.querySelector("[content]") || ![...body.querySelectorAll("div")].some((node) => leaf(node) && text(node))) return own;
+  const walker = body.ownerDocument.createTreeWalker(body, 4);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const holder = node.parentElement;
+    if (holder && ["LI", "DIV"].includes(holder.tagName) && !leaf(holder)) own.add(node);
+  }
+  return own;
+}
+
+/** Marks that name something rather than say it, in the interface's voice: a part of speech, a tag, a fold's title. */
+const LABELS = ".ext-gram, .ext-tag, .ext-tags, .ext-links, summary";
+const INLINE = new Set(["B", "STRONG", "I", "EM", "U", "SUB", "SUP", "SMALL", "SPAN", "A", "ABBR", "Q"]);
+
+/**
+ * Says each text's language, as every block of an article does: for the font, for a tap and for reading aloud.
+ *
+ * Only a block with one language is marked. Loose text gets a `<span>`, because its `<li>` also holds the translation,
+ * and whatever reads the page takes the innermost block. `own` is what `ownDefinitions` found.
+ */
+function sayLanguages(body: Element, own: ReadonlySet<Node>, { word, prose }: DictionaryLanguages): void {
+  const document = body.ownerDocument;
+  const say = (marks: string, language: string | null) => {
+    if (language) body.querySelectorAll(marks).forEach((node) => node.setAttribute("lang", language));
+  };
+  say(".ext-t, .ext-title, .ext-formof-target", word);
+  say(".ext-tr, .ext-line", prose);
+
+  const textsIn = (node: Element): Text[] => {
+    const walker = document.createTreeWalker(node, 4);
+    const texts: Text[] = [];
+    while (walker.nextNode()) texts.push(walker.currentNode as Text);
+    return texts;
+  };
+  const joins = (node: Node | null): boolean => node !== null && (node.nodeType === 3
+    || (INLINE.has((node as Element).tagName) && !(node as Element).matches(`${LABELS}, [lang]`)));
+  for (const node of textsIn(body)) {
+    const value = node.data.trim();
+    if (!value || TRANSCRIPTION.test(value) || node.parentElement?.closest(`${LABELS}, [lang]`)) continue;
+    const language = own.has(node) ? word : prose;
+    if (!language) continue;
+    let first: Node = node;
+    while (first.parentElement && first.parentElement !== body && joins(first.parentElement)) first = first.parentElement;
+    const block = document.createElement("span");
+    block.setAttribute("lang", language);
+    first.parentNode?.insertBefore(block, first);
+    block.appendChild(first);
+    while (joins(block.nextSibling) && !(own.has(block.nextSibling!) && !own.has(node))) block.appendChild(block.nextSibling!);
+  }
+
+  if (!prose) return;
+  for (const block of [...body.querySelectorAll("[lang]")].filter((node) => node.getAttribute("lang") === prose)) {
+    let lead = "";
+    for (const node of textsIn(block)) {
+      const whole = node.data;
+      const runs = dictionaryRuns(whole, {
+        prose, language: word ?? "", history: block.closest(".ext-note") !== null, lead
+      });
+      lead += whole;
+      if (!runs.some((run) => run.language)) continue;
+      node.replaceWith(...runs.map((run) => {
+        if (!run.language) return document.createTextNode(run.text);
+        const mark = document.createElement("span");
+        mark.setAttribute("lang", run.language);
+        mark.setAttribute("data-quoted", "");
+        mark.textContent = run.text;
+        return mark;
+      }));
+    }
+  }
+}
+
 /**
  * Sanitise and restyle one payload.
  *
@@ -185,8 +276,11 @@ function splitPreformatted(document: Document, node: Element): boolean {
  * repeating it is the single most obvious way an external article would stop looking like an
  * Acervo one. A payload holding several — homographs, as `sencillo` does — keeps a rule between
  * them instead, because two parts of speech running together read as one entry.
+ *
+ * `languages` marks what each text is in. Without it nothing is marked, which is right for a caller that only wants
+ * the words.
  */
-export function normaliseDictionaryHtml(html: string, headword = ""): string {
+export function normaliseDictionaryHtml(html: string, headword = "", languages: DictionaryLanguages | null = null): string {
   if (!html.trim()) return "";
   const parsed = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   const document = parsed;
@@ -203,6 +297,8 @@ export function normaliseDictionaryHtml(html: string, headword = ""): string {
     const value = node.nodeValue ?? "";
     if (value.includes("[[")) node.nodeValue = value.replace(WIKI_LINK, (_m, _t, label: string) => label);
   }
+
+  const own = languages ? ownDefinitions(body) : null;
 
   // A live list would shift under renaming and unwrapping, so the walk is over a snapshot and each
   // node is checked for having been detached in the meantime.
@@ -340,6 +436,7 @@ export function normaliseDictionaryHtml(html: string, headword = ""): string {
     body.appendChild(line);
   }
 
+  if (languages && own) sayLanguages(body, own, languages);
   return body.innerHTML.trim();
 }
 

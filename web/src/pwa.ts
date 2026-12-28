@@ -26,6 +26,9 @@ export function detectedInstallPlatform(): InstallPlatform {
   return "other";
 }
 
+/** What a shortcut is pressed with, as text: no face the app ships has the ⌘ sign. */
+export const MOD_KEY = ["macos", "ios"].includes(detectedInstallPlatform()) ? "Cmd+" : "Ctrl+";
+
 export function isInstalledApp(): boolean {
   return window.matchMedia?.("(display-mode: standalone)").matches
     || (navigator as Navigator & { standalone?: boolean }).standalone === true

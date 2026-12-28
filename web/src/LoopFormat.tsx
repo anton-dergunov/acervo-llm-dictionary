@@ -27,8 +27,8 @@ import { formatLabel } from "./selectors";
 
 /* What a format needs, said as what the owner would set up, and where. */
 const NEEDS: Record<string, { what: string; where: string }> = {
-  writer: { what: "a writing model", where: "Settings ▸ Providers" },
-  multilingual_voice: { what: "a loop voice that can mix languages", where: "Settings ▸ Loops" }
+  writer: { what: "a writing model", where: "Settings › Providers" },
+  multilingual_voice: { what: "a loop voice that can mix languages", where: "Settings › Loops" }
 };
 
 /** Why a loop is not the format it was asked for, in the listener's words. */

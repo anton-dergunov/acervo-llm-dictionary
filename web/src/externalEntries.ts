@@ -49,6 +49,8 @@ export interface ExternalSection extends SourceRef {
   licence: string;
   /** What the catalogue says this dictionary is in, which an `html` payload never carries itself. */
   sourceLang: string;
+  /** And what it is written in, which an online answer never carries either. */
+  targetLang: string;
   tier: DictionaryTier;
   /** `fields` and online sources. Render-only — `posLabel` is free text, `pos` may be absent. */
   articles: DictionaryArticle[];
@@ -67,6 +69,10 @@ export interface ExternalEntry {
   gender: string | null;
   sections: ExternalSection[];
 }
+
+/** A code the catalogue gives, as a `lang`: nothing for a source of any language, whose code is `*`. */
+export const saidLanguage = (code: string | null | undefined): string | undefined =>
+  code && code !== "*" ? code : undefined;
 
 /** A noun's genders as one line, or `null` when the source gives none. */
 export const genderOf = (article: DictionaryArticle): string | null =>
@@ -368,12 +374,15 @@ export function externalEntryOf(word: string, results: LookupResult[]): External
       attribution: result.attribution,
       licence: result.licence,
       sourceLang: result.sourceLang,
+      targetLang: result.targetLang,
       tier: result.entry?.tier ?? "fields",
       articles: etymologiesOnce((result.articles
         ? result.articles.map(fromOnline)
         : result.entry?.articles ?? []).map(cleanArticle)),
       html: result.entry?.tier === "html"
-        ? normaliseDictionaryHtml(result.entry.html ?? "", result.entry.word)
+        ? normaliseDictionaryHtml(result.entry.html ?? "", result.entry.word, {
+            word: saidLanguage(result.sourceLang) ?? null, prose: saidLanguage(result.targetLang) ?? null
+          })
         : ""
     }));
 
@@ -386,7 +395,7 @@ export function externalEntryOf(word: string, results: LookupResult[]): External
   // An `html` section carries no fields at all, so without the catalogue's answer the masthead of
   // a WikDict-only entry could not even say which language the word is in.
   const declared = sections.map((section) => section.sourceLang)
-    .find((code) => code && code !== "*");
+    .find((code) => saidLanguage(code));
   return {
     word,
     language: firstOf((article) => article.language) ?? declared ?? null,

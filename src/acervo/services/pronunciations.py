@@ -866,7 +866,7 @@ def _speak(settings: Settings, owner: str, text: str, language: str, order: str,
         raise ApiError(
             422, "no_voice_for_language",
             f"Nothing in your pronunciation order speaks {speaking.language_name(language)}. "
-            "Add a model that does in Settings ▸ Providers.",
+            "Add a model that does in Settings › Providers.",
         ) from None
     except ChainExhausted as exhausted:
         error = refusal(exhausted, chain_name)

@@ -5,10 +5,11 @@ import { Transcription } from "./ipa/Transcription";
 import { ReadingText, StressedHeadword } from "./Reading";
 import { CaretIcon } from "./icons";
 import {
-  externalEntryOf, genderOf, posOf, type ExternalEntry, type ExternalSection
+  externalEntryOf, genderOf, posOf, saidLanguage, type ExternalEntry, type ExternalSection
 } from "./externalEntries";
 import { BookIcon, GlobeIcon } from "./icons";
 import { languageOf } from "./languages";
+import { DictionaryProse } from "./quoted";
 import { FormTables } from "./WordForms";
 
 /**
@@ -74,10 +75,14 @@ function GrammarLine({ article, entry, single }: {
   </div>;
 }
 
-/** Words with the same or the opposite meaning. Named in words, since a sign for either would need learning. */
-function Relatives({ of }: { of: Pick<DictionaryArticle, "synonyms" | "antonyms"> }) {
+/**
+ * Words with the same or the opposite meaning. Named in words, since a sign for either would need learning.
+ * Each is a block of its own, so that one looked up is not kept with its neighbours for a sentence.
+ */
+function Relatives({ of, language }: { of: Pick<DictionaryArticle, "synonyms" | "antonyms">; language: string | undefined }) {
   return <>{([["Synonyms", of.synonyms], ["Antonyms", of.antonyms]] as const).map(([label, words]) =>
-    words?.length ? <p key={label} className="ext-rel"><span className="label">{label}</span> {words.join(", ")}</p> : null)}</>;
+    words?.length ? <p key={label} className="ext-rel"><span className="label">{label}</span> {words.map((word, index) =>
+      <Fragment key={word}>{index > 0 && ", "}<span lang={language}>{word}</span></Fragment>)}</p> : null)}</>;
 }
 
 /** The fold `externalHtml.ts` makes of a source's own, so that both tiers land on the page alike. */
@@ -88,37 +93,44 @@ function Fold({ label, children }: { label: string; children: ReactNode }) {
   </details>;
 }
 
-function FieldsArticle({ article, entry, single, named }: {
-  article: DictionaryArticle; entry: ExternalEntry;
+function FieldsArticle({ article, section, entry, single, named }: {
+  article: DictionaryArticle; section: ExternalSection; entry: ExternalEntry;
   /** The only article of its section. */
   single: boolean;
   /** Whether the article says its headword and reading, which the section's others do not share. */
   named: boolean;
 }) {
+  const language = article.language ?? entry.language ?? undefined;
+  // A source says what it is written in for the whole dictionary, and an online one leaves it to the catalogue.
+  const prose = article.definitionLang ?? saidLanguage(section.targetLang);
   return <div className="ext-entry">
     {named && <p className="ext-headword">
-      <StressedHeadword headword={article.headword} ipas={[article.ipa]} language={article.language ?? entry.language ?? ""} />
+      <span lang={language}><StressedHeadword headword={article.headword} ipas={[article.ipa]} language={language ?? ""} /></span>
       {article.reading && <span className="rdg">
-      <ReadingText reading={article.reading} language={article.language ?? entry.language ?? ""} />
+      <ReadingText reading={article.reading} language={language ?? ""} />
     </span>}</p>}
     <GrammarLine article={article} entry={entry} single={single} />
     {article.senses.length > 0 && <ol className="ext-senses">
       {article.senses.map((sense, index) => <li key={index}>
-        <p className="sense-def">{sense.definition}</p>
+        <p className="sense-def" lang={sense.definitionLang ?? prose}>
+          <DictionaryProse text={sense.definition} prose={sense.definitionLang ?? prose} language={language} />
+        </p>
         {sense.domain && <span className="ext-tag">{sense.domain}</span>}
         {sense.examples?.map((example, position) => <div key={position} className="ex ext-ex">
-          <p className="t">{example.text}</p>
-          {example.translation && <p className="tr">{example.translation}</p>}
+          <p className="t" lang={example.textLang ?? language}>{example.text}</p>
+          {example.translation && <p className="tr" lang={example.translationLang ?? prose}>{example.translation}</p>}
         </div>)}
-        <Relatives of={sense} />
+        <Relatives of={sense} language={language} />
       </li>)}
     </ol>}
-    <Relatives of={article} />
+    <Relatives of={article} language={language} />
     {article.forms && article.forms.length > 0 && <Fold label="Forms">
-      <FormTables tables={article.forms} language={article.language ?? entry.language ?? ""} />
+      <FormTables tables={article.forms} language={language ?? ""} />
     </Fold>}
     {article.etymology && <Fold label="Etymology">
-      {article.etymology.flatMap((text) => text.split("\n")).map((line, index) => <p key={index}>{line}</p>)}
+      {article.etymology.flatMap((text) => text.split("\n")).map((line, index) => <p key={index} lang={prose}>
+        <DictionaryProse text={line} prose={prose} language={language} history />
+      </p>)}
     </Fold>}
   </div>;
 }
@@ -146,7 +158,7 @@ function Section({ section, entry, scrollMargin }: {
         // trusted. Nothing reaches here that was not rebuilt from an allow-list.
         ? <div className="ext-body" dangerouslySetInnerHTML={{ __html: section.html }} />
         : section.articles.map((article, index) =>
-            <FieldsArticle key={index} article={article} entry={entry}
+            <FieldsArticle key={index} article={article} section={section} entry={entry}
                            single={section.articles.length === 1}
                            // With no meanings, how the word is said is all the section has to say.
                            named={named || article.senses.length === 0} />)}
@@ -195,7 +207,7 @@ export default function ExternalArticle({ entry, onAdd, busy = false }: {
       <div className="head-row">
         <div className="emoji-plate ext">{online ? <GlobeIcon /> : <BookIcon />}</div>
         <div className="head-text">
-          <h1 className="headword">
+          <h1 className="headword" lang={entry.language ?? undefined}>
             {/* One spelling may be two words (за́мок, замо́к), so every transcription here has a say. */}
             <StressedHeadword headword={entry.word} language={entry.language ?? ""}
               ipas={entry.sections.flatMap((section) => section.articles.map((article) => article.ipa))} />

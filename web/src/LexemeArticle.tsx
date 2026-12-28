@@ -28,7 +28,7 @@ import { useForms, WordForms } from "./WordForms";
 import type { FormsAnswer } from "./dictionaries";
 import type { ExternalEntry } from "./externalEntries";
 import type { Change, Mark } from "./articleEdit";
-import { AskIcon, BookIcon, BrushIcon, CaretIcon, FilmIcon, GridIcon, HederaIcon, InfoIcon, MapIcon, MetIcon, OpenIcon, PencilIcon, PictureIcon, PlayIcon } from "./icons";
+import { AskIcon, BookIcon, BrushIcon, CaretIcon, FilmIcon, GridIcon, HederaIcon, InfoIcon, MapIcon, MetIcon, MovedIcon, OpenIcon, PencilIcon, PictureIcon, PlayIcon } from "./icons";
 import type { DiffPart } from "./wordDiff";
 import type { Article, ArticleSense } from "./selectors";
 import { CardPicture, EmptySenseImage, SenseImage, imageStateOf } from "./SenseImage";
@@ -210,8 +210,8 @@ const MARK_CLASS: Record<Mark, string> = {
 /* `−` rather than the design's `✂`: at 11px in the mono face the scissors is a smudge that reads as
    a stray bracket, and a minus pairs with the plus at a glance. The colour and the strikethrough
    are what actually carry it; the glyph is for when neither is available. */
-const MARK_GLYPH: Record<Mark, string> = {
-  added: "+", changed: "~", removed: "−", moved: "↕"
+const MARK_GLYPH: Record<Mark, ReactNode> = {
+  added: "+", changed: "~", removed: "−", moved: <MovedIcon />
 };
 const marked = (mark: Mark | null) => (mark ? ` mark ${MARK_CLASS[mark]}` : "");
 
@@ -1045,7 +1045,7 @@ export default function LexemeArticle({ article, onNotify, meta = true, view = "
   }, [article, stored, lexeme.language, lexeme.vocabularyId, onNotify]);
   useSelectAll(root, view);
 
-  const lookable = useCallback((block: Element) => !block.closest('[data-say^="lexeme:"]'), []);
+  const lookable = useCallback((block: Element) => !block.closest('[data-say^="lexeme:"], .ext-headword'), []);
   const writable = writableCharacters(lexeme.headword, lexeme.language).length > 0;
   const hasCards = hasCharacterParts(lexeme.language) && writable && cardCharacters(lexeme.headword).length > 0;
   /* The character card, by which of the word's characters it is on. It belongs to the word it opened from. */

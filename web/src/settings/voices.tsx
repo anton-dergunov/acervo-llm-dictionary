@@ -173,8 +173,8 @@ export function VoiceRow({ settings, role, order, language, label = ORDER_NAMES[
   const first = readers[0];
   if (!first) {
     return <Row label={label} hint={order === "expressive"
-      ? "Nothing in Providers ▸ Expressive voice can read it with feeling"
-      : "Nothing in Providers ▸ Clear voice speaks it"} />;
+      ? "Nothing in Providers › Expressive voice can read it with feeling"
+      : "Nothing in Providers › Clear voice speaks it"} />;
   }
   const backups = readers.length - 1;
   return <Link

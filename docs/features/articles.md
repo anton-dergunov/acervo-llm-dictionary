@@ -364,6 +364,13 @@ macOS and iOS have one for each language the starters cover, and a Chinese or Ja
   (`quoted.tsx`). Only Chinese, Japanese and Korean words are marked, because only they share characters and not shapes, and
   only in prose that is none of the three, where the letters say whose they are. The mark (`data-quoted`) is for the font
   alone: the sentence around it is still one block to read aloud and to look words up in.
+- **A dictionary's entry says it too**, though none of it is Acervo's text ([`dictionaries.md`](dictionaries.md), "The language of an
+  entry's text"). Its etymology quotes several languages, so each quoted word there is asked whose it is.
+- **The stylesheet names no Chinese, Japanese or Korean font.** A named one is used whatever `lang` says: with a Chinese font in
+  the list, Chrome on a Mac drew Japanese notes in it.
+- **A sign the interface draws comes from the app's own fonts or is an icon**, because nothing says that a device's font has it. The
+  fonts have `›`, `–` and `−`, and no arrow, `▸`, `⌘`, `⏎` or `⋮`: a path is "Settings › Loops", a key is named in letters, and the
+  arrow before a translation is drawn. Signs inside a text (`e → ie` in a note) are the text's own.
 - **Arabic, Persian, Hebrew and the other right-to-left languages read right to left**, by one rule on `lang`. The
   interface does not turn round, because its own text is English: a sentence starts at its own right edge, and a word or a
   title in a row stays beside its picture.

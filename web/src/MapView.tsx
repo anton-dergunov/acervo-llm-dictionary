@@ -21,6 +21,7 @@ import { languageOf } from "./languages";
 import { createMapStore, type MapStore } from "./mapStore";
 import { MeaningMap, type MapCamera, type MeaningMapHandle } from "./meaningMap";
 import { usePicture } from "./picture";
+import { MOD_KEY } from "./pwa";
 import { Quoted, quotedLanguage } from "./quoted";
 import { finder, mapDataFor, mapPeekFor, type VocabularyOption } from "./selectors";
 
@@ -29,7 +30,6 @@ export function replaceMapStoreForTests(replacement: MapStore): void { store = r
 
 /* Regions churn below this many senses, so a young language is shown as words with no regions. */
 const REGIONS_FROM = 150;
-const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl+";
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
 type Phase = "reading" | "drawing" | "waiting" | "ready" | "offline" | "failed";
@@ -317,11 +317,11 @@ export function MapView(props: MapViewProps) {
     </div>, props.bar)}
 
     {data && <div className="map-tools">
-      <button className="map-tool" aria-label="Show the whole map" title={`Show the whole map  ${MOD}0`}
+      <button className="map-tool" aria-label="Show the whole map" title={`Show the whole map  ${MOD_KEY}0`}
         onClick={() => handle.current?.fit(true)}><FitIcon /></button>
-      <button className="map-tool pointer-only" aria-label="Zoom in" title={`Zoom in  ${MOD}+  ·  ${MOD} + scroll`}
+      <button className="map-tool pointer-only" aria-label="Zoom in" title={`Zoom in  ${MOD_KEY}+  ·  ${MOD_KEY}scroll`}
         onClick={() => handle.current?.zoomBy(1.8)}><PlusIcon /></button>
-      <button className="map-tool pointer-only" aria-label="Zoom out" title={`Zoom out  ${MOD}\u2212`}
+      <button className="map-tool pointer-only" aria-label="Zoom out" title={`Zoom out  ${MOD_KEY}\u2212`}
         onClick={() => handle.current?.zoomBy(1 / 1.8)}><MinusIcon /></button>
     </div>}
 

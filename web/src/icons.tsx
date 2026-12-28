@@ -58,6 +58,10 @@ export const HederaIcon = () => <svg viewBox="0 0 910 508" aria-hidden="true">
 </svg>;
 /** More actions: three dots in a row. */
 export const MoreIcon = () => <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="18.5" cy="12" r="1.7" /></svg>;
+/** The same dots standing up, as Chrome draws the button of its own menu: for a sentence that names it. */
+export const DotsIcon = () => <svg viewBox="8 0 8 24" fill="currentColor" role="img" aria-label="three dots"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>;
+/** Moved, up or down: a sense whose place a proposal changes. */
+export const MovedIcon = () => <svg viewBox="0 0 24 24" {...stroke} strokeWidth={2.6} strokeLinejoin="round" aria-hidden="true"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5" /></svg>;
 /* File it: the Inbox tray with an arrow leaving it — the same tray the rail's 📥 draws, going the
    other way, so the button reads as the opposite of how the word got there. */
 export const FileIcon = () => <svg viewBox="0 0 24 24" {...stroke} strokeWidth={1.8} strokeLinejoin="round" aria-hidden="true">

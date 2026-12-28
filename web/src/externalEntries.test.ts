@@ -113,7 +113,7 @@ describe("EXTERNAL_ROW_LIMIT", () => {
 describe("externalEntryOf", () => {
   const fields: LookupResult = {
     dictionaryId: "kaikki-es-es", name: "Wiktionary (es→es)", attribution: "Wiktionary. CC BY-SA 4.0.",
-    licence: "CC BY-SA 4.0", origin: "device", sourceLang: "es",
+    licence: "CC BY-SA 4.0", origin: "device", sourceLang: "es", targetLang: "en",
     entry: { dictionaryId: "kaikki-es-es", word: "picar", tier: "fields", articles: [{
       headword: "picar", ipa: "[piˈkaɾ]", posLabel: "verb", language: "es",
       senses: [{ definition: "Cortar en pedazos muy pequeños.",
@@ -122,7 +122,7 @@ describe("externalEntryOf", () => {
   };
   const online: LookupResult = {
     dictionaryId: "freedictionaryapi", name: "Free Dictionary API", attribution: "freedictionaryapi.com",
-    licence: "CC BY-SA 4.0", origin: "online", sourceLang: "es",
+    licence: "CC BY-SA 4.0", origin: "online", sourceLang: "es", targetLang: "en",
     articles: [{ headword: "picar", posLabel: "verb", senses: [{ definition: "to itch" }] }]
   };
 
@@ -134,7 +134,7 @@ describe("externalEntryOf", () => {
   it("leads with a mapped section over a restyled one from the same place", () => {
     const markup: LookupResult = {
       dictionaryId: "wikdict-es-en", name: "WikDict (es→en)", attribution: "WikDict",
-      licence: "CC BY-SA 4.0", origin: "device", sourceLang: "es",
+      licence: "CC BY-SA 4.0", origin: "device", sourceLang: "es", targetLang: "en",
       entry: { dictionaryId: "wikdict-es-en", word: "picar", tier: "html", html: "<p>puncture</p>" }
     };
     // Alphabetically WikDict would come first; the mapped entry is the one that reads like an
@@ -170,7 +170,7 @@ describe("externalEntryOf", () => {
   it("sanitises an html section on the way in, not at the point of rendering", () => {
     const entry = externalEntryOf("casa", [{
       dictionaryId: "wikdict-es-en", name: "WikDict", attribution: "WikDict", licence: "CC BY-SA 4.0",
-      origin: "device", sourceLang: "es",
+      origin: "device", sourceLang: "es", targetLang: "en",
       entry: { dictionaryId: "wikdict-es-en", word: "casa", tier: "html",
                html: '<h1>casa</h1><script>steal()</script><ol><li>Vivienda.</li></ol>' }
     }]);
@@ -181,7 +181,7 @@ describe("externalEntryOf", () => {
 
 describe("synonyms", () => {
   const entry = (articles: NonNullable<Parameters<typeof externalEntryOf>[1][number]["entry"]>["articles"]) =>
-    externalEntryOf("malo", [{ dictionaryId: "d", name: "D", origin: "device", attribution: "a", licence: "l", sourceLang: "es",
+    externalEntryOf("malo", [{ dictionaryId: "d", name: "D", origin: "device", attribution: "a", licence: "l", sourceLang: "es", targetLang: "en",
                                entry: { dictionaryId: "d", word: "malo", tier: "fields", articles } }]);
 
   it("are kept from both copies of a meaning given twice", () => {
@@ -209,7 +209,7 @@ describe("referenceTextOf", () => {
   it("carries what was on screen, not a richer thing the reader never saw", () => {
     const text = referenceTextOf(externalEntryOf("picar", [{
       dictionaryId: "kaikki-es-es", name: "Wiktionary (es→es)", attribution: "Wiktionary",
-      licence: "CC BY-SA 4.0", origin: "device", sourceLang: "es",
+      licence: "CC BY-SA 4.0", origin: "device", sourceLang: "es", targetLang: "en",
       entry: { dictionaryId: "kaikki-es-es", word: "picar", tier: "fields", articles: [{
         headword: "picar", posLabel: "verb",
         senses: [{ definition: "Cortar en pedazos muy pequeños.",
@@ -225,7 +225,7 @@ describe("referenceTextOf", () => {
   it("names a noun's genders, so a grounded article is told them", () => {
     const text = referenceTextOf(externalEntryOf("livre", [{
       dictionaryId: "kaikki-fr-en", name: "Wiktionary (fr→en)", attribution: "Wiktionary",
-      licence: "CC BY-SA 4.0", origin: "device", sourceLang: "fr",
+      licence: "CC BY-SA 4.0", origin: "device", sourceLang: "fr", targetLang: "en",
       entry: { dictionaryId: "kaikki-fr-en", word: "livre", tier: "fields", articles: [{
         headword: "livre", posLabel: "noun", genders: ["masculine", "feminine"],
         senses: [{ definition: "book" }, { definition: "pound" }]
@@ -239,7 +239,7 @@ describe("the masthead's gender", () => {
   it("comes from the first source that gives one", () => {
     const entry = externalEntryOf("asco", [{
       dictionaryId: "kaikki-es-en", name: "Wiktionary", attribution: "Wiktionary",
-      licence: "CC BY-SA 4.0", origin: "device", sourceLang: "es",
+      licence: "CC BY-SA 4.0", origin: "device", sourceLang: "es", targetLang: "en",
       entry: { dictionaryId: "kaikki-es-en", word: "asco", tier: "fields", articles: [{
         headword: "asco", posLabel: "noun", genders: ["masculine"], senses: [{ definition: "disgust" }]
       }] }

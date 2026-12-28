@@ -1,14 +1,17 @@
 import { cleanup, render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ExternalArticle from "./ExternalArticle";
 import type { LookupResult } from "./dictionaries";
 import { externalEntryOf } from "./externalEntries";
+import { runsOf } from "./selectionSpeech";
+import { wordAtPoint } from "./tapWord";
+import { aimAt, forgetTaps, TAP } from "./testTap";
 
 vi.mock("./dictionaries", () => ({ lookup: vi.fn(async () => []) }));
 
 const kaikki = (id: string, articles: NonNullable<LookupResult["entry"]>["articles"]): LookupResult => ({
   dictionaryId: id, name: id, attribution: "Wiktionary", licence: "CC BY-SA 4.0", origin: "device",
-  sourceLang: "fr", entry: { dictionaryId: id, word: "livre", tier: "fields", articles }
+  sourceLang: "fr", targetLang: "en", entry: { dictionaryId: id, word: "livre", tier: "fields", articles }
 });
 
 describe("an external article's gender", () => {
@@ -119,5 +122,64 @@ describe("what a source says beside the meanings", () => {
   it("says an origin two articles share once", () => {
     const container = page([article, { ...article, posLabel: "name", forms: undefined }]);
     expect([...container.querySelectorAll("summary")].map((line) => line.textContent)).toEqual(["Forms", "Etymology"]);
+  });
+});
+
+describe("the language of an entry's text", () => {
+  afterEach(forgetTaps);
+
+  const naosu = () => {
+    const { container } = render(<ExternalArticle entry={externalEntryOf("直す", [{
+      ...kaikki("kaikki-ja-en", [{
+        headword: "直す", language: "ja", definitionLang: "en", posLabel: "verb",
+        etymology: ["From 直(なお) + す. Compare Mandarin 直 (zhí)."],
+        senses: [
+          { definition: "to redo; compare 治す", examples: [{ text: "書き直す", textLang: "ja", translation: "to rewrite", translationLang: "en" }] },
+          { definition: "to put back", synonyms: ["片付ける", "しまう"] }
+        ]
+      }]), sourceLang: "ja"
+    }])} />);
+    return container;
+  };
+
+  it("is on every block, and on the words its prose quotes", () => {
+    const said = (selector: string) => [...naosu().querySelectorAll(selector)].map((node) => [node.getAttribute("lang"), node.textContent]);
+    expect(said("h1, .t, .tr, .ext-rel [lang]")).toEqual([
+      ["ja", "直す"], ["ja", "書き直す"], ["en", "to rewrite"], ["ja", "片付ける"], ["ja", "しまう"]
+    ]);
+    expect(said(".sense-def")).toEqual([["en", "to redo; compare 治す"], ["en", "to put back"]]);
+    expect(said("[data-quoted]")).toEqual([["ja", "治す"], ["ja", "直"], ["ja", "なお"], ["ja", "す"], ["zh", "直"]]);
+  });
+
+  it("comes from the catalogue where a source does not say it", () => {
+    const { container } = render(<ExternalArticle entry={externalEntryOf("casa", [{
+      dictionaryId: "o", name: "o", attribution: "a", licence: "l", origin: "online", sourceLang: "*", targetLang: "en",
+      articles: [{ headword: "casa", language: "es", senses: [{ definition: "house", examples: [{ text: "mi casa" }] }] }]
+    }])} />);
+    expect(container.querySelector(".sense-def")).toHaveAttribute("lang", "en");
+    expect(container.querySelector(".t")).toHaveAttribute("lang", "es");
+  });
+
+  it("lets a tap look up an example or a synonym, and nothing in an English definition", () => {
+    const root = naosu();
+    const tap = (selector: string, word: string) => {
+      aimAt(root.querySelector(selector)!, word);
+      return wordAtPoint(TAP, root, "ja")?.sentence.text ?? null;
+    };
+    expect(tap(".t", "書き直す")).toBe("書き直す");
+    expect(tap(".ext-rel", "片付ける")).toBe("片付ける");
+    expect(tap(".sense-def", "redo")).toBeNull();
+    expect(tap(".sense-def", "治す")).toBeNull();
+  });
+
+  it("has a selection read each part in its own language, and nothing of a closed fold", () => {
+    const root = naosu();
+    const range = document.createRange();
+    range.selectNodeContents(root.querySelector(".ext-entry")!);
+    const read = () => runsOf(range, root, new Map(), "ja").map((run) => [run.lang, run.text]);
+    const shown = [["en", "to redo; compare 治す"], ["ja", "書き直す"], ["en", "to rewrite"], ["en", "to put back"], ["ja", "片付ける"], ["ja", "しまう"]];
+    expect(read()).toEqual(shown);
+    root.querySelector("details")!.open = true;
+    expect(read()).toEqual([...shown, ["en", "From 直(なお) + す. Compare Mandarin 直 (zhí)."]]);
   });
 });

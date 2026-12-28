@@ -33,12 +33,12 @@
      4.5:1 or better in both themes. */
   --tone-1: #B5372C; --tone-2: #9E5500; --tone-3: #3D7A1C; --tone-4: #2F5DAF; --tone-5: #5F716C;
 
-  /* The CJK faces sit *after* `system-ui`, which is not cosmetic ordering. A stack is consulted
-     per character, so any glyph the first family lacks is drawn by the next family that has it —
-     and a CJK face has Cyrillic and Greek, set on CJK metrics. Ahead of `system-ui` it therefore
-     captured every Russian word the Latin subsets did not cover, a letter at a time. */
+  /* No Chinese, Japanese or Korean face is named. A stack is consulted per character, and a named face
+     is used whatever language the text says it is in: Chrome on a Mac drew Japanese notes in PingFang SC,
+     with the Chinese 直. Left alone, the browser takes the device's face for the text's `lang`. A CJK face
+     has Cyrillic and Greek too, set a full em apart, and would draw any letter the subsets lack. */
   --serif: "Literata", Georgia, "Times New Roman", serif;
-  --sans:  "IBM Plex Sans", system-ui, "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --sans:  "IBM Plex Sans", system-ui, sans-serif;
   --mono:  "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
   --mono-ipa: "IBM Plex Mono", "Acervo IPA", "SFMono-Regular", Menlo, Consolas, monospace;
 
@@ -1995,14 +1995,18 @@ button.make-chip.other:hover { background: var(--core-soft); border-color: color
 .ext-tr {
   margin: 4px 0 0; font-family: var(--sans); font-size: 15.5px; color: var(--ink);
 }
-.ext-tr::before { content: "→"; color: var(--ink-3); margin-right: 7px; }
+/* The arrow before a translation, drawn rather than typed: no face the app ships has one (`fonts.ts`). */
+:is(.ext-tr, .ext-formof-target, .peek-gloss)::before {
+  content: ""; display: inline-block; width: .85em; height: .6em; margin-right: 7px; background: var(--ink-3);
+  -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 14'%3E%3Cpath d='M1.5 7H18M12.5 1.5L18 7L12.5 12.5' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
 /* Five spellings of one word arrive as five blocks; between them they are worth this one line. */
 .ext-formof {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 0;
   padding-top: 4px;
 }
 .ext-formof-target { font-family: var(--serif); font-size: 17px; color: var(--ink); }
-.ext-formof-target::before { content: "→"; color: var(--ink-3); margin-right: 7px; }
 .ext-status.trouble { color: var(--warn); font-style: normal; font-family: var(--sans); font-size: 13.5px; }
 .ext-line { margin: 0; font-family: var(--sans); font-size: 14.5px; color: var(--ink-2); line-height: 1.5; }
 .ext-preamble { display: flex; flex-direction: column; }
@@ -2505,6 +2509,7 @@ button.make-chip.other:hover { background: var(--core-soft); border-color: color
 }
 .mark-cut .mark-glyph { color: var(--warn); }
 .mark-moved .mark-glyph { color: var(--ink-3); }
+.mark-glyph svg { display: inline-block; width: 1em; height: 1em; vertical-align: -.12em; }
 
 /* An inline word diff, which is what makes "changed" mean anything. `wd-ins` is a colour and a
    weight rather than a background, because the changed block already carries `--core-soft` and
@@ -2700,6 +2705,8 @@ button.make-chip.other:hover { background: var(--core-soft); border-color: color
   letter-spacing: .13em; text-transform: uppercase;
 }
 .install-card h1 { margin: 0 0 17px; font: 700 28px/1.15 var(--serif); letter-spacing: -.02em; }
+/* A sign standing in a sentence, drawn at the size of its letters. */
+.sign svg { display: inline-block; width: auto; height: .8em; vertical-align: -.05em; }
 .install-copy, .install-steps { margin: 0 0 20px; color: var(--ink-3); font-size: 14.5px; line-height: 1.55; }
 .install-steps { padding-left: 20px; }
 .install-steps li + li { margin-top: 7px; }
@@ -3680,7 +3687,6 @@ button.make-chip.other:hover { background: var(--core-soft); border-color: color
 .peek-sib.on { border-color: var(--core); color: var(--core); background: var(--core-soft); }
 .peek-def { margin: 12px 0 0; font: 400 15.5px/1.5 var(--serif); color: var(--ink); }
 .peek-gloss { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); }
-.peek-gloss::before { content: "→ "; color: var(--ink-3); }
 .peek-near { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
 .peek-near .label { margin-right: 2px; }
 .peek-chip {

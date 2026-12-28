@@ -678,11 +678,11 @@ const FORMS = {
 const EXTERNAL = [
   {
     word: "picadura", gloss: "Mordedura o herida hecha por un insecto.", origin: "device",
-    sources: [{ id: "kaikki-es-es", name: "Wiktionary (es→es)", origin: "device" },
-              { id: "wikdict-es-en", name: "WikDict (es→en)", origin: "device" }],
+    sources: [{ id: "kaikki-es-es", name: "Wiktionary (es–es)", origin: "device" },
+              { id: "wikdict-es-en", name: "WikDict (es–en)", origin: "device" }],
     ipa: "[pikaˈðuɾa]", posLabel: "noun",
     sections: [
-      { id: "kaikki-es-es", name: "Wiktionary (es→es)", origin: "device", tier: "fields",
+      { id: "kaikki-es-es", name: "Wiktionary (es–es)", origin: "device", tier: "fields",
         attribution: "Wiktionary contributors, via kaikki.org. CC BY-SA 4.0.", licence: "CC BY-SA 4.0",
         senses: [
           { definition: "Mordedura o herida hecha por un insecto.", synonyms: ["picada", "picotazo"],
@@ -691,7 +691,7 @@ const EXTERNAL = [
         ],
         etymology: "De picar y el sufijo -dura.",
         forms: [{ title: "Key forms", rows: [["plural", "picaduras"]] }] },
-      { id: "wikdict-es-en", name: "WikDict (es→en)", origin: "device", tier: "html",
+      { id: "wikdict-es-en", name: "WikDict (es–en)", origin: "device", tier: "html",
         attribution: "WikDict, derived from DBnary/Wiktionary. CC BY-SA 4.0.", licence: "CC BY-SA 4.0",
         html: '<p class="ext-gram">noun</p><ol class="ext-senses">'
             + '<li>Mordedura de un insecto.<p class="ext-tr">bite</p></li>'
@@ -700,10 +700,10 @@ const EXTERNAL = [
   },
   {
     word: "picante", gloss: "Que pica al paladar.", origin: "device",
-    sources: [{ id: "kaikki-es-es", name: "Wiktionary (es→es)", origin: "device" }],
+    sources: [{ id: "kaikki-es-es", name: "Wiktionary (es–es)", origin: "device" }],
     posLabel: "adjective",
     sections: [
-      { id: "kaikki-es-es", name: "Wiktionary (es→es)", origin: "device", tier: "fields",
+      { id: "kaikki-es-es", name: "Wiktionary (es–es)", origin: "device", tier: "fields",
         attribution: "Wiktionary contributors, via kaikki.org. CC BY-SA 4.0.", licence: "CC BY-SA 4.0",
         senses: [{ definition: "Que pica al paladar." }] }
     ]

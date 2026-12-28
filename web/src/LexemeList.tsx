@@ -92,7 +92,7 @@ function ExternalSection({ query, search }: { query: string; search: ExternalSea
       && <p className="ext-status">No dictionary here holds “{query}”.</p>}
 
     {online === "ready" && <button className="ext-online" onClick={search.onSearchOnline}>
-      <GlobeIcon /><span>Press ⏎ to look “{query}” up online</span>
+      <GlobeIcon /><span>Press Enter to look “{query}” up online</span>
     </button>}
     {online === "searching" && <p className="ext-status" role="status">Asking the online dictionaries…</p>}
   </div>;

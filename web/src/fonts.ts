@@ -1,7 +1,8 @@
 /* Self-hosted faces. Acervo is offline-first and self-hosted, so no webfont CDN is used.
    Only the subsets the vocabulary actually needs are imported — latin and latin-ext for Spanish,
-   English and their neighbours, cyrillic for Russian. CJK is deliberately left to the system faces
-   named in the stylesheet: those files are megabytes, and the stack covers them.
+   English and their neighbours, cyrillic for Russian. CJK is deliberately left to the device: those
+   files are megabytes. The stylesheet names no CJK face either, since a named one is used whatever a
+   text's `lang` says, and Japanese was drawn in the Chinese one.
 
    **Every weight and style the interface uses must be imported for every script**, which is not a
    tidiness point. A missing face does not fall back within the family — it falls out of the family
