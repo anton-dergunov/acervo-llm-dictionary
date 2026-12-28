@@ -5,6 +5,7 @@ One section for each version, newest first. It is what the app shows when it say
 ## 0.3.0
 
 - **You can install dictionaries**, in **Settings ▸ Dictionaries**. There are free ones for more than twenty languages. With one, a search also looks in the dictionary, a word shows its forms, and what a model writes is checked against it.
+- **You can make audio loops**: your words and their translations over music, in fourteen styles. It needs a voice, and Google Cloud's free allowance is enough. See **Audio loops** in the [guide](https://github.com/anton-dergunov/acervo-llm-dictionary/blob/main/docs/desktop.md#audio-loops).
 - When you add a vocabulary, or import a starter, Acervo offers the dictionaries for its language.
 - **The map of your words is here.** It shows every meaning you hold, with related ones beside each other. It needs a provider: a free Cloudflare account draws it in seconds, and a Google Cloud account or a free Gemini key works too. If your provider was added before this version, open it in **Settings ▸ Providers** and choose **Add a model…** under **Map**.
 

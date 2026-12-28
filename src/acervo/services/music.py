@@ -148,7 +148,7 @@ def sample_names(settings: Settings, found: Schema) -> dict[str, str | None]:
 def missing(settings: Settings) -> list[str]:
     """The families with no sample for the engine and bundle that answer now."""
     found = _schema(settings)
-    if not found.production_bundle:
+    if not found.ready:
         return []
     return [family for family, name in sample_names(settings, found).items() if name is None]
 
@@ -186,7 +186,7 @@ def sample_now(settings: Settings, family: str) -> str:
         name = samples.find(settings.samples_path, _key(found, family))
         if name:
             return name
-        if not found.production_bundle:
+        if not found.ready:
             raise ApiError(409, "loops_no_samples", loops.NO_SAMPLES)
         operation = start_sample(settings, family)
         deadline = time.monotonic() + SAMPLE_WAIT_SECONDS

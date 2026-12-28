@@ -73,7 +73,7 @@ def render(args: argparse.Namespace) -> int:
         return 2
     print(f"generator  api {schema.api_version}  engine {schema.engine_version}")
     print(f"formats    {', '.join(one.id for one in schema.formats)}")
-    if schema.sample_free:
+    if not schema.ready:
         # Said loudly. Rendering goes ahead — that is the decision — but a track made on the
         # sample-free palette is not a slightly plainer version of the same thing.
         print("samples    NOT the pinned bundle, or not all of it — this loop will be thinner than")

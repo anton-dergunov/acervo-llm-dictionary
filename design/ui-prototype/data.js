@@ -920,9 +920,9 @@ const LOOPS = [
 ];
 
 /* What `GET /loops/schema` reports: the generator's own catalogues, never copied into Acervo.
-   `productionBundle: false` would mean every bed is the synthesised palette. */
+   `recorded: true` is Acervo Desktop, with one piece of music for each style. */
 const LOOP_SCHEMA = {
-  apiVersion: "2.0.0", engineVersion: "0.7.0", productionBundle: true, maxItems: 40,
+  apiVersion: "2.0.0", engineVersion: "0.7.0", ready: true, recorded: false, voiceAvailable: true, maxItems: 40,
   /* Each kind of loop, with the generator's own words for it, its switches, what it needs and what it
      becomes without it. Whether this server has a writing model, and a loop voice that can mix
      languages, is Acervo's to say. */

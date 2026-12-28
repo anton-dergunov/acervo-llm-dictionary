@@ -244,6 +244,19 @@ def test_the_loop_client_stands_on_httpx_and_nothing_else(path):
     assert not offenders, f"{path} imports {sorted(offenders)}; the loop client stands alone"
 
 
+def test_lexibeat_is_reached_through_one_file_and_only_where_it_is_installed():
+    """The generator's container copies `loops/generator.py` alone, so it may import nothing of Acervo's;
+    and a self-hosted server has no `lexibeat`, so nothing it runs may import that file."""
+    generator = PACKAGE / "loops" / "generator.py"
+    assert not {name for name in imports_of(generator) if name.split(".")[0] == "acervo"}
+    for path in modules_under():
+        names = imports_of(path)
+        if path != generator:
+            assert not {name for name in names if name.split(".")[0] == "lexibeat"}, path
+        if path != PACKAGE / "standalone.py":
+            assert not {name for name in names if name.startswith("acervo.loops.generator")}, path
+
+
 @pytest.mark.parametrize("path", modules_under("pronunciation"), ids=identify)
 def test_the_pronunciation_pipeline_stands_on_the_provider_package_and_nothing_else(path):
     """Text and a language in, audio out — and no idea whose word it is or where the file goes.
@@ -465,6 +478,8 @@ def test_what_every_layer_logs_through_imports_nothing_else_of_acervos(name):
 # Modules that open a connection to somewhere that is not one of Acervo's own services: a model
 # provider, a third-party dictionary. There is nobody on the other end to file anything under an id.
 NOT_A_COMPANION = {
+    # The other direction: a companion calling home. The token it calls with carries the id (`trace.adopt`).
+    "loops/generator.py",
     "models/a1111.py",
     "models/azure_speech.py",
     "models/cloudflare.py",

@@ -5,7 +5,7 @@
 # host's. See docs/features/loops.md §2.1–§2.3.
 #
 # **This is the one companion image that carries no provider credential at all**, and its absence is
-# the design rather than an oversight. LexiBeat is handed a voice: `serve.py` implements its
+# the design rather than an oversight. LexiBeat is handed a voice: `src/acervo/loops/generator.py` implements its
 # `Backend` protocol as a call *home* to `POST /pronunciations/take`, carrying a render-scoped token
 # that lives in the process and nowhere else. So there is no `acervo.models` here, no
 # `models/catalogue.json`, and no key of any kind — one rate limiter, one cooldown, one call log, one
@@ -31,20 +31,11 @@ WORKDIR /app
 
 # FastAPI, uvicorn and pydantic are the `service` extra — deliberately not `explorer`, which adds
 # gradio for a bed-authoring UI this deployment has no use for. The base runtime is numpy, scipy,
-# soundfile, pyloudnorm, soxr and pedalboard: no librosa, and so no numba and no llvmlite.
+# soundfile, pyloudnorm and soxr: no librosa, and so no numba and no llvmlite.
 #
 # `httpx` is named separately and on purpose: it is not part of the `service` extra, because from
-# LexiBeat's side nothing calls out. It is `serve.py` that does — the call home for a voice — so the
+# LexiBeat's side nothing calls out. It is the entry point below that does — the call home for a voice — so the
 # dependency belongs to this image rather than to that package.
-# `libatomic1`, and it is not optional. `pedalboard` is what time-stretches an utterance to fit its
-# bar, and its native extension links against libatomic — which slim-bookworm does not ship. Without
-# it the import fails, the engine falls back to librosa, and the slim runtime deliberately has no
-# librosa: the render then dies with `ModuleNotFoundError: No module named 'librosa'`, which names
-# the wrong dependency entirely. Nine utterances into a twelve-word loop, having spent the calls.
-RUN apt-get update \
-    && apt-get install --no-install-recommends -y libatomic1 \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY vendor/lexibeat/*.whl /tmp/wheels/
 RUN pip install --no-cache-dir /tmp/wheels/lexibeat-*.whl && \
     pip install --no-cache-dir "fastapi>=0.116,<1" "uvicorn>=0.35,<1" "pydantic>=2.9,<3" \
@@ -65,7 +56,8 @@ COPY --chmod=755 deploy/acervo/lexibeat/entrypoint.sh /usr/local/bin/lexibeat-en
 # The entrypoint reads the bundle's root from the pin, so which bundle this image looks for is
 # written down once — beside the digest it was fetched against — rather than in three places.
 COPY --chmod=755 deploy/acervo/lexibeat/pin.json /app/pin.json
-COPY --chmod=755 deploy/acervo/lexibeat/serve.py /app/serve.py
+# One file of the package, alone: it imports nothing else of Acervo's, and nothing else is here.
+COPY --chmod=755 src/acervo/loops/generator.py /app/serve.py
 
 EXPOSE 8000
 ENTRYPOINT ["/usr/local/bin/lexibeat-entrypoint"]

@@ -246,7 +246,8 @@ export default function LoopPlayer({ track, graph, onChooseMusic, onToggleKeep }
             onClick={onChooseMusic}
           >{styleLabel(schema?.families, loop.styleId)}<DownIcon /></button>
             : <span className="label">{styleLabel(schema?.families, loop.styleId)}</span>}
-          {has.loops && <button
+          {/* A recorded style is always there to choose again, so there is nothing to keep. */}
+          {has.loops && !schema?.recorded && <button
             className={`bed-star${kept ? " on" : ""}`} aria-pressed={kept}
             disabled={!loop.styleId}
             aria-label={kept ? "No longer keep this music" : "Keep this music as a favourite"}

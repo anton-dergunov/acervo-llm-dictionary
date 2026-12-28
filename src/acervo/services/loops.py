@@ -105,7 +105,7 @@ def refusal(error: LoopError) -> ApiError:
 
 def schema(settings: Settings, owner: str | None = None) -> dict[str, Any]:
     """What the generator can be asked for, for the dialog. Its catalogues, never copied here —
-    plus the two things only Acervo knows: whether a writing model is set up, and whether the voice
+    plus what only Acervo knows: whether a voice and a writing model are set up, and whether the voice
     the owner chose for loops can mix languages in one line. A format that needs either says so in
     the dialog before it is asked for, instead of falling back without a word."""
     from acervo.services.music import sample_names
@@ -118,9 +118,11 @@ def schema(settings: Settings, owner: str | None = None) -> dict[str, Any]:
     return {
         "apiVersion": found.api_version,
         "engineVersion": found.engine_version,
-        # False means the pinned sample bundle is not installed, or not all of it: `create` refuses
-        # with `loops_no_samples` rather than render beds from whatever part of it is there.
-        "productionBundle": found.production_bundle,
+        # False means the music is not installed, or not all of it: `create` refuses with
+        # `loops_no_samples` rather than render beds from whatever part of it is there.
+        "ready": found.ready,
+        # One piece of music for each style, always the same: nothing to compose anew, or to keep.
+        "recorded": found.recorded,
         # Each kind of loop, with the generator's own label and sentence, the switches it offers,
         # what it requires and what it falls back to. Classic first when it is there: it needs
         # nothing and is the default. `barsPerItem` is how many bars a word takes, which is how
@@ -133,7 +135,8 @@ def schema(settings: Settings, owner: str | None = None) -> dict[str, Any]:
              "requires": list(one.requires), "fallback": one.fallback, "barsPerItem": one.bars_per_item}
             for one in sorted(found.formats, key=lambda one: one.id != "classic")
         ],
-        "writerAvailable": _writer_available(settings, owner),
+        "writerAvailable": _available(settings, owner, "text"),
+        "voiceAvailable": any(_available(settings, owner, kind) for kind in ("audioExpressive", "audioPlain")),
         "mixesLanguages": owner is not None and delivery(owner) != "plain",
         # Each with the generator's own label and sentence, so the dialog can say what a kind of
         # music *is*, and the name of its sample once one is made. "Surprise me" is the dialog's,
@@ -145,10 +148,10 @@ def schema(settings: Settings, owner: str | None = None) -> dict[str, Any]:
     }
 
 
-def _writer_available(settings: Settings, owner: str | None) -> bool:
+def _available(settings: Settings, owner: str | None, kind: str) -> bool:
     from acervo.services.models import chain_readout
 
-    return bool(chain_readout(settings, owner, "text").get("available"))
+    return bool(chain_readout(settings, owner, kind).get("available"))
 
 
 def _offered(settings: Settings, family: str, format_id: str | None = None,
@@ -159,7 +162,7 @@ def _offered(settings: Settings, family: str, format_id: str | None = None,
         found = service(settings).schema()
     except LoopError as error:
         raise refusal(error) from None
-    if not found.production_bundle:
+    if not found.ready:
         raise ApiError(409, "loops_no_samples", NO_SAMPLES)
     if family and family not in {one.id for one in found.families}:
         raise ApiError(400, "invalid_input", f"The generator has no “{family}” music.")
@@ -598,8 +601,8 @@ def write(settings: Settings, owner: str, body: dict[str, Any], loop_id: str | N
 def delivery(owner: str) -> str:
     """Which order speaks a loop, as the owner chose it, and which travels with the render.
 
-    The generator needs it to know whether to vary the repetitions itself or leave that to the
-    director notes (§2.6), and it has no way to find out on its own: it holds no settings, no
+    The generator needs it to know whether to ask for each repetition anew, with its own director
+    note, or to repeat one recording (§2.6), and it has no way to find out on its own: it holds no settings, no
     provider and no credential. Choosing the clear voice is therefore worth what it says it is —
     one recording a line rather than three — rather than three identical calls.
     """

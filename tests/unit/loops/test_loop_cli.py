@@ -18,7 +18,7 @@ class FakeService:
         self.started: dict = {}
 
     def schema(self) -> Schema:
-        return Schema(api_version="2.0.0", engine_version="1.5.0", production_bundle=True,
+        return Schema(api_version="2.0.0", engine_version="1.5.0", ready=True, recorded=False,
                       bundle_version="3", formats=(Format("classic", "Classic drill", "…"),),
                       families=(), max_items=24)
 

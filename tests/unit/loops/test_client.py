@@ -73,8 +73,9 @@ def test_a_deployment_with_no_samples_says_so_rather_than_failing():
     """Not an error: the service serves, and that is why its healthcheck asserts liveness. Worth
     saying, because the difference is recorded instruments against oscillators."""
     payload = {**recorded("schema"), "production_bundle": False, "palette": ["electronic"]}
-    assert service(answering(payload)).schema().sample_free is True
-    assert service(answering(recorded("schema"))).schema().sample_free is False
+    assert service(answering(payload)).schema().ready is False
+    whole = service(answering(recorded("schema"))).schema()
+    assert (whole.ready, whole.recorded) == (True, False)
 
 
 def test_liveness_is_a_question_that_answers_false_rather_than_raising():

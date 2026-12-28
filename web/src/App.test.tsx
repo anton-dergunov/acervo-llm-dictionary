@@ -1574,7 +1574,7 @@ describe("Acervo application", () => {
     reloadSelectionForTests();
     vi.spyOn(backendSession, "loopSchema").mockResolvedValue({
       apiVersion: "2.0.0", engineVersion: "0.7.0", maxItems: 24, formats: [], writerAvailable: true,
-      mixesLanguages: true, productionBundle: true, families: []
+      mixesLanguages: true, ready: true, recorded: false, voiceAvailable: true, families: []
     });
     signedIn();
     await openList();

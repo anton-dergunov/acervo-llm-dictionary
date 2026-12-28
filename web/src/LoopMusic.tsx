@@ -14,6 +14,9 @@
  *
  * The styles are the generator's catalogue, read from `GET /loops/schema` once per session and never
  * copied here, so a family added in a later version appears with nothing changing on this side.
+ *
+ * **Where the music is recorded** (`LoopSchema.recorded`) a style is one piece, always the same: nothing
+ * is composed, so there is nothing to save, and no Saved music.
  */
 
 import { useEffect, useState } from "react";
@@ -137,7 +140,7 @@ export function musicKey(choice: MusicChoice): string {
  * favourite looks like the style it is a piece of. `of` reads a remembered key back, and anything it
  * no longer names — a favourite let go, a style the generator dropped — is Surprise me.
  */
-export function musicChoices(graph: VocabularyGraph, families: LoopFamily[], favourites: Bed[]): {
+export function musicChoices(families: LoopFamily[], favourites: Bed[], recorded = false): {
   favourites: Bed[];
   styles: CatalogueChoice[];
   of(key: string | null): MusicChoice;
@@ -150,7 +153,7 @@ export function musicChoices(graph: VocabularyGraph, families: LoopFamily[], fav
   };
   const styles = [
     tile({ kind: "surprise" }, {
-      label: "Surprise me", about: "New music, in any style",
+      label: "Surprise me", about: recorded ? "Any of the styles" : "New music, in any style",
       art: <span className="choice-stand-in icon" aria-hidden="true"><DiceIcon /></span>
     }),
     ...families.map((family) => tile({ kind: "style", family: family.id }, {
@@ -247,10 +250,11 @@ const SAMPLE = previewKey("style:");
  * closing the dialog — the dialog's own unmount, not this one's, since All replaces these sections
  * while the music plays on — ends whatever it was playing.
  */
-export function MusicSections({ graph, families, favourites, value, onChange, onBrowse, onNotify, onRemove }: {
+export function MusicSections({ graph, families, favourites, recorded, value, onChange, onBrowse, onNotify, onRemove }: {
   graph: VocabularyGraph;
   families: LoopFamily[];
   favourites: Bed[];
+  recorded: boolean;
   /** The chosen key, as `musicKey` writes it. */
   value: string;
   onChange(key: string): void;
@@ -259,7 +263,7 @@ export function MusicSections({ graph, families, favourites, value, onChange, on
   onNotify(message: string): void;
   onRemove?(bed: Bed): void;
 }) {
-  const tiles = musicChoices(graph, families, favourites);
+  const tiles = musicChoices(families, favourites, recorded);
   const row = centred(tiles.styles[0], tiles.styles.slice(1));
   const familyOf = (key: string): LoopFamily | undefined => families.find((family) => `style:${family.id}` === key);
 
@@ -291,7 +295,7 @@ export function MusicSections({ graph, families, favourites, value, onChange, on
     <SavedMusic graph={graph} families={families} favourites={favourites} onNotify={onNotify} onRemove={remove}
       value={value} onChange={(key) => { if (auditioning) stopPreview(); onChange(key); }} onAll={() => onBrowse("saved")} />
 
-    <MakeSection label="Music style" note="composed new for each loop"
+    <MakeSection label="Music style" note={recorded ? undefined : "composed new for each loop"}
       aside={<AllChoices count={tiles.styles.length} label="Music style" onOpen={() => onBrowse("styles")} />}>
       <ChoiceCarousel
         label="Music style" choices={row} onChange={onChange}
@@ -309,11 +313,12 @@ export function MusicSections({ graph, families, favourites, value, onChange, on
 }
 
 /** A whole catalogue in place of the dialog's body: every style as a grid, or every saved piece. */
-export function MusicBrowse({ browsing, graph, families, favourites, value, onChange, onNotify, onRemove }: {
+export function MusicBrowse({ browsing, graph, families, favourites, recorded, value, onChange, onNotify, onRemove }: {
   browsing: Exclude<MusicBrowsing, null>;
   graph: VocabularyGraph;
   families: LoopFamily[];
   favourites: Bed[];
+  recorded: boolean;
   value: string;
   /** A choice made here also closes the catalogue; that is the dialog's to do. */
   onChange(key: string): void;
@@ -322,7 +327,7 @@ export function MusicBrowse({ browsing, graph, families, favourites, value, onCh
 }) {
   const speech = useSpeechState();
   if (browsing === "styles") {
-    return <ChoiceGrid label="Music style" choices={musicChoices(graph, families, favourites).styles}
+    return <ChoiceGrid label="Music style" choices={musicChoices(families, favourites, recorded).styles}
       value={value} onChange={onChange} />;
   }
   const remove = onRemove && ((bed: Bed) => {

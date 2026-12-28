@@ -6,7 +6,7 @@ directory. It talks to one pinned `/api/v1` contract over HTTP, and the version 
 `deploy/acervo/lexibeat/pin.json`.
 
 Written by hand rather than taken from the wheel, exactly as `clips/corpus.py` is. Installing that
-package to reach it would drag numpy, scipy, soundfile and pedalboard into Acervo's image to make
+package to reach it would drag numpy, scipy and soundfile into Acervo's image to make
 four HTTP requests, and it would put the renderer *inside* the process the whole design keeps it
 outside of.
 
@@ -99,8 +99,11 @@ class Schema:
 
     api_version: str
     engine_version: str
-    # Complete, not merely present: a bundle missing files renders thinner beds rather than failing.
-    production_bundle: bool
+    # Whether a loop can be made: the music it is made over is there, all of it. A sample pack missing
+    # files renders thinner beds rather than failing, so present is not enough.
+    ready: bool
+    # One recorded piece of music for each style, rather than new music composed from a sample pack.
+    recorded: bool
     # Which bundle, from its own manifest. The generator's container looks for the one `pin.json`
     # names, so a stale volume reads as no bundle at all; this is for saying which one answered.
     bundle_version: str
@@ -109,16 +112,6 @@ class Schema:
     # the generator leaves it out of these for that reason.
     families: tuple[Family, ...]
     max_items: int
-
-    @property
-    def sample_free(self) -> bool:
-        """No sample bundle, so only the synthesised palette is available.
-
-        Not an error and not a refusal — the service serves perfectly well in this state, which is
-        why its healthcheck asserts liveness. It is worth *saying*, because the difference is
-        recorded instruments against oscillators rather than a slightly plainer bed.
-        """
-        return not self.production_bundle
 
 
 @dataclass(frozen=True)
@@ -217,11 +210,14 @@ class LoopService:
 
     def schema(self) -> Schema:
         payload = self._send("GET", "/schema")
+        bundle = payload.get("bundle") or {}
+        recorded = payload.get("music") == "recorded"
         return Schema(
             api_version=_text(payload.get("api_version")),
             engine_version=_text(payload.get("engine_version")),
-            production_bundle=payload.get("production_bundle") is True,
-            bundle_version=_text((payload.get("bundle") or {}).get("version")),
+            ready=(bundle.get("complete") if recorded else payload.get("production_bundle")) is True,
+            recorded=recorded,
+            bundle_version=_text(bundle.get("version")),
             formats=tuple(_format(row) for row in payload.get("formats") or []
                           if isinstance(row, dict) and _text(row.get("id"))),
             families=tuple(
@@ -250,7 +246,7 @@ class LoopService:
 
         `delivery` goes with it because the generator cannot find it out: only this side knows which
         order the owner chose, and that is what decides whether a repetition is its own recording
-        with its own director note or one recording varied there by pitch and speed.
+        with its own director note or one recording repeated.
 
         `script` is a previous render's, sent back so the same lines are said again — new music for
         a radio lesson — with no writer call.

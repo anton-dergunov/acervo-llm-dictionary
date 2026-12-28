@@ -140,7 +140,7 @@ services:
     restart: unless-stopped
     user: "${ACERVO_UID:-1000}:${ACERVO_GID:-1000}"
     environment:
-      # Where to come home for a voice. `serve.py` implements LexiBeat's `Backend` as a call to
+      # Where to come home for a voice. `loops/generator.py` implements LexiBeat's `Backend` as a call to
       # POST /pronunciations/take, carrying the render-scoped token that arrived with the request.
       ACERVO_API_URL: "${ACERVO_LEXIBEAT_API_URL:-http://server:8000/api/acervo/v1}"
       LEXIBEAT_SERVICE_OUT: /var/lib/lexibeat/out

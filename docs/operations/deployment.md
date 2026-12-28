@@ -305,7 +305,8 @@ with it before a release, so that what is given away is current.
 **What is inside.** `Contents/Resources/server/python` is python-build-standalone's CPython, which runs from
 wherever it is put, with `requirements/desktop.txt` installed: the server image's packages without the
 meaning map's own model and the photo splitter. `server/app` is the same tree as the image's `/app`, because the code finds its
-files relative to `src/`, with the strokes, pitch accents and speech recogniser at their pinned versions. It is
+files relative to `src/`, with the strokes, pitch accents, speech recogniser, loop generator and its recorded
+music at their pinned versions. It is
 1.7 GB, and 800 MB to download: the language detector, the model library, the Korean and Japanese
 dictionaries, the speech recogniser and what lays out the map are most of it.
 
@@ -332,9 +333,16 @@ Homebrew would not remove the step: it marks what it installs as downloaded, as 
 `--prerelease`, as the printed command does: GitHub's "latest" release has to stay the starter vocabularies.
 `-ReleasesURL <url>` on the program inside the app has it ask another list, for a trial.
 
+**What has gathered since the last one.** `npm run desktop:unreleased` lists the commits after the last
+`desktop-` tag, and `./deploy.sh` ends with their number. Whatever a person using Acervo Desktop would notice goes
+into [`../desktop-changes.md`](../desktop-changes.md) as it is made, under the next version, so a release starts with
+its section already written. The tag is made on GitHub, and the printed command fetches it. In VS Code, the
+setting `"scm.graph.badges": "all"` shows the tags in the graph: everything above the newest one is unreleased.
+
 **Checking.** `scripts/check_desktop.py` opens the built app on an empty folder of its own and asks what only a
 complete copy can answer: word frequencies in Spanish, Chinese, Japanese and Korean, a sentence spoken by the Mac and
-heard back, strokes, pitch accents, and a provider's refusal of a wrong key. It also takes the app's port, kills
+heard back, strokes, pitch accents, a map, a whole loop, and a provider's refusal of a wrong key. What speaks the loop and
+places the map stands in for a provider and costs nothing. It also takes the app's port, kills
 the app, and checks that no server is left and that the signature still holds. The packaging runs it on the
 zip, unpacked by the program Finder uses.
 

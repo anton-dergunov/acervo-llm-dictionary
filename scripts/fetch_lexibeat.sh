@@ -17,22 +17,29 @@
 # artifact already present and matching is left alone rather than re-downloaded, which is what makes
 # "try it before tagging" work: drop a locally built wheel in and it is used as it stands.
 #
+# **The recorded music is, when it is asked for** (`--recordings`): one piece for each style, which is
+# what Acervo Desktop carries instead of that bundle. It goes to vendor/lexibeat-beds/, a folder no
+# release archive reads, since a self-hosted server has no use for it.
+#
 #   scripts/fetch_lexibeat.sh              # fetch what is missing, verify what is there
+#   scripts/fetch_lexibeat.sh --recordings # and the recorded music, for Acervo Desktop
 #   scripts/fetch_lexibeat.sh --check      # verify only; never touch the network
 #   scripts/fetch_lexibeat.sh --force      # re-fetch even what verifies
 set -eu
 
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 pin="$repo_root/deploy/acervo/lexibeat/pin.json"
-destination="$repo_root/vendor/lexibeat"
+vendor="$repo_root/vendor"
 
 check_only=false
 force=false
+recordings=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --check) check_only=true; shift ;;
     --force) force=true; shift ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --recordings) recordings=true; shift ;;
+    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -45,9 +52,12 @@ read_pin() {
   python3 -c '
 import json, sys
 pin = json.load(open(sys.argv[1], encoding="utf-8"))
-for name, entry in pin["artifacts"].items():
-    print(entry["file"], entry["sha256"], sep="\t")
-' "$pin"
+for entry in pin["artifacts"].values():
+    print("lexibeat", entry["file"], entry["sha256"], pin["tag"], sep="\t")
+if sys.argv[2] == "true":
+    entry = pin["recordings"]
+    print("lexibeat-beds", entry["file"], entry["sha256"], entry["release"], sep="\t")
+' "$pin" "$recordings"
 }
 
 digest() {
@@ -62,11 +72,8 @@ field() {
   python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))[sys.argv[2]])' "$pin" "$1"
 }
 
-tag=$(field tag)
 repository=$(field repository)
 version=$(field version)
-
-mkdir -p "$destination"
 
 manifest=$(mktemp)
 trap 'rm -f "$manifest"' EXIT HUP INT TERM
@@ -74,9 +81,10 @@ read_pin >"$manifest"
 
 # Read from a file rather than a pipe: a `while` on the right of a pipeline runs in a subshell, so
 # a failure inside it could not stop the run and every later check would still be attempted.
-while IFS="$(printf '\t')" read -r file expected; do
+while IFS="$(printf '\t')" read -r folder file expected tag; do
   [ -n "$file" ] || continue
-  target="$destination/$file"
+  mkdir -p "$vendor/$folder"
+  target="$vendor/$folder/$file"
 
   if [ "$force" = false ] && [ -f "$target" ]; then
     actual=$(digest "$target")
@@ -128,13 +136,15 @@ done <"$manifest"
 # verification failure either: what the pin names is present and correct, which is the question
 # --check asks.
 if [ "$check_only" = false ]; then
-for stale in "$destination"/*; do
-  [ -e "$stale" ] || continue
-  name=${stale##*/}
-  if ! cut -f1 <"$manifest" | grep -qxF "$name"; then
-    echo "remove   $name"
-    rm -f -- "$stale"
-  fi
+for folder in $(cut -f1 <"$manifest"); do
+  for stale in "$vendor/$folder"/*; do
+    [ -e "$stale" ] || continue
+    name=${stale##*/}
+    if ! cut -f2 <"$manifest" | grep -qxF "$name"; then
+      echo "remove   $name"
+      rm -f -- "$stale"
+    fi
+  done
 done
 fi
 

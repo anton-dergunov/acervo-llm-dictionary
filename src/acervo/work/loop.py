@@ -35,7 +35,7 @@ DEVICE = "acervorunner"
 POLL_SECONDS = 5.0
 # How many looks *without the render moving* before the job stops following: half an hour. The count
 # starts again whenever its progress moves, because a render whose takes wait for the voices'
-# allowance (`deploy/acervo/lexibeat/serve.py`, which gives up after 25 minutes on one take) may run
+# allowance (`acervo/loops/generator.py`, which gives up after 25 minutes on one take) may run
 # well past half an hour and still be getting somewhere. The render carries on in the generator
 # either way; this only stops a job staying open for one that never reports an end.
 MAX_POLLS = 360

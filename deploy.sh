@@ -758,3 +758,4 @@ if [ -n "$service" ]; then
 else
   echo "Dedicated Tailscale HTTPS listener: port $effective_https_port (configure explicitly with ./deploy.sh --configure-https)"
 fi
+"$repo_root/scripts/desktop_unreleased.sh" --line || true

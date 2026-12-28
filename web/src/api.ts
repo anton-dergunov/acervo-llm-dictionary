@@ -1006,11 +1006,15 @@ export interface LoopFormat {
 export interface LoopSchema {
   apiVersion: string;
   engineVersion: string;
-  /** False means the pinned sample bundle is not installed, or not all of it: no loop can be made. */
-  productionBundle: boolean;
+  /** False means the music is not installed, or not all of it: no loop can be made. */
+  ready: boolean;
+  /** One recorded piece of music for each style, the same every time, instead of new music. */
+  recorded: boolean;
   formats: LoopFormat[];
   /** Whether this server has a text model to write a format's lines with. */
   writerAvailable: boolean;
+  /** Whether there is any model to speak with. */
+  voiceAvailable: boolean;
   /** Whether the voice chosen for loops can say two languages in one line. */
   mixesLanguages: boolean;
   /** Every kind of music there is. "Surprise me" is not one of them — it is asking for none. */

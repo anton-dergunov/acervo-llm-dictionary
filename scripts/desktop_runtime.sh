@@ -19,7 +19,7 @@ ditto "$installed" "$staging"
 
 # For the oldest macOS the app opens on, not the one it is built on.
 MACOSX_DEPLOYMENT_TARGET=14.0 uv pip install --python "$staging/bin/python3.12" --break-system-packages \
-  --python-platform aarch64-apple-darwin --link-mode copy -r "$project_root/requirements/desktop.txt"
+  --python-platform aarch64-apple-darwin --link-mode copy -r "$project_root/requirements/desktop.txt" "$project_root"/vendor/lexibeat/lexibeat-*.whl
 
 # faster-whisper imports PyAV for a decoder Acervo never calls (`hearing/ear.py` hands it samples), and
 # PyAV's package carries FFmpeg with x264 and x265, which are under the GPL. An empty module stands in.

@@ -171,7 +171,7 @@ example is heard the next time rather than an old one replayed, with nothing to 
 
 `POST /pronunciations/take` is how the loop generator gets a voice, and it is not the utterance route.
 It answers the **master**, losslessly as FLAC — the one place Acervo keeps audio uncompressed —
-because a take is about to be stretched, pitched and mixed into a track that is itself encoded, so the
+because a take is about to be mixed into a track that is itself encoded, so the
 only lossy generation in a loop is the final MP3. Masters are kept in a content-addressed store beside
 the database (`pronunciation/takes.py`) where the digest is the filename, and **`take` is in the key**:
 two takes of one line can carry byte-identical directions, and without the index the cache would serve

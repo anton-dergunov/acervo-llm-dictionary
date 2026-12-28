@@ -62,9 +62,8 @@ def master(data: bytes, mime: str) -> tuple[bytes, str]:
     """The bytes to keep as a **take**, losslessly, and the type to call them.
 
     The opposite trade to `compact`, for the opposite reason. A clip is downloaded before it can be
-    heard, so it is worth compressing; a take is about to be time-stretched, pitch-shifted and mixed
-    into a track that is itself encoded, so compressing it here would put a lossy generation in front
-    of every one of those. FLAC keeps the master exactly and costs about half of WAV.
+    heard, so it is worth compressing; a take is about to be mixed into a track that is itself
+    encoded, so compressing it here would put a second lossy generation in front of that one. FLAC keeps the master exactly and costs about half of WAV.
 
     A compressed answer still passes through untouched, for `compact`'s reason: wrapping a lossy
     stream in a lossless container preserves the artefacts and adds the bytes back.

@@ -342,7 +342,7 @@ Never use the word "literally" in a gloss.</textarea>
   ],
 
   loops: () => [
-    group("Voice", [segmented("Repetitions are", "", ["Read again each time", "Recorded once, varied"], "Read again each time")],
+    group("Voice", [segmented("Repetitions are", "", ["Read again each time", "Recorded once"], "Read again each time")],
       "Read again sounds the emotion you wrote; recorded once is cheaper."),
     group("Guide’s voice", [voiceLink("English", "Puck · United Kingdom", "voice-expressive", "gemini-3.1-flash-tts-preview")],
       "Who says the lines in your own language. Unchosen, the same voice says every line."),

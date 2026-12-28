@@ -16,6 +16,9 @@
  * - Surprise me — a style picked here from the others offered. For a loop that exists, an empty
  *   request already means *this* style, so "any style" is a choice made before asking.
  *
+ * Where the music is recorded, the loop's own style has nothing new to give, so it is not offered and the
+ * dialog opens on Surprise me.
+ *
  * The music last made on this device is the make dialog's memory and is not touched here.
  */
 
@@ -28,9 +31,9 @@ import { stopPreview } from "./pronunciation";
 import { favouriteBeds } from "./selectors";
 
 /** What a choice asks for, for a loop that already has music. */
-export function newMusicFor(loop: Loop, families: LoopFamily[], key: string, favourites: Bed[], graph: VocabularyGraph,
+export function newMusicFor(loop: Loop, families: LoopFamily[], key: string, favourites: Bed[],
   pick: (count: number) => number = (count) => Math.floor(Math.random() * count)): LoopMusic {
-  const choice = musicChoices(graph, families, favourites).of(key);
+  const choice = musicChoices(families, favourites).of(key);
   if (choice.kind === "bed") return musicOf(choice);
   if (choice.kind === "style") return choice.family === loop.styleId ? {} : { family: choice.family };
   const others = families.filter((family) => family.id !== loop.styleId);
@@ -47,11 +50,12 @@ export default function LoopMusicDialog({ graph, loop, onChoose, onClose, onNoti
   onRemoveBed?(bed: Bed): void;
 }) {
   const { schema, trouble } = useLoopSchema();
-  const families = schema?.families ?? [];
-  const favourites = favouriteBeds(graph).filter((bed) => !(bed.styleId === loop.styleId && bed.seed === loop.seed));
+  const recorded = schema?.recorded ?? false;
+  const families = (schema?.families ?? []).filter((family) => !(recorded && family.id === loop.styleId));
+  const favourites = recorded ? [] : favouriteBeds(graph).filter((bed) => !(bed.styleId === loop.styleId && bed.seed === loop.seed));
   const [picked, setPicked] = useState<string | null>(loop.styleId ? `style:${loop.styleId}` : null);
   const [browsing, setBrowsing] = useState<MusicBrowsing>(null);
-  const value = musicKey(musicChoices(graph, families, favourites).of(picked));
+  const value = musicKey(musicChoices(families, favourites).of(picked));
   // Closing the dialog, by its button or otherwise, ends what it was playing with it.
   useEffect(() => () => stopPreview(), []);
 
@@ -61,12 +65,12 @@ export default function LoopMusicDialog({ graph, loop, onChoose, onClose, onNoti
       className="tb-btn primary make-go" disabled={!schema}
       onClick={() => {
         stopPreview();
-        onChoose(newMusicFor(loop, families, value, favourites, graph));
+        onChoose(newMusicFor(loop, families, value, favourites));
         onClose();
       }}
     >Make new music</button>
   </>;
-  const shared = { graph, families, favourites, value, onNotify, onRemove: onRemoveBed };
+  const shared = { graph, families, favourites, recorded, value, onNotify, onRemove: onRemoveBed };
 
   if (browsing) {
     return <MakeDialog title="New music" footer={footer} onClose={onClose}

@@ -50,6 +50,24 @@ an account of yours:
 
 The word or sentence is sent to the company whose key you added, and to nobody else.
 
+## Audio loops
+
+A loop says your words over music, each with its translation. Choose **Make a loop** in **Loops**, pick the words, the kind of
+loop and one of fourteen styles of music, and it is ready in a few minutes. The loops of a starter vocabulary play
+without any of this.
+
+Making one needs a voice, and a loop of twelve words asks for between 24 and 72 recordings:
+
+- **A Google Cloud account** is the simplest. Its WaveNet voices are free up to 4 million characters a month, far
+  more than loops use. In **Settings ▸ Loops**, choose **Recorded once**.
+- **Kokoro** on your own Mac is free and has no limit.
+- **A free Gemini key is not enough.** Its voices make about ten recordings a day for each model.
+
+[The providers guide](providers.md) says how to add each. A radio lesson or a story also needs a model that writes
+text, which a free Gemini key does well.
+
+The words and their translations are sent to the company whose voice you chose.
+
 ## The map of your words
 
 The map shows every meaning you hold, with related ones beside each other. It appears once a provider that can read
@@ -83,9 +101,9 @@ words unchanged. An older version cannot open words that a newer one has changed
 
 ## What it does not have
 
-The [self-hosted version](../README.md) also finds clips of native speakers, makes audio loops, reads
-photos, fills Anki decks, and keeps your phone and tablet in step. Acervo Desktop has none of
-these.
+The [self-hosted version](../README.md) also finds clips of native speakers, reads photos, fills Anki decks, and
+keeps your phone and tablet in step. It composes new music for every loop, where Acervo Desktop has one piece for each
+style.
 
 ## When something goes wrong
 

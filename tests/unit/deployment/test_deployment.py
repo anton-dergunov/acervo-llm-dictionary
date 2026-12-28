@@ -2108,7 +2108,7 @@ def test_the_loop_service_is_given_no_provider_credential_at_all() -> None:
     """The one companion service that calls no model, and its absence from the tuple above is the
     design rather than an oversight.
 
-    LexiBeat is *handed* a voice: `serve.py` implements its Backend as a call home to
+    LexiBeat is *handed* a voice: `loops/generator.py` implements its Backend as a call home to
     POST /pronunciations/take, carrying a render-scoped token that arrives with the request and
     lives in the process. So there is one rate limiter, one cooldown, one call log and one place the
     owner chooses — all of them on the server — and nothing in this container to leak, rotate or keep

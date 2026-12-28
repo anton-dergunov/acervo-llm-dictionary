@@ -118,7 +118,8 @@ def test_the_generators_catalogues_are_read_rather_than_copied(server, generator
     ids = [family["id"] for family in body["families"]]
     assert "auto" not in ids and "acoustic-flow" in ids
     assert all(family["label"] and family["description"] for family in body["families"])
-    assert body["productionBundle"] is True
+    assert (body["ready"], body["recorded"]) == (True, False)
+    assert isinstance(body["voiceAvailable"], bool)
     # One route, written out. Nothing concatenates a path a client sent.
     assert [httpx.URL(str(call.url)).path for call in generator.calls] == ["/api/v1/schema"]
 
@@ -253,6 +254,20 @@ def test_a_loop_is_refused_before_anything_is_written_when_there_is_no_sample_pa
     # Nothing was written: no row, and therefore no job either.
     assert server.pull().json()["data"]["changes"]["loops"] == []
     assert generator.started == []
+
+
+def test_a_loop_is_made_over_recorded_music_with_no_sample_pack(server, generator):
+    """Acervo Desktop: one recorded piece for each style. All of them have to be there."""
+    bundle = {"present": True, "complete": True, "version": "recorded-1"}
+    generator.schema = {**recorded("schema"), "production_bundle": False, "music": "recorded", "bundle": bundle}
+    body = server.get("/loops/schema").json()["data"]
+    assert (body["ready"], body["recorded"]) == (True, True)
+    made = words(server, 1)
+    asked = {"deviceId": "device000000001", "language": "es", "lexemeIds": [made[0]["id"]]}
+    assert server.post("/loops", asked).status_code == 202
+
+    generator.schema["bundle"] = {**bundle, "complete": False}
+    assert server.post("/loops", asked).json()["error"]["code"] == "loops_no_samples"
 
 
 def test_the_music_the_dialog_chose_reaches_the_render(server, generator):

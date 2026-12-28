@@ -62,7 +62,7 @@ Twenty starter vocabularies let you try Acervo the day you install it: about 500
 
 ## Without a server
 
-[Acervo Desktop](docs/desktop.md) is an early version that carries everything it needs inside one Mac app: download it, open it, and import a starter vocabulary. It keeps your words on that Mac, and leaves out what needs another service: clips, making loops, photos, Anki and other devices.
+[Acervo Desktop](docs/desktop.md) is an early version that carries everything it needs inside one Mac app: download it, open it, and import a starter vocabulary. It keeps your words on that Mac, and leaves out what needs another service: clips, photos, Anki and other devices.
 
 ## Models you choose
 

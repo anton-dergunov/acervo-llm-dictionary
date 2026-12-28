@@ -24,10 +24,12 @@ done
 [[ "$(uname -m)" == arm64 ]] || { print -u2 "Acervo Desktop is built on an Apple silicon Mac."; exit 1; }
 eval "$(scripts/version.sh)"
 mkdir -p "$cache"
+run_quietly "Fetching the loop generator and its music" scripts/fetch_lexibeat.sh --recordings
 
 # The interpreter and the packages, which change far less often than Acervo does, so they are kept
 # between builds under a digest of what decides them.
-decides=(requirements/core.txt requirements/service.txt requirements/layout.txt requirements/desktop.txt scripts/desktop_runtime.sh)
+decides=(requirements/core.txt requirements/service.txt requirements/layout.txt requirements/desktop.txt scripts/desktop_runtime.sh \
+  deploy/acervo/lexibeat/pin.json)
 runtime="$cache/runtime-$python_version-$(cat $decides | shasum -a 256 | cut -c1-12)"
 if $fresh || [[ ! -d "$runtime" ]]; then
   print "Installing Python and its packages..."
@@ -78,6 +80,8 @@ cp dictionaries/catalogue.json dictionaries/release.json "$server/app/dictionari
 ditto web/dist "$server/app/web"
 ditto vendor/strokes "$server/app/strokes"
 ditto vendor/accents "$server/app/accents"
+mkdir -p "$server/app/loop-beds"
+tar -xf vendor/lexibeat-beds/*.tar -C "$server/app/loop-beds" --strip-components 1
 ditto "$cache/huggingface/hub/$model" "$server/app/huggingface/hub/$model"
 
 # Compiled ahead, and never checked against the source: nothing may be written into a signed app, and

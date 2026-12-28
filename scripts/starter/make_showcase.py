@@ -787,7 +787,7 @@ class Stack:
     def start(self) -> None:
         python = lexibeat_python(self.scratch)
         entry = Path(self.scratch.root / "lexibeat-serve.py")
-        shutil.copyfile(ROOT / "deploy" / "acervo" / "lexibeat" / "serve.py", entry)
+        shutil.copyfile(ROOT / "src" / "acervo" / "loops" / "generator.py", entry)
         lexibeat_log = (self.scratch.logs / "lexibeat.log").open("ab")
         # Politely: this machine has 16 GB and two heavy jobs would make it unusable.
         self.processes.append(subprocess.Popen(
@@ -1565,7 +1565,7 @@ def main(argv: list[str] | None = None) -> int:
         run.seed_provider(prepared)
         narrated = run.narrated()
         schema = run.client.call("GET", f"{API_PATH}/loops/schema")
-        if not schema.get("productionBundle"):
+        if not schema.get("ready"):
             raise ShowcaseError("the generator does not hold the whole sample bundle")
         refused = [why for ask in {one.format for s in selections.values() for one in s.loops}
                    if (why := format_problem(ask, schema))]

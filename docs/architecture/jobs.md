@@ -119,7 +119,7 @@ the word stays usable.
 
 **One retry lives outside the runner: a loop's take.** A render runs in the loop generator's
 container and calls home for each line, and when the directed voices refuse a line for a reason that
-passes, the take route answers that refusal and the generator's adapter (`deploy/acervo/lexibeat/serve.py`)
+passes, the take route answers that refusal and the generator's adapter (`loops/generator.py`)
 waits and asks again, its wait shared by the takes in flight ([`../features/loops.md`](../features/loops.md) §2.3).
 The route still makes one attempt, and nothing in the runner waits: the job only polls. Failing the
 render instead, for the runner to rest and start it again, would re-mix the track for every refusal

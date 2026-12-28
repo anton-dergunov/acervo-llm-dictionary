@@ -1,9 +1,9 @@
-"""`deploy/acervo/lexibeat/serve.py`: a take refused for a reason that passes is asked for again.
+"""`acervo/loops/generator.py`, as the lexibeat container runs it: a take refused for a reason that passes is asked for again.
 
 The take route answers a refusal that passes on its own — the directed voices out of allowance,
 busy or unreachable — rather than reading the line in the plain voice, and the adapter waits and
 asks again (docs/features/loops.md §2.3). LexiBeat itself is not in this virtualenv, so the three
-names `serve.py` takes from it are stood in for; everything under test is the adapter's own.
+names it takes from it are stood in for; everything under test is the adapter's own.
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ def _stub_lexibeat(monkeypatch) -> None:
 def serve(monkeypatch):
     _stub_lexibeat(monkeypatch)
     spec = importlib.util.spec_from_file_location(
-        "lexibeat_serve_under_test", REPO_ROOT / "deploy/acervo/lexibeat/serve.py")
+        "lexibeat_serve_under_test", REPO_ROOT / "src/acervo/loops/generator.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

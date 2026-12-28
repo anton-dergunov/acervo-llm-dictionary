@@ -26,7 +26,7 @@ const SCHEMA: LoopSchema = {
       requires: ["writer", "multilingual_voice"], fallback: "classic", barsPerItem: 8 }
   ],
   writerAvailable: true, mixesLanguages: true,
-  productionBundle: true,
+  ready: true, recorded: false, voiceAvailable: true,
   families: [
     { id: "gentle-game", label: "Gentle game", description: "Quick, cheerful arpeggios.", sample: null },
     { id: "meditative", label: "Meditative", description: "Slow and spacious.", sample: null }

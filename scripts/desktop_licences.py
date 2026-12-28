@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tarfile
 from importlib.metadata import Distribution, distributions
 from pathlib import Path
 
@@ -61,6 +62,18 @@ def interface() -> list[str]:
     return entries
 
 
+def music() -> str:
+    """Whose instruments the loops' recorded music is played on, which each recording names itself."""
+    pin = json.loads((ROOT / "deploy/acervo/lexibeat/pin.json").read_text(encoding="utf-8"))["recordings"]
+    with tarfile.open(ROOT / "vendor/lexibeat-beds" / pin["file"]) as packed:
+        beds = json.load(packed.extractfile(f"{pin['root']}/manifest.json"))["beds"].values()
+    return "\n".join([
+        "The loops' music: composed by LexiBeat, https://github.com/anton-dergunov/lexibeat, on recordings of",
+        "instruments that were changed in pitch and mixed.", *sorted({one for bed in beds for one in bed["credits"]}),
+        "CC-BY 3.0 is https://creativecommons.org/licenses/by/3.0/; CC0-1.0 gives its recordings to everybody.",
+        "The piano is at https://archive.org/details/SalamanderGrandPianoV3."])
+
+
 def data() -> list[str]:
     def read(path: str) -> str:
         return (ROOT / path).read_text(encoding="utf-8", errors="replace").strip()
@@ -73,6 +86,7 @@ def data() -> list[str]:
     accents = json.loads(read("deploy/acervo/accents/pin.json"))
     entries.append(f"Where Japanese words' pitch falls: {accents.get('credit') or accents.get('url', '')}\n\n"
                    + read("vendor/accents/LICENSE.txt"))
+    entries.append(music())
     entries.append("The interface's fonts\n\n" + read("web/src/fonts/OFL.txt"))
     return entries
 

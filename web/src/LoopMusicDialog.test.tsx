@@ -17,7 +17,7 @@ import { replaceStoreForTests as resetSpeechForTests } from "./pronunciation";
 const SCHEMA: LoopSchema = {
   apiVersion: "2.0.0", engineVersion: "0.7.0", maxItems: 24,
   formats: [{ id: "classic", label: "Classic drill", description: "Word, gap, answer.", switches: {}, requires: [], fallback: null, barsPerItem: 8 }],
-  writerAvailable: true, mixesLanguages: true, productionBundle: true,
+  writerAvailable: true, mixesLanguages: true, ready: true, recorded: false, voiceAvailable: true,
   families: [
     { id: "gentle-game", label: "Gentle game", description: "Quick, cheerful arpeggios.", sample: null },
     { id: "meditative", label: "Meditative", description: "Slow and spacious.", sample: null },
@@ -112,10 +112,22 @@ describe("new music for a loop", () => {
     expect(onRemoveBed).toHaveBeenCalledWith(other);
   });
 
+  it("offers only the other styles where each is one recording, and nothing saved", async () => {
+    vi.spyOn(backendSession, "loopSchema").mockResolvedValue({ ...SCHEMA, recorded: true });
+    open([other]);
+    const row = await screen.findByRole("radiogroup", { name: "Music style" });
+    await within(row).findByRole("radio", { name: "Meditative" });
+    expect(within(row).queryByRole("radio", { name: "Gentle game" })).toBeNull();
+    expect(within(row).getByRole("radio", { checked: true })).toHaveAccessibleName("Surprise me");
+    expect(screen.queryByRole("radiogroup", { name: "Saved music" })).toBeNull();
+    make();
+    expect(onChoose.mock.calls[0][0].family).not.toBe(loop.styleId);
+    expect(onChoose.mock.calls[0][0].family).toBeDefined();
+  });
+
   it("asks for some other style for Surprise me, since nothing at all would mean this one", () => {
-    const graph = graphWith([]);
     for (const pick of [0, 1]) {
-      const music = newMusicFor(loop, SCHEMA.families, "surprise", [], graph, () => pick);
+      const music = newMusicFor(loop, SCHEMA.families, "surprise", [], () => pick);
       expect(music.family).toBeDefined();
       expect(music.family).not.toBe(loop.styleId);
     }

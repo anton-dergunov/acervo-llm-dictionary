@@ -1,7 +1,8 @@
-"""The lexibeat container's command: LexiBeat's loop service, with Acervo's voice behind it.
+"""LexiBeat's loop service with Acervo's voice behind it: the lexibeat container's command, and what
+Acervo Desktop serves inside its own process (`acervo.standalone`).
 
 `lexibeat.service.create_service` takes a `backend_factory` — a public entry point of that package —
-so the speech a loop is made of runs on the **owner's** chain without this container holding a
+so the speech a loop is made of runs on the **owner's** chain without the generator holding a
 provider credential, a model catalogue, a rate limiter or a cooldown store. It calls home instead,
 to `POST /pronunciations/take` for every line and to `POST /loops/write` for a format whose lines a
 writer model writes, with a render-scoped token that arrives in the request and lives in the process
@@ -11,6 +12,10 @@ This file is the only place the two projects' vocabularies meet, and it is delib
 LexiBeat sees a `Backend` and a `Writer`; Acervo sees an authenticated HTTP client. If the balance ever changes —
 if it became worth running LiteLLM in here — it is this file that changes and nothing else.
 
+**It imports nothing of Acervo's**, because the container has this one file and no `acervo` package, and
+nothing of Acervo imports it but the Mac application's server, since only there is `lexibeat` installed
+beside the rest.
+
 There is no startup dependency in either direction. Render requests arrive *from* the server, so the
 server is up whenever a call comes home.
 
@@ -18,7 +23,7 @@ server is up whenever a call comes home.
 directed voices are out of allowance, busy or unreachable, the take route answers that refusal
 rather than reading the line in the plain voice — a loop's line is never in a second speaker
 because of a quota — and this file waits and asks again. It is the one place outside Acervo's job
-runner that does, and on purpose: the render is in this container, so waiting here holds no job and
+runner that does, and on purpose: the render is on this side, so waiting here holds no job and
 no runner thread, and a render failed and started again would re-mix the track and, for a new loop,
 write its lines anew. It is not a rate limiter or a cooldown store: it knows no provider, and waits
 only for the server's answer to change.
@@ -32,6 +37,7 @@ import os
 import sys
 import threading
 import time
+from typing import Any
 
 import httpx
 import numpy as np
@@ -77,13 +83,11 @@ def _capabilities(delivery: str) -> BackendCapabilities:
     states it in the request.
 
     **Directed**: the voice takes a director note, so each repetition is its own note and its own
-    model call — three a line, ~72 for a twelve-word loop. LexiBeat must not *also* vary them
-    locally, or every take is varied twice.
+    model call — three a line, ~72 for a twelve-word loop.
 
-    **Plain**: the voice takes nothing, so one call a line is enough and LexiBeat varies the
-    repetitions itself by pitch and speed — ~24 calls. This is also the state a deployment with no
-    instruction-following voice lands in, and it is why a dropped direction is a useful answer rather
-    than a failure: three distinguishable takes, no emotion, and nothing on either side branching.
+    **Plain**: the voice takes nothing, so one call a line is enough — ~24 calls — and its repetitions
+    are that one recording, a little louder or softer. This is also the state a deployment with no
+    instruction-following voice lands in.
 
     `languages=()` means "any": which languages can be spoken is the owner's chain's answer, and a
     table in here would be a second, wrong copy of it.
@@ -99,7 +103,7 @@ def _capabilities(delivery: str) -> BackendCapabilities:
     both miss the cache and pay twice for one recording. One `httpx.Client` serves both threads.
     """
     if delivery == PLAIN:
-        return BackendCapabilities("post-process", "post-process", "preset", languages=())
+        return BackendCapabilities("unsupported", "unsupported", "preset", languages=())
     return BackendCapabilities("instruction", "instruction", "preset", languages=(),
                                mixes_languages=True, in_flight=2)
 
@@ -210,7 +214,7 @@ class AcervoVoice:
                 "direction": answer.headers.get("x-acervo-direction", ""),
                 "delivery": self._delivery,
             },
-            "instruction-rate" if directed else "local-post-process",
+            "instruction-rate" if directed else "natural",
         )
 
     def close(self) -> None:
@@ -263,14 +267,17 @@ def _message(answer: httpx.Response) -> str:
     return answer.text[:300]
 
 
-def backend_for(context: RenderContext) -> AcervoVoice:
+def create(acervo: str, config: ServiceConfig) -> Any:
+    """The generator, calling home to the Acervo server whose API is at `acervo`."""
+    return create_service(
+        config=config,
+        backend_factory=lambda context: voice_for(acervo, context),
+        writer_factory=lambda context: writer_for(acervo, context),
+    )
+
+
+def voice_for(acervo: str, context: RenderContext) -> AcervoVoice:
     """One voice per render, built around the credential that came with it."""
-    base_url = os.environ.get("ACERVO_API_URL", "").strip()
-    if not base_url:
-        raise RuntimeError(
-            "ACERVO_API_URL is not set, so there is nowhere to ask for a voice. "
-            "It should point at the server's own API on the compose network."
-        )
     if not context.credentials:
         raise RuntimeError(
             "This render carried no speech token. Acervo mints one per render and sends it as "
@@ -278,22 +285,21 @@ def backend_for(context: RenderContext) -> AcervoVoice:
         )
     # So a token can never reach a provider error message, a log line or a traceback.
     register_secret(context.credentials)
-    return AcervoVoice(base_url, context.credentials, _delivery_of(context))
+    return AcervoVoice(acervo, context.credentials, _delivery_of(context))
 
 
-def writer_for(context: RenderContext) -> AcervoWriter:
+def writer_for(acervo: str, context: RenderContext) -> AcervoWriter:
     """One writer per render, around the same credential as its voice."""
-    base_url = os.environ.get("ACERVO_API_URL", "").strip()
-    if not base_url or not context.credentials:
+    if not context.credentials:
         raise RuntimeError("A render that needs its lines written came with nowhere to ask.")
     register_secret(context.credentials)
-    return AcervoWriter(base_url, context.credentials)
+    return AcervoWriter(acervo, context.credentials)
 
 
 def _delivery_of(context: RenderContext) -> str:
     """Which order the owner chose for loops, as Acervo resolved it and sent it.
 
-    It rides on the request because it cannot be found out from in here: this container holds no
+    It rides on the request because it cannot be found out from in here: this side holds no
     settings, no catalogue and no credential, and the answer is the owner's rather than the
     deployment's. It arrives as `speech.delivery` and reaches the factory untouched.
 
@@ -317,13 +323,14 @@ def _quiet_health_probe(record: logging.LogRecord) -> bool:
 
 
 def main() -> None:
-    config = ServiceConfig.from_environment()
+    acervo = os.environ.get("ACERVO_API_URL", "").strip()
+    if not acervo:
+        raise SystemExit("ACERVO_API_URL is not set, so there is nowhere to ask for a voice. "
+                         "It should point at the server's own API on the compose network.")
     host = os.environ.get("LEXIBEAT_SERVICE_HOST", "0.0.0.0")  # noqa: S104 — the container's own port
     port = int(os.environ.get("LEXIBEAT_SERVICE_PORT", "8000"))
-    print(f"lexibeat: takes come from {os.environ.get('ACERVO_API_URL', '<ACERVO_API_URL unset>')}",
-          file=sys.stderr, flush=True)
-    app = create_service(config=config, backend_factory=backend_for, writer_factory=writer_for)
-    server = uvicorn.Config(app, host=host, port=port, log_level="info")
+    print(f"lexibeat: takes come from {acervo}", file=sys.stderr, flush=True)
+    server = uvicorn.Config(create(acervo, ServiceConfig.from_environment()), host=host, port=port, log_level="info")
     logging.getLogger("uvicorn.access").addFilter(_quiet_health_probe)
     uvicorn.Server(server).run()
 

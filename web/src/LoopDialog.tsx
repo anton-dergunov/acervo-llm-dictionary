@@ -13,7 +13,8 @@
  * The music is the owner's saved music, a section of its own, and then a carousel of pictures
  * (`ChoiceCarousel.tsx`): Surprise me or one of the generator's styles, the chosen one in the middle
  * with the sentence that says what it is; All shows every style at once. The section says the music
- * is composed new for each loop, since a style is a direction to a generator, not a recording. The styles are the generator's catalogue, read from
+ * is composed new for each loop, since a style is a direction to a generator, not a recording; where it
+ * *is* a recording (Acervo Desktop), it does not say so and there is no saved music. The styles are the generator's catalogue, read from
  * `GET /loops/schema` and never copied into Acervo. The music last asked for on this device is chosen
  * when the dialog opens.
  *
@@ -60,7 +61,7 @@ export default function LoopDialog({ graph, query, selection = [], from = "scope
   const [musicPicked, setMusic] = useState<string | null>(lastLoopMusic);
   const [browsing, setBrowsing] = useState<MusicBrowsing>(null);
   const [asking, setAsking] = useState(false);
-  const noSamples = Boolean(schema && !schema.productionBundle);
+  const recorded = schema?.recorded ?? false;
   const draw = useWordDraw({
     graph, query, kind: "loop", candidatesOf: loopCandidates, eligible: loopEligible,
     why: "no single term to say", max: schema?.maxItems ?? 24, least: FEWEST_WORDS, initial: DEFAULT_WORDS,
@@ -75,10 +76,10 @@ export default function LoopDialog({ graph, query, selection = [], from = "scope
   const [switches, setSwitches] = useState<Record<string, boolean | string>>({});
   const values = format ? switchesFor(format, { ...loopSwitchesFor(format.id), ...switches }) : {};
   const families = schema?.families ?? [];
-  const favourites = favouriteBeds(graph);
-  const music = musicChoices(graph, families, favourites).of(musicPicked);
+  const favourites = recorded ? [] : favouriteBeds(graph);
+  const music = musicChoices(families, favourites).of(musicPicked);
   const shared = {
-    graph, families, favourites, value: musicKey(music), onNotify, onRemove: onRemoveBed
+    graph, families, favourites, recorded, value: musicKey(music), onNotify, onRemove: onRemoveBed
   };
   // Closing the dialog, by Make or otherwise, ends what it was playing with it.
   useEffect(() => () => stopPreview(), []);
@@ -103,9 +104,11 @@ export default function LoopDialog({ graph, query, selection = [], from = "scope
     }
   };
 
-  const blocked = trouble ?? (noSamples
+  const blocked = trouble ?? (schema && !schema.ready
     ? "This server has no sample pack, so a loop cannot be made. Install it once with ./deploy.sh --install-samples."
-    : null);
+    : schema && !schema.voiceAvailable
+      ? "There is no voice to say the words. Add one in Settings › Providers."
+      : null);
   const footer = <>
     {blocked && <p className="make-blocked warn">{blocked}</p>}
     <button

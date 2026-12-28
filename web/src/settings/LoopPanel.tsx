@@ -25,10 +25,10 @@ import { VoicePage, VoiceRow } from "./voices";
 
 /* The same two orders Settings ▸ Pronunciation offers, said in terms of what each does to a loop.
    Both facts are measured rather than felt: a directed take is its own model call per repetition,
-   and a plain one is recorded once a line and varied by the generator afterwards. */
+   and a plain one is recorded once a line and repeated. */
 const ORDERS: { value: PronunciationOrder; label: string; hint: string }[] = [
   { value: "expressive", label: "Read again each time", hint: "Expressive voice: the emotion you wrote, three calls a line" },
-  { value: "plain", label: "Recorded once, varied", hint: "Clear voice: varied in pitch and speed, a third of the calls" }
+  { value: "plain", label: "Recorded once", hint: "Clear voice: the same recording each time, a third of the calls" }
 ];
 
 function megabytes(bytes: number): string {
@@ -96,7 +96,7 @@ export default function LoopPanel({ onNotify }: { onNotify(message: string): voi
       </Group>}
     </> : <Placeholder rows={2} />}
 
-    {schema.value && !schema.value.productionBundle && <Notice>
+    {schema.value && !schema.value.ready && <Notice>
       Loops cannot be made: the sample pack is not installed on this server.
       Install it with <code>./deploy.sh --install-samples</code>.
     </Notice>}

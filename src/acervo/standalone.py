@@ -11,6 +11,9 @@ it. This is the same application started by the Mac app it is shipped in, and di
 - **It lives exactly as long as the application**, which holds the other end of its standard input:
   that closes however the application ends, so a crash leaves no server behind.
 - **One at a time per data directory.** Two servers over one database would each run its jobs.
+- **It is its own loop generator**, when the application carries the recorded music: LexiBeat's service
+  answers at `/lexibeat` in this process, and everything else reaches it by address as it reaches a
+  container. A second process would be one more thing to start, watch and stop.
 
 **It says one thing, once.** The answer to being started is one JSON line on standard output:
 `{"ready": {"url", "session"}}`, or `{"refused": {"code", "message"}}` with a sentence for the person at
@@ -21,12 +24,14 @@ the files beside the database.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import errno
 import fcntl
 import json
 import logging
 import os
 import secrets
+import shutil
 import socket
 import sys
 import threading
@@ -138,6 +143,47 @@ def owner_session(secret: str, url: str) -> dict[str, str]:
     return {"baseUrl": url, "email": user["email"], "token": auth.mint(secret, user), "userId": user["id"]}
 
 
+class Generator:
+    """LexiBeat's service, made when it is first asked for anything: importing it takes about a second,
+    which nobody opening Acervo should wait for."""
+
+    def __init__(self, acervo: str, beds: Path, output: Path) -> None:
+        self._about = (acervo, beds, output)
+        self._making = threading.Lock()
+        self._app: Any = None
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        app = self._app or await asyncio.to_thread(self._make)
+        await app(scope, receive, send)
+
+    def _make(self) -> Any:
+        with self._making:
+            if self._app is None:
+                from acervo.loops import generator
+
+                acervo, beds, output = self._about
+                # What an earlier run left: its operations are gone, so nobody can ask for these.
+                shutil.rmtree(output, ignore_errors=True)
+                self._app = generator.create(acervo, generator.ServiceConfig(
+                    output_root=output, recorded_beds=beds, max_pending=4, retain_loops=4))
+            return self._app
+
+
+def carry_generator(app: Any, settings: Settings, url: str) -> None:
+    """Answer as the loop generator too, where there is recorded music for it."""
+    from starlette.routing import Mount
+
+    from acervo.api.app import API_ROOT
+
+    beds = settings.loop_beds_path
+    if beds is None or not beds.is_dir():
+        return
+    # Before the interface's routes, which answer every path that is left.
+    app.router.routes.insert(0, Mount("/lexibeat", app=Generator(
+        url + API_ROOT, beds, settings.database_path.parent / "renders")))
+    settings.lexibeat_url = f"{url}/lexibeat/api/v1"
+
+
 def when_closed(held: IO[bytes], then: Callable[[], None]) -> threading.Thread:
     """Call `then` once the other end of `held` is gone. Nothing is ever said on it."""
 
@@ -172,6 +218,7 @@ def run(settings: Settings, application: IO[bytes], say: Callable[[dict[str, Any
         # Its own pages are the only ones with any business here, and a browser is on the same Mac.
         settings.cors_origins = url
         app = create_app(settings)
+        carry_generator(app, settings, url)
         session = owner_session(app.state.jwt_secret, url)
     except Exception as failure:  # noqa: BLE001 — whatever it is, the person at the screen is told
         refusal = _refusal(failure, directory)

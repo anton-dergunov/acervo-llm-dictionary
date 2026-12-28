@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     # without one: everything else works and asking for a loop says so, exactly as an absent corpus
     # behaves.
     lexibeat_url: str = Field(default="", alias="ACERVO_LEXIBEAT_URL")
+    # One recorded piece of music per style (LexiBeat's `lexibeat-beds`), for a server that runs the
+    # generator itself because it carries no sample pack: Acervo Desktop. `acervo.standalone` reads it.
+    loop_beds_path: Path | None = Field(default=None, alias="ACERVO_LOOP_BEDS_PATH")
     # Authorises channel management on that service. It never leaves this process — the proxy
     # attaches it, and no route returns it — for the reason a provider key never leaves it either.
     speech_operator_token: str = Field(default="", alias="ACERVO_SPEECH_OPERATOR_TOKEN")

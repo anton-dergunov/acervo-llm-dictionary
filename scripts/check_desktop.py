@@ -4,8 +4,8 @@
     .venv/bin/python scripts/check_desktop.py --zip build/desktop/release/Acervo-Desktop-….zip
 
 It opens the application on an empty folder of its own, so nobody's words are touched, and asks the server
-inside for what only a complete copy can do: the data and models it carries, a certificate check, a map drawn from
-a stand-in for a provider's model, another port when its own is taken, and leaving nothing behind. One request goes out, to Gemini with a key that is
+inside for what only a complete copy can do: the data and models it carries, a certificate check, a map drawn and
+a loop spoken by stand-ins for a provider's models, another port when its own is taken, and leaving nothing behind. One request goes out, to Gemini with a key that is
 not one, whose refusal proves that a model can be reached. The list of releases it asks for is this script's. `--zip` first unpacks the release as a double-click in Finder
 does, and checks that copy: other tools leave file names alone that Finder's rewrites.
 """
@@ -26,7 +26,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from typing import Any
@@ -91,6 +91,30 @@ class Embedder(BaseHTTPRequestHandler):
         pass
 
 
+class Speaker(BaseHTTPRequestHandler):
+    """Stands in for a speech server on this Mac: macOS's own voice says each line."""
+
+    def do_GET(self) -> None:
+        listed = {"voices": ["Samantha"]} if self.path.endswith("/audio/voices") else {"data": [{"id": "say"}]}
+        self.answer(json.dumps(listed).encode())
+
+    def do_POST(self) -> None:
+        text = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["input"]
+        with tempfile.TemporaryDirectory() as held:
+            spoken = Path(held) / "spoken.wav"
+            subprocess.run(["say", "-v", "Samantha", "-o", str(spoken), "--data-format=LEI16@22050", text], check=True)
+            self.answer(spoken.read_bytes(), "audio/wav")
+
+    def answer(self, said: bytes, kind: str = "application/json") -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.end_headers()
+        self.wfile.write(said)
+
+    def log_message(self, *_: Any) -> None:
+        pass
+
+
 def some_words(count: int) -> tuple[str, dict[str, Any]]:
     """A vocabulary of made-up words, as a device sends one, and its id."""
     at, vocabulary = now_instant(), new_record_id()
@@ -98,7 +122,7 @@ def some_words(count: int) -> tuple[str, dict[str, Any]]:
     lexemes = [{"id": new_record_id(), "vocabularyId": vocabulary, "language": "es", "headword": f"palabra{n}",
                 "lemma": f"palabra{n}", "reading": None, "ipa": None, "pos": "noun", "gender": None,
                 "register": "neutral", "dialect": None, "emoji": None, "topicIds": [], "status": "active",
-                "shortGloss": f"word {n}", "primaryGloss": None, "emotion": None, "notes": [], **stamp}
+                "shortGloss": f"word {n}", "primaryGloss": f"word {n}", "emotion": None, "notes": [], **stamp}
                for n in range(count)]
     senses = [{"id": new_record_id(), "lexemeId": one["id"], "definition": f"La palabra {one['headword']}.",
                "definitionLang": "es", "glosses": [{"lang": "en", "terms": [one["shortGloss"]]}], "domain": None,
@@ -146,12 +170,13 @@ class Opened:
         return mint_session((self.data / "server" / "jwt-secret").read_text().strip(), owner)
 
     def ask(self, path: str, body: Any = None, signed: bool = True) -> Any:
+        # Long enough for the first map, which compiles its layout, on a Mac still busy with the build.
         request = urllib.request.Request(
             f"http://127.0.0.1:{self.port}{API}{path}", data=None if body is None else json.dumps(body).encode())
         if signed:
             request.add_header("Authorization", f"Bearer {self.token()}")
         try:
-            with urllib.request.urlopen(request, timeout=60) as answer:
+            with urllib.request.urlopen(request, timeout=180) as answer:
                 return json.load(answer)["data"]
         except urllib.error.HTTPError as refused:
             return json.load(refused)
@@ -250,7 +275,7 @@ def main() -> int:
 
         def bare() -> None:
             there = [name for name, has in first.health["features"].items() if has]
-            assert there == ["dictionaries"], first.health["features"]
+            assert there == ["loops", "dictionaries"], first.health["features"]
 
         def schema() -> str:
             # A later version finds its way forward from this revision, so it has to be the one the steps know.
@@ -299,6 +324,42 @@ def main() -> int:
             assert any(compiled.rglob("*.nbi")), "the layout's compiled code was not kept in the data folder"
             return f"{time.monotonic() - began:.1f} s the first time"
 
+        def sample() -> str:
+            offered = first.ask("/loops/schema")
+            assert offered["ready"] and offered["recorded"] and len(offered["families"]) == 14, offered
+            assert not offered["voiceAvailable"], "it says there is a voice before one is added"
+            began = time.monotonic()
+            made = first.ask("/loops/samples/radiant", {})
+            assert (data / "server" / "samples" / made["sample"]).stat().st_size > 100_000, made
+            return f"{time.monotonic() - began:.1f} s the first time"
+
+        def loop() -> str:
+            speaker = ThreadingHTTPServer(("127.0.0.1", 0), Speaker)
+            Thread(target=speaker.serve_forever, daemon=True).start()
+            added = first.ask("/providers", {
+                "family": "speech-server", "settings": {"baseUrl": f"http://127.0.0.1:{speaker.server_port}/v1"},
+                "models": {"audio": ["say"]}})
+            assert "error" not in added, added
+            assert first.ask("/loops/schema")["voiceAvailable"], "a voice was added and is not seen"
+            _, changes = some_words(3)
+            sent = first.ask("/graph", {"schemaVersion": SCHEMA_VERSION, "deviceId": "desktopcheck001", "changes": changes})
+            assert "error" not in sent, sent
+            began = time.monotonic()
+            asked = first.ask("/loops", {"deviceId": "desktopcheck001", "family": "gentle-game",
+                                         "lexemeIds": [one["id"] for one in changes["lexemes"]]})
+            assert "error" not in asked, asked
+            while time.monotonic() - began < 120:
+                held = first.ask(f"/graph?schemaVersion={SCHEMA_VERSION}&since=0")["changes"]["loops"]
+                made = next(one for one in held if one["id"] == asked["loop"]["id"])
+                if made["audioRef"]:
+                    break
+                time.sleep(0.5)
+            else:
+                raise AssertionError(f"no loop in two minutes: {(data / 'server' / 'jobs.log').read_text()[-1500:]}")
+            assert (data / "media" / made["audioRef"]).stat().st_size > 100_000 and made["durationSeconds"] > 30, made
+            assert made["styleId"] == "gentle-game", made
+            return f"{made['durationSeconds']:.0f} s of it in {time.monotonic() - began:.0f} s"
+
         def outside() -> None:
             opened = subprocess.run(["lsof", "-p", str(first.server), "-Fn"], capture_output=True, text=True).stdout
             allowed = (str(app), str(data), "/System/", "/usr/", "/dev/", "/private/var/", "/Library/Preferences/",
@@ -314,6 +375,8 @@ def main() -> int:
         check("Japanese words have their pitch", accents)
         check("a provider is reached, and refuses a wrong key", provider)
         check("a provider's model draws the map", map_drawn)
+        check("a music style can be heard", sample)
+        check("a loop is made over it", loop)
         check("the server has nothing open but its own files and macOS's", outside)
         check("closing it closes the server", lambda: f"{first.end(signal.SIGTERM):.1f} s")
 

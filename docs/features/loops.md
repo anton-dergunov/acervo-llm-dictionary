@@ -109,24 +109,25 @@ chain through `chain_for`, the owner's per-model voice through `preferences.voic
 mean passing the chain *and* the voice map in the request and reimplementing the voice lookup and
 that refusal on the far side — duplication, and a third copy of every credential on the NAS.
 
-So the injected `Backend` is implemented in `deploy/acervo/lexibeat/serve.py` as a call **home**, to
+So the injected `Backend` is implemented in `src/acervo/loops/generator.py` as a call **home**, to
 the route in §2.4. One rate limiter, one cooldown, one call log, one place the owner chooses. LexiBeat
-sees only a Protocol, so if the balance ever changes, moving to in-process LiteLLM edits `serve.py`
-and nothing else.
+sees only a Protocol, so if the balance ever changes, moving to in-process LiteLLM edits that file
+and nothing else. It imports nothing of Acervo's, because the container is given that one file and no
+`acervo` package; Acervo Desktop's server imports it (§2.21), and nothing else does.
 
 **A take refused for a reason that passes is asked for again, here.** When the directed voices are
-out of allowance, busy or unreachable, the take route answers that refusal (§2.4) and `serve.py`
+out of allowance, busy or unreachable, the take route answers that refusal (§2.4) and the adapter
 waits and asks again: 30 seconds, doubling to five minutes, back to 30 once a take goes through,
 and after 25 minutes of waiting for one take the render fails with the route's sentence, which names
 the voices that refused. **The wait is shared by both takes in flight**, so a refusal on one holds
 the other rather than letting it be refused a moment later — that is all the pacing a render gets,
 and the allowance is the provider's to know. It is the one retry outside the job runner, and it is
-here on purpose: the render runs in this container, so waiting holds no job and no runner thread,
+here on purpose: the render runs on this side, so waiting holds no job and no runner thread,
 while a render failed and started again would re-mix the track and, for a new loop, write its lines
 anew. LexiBeat does not hand the backend its cancel signal, so a render cancelled mid-wait may ask
 for one more take before it stops.
 
-**The protocol** `serve.py` satisfies:
+**The protocol** it satisfies:
 
 ```python
 class Backend(Protocol):
@@ -172,7 +173,7 @@ appears in no operation body, no result and no log line, and `lexibeat.voice.reg
 to that package's own provider-text redactor.
 
 **No credential sits in that container.** `POST /loops` carries a short-lived token signed with
-`ACERVO_JWT_SECRET`, scoped to one render and audienced to the take route; `serve.py` builds the
+`ACERVO_JWT_SECRET`, scoped to one render and audienced to the take route; the adapter builds the
 backend for that request around it, which works because `render_lesson_speech` takes its backend per
 render. Nothing is stored, nothing outlives the render, and there is no login flow — narrower than
 `acervo-worker`'s owner password, which is a one-shot container rather than a service.
@@ -194,13 +195,12 @@ server, so the server is up whenever a call comes home.
 `X-Acervo-Provider`, `X-Acervo-Model`, `X-Acervo-Voice` and `X-Acervo-Direction: sent | dropped`.
 
 - **Not `utterance()`**, which exists for a selection and compresses to Opus because the bytes are
-  downloaded before they can be heard. A take is about to be time-stretched, pitch-shifted and mixed;
+  downloaded before they can be heard. A take is about to be mixed into a track;
   it wants the master, so that the only lossy generation in a loop is the final MP3.
 - **Not a plain-or-directed choice made by the caller.** The route reads the owner's *loop* delivery
   setting (§2.7) and reports whether the direction was honoured. **A dropped direction is a useful
-  answer, not a failure**: LexiBeat falls back to its own pitch and speed variation, so a deployment
-  with no instruction-following voice still gets loops — with three distinguishable takes and no
-  emotion — and that requirement is met by the contract rather than by a branch on either side.
+  answer, not a failure**: a deployment with no instruction-following voice still gets loops, in a
+  plainer reading, and that is met by the contract rather than by a branch on either side.
 - **Not one voice for every line.** `role: guide` reads the owner's *guide voice* for that model and
   language (`pronunciation_settings.guide_voices`, chosen in Settings ▸ Loops), merged over the usual
   voices; unset, the usual voice says it. A role that is neither is refused.
@@ -277,7 +277,7 @@ how often a line is said, and how each saying differs, is the generator's.
 
 **The chosen delivery travels with the render** as `speech.delivery`, because the generator declares
 what its injected voice can do when it builds it and cannot find that out on its own. That is what
-makes the clear voice worth what it says: one recording a line, varied locally by pitch and speed,
+makes the clear voice worth what it says: one recording a line,
 rather than three identical calls — and what makes a dropped direction reachable at all. The route
 reports `X-Acervo-Direction: sent`, `dropped` or `none`.
 
@@ -315,7 +315,7 @@ words would get the flat reading, with the directed voice back and never asked.
 
 **A stored pronunciation is deliberately not read through.** It is tempting: a plain headword take has
 the same text, language, model and voice as the clip the article already holds. But that clip is Opus
-at about 51 kbps, compressed for a phone, and stretching and mixing it would put a second lossy
+at about 51 kbps, compressed for a phone, and mixing it would put a second lossy
 generation in front of the master. It would save one call per word in the plain case and none in the
 directed case. `experiments/pronunciation-encoding/` exists to have settled exactly this trade, and
 this is it being settled.
@@ -337,14 +337,18 @@ of the part that is weakest.
 | The voice | How the three takes differ |
 |---|---|
 | Instruction-following (Gemini, Vertex, OpenAI) | **Only through words.** `delivery_instruction` turns speed and pitch into adjectives inside the prompt; `exaggeration_bias` and `gain_db` are discarded. |
-| Post-processing (Cloudflare, Kokoro's pitch) | **Locally**, by time-stretch and pitch-shift on the returned audio. |
+| One that takes no direction (WaveNet, Cloudflare) | **They do not**, but for being a little louder or softer: it is one recording, repeated. |
 | Chatterbox | **Model-side**, by `exaggeration` alone; it has no speed or pitch control. |
 
 Acervo's loops land in the first row, and three things follow.
 
 **One:** a directed take is a separate model call per repetition — three per line, so roughly 72 for a
-twelve-word loop. A plain take is one call per line, varied locally: roughly 24. That is what the
+twelve-word loop. A plain take is one call per line: roughly 24. That is what the
 setting in §2.7 actually buys, and the document says so rather than leaving it to be discovered.
+
+**A recording is never stretched or shifted in pitch**, by LexiBeat or here. It was, to vary a plain
+voice and to fit a long line into its bar, and it sounded metallic. A line longer than its bar is given
+another bar, so nothing is hurried, cut off or spoken over.
 
 **Two:** the quantisation had dead zones, and `emphatic` fell in one — at full strength, takes 0 and
 2 of an emphatic word resolved to speed 1.030/+0.30 st and 1.051/+0.70 st and *both* said "slightly
@@ -639,10 +643,12 @@ since tempo belongs to the music and not to the format; and at 100 BPM when ther
 the service advertises, and each format with its own label, sentence and switches, so a new family or
 a new format appears here with no change at all. `GET /api/v1/schema` is that route: it reports
 `formats` (each with its `switches`, what it `requires` and its `fallback`), `families`, `energy`,
-`rhythm`, `palette`, the request `limits` and the `audio` format, plus `production_bundle`. Acervo's
-`GET /loops/schema` passes the formats through and adds the two facts only it knows —
-`writerAvailable`, whether the owner's text chain can answer, and `mixesLanguages`, whether the loop
-order takes a direction — so the dialog can say what a format needs before it is chosen (§2.19).
+`rhythm`, `palette`, the request `limits` and the `audio` format, plus `production_bundle` and whether its
+`music` is composed or recorded (§2.21). Acervo's `GET /loops/schema` passes the formats through, says
+whether a loop can be made (`ready`) and whether the music is `recorded`, and adds what only it knows:
+`voiceAvailable`, whether there is any model to speak with, `writerAvailable`, whether the owner's text
+chain can answer, and `mixesLanguages`, whether the loop order takes a direction. So the dialog can say
+what is missing before anything is asked for (§2.19).
 
 ### 13 · The way in, and no second bar over an article
 
@@ -913,8 +919,8 @@ switches. The request carries `format` and `switches`, and the server checks bot
 and refuses a format or a switch the generator does not offer by name.
 
 The dialog says nothing it does not need to: no intro sentence, no count of eligible words, no
-footnote. Which engine and sample pack the server has is Settings ▸ Loops'; a missing pack is said
-only in place of the button, which it disables.
+footnote. Which engine and sample pack the server has is Settings ▸ Loops'; a missing pack, or
+no voice at all, is said only in place of the button, which it disables.
 
 **A format that needs what this server lacks says so before it is chosen.** A radio lesson requires a
 writer and a loop voice that can mix languages, and falls back to the classic drill without either;
@@ -923,7 +929,7 @@ a writer and has no fallback, so without one its tile is disabled and says what 
 anyway — the state changed between asking and rendering — says so beside the player.
 
 **The writer calls home, like the voice.** LexiBeat's injected `Writer` is `AcervoWriter` in
-`serve.py`, posting `{prompt, purpose}` to `POST /loops/write`, which walks the owner's **text** chain
+`loops/generator.py`, posting `{prompt, purpose}` to `POST /loops/write`, which walks the owner's **text** chain
 — the stories' chain, every call in the call log — and answers `{text, provider, model}`. The render
 token's audience is widened from the take route to both loop routes and nothing else. The prompt, the
 parser and what a good line is are LexiBeat's; the model, its credentials and its retries are
@@ -1016,6 +1022,29 @@ stays its own emoji.
 
 ---
 
+### 21 · Recorded music, for a server that cannot carry the pack
+
+Acervo Desktop is one download, and the sample pack is three gigabytes. It carries **one recorded piece of
+music for each style** instead, 17 MB for all of them, and everything else about loops is the same: the
+styles with their pictures and names, the formats, the voices, the jobs and the player.
+
+A recording is the generator's own music, not a likeness of it: sixteen bars at the seed the style samples
+use, in four layers, joined end to end for as long as the speech takes. LexiBeat makes them
+(`lexibeat-beds record`), and its service renders over them when it is pointed at the folder. `pin.json`
+names them in a block of their own, and `scripts/fetch_lexibeat.sh --recordings` fetches them for the
+Desktop build alone.
+
+**The generator runs inside the server's process there** ([`server.md`](../architecture/server.md),
+"Standalone"), mounted at `/lexibeat` and reached by address as the container is, so the client, the render
+token, the jobs and the sample cache are the ones above.
+
+What the interface leaves out when the schema says `recorded`, because a style always sounds the same:
+Saved music and the player's star, the words *composed new for each loop*, and a loop's own style in New
+music, which would give it the music it has. *Surprise me* is any of the styles.
+
+A loop made there and imported elsewhere names the recording's seed and engine version, which replay the
+same music on a server that composes.
+
 ## §3 · Measured, and what the deployment taught
 
 **A render, rehearsed against a real Acervo and the real bundle**, three words over the directed
@@ -1034,9 +1063,6 @@ timings; the poll and timeout in `work/loop.py` are set from them rather than fr
 
 What the first deployment found, each a fault worth not repeating:
 
-- **`pedalboard` needs `libatomic1`**, which slim-bookworm does not ship. Without it LexiBeat fell back
-  to librosa, which the slim runtime deliberately lacks, and the render died nine utterances in
-  naming the wrong dependency. The image installs it, and LexiBeat now names the real failure.
 - **A failure's sentence was thrown away three times** — by `services/loops.refusal`, by the runner's
   rollup, and by `ProgressStrip` — and between them they turned "No samples cached for 'salamander'"
   into "the loop could not be made". Each keeps the message now, and `work/journal.py` logs it

@@ -470,18 +470,17 @@ def take(settings: Settings, owner: str, body: dict[str, Any],
     """One line of a loop, as the **master**, cached by what it is a recording of.
 
     Not `utterance`, and the difference is the whole point. A selection is downloaded before it can
-    be heard, so it is compressed; a take is about to be time-stretched, pitch-shifted and mixed into
+    be heard, so it is compressed; a take is about to be mixed into
     a track that is itself encoded, so it wants the master and the only lossy generation in a loop is
     the final MP3.
 
     Not a plain-or-directed choice made by the caller, either. This reads the owner's **loop**
     delivery setting and reports whether the direction was honoured — and **a dropped direction is a
-    useful answer, not a failure**. LexiBeat falls back to its own pitch and speed variation, so a
-    deployment with no instruction-following voice still gets loops, with three distinguishable takes
-    and no emotion. That requirement is met by this contract rather than by a branch on either side.
+    useful answer, not a failure**: a deployment with no instruction-following voice still gets
+    loops, in a plainer reading. That requirement is met by this contract rather than by a branch on either side.
     **A directed voice that is only out of allowance, busy or unreachable is not a dropped
     direction**: the route answers that refusal (`llm_rate_limited` and its two siblings), and the
-    caller waits and asks again (`deploy/acervo/lexibeat/serve.py`), so the line keeps its voice.
+    caller waits and asks again (`loops/generator.py`), so the line keeps its voice.
 
     `loop_id` is the loop the render token was minted for, and its vocabulary's variety is what the
     line is heard in. A session names none, and a loop deleted mid-render has none; either is read as
@@ -489,7 +488,7 @@ def take(settings: Settings, owner: str, body: dict[str, Any],
 
     A stored pronunciation is deliberately not read through. A plain headword take has the same text,
     language, model and voice as the clip the article already holds — but that clip is Opus at about
-    51 kbps, compressed for a phone, and stretching it would put a second lossy generation in front
+    51 kbps, compressed for a phone, and mixing it would put a second lossy generation in front
     of the master. It would save one call per word in the plain case and none in the directed case.
 
     **A new take that was sent a direction is listened to before it is kept** (`acervo.hearing`), and

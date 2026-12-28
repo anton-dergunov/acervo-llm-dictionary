@@ -73,6 +73,7 @@ struct ServerLaunch {
             "ACERVO_PROMPTS_PATH": app.appendingPathComponent("prompts").path,
             "ACERVO_STROKES_PATH": app.appendingPathComponent("strokes").path,
             "ACERVO_ACCENTS_PATH": app.appendingPathComponent("accents").path,
+            "ACERVO_LOOP_BEDS_PATH": app.appendingPathComponent("loop-beds").path,
             "ACERVO_DB_PATH": server.appendingPathComponent("acervo.db").path,
             "ACERVO_CALL_LOG_PATH": server.appendingPathComponent("model-calls.log").path,
             "ACERVO_JOB_LOG_PATH": server.appendingPathComponent("jobs.log").path,

@@ -29,7 +29,7 @@ API = "/api/acervo/v1"
 class Application:
     """What the Mac app does: start it, read its one line, hold its standard input."""
 
-    def __init__(self, home: Path) -> None:
+    def __init__(self, home: Path, **more: str) -> None:
         self.home = home
         server = home / "server"
         self.process = subprocess.Popen(
@@ -45,6 +45,7 @@ class Application:
                 "ACERVO_SNAPSHOTS_PATH": str(home / "snapshots"),
                 "ACERVO_DICTIONARIES_PATH": str(home / "dictionaries"),
                 "ACERVO_WEB_PATH": str(home / "web"),
+                **more,
             })
         self.said = json.loads(self.process.stdout.readline() or b"{}")
 
@@ -79,9 +80,9 @@ class Application:
 def opened(tmp_path) -> Iterator:
     running: list[Application] = []
 
-    def start(home: Path = tmp_path) -> Application:
+    def start(home: Path = tmp_path, **more: str) -> Application:
         home.mkdir(parents=True, exist_ok=True)
-        running.append(Application(home))
+        running.append(Application(home, **more))
         return running[-1]
 
     yield start
@@ -125,6 +126,55 @@ def test_the_first_start_makes_the_account_and_every_start_signs_it_in(opened):
     again = opened()
     assert (again.session["userId"], again.port) == (owner, port), "the same words, at the same address"
     assert again.get(f"/graph?schemaVersion={SCHEMA_VERSION}&since=0")["changes"]["vocabularies"] == []
+
+
+# LexiBeat is in the application and not in this virtualenv, so the names taken from it are stood in for.
+STAND_IN = {
+    "service.py": """
+import json, os
+from dataclasses import dataclass
+from pathlib import Path
+from fastapi import FastAPI
+class RenderContext: pass
+@dataclass
+class ServiceConfig:
+    output_root: Path
+    recorded_beds: Path
+    max_pending: int
+    retain_loops: int
+def create_service(*, config, backend_factory, writer_factory):
+    app = FastAPI()
+    @app.get("/api/v1/schema")
+    def schema():
+        return {**json.loads((config.recorded_beds / "schema.json").read_text()), "music": "recorded",
+                "production_bundle": False, "bundle": {"complete": True, "version": "recorded-1"}}
+    return app
+""",
+    "voice.py": "BackendCapabilities = SpeechRequest = SynthesisResult = object\n"
+                "delivery_instruction = register_secret = None\n",
+    "writer.py": "WriteRequest = object\n",
+    "__init__.py": "",
+}
+
+
+def test_with_recorded_music_it_is_its_own_loop_generator(opened, tmp_path):
+    package, beds = tmp_path / "carried" / "lexibeat", tmp_path / "beds"
+    package.mkdir(parents=True)
+    beds.mkdir()
+    for name, text in STAND_IN.items():
+        (package / name).write_text(text)
+    (beds / "schema.json").write_bytes((ROOT / "tests/unit/loops/fixtures/schema.json").read_bytes())
+    app = opened(ACERVO_LOOP_BEDS_PATH=str(beds), PYTHONPATH=f"{ROOT / 'src'}:{package.parent}")
+    assert app.get("/health")["features"]["loops"]
+    offered = app.get("/loops/schema")
+    assert (offered["ready"], offered["recorded"], offered["voiceAvailable"]) == (True, True, False)
+    assert offered["families"]
+    assert app.quit() == 0
+
+
+def test_without_it_there_is_no_loop_generator(opened, tmp_path):
+    app = opened(ACERVO_LOOP_BEDS_PATH=str(tmp_path / "not-there"))
+    assert not app.get("/health")["features"]["loops"]
 
 
 def test_it_goes_when_the_application_does_even_with_a_stream_open(opened):

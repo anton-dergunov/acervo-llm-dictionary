@@ -36,7 +36,7 @@ const SCHEMA: LoopSchema = {
       requires: [], fallback: null, barsPerItem: 8 }
   ],
   writerAvailable: true, mixesLanguages: true,
-  productionBundle: true,
+  ready: true, recorded: false, voiceAvailable: true,
   families: [
     { id: "sunlit-acoustic", label: "Sunlit acoustic", description: "Guitar, harp or plucked strings.", sample: "k1/sunlit-acoustic-1a2b3c4d.mp3" },
     { id: "meditative", label: "Meditative", description: "Slow and spacious.", sample: null }
@@ -198,6 +198,24 @@ describe("choosing the kind of loop", () => {
     open();
     expect(await screen.findByRole("radio", { name: "Radio lesson" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "2" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("says there is no voice before a loop is asked for", async () => {
+    vi.spyOn(backendSession, "loopSchema").mockResolvedValue({ ...SCHEMA, voiceAvailable: false });
+    open();
+    expect(await screen.findByText("There is no voice to say the words. Add one in Settings › Providers.")).toBeInTheDocument();
+    expect(await go()).toBeDisabled();
+  });
+
+  it("does not speak of composing where each style is one recording", async () => {
+    open();
+    expect(await screen.findByText(/composed new for each loop/)).toBeInTheDocument();
+    cleanup();
+    resetLoopSchemaForTests();
+    vi.spyOn(backendSession, "loopSchema").mockResolvedValue({ ...SCHEMA, recorded: true });
+    open();
+    await waitFor(() => expect(screen.queryByText(/composed new/)).toBeNull());
+    expect(await go()).toBeEnabled();
   });
 
   it("says before it is chosen what a kind needs, and what it becomes without it", async () => {

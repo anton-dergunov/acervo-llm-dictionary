@@ -67,7 +67,7 @@ def ask(server, **overrides):
 
 def test_a_take_comes_back_as_the_lossless_master_and_not_as_a_clip(server):
     """The one place in Acervo that keeps audio uncompressed on purpose: a take is about to be
-    stretched, pitched and mixed into a track that is itself encoded."""
+    mixed into a track that is itself encoded."""
     answer = ask(server)
     assert answer.status_code == 200, answer.text
     assert answer.headers["content-type"].startswith("audio/flac")
@@ -130,9 +130,8 @@ def test_no_direction_at_all_reads_as_none_rather_than_dropped(server):
 
 
 def test_a_dropped_direction_is_an_answer_rather_than_a_failure(server):
-    """A deployment with no instruction-following voice still gets loops — three distinguishable
-    takes and no emotion — because LexiBeat varies them itself when it is told the direction went
-    nowhere. The requirement is met by this contract rather than by a branch on either side."""
+    """A deployment with no instruction-following voice still gets loops, in a plainer
+    reading. The requirement is met by this contract rather than by a branch on either side."""
     assert server.put("/pronunciations/settings", {"delivery": {"loops": "plain"}}).status_code == 200
     answer = ask(server)
     assert answer.status_code == 200
@@ -254,7 +253,7 @@ def test_takes_land_in_the_cache_beside_the_database_and_never_in_the_media_volu
 
 
 def test_a_take_is_not_read_from_a_stored_pronunciation(server):
-    """Tempting and wrong: a stored clip is Opus compressed for a phone, and stretching it would put
+    """Tempting and wrong: a stored clip is Opus compressed for a phone, and mixing it would put
     a second lossy generation in front of the master."""
     answer = ask(server, direction=None)
     assert answer.content[:4] == b"fLaC"

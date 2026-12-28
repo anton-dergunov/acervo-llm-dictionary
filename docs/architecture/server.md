@@ -305,7 +305,7 @@ Settings page, rather than a control that answers that it is not configured. `/h
 | `features` | True when | Without it |
 |---|---|---|
 | `clips` | `ACERVO_SPEECH_URL` is set | No clip search, no Settings ▸ Clips. A stored clip is its sentence and a link to the video |
-| `loops` | `ACERVO_LEXIBEAT_URL` is set | No loop is made and no music changed. Loops an import brought still play, and Loops is not listed when there are none |
+| `loops` | `ACERVO_LEXIBEAT_URL` is set, or the server is its own generator, as in Acervo Desktop | No loop is made and no music changed. Loops an import brought still play, and Loops is not listed when there are none |
 | `anki` | the sync address and credentials are set | No strength bars, no Hardest or Hard, no Settings ▸ Anki |
 | `map` | `umap` is installed, and there is a model to read the words: the server's own (`sentence_transformers`) or a provider's | No map |
 | `photo` | `wtpsplit_lite` is installed | No Photo tab, and no order of models for reading photos |
@@ -326,7 +326,7 @@ Settings page, rather than a control that answers that it is not configured. `/h
 
 `python -m acervo.standalone` is the same application for one person on one computer, started by the
 Mac app it is shipped in ([`../operations/deployment.md`](../operations/deployment.md), "Acervo
-Desktop"). It differs from `admin serve` in four things:
+Desktop"). It differs from `admin serve` in five things:
 
 - **It chooses its port and says which.** It tries the port it used last time, then 27704 to 27723, then
   any the system has, always on `127.0.0.1`. The web view keeps what it stores per address, so a move
@@ -341,6 +341,11 @@ Desktop"). It differs from `admin serve` in four things:
   since the interface holds `/events` open for as long as it is there.
 - **One per data directory**, held by a lock the system releases with the process. A second would run
   the same jobs over the same database.
+- **It is its own loop generator** where `ACERVO_LOOP_BEDS_PATH` is a folder of recorded music
+  ([`../features/loops.md`](../features/loops.md) §2.21). LexiBeat's service answers at `/lexibeat`, and
+  the rest of the server reaches it by address, as it does a container: no second process to start, watch
+  and stop, and no second way to make a loop. It is loaded when first asked for something, since
+  importing it takes about a second that opening the app should not wait for.
 
 It answers with one JSON line on standard output, `{"ready": {"url", "session"}}` or
 `{"refused": {"code", "message"}}`, the message being a sentence for the person at the screen. A

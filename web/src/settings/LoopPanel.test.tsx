@@ -23,7 +23,7 @@ const GEMINI = {
 
 const SCHEMA: LoopSchema = {
   apiVersion: "2.0.0", engineVersion: "0.7.0", maxItems: 24,
-  formats: [], writerAvailable: true, mixesLanguages: true, productionBundle: true,
+  formats: [], writerAvailable: true, mixesLanguages: true, ready: true, recorded: false, voiceAvailable: true,
   families: [{ id: "gentle-game", label: "Gentle game", description: "Quick, cheerful arpeggios.", sample: null }]
 };
 
@@ -75,7 +75,7 @@ describe("Settings ▸ Loops", () => {
 
   it("offers a guide voice only where the order that reads loops has one", async () => {
     await panel(settings("plain"));
-    await screen.findByRole("radio", { name: "Recorded once, varied" });
+    await screen.findByRole("radio", { name: "Recorded once" });
     expect(screen.queryByRole("region", { name: "Guide’s voice" })).toBeNull();
   });
 
@@ -84,14 +84,14 @@ describe("Settings ▸ Loops", () => {
     const directed = await screen.findByRole("radio", { name: "Read again each time" });
     expect(directed).toBeChecked();
 
-    fireEvent.click(screen.getByRole("radio", { name: "Recorded once, varied" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Recorded once" }));
     await waitFor(() => expect(saved).toHaveBeenCalledWith({ delivery: { loops: "plain" } }));
   });
 
   it("says what each order costs, because the two are not the same price", async () => {
     await panel();
     expect(await screen.findByText(/three calls a line/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Recorded once, varied" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Recorded once" }));
     expect(await screen.findByText(/a third of the calls/)).toBeInTheDocument();
   });
 
