@@ -300,6 +300,10 @@ from the stored sentence, because the corpus may read other captions of the vide
 text that is shown. Only when that finds nothing, or the service cannot be reached, does the dialog fall back to the
 stored sentence and a link to the video at its start.
 
+**The text lights up word by word as it is said.** In Chinese the time of a word is an estimate by the service, since its version
+0.12.0: creators time only whole caption lines, so a line's time is shared among its words. It can be off by half a second or more, and a line that is
+spoken very slowly lights up whole.
+
 **A clip that is hard to follow can be heard with what is said around it.** One button in the player shows the
 sentences before and after and plays from there. They come with the clip from the corpus and are not stored.
 

@@ -7,7 +7,7 @@ whenever the clip corpus improves.
 and a model picks at most one per meaning, or none. Nobody has measured whether the picks are good. 340 of 957 Spanish words
 have a clip, and for the other 617 we do not know whether the corpus had nothing or Acervo missed something good.
 
-The corpus itself is improving in its own repository: better cuts (its Plan 38), then better ranking (its Plan 27), and three times as many
+The corpus itself is improving in its own repository: better cuts (done, since version 0.10.0), then better ranking (its Plan 27), and three times as many
 videos. This session is about the other half, which that work will not fix. It probably matters most, because the model makes the final choice and
 only it can refuse.
 
