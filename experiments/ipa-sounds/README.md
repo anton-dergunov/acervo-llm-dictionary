@@ -86,6 +86,19 @@ read against the Occurrence rows of the sound's Wikipedia article.
 - **Not checkable there:** ɧ has no Occurrence table (Swedish is its only language); ɚ and ɝ have no
   article of their own.
 
+**Corrected 29 Dec 2026: Mandarin zh, ch, sh and r are not "curled back".** Their Pinyin rows said so,
+as some teaching pages do, and a learner who follows it literally puts the tongue too far back. The
+tip is only raised, to just behind the gum ridge:
+
+- [Li, Chen & Xiong](https://doi.org/10.1017/S0025100317000287), on Tianjin Mandarin: the series "lacks
+  the action of curling the tongue tip up and back".
+- [Wikipedia, Standard Chinese phonology](https://en.wikipedia.org/wiki/Standard_Chinese_phonology):
+  "apical rather than subapical, and so are considered by some authors not to be truly retroflex".
+
+The symbol rows ʂ ʐ ʈʂ ɖʐ ɻ changed with them, since the panel shows them above the Pinyin rows. The
+other languages they name are not described as curled either: Russian ж has "no true subapicality",
+and Polish *cz* is laminal (Wikipedia, on each sound). ʈ ɖ ɳ ɽ ɭ keep "curled back".
+
 ## Outcome so far
 
 - The chart rows: 172 of 173 have at least one freely licensed recording, 34 more than one (licences: CC BY-SA
