@@ -20,6 +20,10 @@ from acervo.models.providers import Providers
 from .corpus import Candidate
 
 
+def _trails_off(text: str) -> bool:
+    return text.rstrip(" \"'”’»」』)").endswith(("...", "…"))
+
+
 def checked_translation(translation: Any, matched: Any, candidate: Candidate, *, source_lang: str,
                         target_lang: str, where: str) -> tuple[str | None, str | None]:
     """The translation and its matched form as they may be stored, or `ValueError`.
@@ -44,14 +48,16 @@ def checked_translation(translation: Any, matched: Any, candidate: Candidate, *,
     # complete, it stops, it carries no segment id — and it reaches the article as a line identical
     # to the sentence above it, to the one reader who cannot tell.
     #
-    # Exact rather than approximate, so it needs no threshold and no per-language table: that a
-    # translation is *missing part* of its passage is not checked yet
-    # (`docs/plans/clip-prompt.md`); that it is *not a translation at all* is decidable
-    # here and now. Guarded on the two languages actually differing, and on a length that a proper
+    # Exact rather than approximate, so it needs no threshold and no per-language table. Guarded on the two languages actually differing, and on a length that a proper
     # noun standing alone cannot reach.
     source = candidate.sentence.strip()
     if text and text == source and len(source) >= 25 and target_lang and target_lang != source_lang:
         raise ValueError(f"The model copied the passage instead of translating it {where}.")
+    # **A translation that trails off where its passage does not was cut short.** Of 427 stored ones a
+    # single one lacked a part of its passage, and it was the only one of this shape. Lengths would
+    # say it less exactly, and differently for every script.
+    if text and _trails_off(text) and not _trails_off(source):
+        raise ValueError(f"The model cut the translation short {where}.")
     form = str(matched or "").strip() or None
     # The invariant is verbatim, untrimmed and un-normalised. A form that does not hold loses the
     # form rather than being stored as a lie — the rule the capture path already follows.

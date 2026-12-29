@@ -1,7 +1,7 @@
 # Article quality · what good means, how to measure it, and what the literature says
 
-This page is the background the work on quality relied on. What is still open is the choice of clips
-([`../plans/clip-prompt.md`](../plans/clip-prompt.md)), and what was considered and left out is in
+This page is the background the work on quality relied on. The choice of clips was measured
+in [`experiments/clip-selection/`](../../experiments/clip-selection/README.md), and what was considered and left out is in
 [`../plans/README.md`](../plans/README.md). The checks as built are in [`../features/capture.md`](../features/capture.md), "Compose's checks".
 
 ## What a good article is

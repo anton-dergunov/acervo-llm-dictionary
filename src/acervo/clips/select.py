@@ -79,21 +79,19 @@ def _example_payload(example: dict) -> dict[str, Any]:
 def _candidate_payload(candidate: Candidate) -> dict[str, Any]:
     """What the model is told about one segment.
 
-    Every field here is prompt weight, so every one has to earn its place —
-    `docs/plans/clip-prompt.md` names this set as a thing to vary. The
-    provenance fields are here because a learner judging *naturalness* would want them: an
-    automatic caption of streamed Rioplatense conversation is a different kind of evidence from an
-    authored subtitle on a scripted lesson.
+    Every field here is prompt weight, so every one has to earn its place
+    (`experiments/clip-selection/`). `before` and `after` are there so that the model notices what
+    the passage lacks on its own. The channel, its style, the kind of caption and the reason for the
+    cut are left out: the choice is as good without them, and they say how tidy a source is rather
+    than whether this sentence is right.
     """
     return {
         "segmentId": candidate.segment_id,
         "sentence": candidate.sentence,
         "matchedForm": candidate.matched_surface,
-        "channel": candidate.channel,
-        "speechStyle": list(candidate.speech_style),
         "variety": list(candidate.varieties),
-        "captionKind": candidate.caption_kind,
-        "boundary": candidate.boundary_reason,
+        "before": candidate.context_before,
+        "after": candidate.context_after,
     }
 
 

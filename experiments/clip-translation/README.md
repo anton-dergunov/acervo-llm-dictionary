@@ -39,9 +39,8 @@ Whole prompt files, so the comparison stays reproducible after the rewrite ships
   word-level alignment). It quotes the failure above and a complete translation beside it.
 
 Both are rendered through the shipped reader, `acervo.services.prompts.sections`, with the shipped
-default `selfContainedOnly: false`. That knob belongs to
-[`clip-prompt.md`](../../docs/plans/clip-prompt.md) and is not varied
-here.
+default of that time, `selfContainedOnly: false`. It was a setting, which is gone since
+[`clip-selection/`](../clip-selection/README.md), and is not varied here.
 
 ## Method
 
@@ -338,8 +337,8 @@ It also shipped a regression, which is in the postscript rather than hidden here
 measurements above should be re-run once the free tiers reset: the request shape has changed to carry
 examples, and `copiedSource` is a column this run could not report.
 
-What this run does **not** support is a code-level completeness check: see
-[`docs/plans/clip-prompt.md`](../../docs/plans/clip-prompt.md).
+What this run does **not** support is a code-level check of the length. The one check the code makes is exact:
+a translation that ends in an ellipsis its passage lacks was cut short.
 The reference ratios here — en 1.05, ru 1.02, ja 0.48, zh 0.36 — are each from one or two passages,
 which is enough to show that a single absolute floor cannot serve every script and nowhere near
 enough to set one per script.

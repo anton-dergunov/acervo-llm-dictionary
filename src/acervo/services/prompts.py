@@ -4,9 +4,9 @@ They are content, not code: tracked once at the repository root, copied into the
 without changing the code that builds a request out of them. Markdown, because they *are* Markdown —
 headings, tables and emphasis throughout — and naming them so means they render where they are read.
 
-A prompt may carry a block that only some owners want:
+A prompt may carry a block that only some requests want:
 
-    <!-- if: selfContainedOnly -->
+    <!-- if: photo -->
     …text…
     <!-- end -->
 

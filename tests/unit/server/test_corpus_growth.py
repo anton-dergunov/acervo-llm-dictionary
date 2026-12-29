@@ -162,9 +162,11 @@ def test_the_step_adds_an_empty_table_and_leaves_every_row_alone(server):
     written(path)
 
     def rows(table: str) -> list:
+        # Every step runs, so what a later one changes on purpose is left out.
+        columns = "id, owner, search_enabled, edited_at" if table == "clip_settings" else "*"
         connection = sqlite3.connect(path)
         try:
-            return connection.execute(f"SELECT * FROM {table}").fetchall()
+            return connection.execute(f"SELECT {columns} FROM {table}").fetchall()
         finally:
             connection.close()
 

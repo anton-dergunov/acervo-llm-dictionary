@@ -97,7 +97,7 @@ export default function ClipPanel({ onNotify }: { onNotify(message: string): voi
 
   if (sub?.id === "channels") return <Channels onNotify={onNotify} />;
 
-  const apply = async (changes: Partial<Pick<ClipSettings, "searchEnabled" | "selfContainedOnly">>) => {
+  const apply = async (changes: Partial<Pick<ClipSettings, "searchEnabled">>) => {
     const before = settings;
     if (!before) return;
     set({ ...before, ...changes, chosen: true });
@@ -131,11 +131,6 @@ export default function ClipPanel({ onNotify }: { onNotify(message: string): voi
       <Toggle
         label="Look for clips when I add a word" hint="Short examples of it, spoken in videos"
         checked={settings.searchEnabled} onChange={(on) => void apply({ searchEnabled: on })}
-      />
-      <Toggle
-        label="Only clips that make sense on their own"
-        hint="Skips passages that need what was said before. Fewer clips. For words added from now on."
-        checked={settings.selfContainedOnly} onChange={(on) => void apply({ selfContainedOnly: on })}
       />
       {/* The player's target text is the corpus's and not Acervo's (spoken-clips §2.13), and the one
           part of this that goes quiet without complaining. Only then is there something to do. */}

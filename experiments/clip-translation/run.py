@@ -44,8 +44,7 @@ HERE = Path(__file__).resolve().parent
 RUNS = HERE / "runs"
 ARMS = HERE / "arms"
 
-# The shipped default. `selfContainedOnly` is the other experiment's knob
-# (`docs/plans/clip-prompt.md`) and is deliberately not varied here.
+# The arms `before` and `after` were written when this was a setting, off by default.
 OPTIONS = {"selfContainedOnly": False}
 
 

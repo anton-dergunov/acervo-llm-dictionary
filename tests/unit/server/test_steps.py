@@ -69,3 +69,26 @@ def test_the_words_of_the_first_release_still_open(server):
     assert changes["senses"][0]["definition"] == "Cortar en trozos pequeños."
     assert changes["examples"][0]["matchedForm"] == "Pica"
     assert changes["storyParts"][0]["text"] == "Ana pica la cebolla y llora."
+
+
+def test_leaving_out_the_self_contained_switch_keeps_the_other_choice():
+    """0002: an owner who had stopped the search on every save is still not searched for."""
+    from sqlalchemy import create_engine, text
+
+    step = next(one for one in steps.every() if one.__name__.endswith("0002_no_self_contained_setting"))
+    with create_engine("sqlite://").begin() as connection:
+        connection.execute(text("""
+            CREATE TABLE clip_settings (
+                id VARCHAR(15) NOT NULL PRIMARY KEY, owner VARCHAR(15) NOT NULL,
+                search_enabled BOOLEAN NOT NULL, self_contained_only BOOLEAN NOT NULL,
+                edited_at VARCHAR(24) NOT NULL)"""))
+        connection.execute(text("""
+            INSERT INTO clip_settings VALUES
+                ('settings0000001', 'owner0000000001', 0, 1, '2026-12-01T00:00:00.000Z'),
+                ('settings0000002', 'owner0000000002', 1, 0, '2026-12-02T00:00:00.000Z')"""))
+        step.convert(connection)
+        rows = [dict(row) for row in connection.execute(text("SELECT * FROM clip_settings ORDER BY id")).mappings()]
+    assert rows == [
+        {"id": "settings0000001", "owner": "owner0000000001", "search_enabled": 0, "edited_at": "2026-12-01T00:00:00.000Z"},
+        {"id": "settings0000002", "owner": "owner0000000002", "search_enabled": 1, "edited_at": "2026-12-02T00:00:00.000Z"},
+    ]

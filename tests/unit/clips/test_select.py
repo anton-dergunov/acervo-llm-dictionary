@@ -86,17 +86,14 @@ def test_the_lemma_is_what_a_corpus_is_keyed_on():
     assert request["translationLang"] == "en"
 
 
-def test_a_candidate_carries_its_provenance_and_never_its_timings():
-    """Every field is prompt weight, so every one has to earn its place. Seconds cannot help anyone
-    judge whether a sentence is a good example."""
+def test_a_candidate_carries_what_is_said_around_it_and_not_where_it_comes_from():
+    """Every field is prompt weight, so every one has to earn its place. Neither seconds nor the channel
+    help anyone judge whether a sentence is a good example."""
     request = build_request(article(), candidates(), "en")
     offered = request["candidates"][0]
     assert set(offered) == {
-        "segmentId", "sentence", "matchedForm", "channel", "speechStyle", "variety",
-        "captionKind", "boundary",
+        "segmentId", "sentence", "matchedForm", "variety", "before", "after",
     }
-    assert offered["channel"] == "LUZU TV"
-    assert offered["captionKind"] == "automatic"
 
 
 # ── how the answer is treated ───────────────────────────────────────────────
@@ -318,3 +315,28 @@ def test_a_long_but_honest_translation_of_a_long_passage_is_kept():
         article(), offered,
     )
     assert found[0].translation == with_room.strip()
+
+
+@pytest.mark.parametrize("ending", ["...", "…", "...\"", "… "])
+def test_a_translation_that_trails_off_where_its_passage_does_not_is_refused(ending):
+    """One stored clip had this: the first third of its passage, and three dots for the rest."""
+    offered = candidates()
+    assert not offered[0].sentence.endswith(("...", "…"))
+    with pytest.raises(ValueError, match="cut the translation short"):
+        parse_reply(
+            reply([{"senseId": article().senses[0].id, "segmentId": offered[0].segment_id,
+                    "translation": f"It is going to start itching{ending}"}]),
+            article(), offered,
+        )
+
+
+def test_a_translation_may_trail_off_with_its_passage():
+    from dataclasses import replace
+
+    trailing = replace(candidates()[0], sentence="Va a empezar a picar...")
+    picked, _ = parse_reply(
+        reply([{"senseId": article().senses[0].id, "segmentId": trailing.segment_id,
+                "translation": "It is going to start itching..."}]),
+        article(), [trailing],
+    )
+    assert picked[0].translation == "It is going to start itching..."

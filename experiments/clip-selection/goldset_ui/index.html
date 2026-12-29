@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="ui/player.css">
+<link rel="stylesheet" href="/lib/theme.css">
+<title>Goldset</title>
+<style>
+  main { max-width: 1180px; }
+  .screen { display: grid; gap: 16px; }
+  #player { width: 100%; max-width: 560px; margin: 0 auto; }
+  @media (min-width: 1000px) {
+    .screen { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+    #player { max-width: none; position: sticky; top: 80px; }
+  }
+  .word { font: 600 24px Georgia, serif; }
+  #meanings { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 15px; line-height: 1.35; }
+  h3 { font-size: 16px; margin: 16px 0 8px; }
+  h3 small { font-weight: 400; color: var(--muted); }
+  .answers { display: grid; gap: 8px; }
+  .answers button { justify-content: flex-start; text-align: left; border-radius: 12px; min-height: 56px; padding: 8px 14px; }
+  .answers b { font-size: 18px; font-weight: 600; }
+  .answers small { display: block; color: var(--muted); font-size: 14px; line-height: 1.3; }
+  .answers button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  #note { min-height: 48px; margin-top: 12px; }
+  #hint { min-height: 1.4em; margin-top: 10px; }
+  .nav { margin-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="screen">
+    <div id="player"></div>
+    <div class="card">
+      <span class="word" id="word"></span>
+      <ul id="meanings"></ul>
+      <h3>Is it correct Spanish? <small>As it was said. Missing punctuation is no fault</small></h3>
+      <div id="language" class="answers"></div>
+      <h3>What does it do for the word?</h3>
+      <div id="shows" class="answers"></div>
+      <textarea id="note" placeholder="Note (optional)" aria-label="Note"></textarea>
+      <div id="hint" class="muted"></div>
+    </div>
+  </div>
+  <div class="row nav">
+    <button id="prev">‹ Prev<kbd>←</kbd></button>
+    <button id="broken">Video does not play</button>
+    <span class="spacer"></span>
+    <button id="next" class="primary">Next<kbd>→</kbd></button>
+  </div>
+</main>
+<script type="module">
+import * as goldset from "/lib/goldset.js";
+import { mount } from "./ui/player.js";
+const { el } = goldset;
+const $ = (id) => document.getElementById(id);
+const LANGUAGE = [
+  ["correct", "Correct", "A careful speaker would say it like this", "1"],
+  ["slips", "A small slip", "One filler, repeated small word or short restart. The rest is right", "2"],
+  ["broken", "Broken", "Wrong order, wrong or missing words, a sentence given up, or a tangle", "3"]];
+const SHOWS = [
+  ["shown", "Shows it", "The sentence is about the word and helps to understand and remember it", "Q"],
+  ["used", "Uses it", "A right, ordinary use, but the sentence is about something else", "W"],
+  ["barely", "Barely mentions it", "Almost any other word could stand there", "E"]];
+
+const t = await goldset.open();
+t.header();
+let value = {};        // {language, word, note, broken, plays}
+let shown = null, noteTimer = null;
+const show_clip = mount($("player"), (status) => { if (status === "playing") value.plays = (value.plays || 0) + 1; });
+
+const complete = () => value.broken || (value.language && value.word);
+function save() {
+  clearTimeout(noteTimer); noteTimer = null;
+  const answer = JSON.parse(JSON.stringify(value));
+  if (complete()) t.save(shown, answer);
+  else if (value.language || value.word || value.note) t.flag(shown, answer);
+  else t.clear(shown);
+}
+function changed() { save(); render(); }
+function choose(name, answer) { value[name] = value[name] === answer ? undefined : answer; changed(); }
+const buttons = (name, rows) => rows.map(([key, label, hint, letter]) =>
+  el("button", { type: "button", "aria-pressed": String(value[name] === key), onclick: () => choose(name, key) },
+    el("span", {}, el("b", {}, label), el("kbd", {}, letter), el("small", {}, hint))));
+function render() {
+  $("language").replaceChildren(...buttons("language", LANGUAGE));
+  $("shows").replaceChildren(...buttons("word", SHOWS));
+  $("broken").setAttribute("aria-pressed", String(!!value.broken));
+  $("broken").classList.toggle("primary", !!value.broken);
+  $("hint").textContent = complete() ? "Saved. Go on with Next." : value.language ? "Now the word." : value.word ? "Now the language." : "";
+}
+function show(id, item, label) {
+  if (noteTimer) save();                  // a note still being typed belongs to the item we leave
+  const moved = shown !== id;
+  shown = id;
+  value = JSON.parse(JSON.stringify((label && label.value) || {}));
+  $("word").textContent = item.word;
+  $("meanings").replaceChildren(...item.meanings.map((text) => el("li", {}, text)));
+  $("note").value = value.note || "";
+  render();
+  show_clip(item.clip);
+  if (moved) window.scrollTo(0, 0);
+}
+$("note").addEventListener("input", () => {
+  value.note = $("note").value.trim() || undefined;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(save, 700);
+});
+$("note").addEventListener("blur", () => { if (noteTimer) save(); });
+$("prev").onclick = () => t.prev();
+$("next").onclick = () => t.next();
+$("broken").onclick = () => { value.broken = value.broken ? undefined : true; changed(); };
+t.onItem(show);
+t.navKeys(Object.fromEntries([...LANGUAGE.map((r) => ["language", r]), ...SHOWS.map((r) => ["word", r])]
+  .map(([name, [key, , , letter]]) => [letter.toLowerCase(), () => choose(name, key)])));
+</script>
+</body>
+</html>

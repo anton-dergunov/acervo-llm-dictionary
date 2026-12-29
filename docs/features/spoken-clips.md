@@ -1,7 +1,7 @@
 # Spoken clips · how Acervo uses the retrieval corpus
 
-**Built.** How the tuning went is [`clip-selection-rounds.md`](../research/clip-selection-rounds.md) and
-[`experiments/clip-translation/`](../../experiments/clip-translation/README.md); what might come next
+**Built.** How the choice was measured is [`experiments/clip-selection/`](../../experiments/clip-selection/README.md) and
+[`experiments/clip-translation/`](../../experiments/clip-translation/README.md); what is left
 is [`../plans/clip-prompt.md`](../plans/clip-prompt.md).
 
 A word's article can show what a word means, how it is used, and a picture of it. This is how it
@@ -245,11 +245,25 @@ Three things follow, and all three are the point:
   `prompts/acervo_clip_select.md`. No new catalogue kind: this is a text call, and a separate kind
   would be a knob invented before a need.
 
-The prompt itself is a research question of its own. Five informal readings of it are
-[`clip-selection-rounds.md`](../research/clip-selection-rounds.md), the translation rewrite is measured in
-[`experiments/clip-translation/`](../../experiments/clip-translation/README.md), and a labelled
-experiment is designed and not yet run
-([`../plans/clip-prompt.md`](../plans/clip-prompt.md)).
+**What a good clip is**, in the order the prompt asks:
+
+1. **Its language is right.** A careful native speaker would accept it, grammar and words. Missing punctuation is no
+   fault, because automatic captions leave it out, and neither are regional forms.
+2. **It is understood alone.** The learner hears nothing else. The model is shown what is said before and after a
+   passage (`before`, `after`), only so that it notices what the passage lacks.
+3. **It is this meaning.**
+4. **It shows the word.** The sentence is about it, and one can picture the scene. One or two whole sentences, about
+   15 words.
+
+There is no switch for untidier speech. A meaning holds one clip, so it should be a good model of the word, and somebody
+who wants to hear the street can search the corpus and take any passage (§12).
+
+**The model is told no source**, neither the channel nor the kind of caption: the choice is as good without, and a tidy channel is
+no reason to take its sentence. Ten candidates instead of 20 made the choice worse, and so did a written verdict on each of
+them. On `gemini-3.8-flash` 97% of the clips chosen for unseen Spanish words were good; `gemini-3.5-flash-lite` chooses clearly worse
+with any prompt ([`experiments/clip-selection/`](../../experiments/clip-selection/README.md)).
+
+**A translation that trails off where its passage does not was cut short**, so it is unusable and the next model is asked.
 
 ### 8 · A meaning is searched for once, and nothing records it
 
@@ -338,7 +352,7 @@ Settings; that is a limitation to fix in the retrieval repository rather than to
    belong to the whole server, because there is one corpus (`corpus_settings`), and go with every update, nightly or by
    hand. A number nobody chose is not sent, so the service's own counts (`deploy/acervo/compose.yaml`).
 4. **Choosing clips**: `searchEnabled` stops the search a save queues, while a person's own request still
-   searches. `selfContainedOnly` is a matter of taste: speech tidy enough to follow cold, or as messy as a real room.
+   searches.
 
 It shows only what the owner can act on. That the player translates is therefore said only when it cannot: which model
 does it is the owner's own order of models, which the corpus cannot know.

@@ -9,18 +9,15 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 | --- | --- | --- |
 | [First-run guide](first-run-guide.md) | A new user gets from an empty app to a first word | Nothing: Acervo Desktop brings the first new users |
 | [Anki](anki.md) | Better cards, and strength bars on the word page | [The owner's review of the cards](for-me/anki-cards.md) |
-| [Clip prompt](clip-prompt.md) | Better clips, and a test that shows it | Nothing: the judged clips are ready (below) |
 | [Languages](languages.md) | One look at other scripts on a real phone; Persian and Hebrew starters | Nothing: low priority |
 | [An API for agents](agent-api.md) | A coding agent can read and add words | Nothing: low priority |
-
-**What the clip prompt builds on.** Since version 0.10.0 `spoken-usage-retrieval` cuts passages where sentences start and end, and since
-0.11.0 each comes with a sentence or two of context. Its one set of judged clips, for its own ranking and for this prompt, is done since 28 December 2026.
 
 ## Waiting
 
 | Plan | What it gives | Waits for |
 | --- | --- | --- |
 | [Character pictures](character-pictures.md) | A picture on the character card | The owner choosing the pictures |
+| [Clips again](clip-prompt.md) | Clips for the words that have none, and the choice measured in more languages | A larger corpus, about March 2027 |
 
 ## For the owner
 
@@ -58,7 +55,7 @@ So that they are not proposed again without a new reason.
 - **Listening to word and example recordings automatically.** The owner is there when they are made, and "Record again" is
   next to them ([`pronunciation.md`](../features/pronunciation.md)).
 - **A study of translation lengths across languages.** Only 1 of 413 clip translations was cut short, and an exact rule
-  catches it ([`clip-prompt.md`](clip-prompt.md)).
+  catches it ([`spoken-clips.md`](../features/spoken-clips.md) §7).
 - **A clip-selection prompt written by the owner.** Settings ▸ Rules already reaches the clip selector.
 
 **Chinese, Japanese and Korean**

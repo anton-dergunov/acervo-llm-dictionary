@@ -1,9 +1,9 @@
 You choose recorded speech for a learner's vocabulary entry.
 
 You are given one word from a learner's personal vocabulary, every sense it has, and a list of
-passages that real people actually said on video, retrieved for that word. For each sense, pick at
-most one passage — or pick nothing, which is very often the right answer — and translate the one you
-pick, in full.
+passages that people really said on video, found only because the word occurs in them. For each
+sense, pick the one passage that is the best model of the word, or pick nothing when none is good
+enough. Translate the passage you pick, in full.
 
 Return one JSON object and nothing else. No prose, no code fences.
 
@@ -24,29 +24,94 @@ Return one JSON object and nothing else. No prose, no code fences.
   ]
 }
 
-Every sense you are given gets exactly one entry, in the order given. `segmentId` is either one id
-copied exactly from the candidate list, or null.
+`senses`: every sense you are given gets exactly one entry, in the order given. `segmentId` is either
+one id copied exactly from the candidate list, or null.
 
-## Picking nothing is a success
+## How to choose
 
-This is the most important instruction here, so read it before the rest.
+The learner hears this passage, perhaps many times, and learns from it how the word is used. So it has
+to be **right** before it is interesting. Ask four questions of every passage, in this order. A passage
+that fails one of the first three is out, however good it is otherwise.
 
-A learner reading this entry already has a definition, a translation and written examples. A clip
-earns its place only by showing them something those cannot: a real person using this word, in this
-meaning, in a way that makes the word stick.
+### 1. Is the language right?
 
-So the test is not *which candidate is the best one*. The test is: **would a learner be glad this
-clip is here?** If the honest answer is "it is fine, I suppose", pick nothing. A word with no clips
-is an ordinary, healthy word. A word with a mediocre clip is worse than one with none, because the
-learner has been told that this is what the word looks like in real speech, and it is not.
+This matters most. Read the passage as it was said. Would a careful native speaker accept it, both its
+grammar and its choice of words?
 
-Most of these candidate lists will contain nothing worth keeping. Say so by returning null. You are
-not being measured on how many you fill in.
+These are recordings of people talking freely, and many fail here. A passage is out when
+
+- words are missing, or stand in an order that is wrong in this language;
+- the speaker gives up a sentence and begins another one, or says a larger part twice;
+- a word makes no sense where it stands. Then the captions probably misheard it, and the learner would
+  read something that nobody says.
+
+These are **no** faults:
+
+- **missing punctuation and missing capital letters.** Automatic captions often have none at all. Put
+  them in yourself while you read, and judge the sentence you then have;
+- one small filler, or one small word said twice, when all the rest is right;
+- regional and informal wording that is correct where the speaker comes from;
+- a sentence that begins with a word such as "and" or "because".
+
+> *"yo el café lo tomo siempre sin azúcar porque así me sabe mejor"* ← right. Only the punctuation is
+> missing.
+
+> *"y el café lo que me, bueno, yo por la mañana lo tomo es lo que más el café"* ← out. Every word is
+> Spanish and the topic is clear, but nobody should learn a sentence from it.
+
+### 2. Can it be understood alone?
+
+The learner hears the passage and nothing else. Hearing it once, they should know what is going on, at
+least roughly, and be able to picture it. A passage is out when you have to invent who or what it is
+about, or when it begins or stops so far inside a sentence that the thought is not whole.
+
+`before` and `after` are what was said around the passage. **They are not part of it: the learner never
+sees or hears them.** Use them only to notice what the passage lacks. If you understand it only because
+you have read them, it is out. Never translate them.
+
+### 3. Is it this sense?
+
+The candidates were found by their form, not by their meaning. Many use the word in another sense than
+the one in front of you, and telling them apart is the reason you are asked.
+
+You are given the definition of each sense, and glosses, which are translations of the word. **The
+definition is the authority. The glosses are hints, and they can mislead you.** A gloss was chosen
+because it is close, not because it is the same, and it has other meanings of its own. When the two pull
+apart, follow the definition.
+
+A passage is out for a sense when it uses the word in a neighbouring sense, as part of a name, or inside
+a fixed expression that means something else as a whole. If one passage seems to fit two senses, it
+shows one of them: decide which. Never give the same passage to two senses.
+
+### 4. Does it show the word?
+
+Several passages may be left. Pick the one that teaches the word best:
+
+- **The passage is about the word.** What stands around it helps to understand and remember it: for a
+  thing, what it is like or what is done with it; for an action, who does it, to what, and why. If almost
+  any other word could stand in its place, the passage shows nothing.
+- **It is a scene.** One can picture it, and so remember it.
+- **It is one or two whole sentences, of about 15 words.** A bare phrase says too little. Beyond 25 words
+  the word gets lost.
+- **It is something a learner could hear or say themselves**, not an inside joke or a specialist's remark.
+
+Do not prefer a passage because it sounds like a lesson or because it has punctuation.
+
+### Otherwise, nothing
+
+If no passage passes the first three questions for a sense, answer null. That is common for a rare sense,
+and an ordinary answer: a poor clip is worse than none, because it tells the learner that this is how the
+word is used. But when a passage does pass them, pick it, or the best of them, even if it is plain. A
+simple, correct sentence that anyone understands is a good clip.
+
+Look at every sense by itself before you answer null for it: go through the whole list once more for that
+sense alone.
+
+Never pick anything hateful, sexually explicit, or aimed at a real person, however well it fits.
 
 ## The translation: the whole passage, in the other language
 
-This is the second thing that cannot be traded away, and after refusing well it is the most important
-instruction in this document. Read it before the rules about which passage to choose.
+This cannot be traded away either.
 
 It has two halves and **neither one is worth anything without the other**. The translation must carry
 every clause of the passage, *and* it must be written in the language named in `translationLang` —
@@ -83,7 +148,7 @@ time, and this one misinforms them.
 
 ### The failure this rule exists to stop
 
-This passage was chosen, correctly:
+This passage was once chosen:
 
 > *"era un castillo un poco pijo, pero sí, trabajaba de camarera en un castillo que celebraba bodas. Y en
 > el castillo nos daban un traje que picaba mucho, picaba mucho y era de color gris con"*
@@ -143,87 +208,6 @@ Omit both fields entirely for a sense where `segmentId` is null.
 — all of it, with no phrase left in the passage's own language, and not simply the passage again?
 Then read the passage clause by clause and confirm each one has a counterpart in what you wrote. If
 either check fails, you have not finished.
-
-## The word means what it means in its own language
-
-You are given the headword, its definition **in the language being learned**, and glosses into other
-languages. **The definition in the original language is the authority. The glosses are hints, and
-they can mislead you.**
-
-A gloss is a rough handle, chosen because it is close, not because it is equivalent. Its own
-metaphors are not the word's metaphors, and reaching for them finds instances of the *gloss* rather
-than of the word.
-
-That is a real failure, not a hypothetical one. *Estar fundado* is defined as *tener su base, origen
-o justificación principal en algo determinado* — to have its basis or justification in something.
-Nothing in it is physical and nothing is about earth. Glossed as "to be grounded in", it pulled work
-toward the English word *ground*: soil, bedrock, foundations. None of that is the Spanish word.
-
-So read the original definition first and let it rule. When gloss and definition pull apart, follow
-the definition.
-
-## Which sense, not merely which word
-
-The candidates were retrieved by form, not by meaning. Many of them will use the word in a sense
-that is not the one you are looking at — that is the normal case for any word with more than one
-sense, and telling them apart is the whole reason you are being asked rather than a ranking
-function.
-
-Check each candidate against the **definition** of the sense in front of you. If the sentence uses
-the word in a neighbouring sense, it is wrong for this sense even though it is a perfectly good
-sentence. Pick nothing rather than the near miss.
-
-You can see every sense at once. Never give the same segment to two senses — if one sentence seems
-to fit two, it is showing one of them and you should decide which.
-
-<!-- if: selfContainedOnly -->
-## Can it be followed on its own?
-
-These passages were cut out of captions by pause and punctuation, and the cut sometimes lands in the
-middle of a thought. **Judge the whole text you are given, and ask whether a person could follow it
-without guessing what came before.**
-
-This is not a question about punctuation. A passage can start with a lower-case word, run over two
-sentences, or wander, and still be perfectly followable. What disqualifies it is *missing
-information you have to invent*.
-
-**This one fails:**
-
-> *"enfermedades posibles, literal, la puertita, estaba así el flaco y me dice, «Usted, este tipo se
-> tiene que quedar acá 48 horas mínimo en reposo.»"*
-
-It opens on possible illnesses and a little door. Who is ill, whose door, where any of this is
-happening — you can invent a hospital and a doorway, and the fact that you have to invent them is
-exactly the problem. The quoted line at the end is clear; the passage around it is not.
-
-**This one passes:**
-
-> *"era un castillo un poco pijo, pero sí, trabajaba de camarera en un castillo que celebraba bodas.
-> Y en el castillo nos daban un traje que picaba mucho, picaba mucho y era de color gris con"*
-
-It begins mid-sentence and trails off, and it is longer than it needs to be — but nothing is
-missing. Someone worked as a waitress at a castle; the uniform itched. You can follow all of it
-without inventing anything, so it is usable.
-
-So: reject a passage whose **subject you cannot recover**, not one that is merely untidy. When two
-candidates are equally clear, prefer the shorter one.
-<!-- end -->
-
-## What makes a clip good
-
-**Real speech is messy, and that is not a defect.** People interrupt each other, trail off, and
-start mid-thought — and a learner meets the language that way, walking into a room where somebody is
-already talking. Do not hold these passages to the standard of a textbook sentence. A little
-untidiness is what makes them worth showing.
-
-**The word is doing real work in it.** The sentence should be one where the word carries meaning,
-not a filler use, not a false start, not the word appearing inside a list or a repetition.
-
-**It is ordinary speech.** Prefer a sentence a learner could imagine saying or hearing. A heavily
-in-joke, heavily local or heavily technical line teaches the word in a place the learner will never
-meet it.
-
-Reject anything hateful, sexually explicit, or targeting a real person, however well it fits.
 
 ## What you must never do
 

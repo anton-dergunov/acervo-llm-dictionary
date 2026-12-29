@@ -531,24 +531,13 @@ def test_a_slow_corpus_is_told_from_one_that_is_not_there(server, corpus, caplog
     assert any("reason=slow" in record.getMessage() for record in caplog.records)
 
 
-def test_the_passage_rule_is_off_by_default_and_reaches_the_prompt_when_on(server, corpus):
-    """Off is the deliberate half: real speech is messy, and preserving that is what a clip is for.
-
-    Asserted against the prompt the model was actually sent, because the two halves of this are a
-    marked section in a tracked file and a keyword at a call site — far enough apart to drift.
-    """
+def test_the_prompt_reaches_the_model_whole(server, corpus):
+    """No marker of an experiment's arms is left in the tracked file, where nothing would resolve it."""
     entry, itch, chop = word(server)
     chooses(server, (itch, segments()[0]), (chop, None))
-
-    assert server.get("/clips/settings").json()["data"]["selfContainedOnly"] is False
     find(server, entry)
     sent = server.model.calls[-1]["messages"][-1]["content"]
-    assert "followed on its own" not in sent
-    assert "<!--" not in sent, "the markers are not sent to the model either"
-
-    server.put("/clips/settings", {"selfContainedOnly": True})
-    find(server, entry)
-    assert "followed on its own" in server.model.calls[-1]["messages"][-1]["content"]
+    assert sent.startswith("You choose recorded speech") and "<!--" not in sent
 
 
 def test_switching_save_time_searching_off_is_recorded(server, corpus):

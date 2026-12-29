@@ -162,3 +162,13 @@ def test_an_unready_corpus_is_an_answer_rather_than_an_error():
     payload = {"ready": False, "built_at": None, "indexed_languages": [], "videos": 0, "segments": 0}
     status = Corpus("http://corpus/api/v1", http=serving(answering(payload))).status()
     assert status["ready"] is False and status["indexedLanguages"] == ()
+
+
+def test_what_is_said_around_a_passage_comes_with_it():
+    """Beside the sentence and never in it. A passage at the start of a video has nothing before it."""
+    row = {**json.loads(FIXTURE.read_text())["results"][0],
+           "context_before": None, "context_after": {"text": "Y luego se pasa.", "start": 4.0, "end": 5.0}}
+    http = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"results": [row]})))
+    found = Corpus("http://corpus.test/api/v1", http=http).search("es", "picar")[0]
+    assert (found.context_before, found.context_after) == ("", "Y luego se pasa.")
+    assert "luego" not in found.sentence

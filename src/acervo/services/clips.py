@@ -114,13 +114,10 @@ def corpus_view(settings: Settings) -> dict[str, Any]:
 
 def apply_settings(owner: str, body: dict[str, Any]) -> dict[str, Any]:
     changes: dict[str, Any] = {}
-    for field, column in (("searchEnabled", "search_enabled"),
-                          ("selfContainedOnly", "self_contained_only")):
-        if field in body:
-            value = body[field]
-            if not isinstance(value, bool):
-                raise ApiError(400, "invalid_input", f"{field} must be true or false.")
-            changes[column] = value
+    if "searchEnabled" in body:
+        if not isinstance(body["searchEnabled"], bool):
+            raise ApiError(400, "invalid_input", "searchEnabled must be true or false.")
+        changes["search_enabled"] = body["searchEnabled"]
     clip_settings.save(owner, **changes)
     return settings_view(owner)
 
@@ -185,7 +182,6 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str,
     condition the whole entry on the messiest input in the system, and the failure mode is invisible
     — a slightly worse definition, in every word, forever.
     """
-    chosen = clip_settings.settings(owner)
     resolved = _candidates(settings, owner)
     article, records = _article(owner, lexeme_id)
     if not article.senses:
@@ -217,10 +213,7 @@ def find_clips(settings: Settings, owner: str, device: str, lexeme_id: str,
 
     # The name inlined rather than held in a constant: `test_server_bundle_contents.py` scrapes
     # this exact call shape to prove the prompt ships in the release image, and a constant escapes it.
-    template = prompt_text(
-        settings.prompts_path, "acervo_clip_select",
-        {"selfContainedOnly": chosen.self_contained_only},
-    )
+    template = prompt_text(settings.prompts_path, "acervo_clip_select")
     selector = ClipSelector(load_providers(settings), resolved, with_rules(template, owner))
     gloss_lang = (article.gloss_langs or ["en"])[0]
     try:

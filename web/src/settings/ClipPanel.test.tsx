@@ -83,7 +83,7 @@ function Harness({ opened = null }: { opened?: SubPage | null }) {
 }
 
 function serve(corpus: Record<string, unknown> = {}) {
-  clipSettings.mockResolvedValue({ searchEnabled: true, selfContainedOnly: false, chosen: false });
+  clipSettings.mockResolvedValue({ searchEnabled: true, chosen: false });
   clipCorpus.mockResolvedValue({
     configured: true, reachable: true, ready: true, indexedLanguages: ["es"],
     videos: 251, segments: 60704, ...corpus
@@ -108,7 +108,7 @@ afterEach(() => { cleanup(); forgetServerSettings(); vi.clearAllMocks(); });
 
 describe("the page", () => {
   it("shows the switches without waiting for the corpus, which is another service", async () => {
-    clipSettings.mockResolvedValue({ searchEnabled: true, selfContainedOnly: false, chosen: false });
+    clipSettings.mockResolvedValue({ searchEnabled: true, chosen: false });
     clipCorpus.mockImplementation(() => new Promise(() => undefined));
     clipGrowth.mockImplementation(() => new Promise(() => undefined));
     render(<Harness />);

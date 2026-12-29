@@ -62,8 +62,11 @@ and the experiments behind them are in [`../experiments/`](../experiments/README
   measuring something. ([`features/spoken-clips.md`](features/spoken-clips.md))
 - **Translating the whole passage**, demanded in the prompt, took severe truncation from 8 to 0
   (McNemar p = 0.004). Of 413 stored translations one was cut short, and it alone ends in an ellipsis its
-  passage lacks: an exact rule for code to refuse, where a length threshold would need one per script.
-  ([`plans/clip-prompt.md`](plans/clip-prompt.md))
+  passage lacks: the code refuses exactly that, where a length threshold would need one per script.
+- **A judge calibrated on the owner's labels** compared nine versions of the choosing prompt. The one that ships gains
+  0.055 points a meaning (0.022 to 0.093) on 116 unseen words in 19 languages, on the stronger model, and nothing on the
+  smaller one. A question the judge and the owner did not agree on, whether the language is broken, was
+  reported and not allowed to decide. ([`experiments/clip-selection/`](../experiments/clip-selection/README.md))
 
 ## Voices
 

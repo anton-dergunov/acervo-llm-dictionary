@@ -33,8 +33,7 @@ TIMEOUT_SECONDS = 20.0
 REQUEST_ID_HEADER = "X-Request-ID"
 
 # The API caps at 50 and defaults to 20. Twenty is what `spoken-clips.md` §2.7 fixes as the bounded
-# candidate set, and `docs/plans/clip-prompt.md` names the count as a knob to
-# vary — so it is a default here rather than a constant buried in a call.
+# candidate set: with ten, the model chose worse (`experiments/clip-selection/`).
 CANDIDATE_LIMIT = 20
 
 
@@ -88,6 +87,10 @@ class Candidate:
     varieties: tuple[str, ...]
     boundary_reason: str
     rank: int
+    # What is said just before and just after, about 25 words each way. It is not part of the clip:
+    # it is there so that the model can tell what the passage lacks on its own.
+    context_before: str = ""
+    context_after: str = ""
 
     @property
     def start_second(self) -> int:
@@ -106,6 +109,11 @@ def _text(value: Any) -> str:
 
 def _strings(value: Any) -> tuple[str, ...]:
     return tuple(_text(one) for one in value if _text(one)) if isinstance(value, list) else ()
+
+
+def _around(context: Any) -> str:
+    """The text beside a passage. Nothing where a video begins or ends."""
+    return _text(context.get("text")) if isinstance(context, dict) else ""
 
 
 def _candidate(row: Any) -> Candidate | None:
@@ -135,6 +143,8 @@ def _candidate(row: Any) -> Candidate | None:
         varieties=_strings(video.get("varieties")),
         boundary_reason=_text(boundary.get("reason")),
         rank=int(row.get("rank") or 0),
+        context_before=_around(row.get("context_before")),
+        context_after=_around(row.get("context_after")),
     )
 
 
