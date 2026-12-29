@@ -11,7 +11,8 @@ The corpus itself is improving in its own repository: better cuts (done, since v
 videos. This session is about the other half, which that work will not fix. It probably matters most, because the model makes the final choice and
 only it can refuse.
 
-**Waits for** the corpus's Plan 26: one set of judged clips, which its ranking uses too. The two sessions may run in parallel, but each keeps the
+**Ready to start.** The corpus's judged clips are done (`evaluation/clips-v1/README.md` there; read "How to use this set" first). Claude agrees with
+the owner at a kappa of 0.63, and half of the first ten results are good. The corpus's ranking uses the same clips. The two sessions may run in parallel, but each keeps the
 other's half fixed, or nobody could tell which one helped. A joint run at the end checks them together (step 8 of its Plan 27).
 
 ## What a good clip is

@@ -9,18 +9,18 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 | --- | --- | --- |
 | [First-run guide](first-run-guide.md) | A new user gets from an empty app to a first word | Nothing: Acervo Desktop brings the first new users |
 | [Anki](anki.md) | Better cards, and strength bars on the word page | [The owner's review of the cards](for-me/anki-cards.md) |
+| [Clip prompt](clip-prompt.md) | Better clips, and a test that shows it | Nothing: the judged clips are ready (below) |
 | [Languages](languages.md) | One look at other scripts on a real phone; Persian and Hebrew starters | Nothing: low priority |
 | [An API for agents](agent-api.md) | A coding agent can read and add words | Nothing: low priority |
+
+**What the clip prompt builds on.** Since version 0.10.0 `spoken-usage-retrieval` cuts passages where sentences start and end, and since
+0.11.0 each comes with a sentence or two of context. Its one set of judged clips, for its own ranking and for this prompt, is done since 28 December 2026.
 
 ## Waiting
 
 | Plan | What it gives | Waits for |
 | --- | --- | --- |
-| [Clip prompt](clip-prompt.md) | Better clips, and a test that shows it | The corpus's Plan 26 (below) |
 | [Character pictures](character-pictures.md) | A picture on the character card | The owner choosing the pictures |
-
-**Why the clip prompt waits.** Since version 0.10.0 `spoken-usage-retrieval` cuts passages where sentences start and end, and since
-0.11.0 each comes with a sentence or two of context. Its Plan 26 comes next and collects one set of judged clips, for its own ranking and for this prompt, so that the owner labels only once.
 
 ## For the owner
 
