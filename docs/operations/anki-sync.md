@@ -66,6 +66,9 @@ Tailscale encrypts the connection. Do not expose port 27701 directly to the
 public internet. `0.0.0.0` also listens on the local network, so use the server
 firewall and Tailscale ACLs as appropriate.
 
+If Acervo itself is published with `--service`, that hostname serves only the app: give Anki the
+server machine's own Tailscale name, not the app's.
+
 ### 4. Put one test card on the empty server
 
 “Bootstrap upload” means “create the first server collection.” It is run exactly
@@ -115,6 +118,17 @@ The mobile deck list should now contain **Acervo → Connection Test**. At that
 point the complete server-to-mobile route works. The remaining sections are
 reference material for real manifests, upgrades, backups, and existing mobile
 collections.
+
+The username and password are the sync account's, not an Acervo login. To read them again later,
+look in `secrets.env` under the Acervo root on the server:
+
+```bash
+ssh -t user@server.example.com 'sudo grep ACERVO_ANKI_SYNC /volume1/docker/acervo/secrets.env'
+```
+
+If Anki says “a network error occurred”, check the address letter by letter, then open it with
+`health` added (`http://server-name.tailnet-name.ts.net:27701/health`) in the device's browser. A
+blank page means the device reaches the server.
 
 ## Reference: storage and network model
 
