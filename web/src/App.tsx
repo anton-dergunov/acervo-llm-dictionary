@@ -36,11 +36,14 @@ import {
   type ExternalEntry, type ExternalRow, type RawHit
 } from "./externalEntries";
 import { BackIcon, DotsIcon, FileIcon, GearIcon, MoreIcon, NoteIcon, PencilIcon, PlusIcon, SearchIcon, SelectIcon } from "./icons";
-import { useDefaultArticleView, useEmptyTopics, type ArticleView } from "./editorPreferences";
+import {
+  forgetQuickStart, quickStartOpen, setQuickStartOpen, useDefaultArticleView, useEmptyTopics, type ArticleView
+} from "./editorPreferences";
 import LexemeArticle, {
   type AskSlot, type AskTarget, type ClipSlot, type MarkSlot, type PictureSlot, HeadwordListen
 } from "./LexemeArticle";
 import LexemeList, { type ExternalSearch } from "./LexemeList";
+import QuickStart from "./QuickStart";
 import { isMandarin, languageOf, notesLanguageFor } from "./languages";
 import { loadMeasureWords } from "./characters/tables";
 import { accentStore, accentWord, lookedUpAccent } from "./accentStore";
@@ -525,6 +528,16 @@ export default function App() {
 
   const vocabularyChoices = useMemo(() => (snapshot ? vocabularyOptions(snapshot) : []), [snapshot]);
   const vocabulary = useMemo(() => (snapshot ? vocabularyFor(snapshot, vocabularyId) : null), [snapshot, vocabularyId]);
+  /* A new Acervo: the server has answered, and there is no vocabulary. A replica that has never been
+     pulled is not new, only unread, and its owner may have thousands of words. */
+  const isNew = Boolean(snapshot?.lastPulledAt) && vocabularyChoices.length === 0;
+  /* The quick start outlives the first vocabulary, or its other steps would go with it. */
+  const [startOpen, setStartOpen] = useState(quickStartOpen);
+  useEffect(() => {
+    if (!isNew) return;
+    setStartOpen(true);
+    setQuickStartOpen(true);
+  }, [isNew]);
   const language = vocabulary?.language ?? "";
 
   /* Only once there are words: before that, the empty defaults would overwrite the place a cold
@@ -1574,6 +1587,8 @@ export default function App() {
     await repository.clear();
     forgetFeatures();
     forgetPlace();
+    forgetQuickStart();
+    setStartOpen(false);
     setSnapshot(null);
     setSettings(null);
     forgetServerSettings();
@@ -1613,6 +1628,9 @@ export default function App() {
   const currentTopic = topics.find((option) => option.id === topic);
   const topicLabel = topic === "all" ? "All words" : topic === "inbox" ? "Inbox" : currentTopic?.name ?? "Topic";
   const topicIcon = topic === "all" ? "📖" : topic === "inbox" ? "📥" : currentTopic?.icon ?? "📌";
+
+  /* In place of the list while there is no vocabulary, and then above All words until it is closed. */
+  const starting = !query.trim() && (isNew || (startOpen && topic === "all"));
 
   /* Whether the article's look-up sheet goes into the ask dock, which is drawn under exactly these
      conditions; otherwise the article places it itself. */
@@ -1704,13 +1722,13 @@ export default function App() {
 
           {/* The vocabulary in view. Any number may share a language, so the menu lists vocabularies by
               name, and the button keeps the flag and the language's code. */}
-          <button
+          {vocabularyChoices.length > 0 && <button
             className="tb-btn lang-btn" aria-haspopup="menu" aria-label={`Vocabulary: ${active.name}`}
             onClick={(event) => { event.stopPropagation(); setLangMenu((open) => !open); }}
           >
             <span className="flag">{active.flag}</span>
             <span className="code">{active.code.toUpperCase()}</span>
-          </button>
+          </button>}
           <div className={`menu ${langMenu ? "open" : ""}`}>
             <div className="label menu-label">Vocabulary</div>
             {vocabularyChoices.map((option) => <button
@@ -1941,7 +1959,12 @@ export default function App() {
                 same column: a word being looked up is the work, wherever it came from. */}
             {external ? <ExternalArticle entry={external} busy={saving}
                 onAdd={() => addFromDictionary(external.word)} />
-              : !article ? <LexemeList
+              : !article ? <>
+                {starting && <QuickStart
+                  hasVocabulary={!isNew} captureHealth={captureHealth} onSettings={(page) => setSettings({ page })}
+                  onClose={isNew ? undefined : () => { setStartOpen(false); setQuickStartOpen(false); }}
+                />}
+                {!(starting && isNew) && <LexemeList
                   rows={listed.rows} aside={listed.aside} languageName={active.name} topic={topic}
                   topicLabel={topicLabel} topicIcon={topicIcon} query={query} sort={sort}
                   onSort={setSort} onOpen={openLexeme} onFileAll={(ids) => void fileWords(ids)}
@@ -1951,7 +1974,8 @@ export default function App() {
                   onToggleSelected={(id) => toggleSelection(id)}
                   onSetAside={(id, aside) => void setAside([id], aside)}
                   onDelete={(id) => void removeLexeme(id)}
-                />
+                />}
+              </>
               : mode === "read" ? <LexemeArticle
                   article={article} view={view} onNotify={notify} pictures={pictures} clips={clips}
                   marks={markSlot} ask={askSlot} onReference={setReference}

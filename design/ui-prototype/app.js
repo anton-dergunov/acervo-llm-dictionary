@@ -570,6 +570,8 @@ function railNow() {
    their names. The button keeps the flag and the language's code. */
 function renderLangButton() {
   const v = vocabOf(state.vocab);
+  /* With no vocabulary there is none to name or switch to. */
+  $("#langBtn").style.display = state.start === "empty" ? "none" : "";
   $("#langBtn").innerHTML = `<span class="flag">${v.flag}</span><span class="code">${v.code.toUpperCase()}</span>`;
   $("#langBtn").setAttribute("aria-label", `Vocabulary: ${shownName(v)}`);
   $("#langMenu").innerHTML =
@@ -580,9 +582,36 @@ function renderLangButton() {
       </button>`).join("");
 }
 
+/* ── the quick start ─────────────────────────────────────────────────────
+   What a new Acervo opens on (`docs/features/quick-start.md`): `state.start` is "empty" with no
+   vocabulary, where it is the whole page, and "words" once there is one, where it stays above the
+   list until it is closed. `QuickStart.tsx` in the application. */
+function renderQuickStart() {
+  const words = state.start === "words";
+  const step = (n, done, title, body) => `<li${done ? ' class="done"' : ""}>
+      <span class="qs-mark"${done ? ' role="img" aria-label="Done"' : ""}>${done ? ICON.check : n}</span>
+      <div><h2>${title}</h2>${body}</div>
+    </li>`;
+  const link = (text) => `<button type="button" class="link-btn">${text}</button>`;
+  return `<section class="quick-start" aria-label="Quick start">
+    <h1>Welcome to Acervo</h1>
+    ${words ? `<button type="button" class="icon-btn qs-close" id="startClose" aria-label="Close the quick start">${ICON.close}</button>` : ""}
+    <p class="qs-lead">Your personal vocabulary, written with the help of language models.</p>
+    <ol>
+      ${step(1, words, "Start a vocabulary", `<p>A vocabulary holds the words you are learning, with their meanings, examples and pictures.</p>
+        <p><span class="qs-keep">${link("Create your own")},</span> or ${link("download a ready-made one")}, leave it zipped, and <span class="qs-keep">${link("import it")}.</span></p>`)}
+      ${step(2, false, "Add a dictionary", `<p>A dictionary is a reference: Acervo looks words up in it and checks what a model writes. Its words are not added to your vocabulary.</p>
+        <p>${link("Choose dictionaries")}</p>`)}
+      ${step(3, false, "Add a provider", `<p>A provider is a company whose language models write the entries for words you add. Some are free. Reading a ready-made vocabulary needs none.</p>
+        <p>${link("Add a provider")} · ${link("How to get a key")}</p>`)}
+    </ol>
+  </section>`;
+}
+
 /* ── list view ───────────────────────────────────────────────────────── */
 
 function renderList() {
+  if (state.start === "empty") return renderQuickStart();
   const { rows, aside } = visible();
   const q = state.query.trim();
   let title, icon, sub;
@@ -636,7 +665,7 @@ function renderList() {
         ]);
   };
 
-  return `
+  return `${state.start && !q && state.topic === "all" ? renderQuickStart() : ""}
     <div class="list-head">
       <div>
         <h1><span class="ic">${icon}</span>${esc(title)}</h1>
@@ -4201,6 +4230,7 @@ document.addEventListener("click", (ev) => {
     return;
   }
 
+  if (hit("#startClose")) { state.start = null; render(); return; }
   if (hit("#langBtn")) { $("#langMenu").classList.toggle("open"); return; }
   const vocabItem = hit("[data-vocab]");
   if (vocabItem) {
@@ -4776,6 +4806,8 @@ function tapByLink(word) {
 
 /* deep link — ?open=<id|headword>&mode=read|yaml keeps screenshots reproducible */
 const params = new URLSearchParams(location.search);
+/* `start=empty` is a new Acervo with no vocabulary, `start=words` the same one after its first. */
+if (["empty", "words"].includes(params.get("start"))) state.start = params.get("start");
 if (params.get("open")) {
   const want = params.get("open").toLowerCase();
   const hit = LEXEMES.find((x) => x.id === want || x.headword.toLowerCase() === want || x.lemma.toLowerCase() === want);

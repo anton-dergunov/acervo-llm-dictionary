@@ -7,7 +7,6 @@ into the feature's own document, or when it is no longer wanted. Git keeps what 
 
 | Plan | What it gives | Waits for |
 | --- | --- | --- |
-| [First-run guide](first-run-guide.md) | A new user gets from an empty app to a first word | Nothing: Acervo Desktop brings the first new users |
 | [Anki](anki.md) | Better cards, and strength bars on the word page | [The owner's review of the cards](for-me/anki-cards.md) |
 | [Languages](languages.md) | One look at other scripts on a real phone; Persian and Hebrew starters | Nothing: low priority |
 | [An API for agents](agent-api.md) | A coding agent can read and add words | Nothing: low priority |

@@ -86,6 +86,7 @@ Even **10,000 fully structured words** with no media are only tens of megabytes.
 
 **Features** — what the owner uses, and the design behind each.
 
+- [`features/quick-start.md`](features/quick-start.md) — what a new Acervo opens on: three steps made of links.
 - [`features/articles.md`](features/articles.md) — reading a word, and editing it as a YAML document.
 - [`features/capture.md`](features/capture.md) — getting a word in: resolve, compose, review.
 - [`features/photo-capture.md`](features/photo-capture.md) — tap a word in a photographed page.

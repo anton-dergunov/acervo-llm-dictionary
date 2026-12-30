@@ -283,6 +283,25 @@ export function setAsideOpen(open: boolean): void {
 }
 
 /**
+ * Whether the quick start is still open on this device (`docs/features/quick-start.md`). Set when it is shown with
+ * no vocabulary, so a device that has only ever had words never shows it.
+ */
+const QUICK_START_KEY = "acervo-quick-start";
+
+export function quickStartOpen(): boolean {
+  return readPreference(QUICK_START_KEY, false);
+}
+
+export function setQuickStartOpen(open: boolean): void {
+  try { localStorage.setItem(QUICK_START_KEY, open ? "on" : "off"); } catch { /* a preference, not data */ }
+}
+
+/** On signing out: the next account may have words already. */
+export function forgetQuickStart(): void {
+  try { localStorage.removeItem(QUICK_START_KEY); } catch { /* nothing was kept */ }
+}
+
+/**
  * The order the Loops and the Stories lists are drawn in, remembered per list on this device. An
  * order the list no longer offers is simply not used.
  */

@@ -14,6 +14,7 @@ import type { LocalDatabase } from "./localDatabase";
 import { articleChanges } from "./testArticles";
 import { ENGLISH, SPANISH, TEST_OWNER, testGraph } from "./testGraph";
 import { aimAt, forgetTaps, TAP } from "./testTap";
+import { syncEngine } from "./sync";
 import { reloadSelectionForTests } from "./wordSelection";
 
 vi.mock("virtual:pwa-register", () => ({ registerSW: vi.fn() }));
@@ -322,6 +323,98 @@ describe("Acervo application", () => {
     // The inbox word is filed separately, not among the filed collections.
     expect(screen.queryByRole("button", { name: /espolvorear/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Inbox/ })).toBeInTheDocument();
+  });
+
+  describe("the quick start", () => {
+    /** A server just set up: it answers, and holds nothing. */
+    const nothingYet = (graph: ReturnType<typeof testGraph>) =>
+      (Object.keys(graph) as (keyof typeof graph)[]).forEach((kind) => { (graph[kind] as unknown[]).length = 0; });
+    const quickStart = () => screen.queryByRole("region", { name: "Quick start" });
+
+    /** The first vocabulary and its words arrive, as an import brings them. */
+    async function vocabularyArrives() {
+      const { graph } = numberedGraph();
+      (Object.keys(graph) as (keyof typeof graph)[]).forEach((kind) =>
+        (graph[kind] as { revision: number }[]).forEach((record) => { record.revision = ++allocated; }));
+      await act(async () => {
+        await repository.applyRemote(graph, allocated, DATASET);
+        await syncEngine.syncNow();
+      });
+      await screen.findByRole("button", { name: /picar/ });
+    }
+
+    it("is the whole page while there is no vocabulary, with nothing to close it onto", async () => {
+      signedIn(nothingYet);
+      serverHealth({ available: false });
+      render(<App />);
+      expect(await screen.findByRole("heading", { name: "Welcome to Acervo" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: /All words/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Vocabulary: / })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Close the quick start" })).not.toBeInTheDocument();
+      expect(within(quickStart()!).queryByRole("img", { name: "Done" })).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["Create your own", "Vocabularies"], ["import it", "Data"],
+      ["Choose dictionaries", "Dictionaries"], ["Add a provider", "Providers"]
+    ])("opens Settings from “%s” on %s", async (link, page) => {
+      signedIn(nothingYet);
+      render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: link }));
+      expect(await screen.findByRole("heading", { level: 3, name: page })).toBeInTheDocument();
+    });
+
+    it("stays above the words once there is a vocabulary, until it is closed for good", async () => {
+      signedIn(nothingYet);
+      serverHealth({ available: false });
+      render(<App />);
+      await screen.findByRole("heading", { name: "Welcome to Acervo" });
+      await vocabularyArrives();
+      expect(screen.getByRole("heading", { name: /All words/ })).toBeInTheDocument();
+      // The first step is done, and only that one.
+      expect(within(quickStart()!).getAllByRole("img", { name: "Done" })).toHaveLength(1);
+
+      // It is about starting, so a question or another list does not carry it.
+      fireEvent.change(screen.getByPlaceholderText("Search your words…"), { target: { value: "picar" } });
+      expect(quickStart()).toBeNull();
+      fireEvent.change(screen.getByPlaceholderText("Search your words…"), { target: { value: "" } });
+      expect(quickStart()).not.toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /Inbox/ }));
+      expect(quickStart()).toBeNull();
+      fireEvent.click(screen.getByTitle("All words"));
+
+      // Opened again before it is closed, it is still there; closed, it is not.
+      cleanup();
+      await openList();
+      fireEvent.click(screen.getByRole("button", { name: "Close the quick start" }));
+      expect(quickStart()).toBeNull();
+      cleanup();
+      await openList();
+      expect(quickStart()).toBeNull();
+    });
+
+    it("ticks a provider that can write, and leaves dictionaries out where the server has no place for them", async () => {
+      signedIn(nothingYet);
+      serverHealth({}, { dictionaries: false });
+      render(<App />);
+      await screen.findByRole("heading", { name: "Welcome to Acervo" });
+      await waitFor(() => expect(within(quickStart()!).getAllByRole("listitem")).toHaveLength(2));
+      expect(within(within(quickStart()!).getAllByRole("listitem")[1]).getByRole("img", { name: "Done" })).toBeInTheDocument();
+    });
+
+    it("is not shown to someone who already has words", async () => {
+      signedIn();
+      await openList();
+      expect(quickStart()).toBeNull();
+    });
+
+    it("does not call an owner new because the first pull failed", async () => {
+      signedIn(nothingYet);
+      vi.spyOn(backendSession, "pullGraph").mockRejectedValue(new AcervoApiError("Unreachable.", 0, "offline"));
+      render(<App />);
+      await screen.findByRole("heading", { name: /All words/ });
+      expect(quickStart()).toBeNull();
+    });
   });
 
   it("still opens on the stored replica when the server is unreachable", async () => {
